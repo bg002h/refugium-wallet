@@ -181,7 +181,7 @@ pub struct Visual {
     pub is_wait: bool,
     /// The ring's filled fraction of a turn; `None` draws no arc.
     pub arc: Option<f64>,
-    /// The ring is amber (soon).
+    /// The warning colour: the state tag warns (the ring, the state word and the date page).
     pub amber: bool,
     /// The state tag (the grid's).
     pub tag: Option<crate::dashboard::grid::Tag>,

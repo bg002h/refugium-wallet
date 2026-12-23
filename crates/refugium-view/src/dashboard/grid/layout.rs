@@ -364,9 +364,9 @@ fn mark_of(r: &Row, c: &Cell, tip: f64, edge: f64, scale: f64) -> Option<Mark> {
     if c.funded {
         let f = c.first?;
         let kind = match c.tag? {
-            Tag::OpenToHeir | Tag::MoveSoon | Tag::RefreshSoon => MarkKind::X,
-            Tag::Funded => MarkKind::IceDot,
             Tag::Empty => return None,
+            t if t.warns() => MarkKind::X,
+            _ => MarkKind::IceDot,
         };
         return Some(Mark {
             kind,

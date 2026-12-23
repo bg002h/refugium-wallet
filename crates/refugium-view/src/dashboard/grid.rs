@@ -77,6 +77,14 @@ pub enum Tag {
     Funded,
 }
 
+impl Tag {
+    /// A state to act on. The one source of a cell's warning colour: its tag, balance bar,
+    /// timeline mark and wait ring all follow it (B1).
+    pub fn warns(self) -> bool {
+        matches!(self, Tag::OpenToHeir | Tag::MoveSoon | Tag::RefreshSoon)
+    }
+}
+
 /// The first coins of a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct First {
@@ -155,7 +163,7 @@ pub struct Cell {
 pub struct Ring {
     /// The filled arc as a fraction of a turn, from 12 o'clock clockwise; none draws no arc.
     pub arc: Option<f64>,
-    /// `amber-500` (soon), else `ice-300`.
+    /// `amber-500` when the cell's tag warns, else `ice-300`.
     pub amber: bool,
 }
 
@@ -166,10 +174,8 @@ impl Cell {
         if !wait {
             return None;
         }
-        let none = Some(Ring {
-            arc: None,
-            amber: false,
-        });
+        let amber = self.warns();
+        let none = Some(Ring { arc: None, amber });
         if self.kind.is_none() || !self.funded || self.no_opening {
             return none;
         }
@@ -180,14 +186,19 @@ impl Cell {
                     .first_n
                     .filter(|n| *n > 0)
                     .map(|n| (f.l as f64 / n as f64).clamp(0.0, 1.0)),
-                amber: self.soon(),
+                amber,
             }),
             None if self.unconfirmed == self.amount => Some(Ring {
                 arc: Some(1.0),
-                amber: false,
+                amber,
             }),
             None => none,
         }
+    }
+
+    /// The cell's state is one to act on ([`Tag::warns`]).
+    pub fn warns(&self) -> bool {
+        self.tag.is_some_and(Tag::warns)
     }
 }
 

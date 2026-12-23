@@ -822,7 +822,7 @@ pub(crate) fn render(app: &AppWindow) {
                         .unwrap_or_default()
                         .into(),
                     arc_full: ring.and_then(|r| r.arc).is_some_and(|f| f >= 0.9999),
-                    ring_amber: ring.is_some_and(|r| r.amber),
+                    warned: c.warns(),
                     fixed_date: c.calendar.is_some(),
                     station_reading: if let Some(cal) = &c.calendar {
                         refugium_view::dashboard::format::record_date(&cal.date)

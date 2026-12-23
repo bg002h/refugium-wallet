@@ -787,7 +787,7 @@ impl BalanceModel {
                 ring_of,
                 is_wait: ring.is_some(),
                 arc,
-                amber: ring.is_some_and(|r| r.amber) && drawn,
+                amber: tag.is_some_and(crate::dashboard::grid::Tag::warns),
                 tag,
                 plenty: tag == Some(Tag::Funded)
                     && match c.first {

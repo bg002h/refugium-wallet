@@ -5724,6 +5724,36 @@ fn c1_visual(conf: u64) -> refugium_view::wallet::Visual {
         .expect("a picture")
 }
 
+/// B1 (Brian 2026-12-23): the wallet picture's warning colour follows its state tag, every state.
+#[test]
+fn wv_visual_colour_follows_tag() {
+    use refugium_view::dashboard::grid::Tag;
+    for (conf, tag) in [
+        (10, Tag::Funded),
+        (40_000, Tag::RefreshSoon),
+        (60_000, Tag::OpenToHeir),
+    ] {
+        let v = c1_visual(conf);
+        assert_eq!(v.tag, Some(tag), "{conf} confirmations");
+        assert_eq!(v.amber, tag != Tag::Funded, "{tag:?}");
+    }
+    // A date inside the lead: Move soon, with no arc.
+    let f = act(
+        &e2_wallets("@0 any time; @1 from 2026-10-05 and each UTXO's confirmation + 52,560 blocks"),
+        (0, 0),
+        &[("0.00150000", 60_000)],
+        FirstEpoch::Epoch(1),
+        FirstEpoch::Epoch(0),
+        ActionKind::Refresh,
+    );
+    let v =
+        f.b.wallet_screen(&f.m, &f.node, 0, 0, "R")
+            .expect("screen")
+            .visual
+            .expect("a picture");
+    assert_eq!((v.tag, v.amber), (Some(Tag::MoveSoon), true));
+}
+
 /// Canvas Q12: the ring's centre is "<n>" over "of <M> months left" (n = months left rounded up,
 /// 1 to M); the blocks stay in `left`, which the sentence under the ring uses.
 #[test]

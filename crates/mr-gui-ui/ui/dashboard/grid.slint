@@ -22,7 +22,7 @@ export struct GridCellItem {
     ring: bool,
     arc-path: string,
     arc-full: bool,
-    ring-amber: bool,
+    warned: bool,
     fixed-date: bool,
     station-reading: string,
     reading: string,
@@ -562,6 +562,11 @@ component VariantChip inherits Rectangle {
     }
 }
 
+// A cell's balance bar (GR-5.2).
+component BalanceBar inherits Rectangle {
+    accessible-role: none;
+}
+
 // A shelf under a marked cell (GR-17.3): 12 px tall, `surface-selected` fill, a 1.5 px `control-edge`
 // border on its left, right and bottom sides and none on top, its bottom corners 14 px, its top
 // corners square. Decorative.
@@ -806,7 +811,7 @@ export component GridCell inherits Rectangle {
                     height: 28.56px;
                     border-radius: 14.28px;
                     border-width: 4px;
-                    border-color: root.c.ring-amber ? Theme.amber : Theme.ice;
+                    border-color: root.c.warned ? Theme.amber : Theme.ice;
                 }
                 if root.c.arc-path != "": Path {
                     width: 48px;
@@ -817,7 +822,7 @@ export component GridCell inherits Rectangle {
                     fill: transparent;
                     stroke-width: 4px;
                     stroke-line-cap: round;
-                    stroke: root.c.ring-amber ? Theme.amber : Theme.ice;
+                    stroke: root.c.warned ? Theme.amber : Theme.ice;
                 }
             }
             if !root.c.wait: Rectangle {
@@ -880,11 +885,11 @@ export component GridCell inherits Rectangle {
         }
         Rectangle {
             height: Theme.sp-12;
-            Rectangle {
+            BalanceBar {
                 height: 3px;
                 y: (parent.height - self.height) / 2;
                 width: parent.width * (root.c.bar / 58px);
-                background: root.c.empty ? Theme.empty-bar : root.c.ring-amber ? Theme.amber : Theme.ice;
+                background: root.c.empty ? Theme.empty-bar : root.c.warned ? Theme.amber : Theme.ice;
             }
         }
         // The amount: the value never breaks, the unit wraps to a second line.
