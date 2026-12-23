@@ -4,7 +4,7 @@
 // text is refugium-view's (`texts.rs`); Rust sets it on `HelpBridge` once and keeps the
 // settings (`app_settings.rs`).
 import { Motion, Theme } from "theme.slint";
-import { FocusRing, Heading, IceButton, Icon, Kicker } from "widgets.slint";
+import { Callout, FocusRing, Heading, IceButton, Icon, Kicker } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
 import { Modal } from "round/modal.slint";
 import { RoundPage } from "round/parts.slint";
@@ -136,6 +136,14 @@ component DefWord inherits Rectangle {
         HelpBridge.word-h = root.height;
         HelpBridge.card-by-pointer = by-pointer;
         HelpBridge.card-open = true;
+    }
+    // The page scrolled under an open card: the card follows the word.
+    property <Point> place: self.absolute-position;
+    changed place => {
+        if (HelpBridge.card-open) {
+            HelpBridge.word-x = root.absolute-position.x;
+            HelpBridge.word-y = root.absolute-position.y;
+        }
     }
     changed hover => {
         HelpBridge.ptr-word = root.hover;
@@ -281,7 +289,7 @@ export component DefHeading inherits Rectangle {
 // More (then Less and T-GR-61), the source line, a separator and the link. Below the word with
 // its point aimed at it, above when there is no room; no animation. Always present, shown by
 // `visible`, so the pointer reaching it is seen. The pointer on the card (or its point) keeps it.
-export component DefCard inherits Rectangle {
+export component DefCard inherits Callout {
     // The word's rectangle in this card's parent coordinates, and the room below.
     in property <length> word-x;
     in property <length> word-y;
@@ -289,17 +297,14 @@ export component DefCard inherits Rectangle {
     in property <length> word-h;
     in property <length> bound-w;
     in property <length> bound-h;
-    property <bool> above: HelpBridge.word-y + HelpBridge.word-h + 12px + root.height > HelpBridge.window-h;
+    above: HelpBridge.word-y + HelpBridge.word-h + 12px + root.height > HelpBridge.window-h;
+    aim: root.centre - root.x;
     property <length> centre: root.word-x + root.word-w / 2;
     width: 320px;
     height: lines.preferred-height + 24px;
     x: max(0px, min(root.centre - 160px, root.bound-w - 320px));
     y: root.above ? root.word-y - 12px - root.height : root.word-y + root.word-h + 12px;
     visible: HelpBridge.card-open && HelpBridge.definitions;
-    background: Theme.card;
-    border-radius: Theme.r-14;
-    border-width: 1px;
-    border-color: Theme.control-edge;
     drop-shadow-blur: 32px;
     drop-shadow-color: Theme.ground.transparentize(0.45);
     drop-shadow-offset-x: 0px;
@@ -317,19 +322,6 @@ export component DefCard inherits Rectangle {
     card-touch := TouchArea {
         y: root.above ? 0px : -12px;
         height: parent.height + 12px;
-    }
-    Path {
-        x: root.centre - root.x - 6px;
-        y: root.above ? root.height - 1px : -11px;
-        width: 12px;
-        height: 12px;
-        viewbox-width: 12;
-        viewbox-height: 12;
-        commands: root.above ? "M0 0 L6 11 L12 0" : "M0 11 L6 0 L12 11";
-        fill: Theme.card;
-        stroke-width: 1px;
-        stroke: Theme.control-edge;
-        accessible-role: none;
     }
     // Esc inside the card closes it, the focus back on the word.
     FocusScope {

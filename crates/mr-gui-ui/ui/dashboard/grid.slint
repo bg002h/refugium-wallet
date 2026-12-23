@@ -4,7 +4,7 @@
 // draws them and forwards the holder's actions (the one open-wallet entry of ShellBridge).
 import { Motion, Theme } from "../theme.slint";
 import { ShellBridge } from "../bridge.slint";
-import { CalendarIcon, FocusRing, IceButton, Icon, MoveSoonMark, OriginShield, StopwatchIcon } from "../widgets.slint";
+import { CalendarIcon, Callout, FocusRing, IceButton, Icon, MoveSoonMark, OriginShield, StopwatchIcon } from "../widgets.slint";
 import { PanelFocus, SelectableText } from "../round/parts.slint";
 import { DefCard, DefHeading, HelpBridge } from "../help.slint";
 
@@ -451,6 +451,23 @@ export global GridCard {
         root.reconcile();
     }
 
+    // A cell moved in the window (the page or the track scrolled, the window changed): the places
+    // kept for it move too, so its card follows it (GR-8.2).
+    public function moved(key: int, x: length, y: length) {
+        if (root.ptr-key == key) {
+            root.p-x = x;
+            root.p-y = y;
+        }
+        if (root.foc-key == key) {
+            root.f-x = x;
+            root.f-y = y;
+        }
+        if (root.last-key == key) {
+            root.cx = x;
+            root.cy = y;
+        }
+    }
+
     // Esc: true when a card was open (the key is taken).
     public function esc() -> bool {
         if (root.shown-key < 0) {
@@ -568,24 +585,19 @@ component VariantShelf inherits Rectangle {
 // The hover card (GR-8.2): 320 px wide, `surface-300`, 1 px `control-edge` (line-strong), 14 px radius,
 // the board's shadow, padding 10 px 12 px, 15 px text, a 12 px point aimed at the cell's centre.
 // It is a tooltip, never focusable, and appears and goes at once (GR-15).
-component HoverCard inherits Rectangle {
+component HoverCard inherits Callout {
     // Where the cell's centre is, in the parent's coordinates, and the cell's top and bottom.
     in property <length> centre;
     in property <length> cell-top;
     in property <length> cell-bottom;
     in property <length> bound;
-    in property <bool> above;
     in property <[string]> lines;
     in property <string> spoken;
-    out property <length> point-x: root.centre - root.x;
     width: 320px;
     height: card-lines.preferred-height + 20px;
     x: max(0px, min(root.centre - 160px, root.bound - 320px));
     y: root.above ? root.cell-top - 12px - root.height : root.cell-bottom + 12px;
-    background: Theme.card;
-    border-radius: Theme.r-14;
-    border-width: 1px;
-    border-color: Theme.control-edge;
+    aim: root.centre - root.x;
     drop-shadow-blur: 32px;
     drop-shadow-color: Theme.ground.transparentize(0.45);
     drop-shadow-offset-x: 0px;
@@ -598,19 +610,6 @@ component HoverCard inherits Rectangle {
         y: root.above ? 0px : -12px;
         height: parent.height + 12px;
         changed has-hover => { GridCard.over(self.has-hover); }
-    }
-    Path {
-        x: root.point-x - 6px;
-        y: root.above ? root.height - 1px : -11px;
-        width: 12px;
-        height: 12px;
-        viewbox-width: 12;
-        viewbox-height: 12;
-        commands: root.above ? "M0 0 L6 11 L12 0" : "M0 11 L6 0 L12 11";
-        fill: Theme.card;
-        stroke-width: 1px;
-        stroke: Theme.control-edge;
-        accessible-role: none;
     }
     // The lines fill the card between its 10 px paddings: with no height the layout took the card's whole height
     // from its 10 px offset and the last line ended under the border (G5-13).
@@ -649,6 +648,8 @@ export component GridCell inherits Rectangle {
     // eases in over 180 ms (GR-15, M10's recipe: colour only, the glow's blur does not grow).
     out property <bool> selected: GridCard.shown-key == root.key;
     property <duration> ease: GridCard.latest-ptr ? 180ms : 0ms;
+    property <Point> place: self.absolute-position;
+    changed place => { GridCard.moved(root.key, root.absolute-position.x, root.absolute-position.y); }
     width: 124px;
     height: root.c.h;
     border-radius: Theme.r-14;
