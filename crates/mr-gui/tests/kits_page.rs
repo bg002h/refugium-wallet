@@ -3210,6 +3210,10 @@ fn kits_page_save_failed_marks_nothing() {
     let before = file_bytes(&w);
     press_row(&w, "page");
     wait(&w, "the save dialog", dialog);
+    // A page file that cannot be written: nothing is marked, and the dialog stays.
+    save_as(&w, &w.dir.join("no-such-folder").join("page.html"));
+    assert!(dialog(&w), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
     w.ops.full.store(true, Ordering::SeqCst);
     let path = w.dir.join("page.html");
     save_as(&w, &path);
