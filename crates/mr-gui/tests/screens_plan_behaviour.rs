@@ -688,8 +688,24 @@ fn scpp_dashboard_header() {
         refugium_view::balance::sbtc(200_000)
     );
     assert!(has_label(&app, &total), "T-DB-02 without of-which: {total}");
+    // B7: the amount stands under its words as a large figure.
+    let figure = ElementHandle::find_by_element_id(&app, "BalanceHeader::total-figure")
+        .next()
+        .expect("the total's figure");
+    assert!(figure.size().height >= 30.0, "{:?}", figure.size());
+    let large = || {
+        common::text_items(app.window())
+            .into_iter()
+            .filter(|i| i.size == Some(30.0))
+            .map(|i| i.text)
+            .collect::<Vec<_>>()
+    };
+    let amount = refugium_view::balance::sbtc(200_000);
+    assert!(large().contains(&amount), "the figure drawn: {:?}", large());
     let t = rect_of(&app, "Where your bitcoin rests");
-    let tl = rect_of(&app, &total);
+    // Drawn as the board's two pieces; the whole line is the accessible name above.
+    let tl = rect_of(&app, "Total in this Refugium");
+    rect_of(&app, &refugium_view::balance::sbtc(200_000));
     let read = common::text_items(app.window())
         .into_iter()
         .find(|i| i.text.starts_with("Read from Bitcoin Core at "))
@@ -718,6 +734,17 @@ fn scpp_dashboard_header() {
         refugium_view::balance::sbtc(50_000)
     );
     assert!(has_label(&app, &of), "T-DB-02 with of-which: {of}");
+    assert!(large().contains(&amount), "the figure drawn: {:?}", large());
+    let tail = format!(
+        "of which {} unconfirmed",
+        refugium_view::balance::sbtc(50_000)
+    );
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .any(|i| i.text == tail),
+        "the of-which part drawn: {tail}"
+    );
 }
 
 /// SP-7: while its own read runs the button is dimmed with no other text; while
@@ -4472,7 +4499,7 @@ fn c3e_item6_d1_picker_title_icon() {
         .expect("the picker's title");
     let icon = common::paths(app.window()).into_iter().find(|p| {
         p.within("ReceivePicker")
-            && p.commands.contains("M12 4v12")
+            && p.commands.contains("M18 6 6 18")
             && p.rect.0 + p.rect.2 <= title.rect.0 + 1.0
             && p.rect.1 < title.rect.1 + title.rect.3
             && p.rect.1 + p.rect.3 > title.rect.1
@@ -4575,7 +4602,7 @@ fn c3f_g2_c3_gui_received_row_has_glyph() {
     let arrow = |app: &AppWindow| {
         common::paths(app.window())
             .into_iter()
-            .filter(|p| p.within("ActivityCard") && p.commands.contains("M12 4v12"))
+            .filter(|p| p.within("ActivityCard") && p.commands.contains("M18 6 6 18"))
             .collect::<Vec<_>>()
     };
     assert!(

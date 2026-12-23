@@ -282,6 +282,9 @@ component PicTileView inherits Rectangle {
             y: 0px;
             border-radius: 6px;
             background: root.t.amber ? Theme.amber : Theme.ice-deep;
+            // The board's two ring tabs, as on the wallet's own DateTile (B9).
+            Rectangle { x: parent.width / 4 - 3px; y: 6px; width: 6px; height: 6px; border-radius: 3px; background: Theme.panel-deep; }
+            Rectangle { x: parent.width * 3 / 4 - 3px; y: 6px; width: 6px; height: 6px; border-radius: 3px; background: Theme.panel-deep; }
         }
         if root.t.shield: OriginShield {
             width: 26px;
@@ -468,8 +471,10 @@ component StepBadge inherits Rectangle {
     width: 22px;
     height: 22px;
     border-radius: 11px;
-    border-width: 1px;
-    border-color: root.current || root.done ? Theme.ice : Theme.control-edge;
+    // Board D5 `.step` (B8): the current step is a filled disc.
+    border-width: root.current ? 0px : 1px;
+    border-color: root.done ? Theme.ice : Theme.control-edge;
+    background: root.current ? Theme.frost : root.done ? Theme.panel-raised : transparent;
     if root.done: Icon { d: "M5 12l5 5L20 7"; width: 14px; height: 14px; x: 3px; y: 3px; stroke: Theme.ice; }
     if !root.done: Text {
         accessible-role: none;
@@ -479,7 +484,7 @@ component StepBadge inherits Rectangle {
         font-family: Theme.body;
         font-size: Theme.tag-min;
         font-weight: 700;
-        color: root.current ? Theme.text : Theme.text-muted;
+        color: root.current ? Theme.on-frost : Theme.text-muted;
     }
 }
 
@@ -499,7 +504,11 @@ component ActionStepper inherits HorizontalLayout {
         font-size: Theme.body-min;
         color: root.step == 1 ? Theme.text : Theme.text-muted;
     }
-    Rectangle { width: Theme.sp-12; }
+    // The line joining step 1 and step 2 (board D5, B8).
+    Rectangle {
+        width: 48px;
+        step-line := Rectangle { y: (parent.height - self.height) / 2; height: 1px; background: Theme.control-edge; accessible-role: none; }
+    }
     StepBadge { n: "2"; current: root.step == 2; }
     Text {
         accessible-role: none;

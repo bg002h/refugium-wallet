@@ -1467,6 +1467,20 @@ fn refresh(app: &AppWindow, c: &Shared) {
                         != Some(refugium_node::job::JobKind::BalanceRead.line()),
             );
             b.set_total_line(v.total_line.as_str().into());
+            // "Total in this Refugium: X, of which Y unconfirmed", or "...\nNot read yet".
+            let (head, rest) = v
+                .total_line
+                .split_once(": ")
+                .or_else(|| v.total_line.split_once('\n'))
+                .unwrap_or((v.total_line.as_str(), ""));
+            let (figure, tail) = match rest.split_once(", ") {
+                _ if !v.total_line.contains(": ") => ("", rest),
+                Some(parts) => parts,
+                None => (rest, ""),
+            };
+            b.set_total_head(head.into());
+            b.set_total_figure(figure.into());
+            b.set_total_tail(tail.into());
             b.set_enter_label(v.enter_button.clone().unwrap_or_default().into());
             b.set_refresh_reason(v.refresh.reason.unwrap_or_default().into());
             b.set_lines(strings(&v.lines));
@@ -1726,6 +1740,7 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
             bar: l.bar,
             x0: l.x0 as f32,
             x1: l.x1 as f32,
+            near: l.near,
         })
         .collect();
     sb.set_wallet_lanes(ModelRc::new(VecModel::from(lanes)));
