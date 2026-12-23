@@ -10,7 +10,7 @@ use refugium_words::kits_care as words;
 
 use super::KitsModel;
 use super::moves::Move;
-use super::paths::Spend;
+use super::paths::{self, Spend};
 use super::people::{Person, Seed};
 use super::record::{GivenWord, Pack, PersonState, Role, SeedEntry};
 use super::states::State;
@@ -812,7 +812,8 @@ impl KitsModel {
             {
                 for &e in &epochs {
                     for (p, q) in shape.evaluator().member_key_sets(e, 0).ok()?.iter() {
-                        let spend = Spend::new(p, q, &seats);
+                        let mut spend = Spend::new(p, q, &seats);
+                        spend.ask(shape.evaluator(), p, &seats, &paths::asked(&self.people));
                         if !spend.alone(own) || !come(&spend, node.tip) {
                             continue;
                         }

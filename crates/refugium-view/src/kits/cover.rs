@@ -1199,6 +1199,7 @@ mod tests {
                     locks: Vec::new(),
                     sets: Vec::new(),
                     groups: Some((mand, vec![(need, group)])),
+                    known: Vec::new(),
                 },
                 wait: None,
                 until: None,

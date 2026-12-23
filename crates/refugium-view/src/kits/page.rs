@@ -484,8 +484,9 @@ struct Seen {
 }
 
 /// The wallets with their locks at the lowest block over the epochs that count.
-fn see(records: &[Record], node: &NodeView) -> Option<Seen> {
-    let read = super::read_item(records, node)?;
+fn see(records: &[Record], node: &NodeView, people: &[Person]) -> Option<Seen> {
+    let mut read = super::read_item(records, node)?;
+    super::ask_over(&mut read, people);
     let decoded = mr_codec::app::common::read_card(&read.card, read.network).ok()?;
     let notes: String = super::text_of(records, KIND_KIT_NOTES)
         .collect::<Vec<_>>()
@@ -629,7 +630,7 @@ pub fn unwritten(records: &[Record], model: &KitsModel, i: usize, node: &NodeVie
         return Vec::new();
     };
     on_stack(|| {
-        let seen = see(records, node)?;
+        let seen = see(records, node, model.people())?;
         let facts = Facts {
             wallets: seen.wallets,
             people: model.people(),
@@ -898,7 +899,7 @@ fn parts(
     wallet_of_refusal: impl Fn(&str, &str) -> NoPage,
 ) -> Option<Result<Parts, NoPage>> {
     let tip = press.node.tip?;
-    let seen = see(records, press.node)?;
+    let seen = see(records, press.node, people)?;
     let facts = Facts {
         wallets: seen.wallets.clone(),
         people,
@@ -1101,7 +1102,7 @@ pub fn box_page(
         .map(|s| s.seat)
         .collect();
     let (cover, unchecked) = on_stack(|| {
-        let seen = see(records, node)?;
+        let seen = see(records, node, people)?;
         let facts = Facts {
             wallets: seen.wallets,
             people,

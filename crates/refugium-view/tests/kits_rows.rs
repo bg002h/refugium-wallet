@@ -138,6 +138,7 @@ fn kits_paths_kinds() {
         locks: locks.to_vec(),
         sets: sets.iter().map(|s| seats(s)).collect(),
         groups: None,
+        known: Vec::new(),
     };
     let own = seats(&[1]);
     let open = spend(&[0], &[], &[&[0]]);
