@@ -3199,6 +3199,7 @@ fn kits_page_file_asks_before_replacing() {
     assert_eq!(file_bytes(&w), before);
     press(&w, "Replace");
     let got = std::fs::read_to_string(&old).unwrap();
+    assert!(got.starts_with("<!doctype html>"), "{got}");
     let m = support::model_of(&on_disk(&w));
     let fay = m.person_state(support::who(&m, "fay")).unwrap();
     assert!(fay.page.is_some());
