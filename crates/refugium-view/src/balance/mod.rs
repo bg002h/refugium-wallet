@@ -499,6 +499,7 @@ impl BalanceModel {
             roles_known: kept.roles_known,
             card,
             stamp,
+            payments_out: false,
         })
     }
 
@@ -579,6 +580,13 @@ impl BalanceModel {
         node: &Node,
     ) -> Option<&crate::epoch::EpochValues> {
         self.latest_counted(restore, node).map(|c| &c.epochs)
+    }
+
+    /// Whether the latest read found a payment out with 0 confirmations; `None` when it did not
+    /// ask ([`ReadCall::ask_payments_out`]) or could not read the answer.
+    pub fn unconfirmed_out(&self, restore: &RestoreModel, node: &Node) -> Option<bool> {
+        self.latest_counted(restore, node)
+            .and_then(|c| c.unconfirmed_out)
     }
 
     /// The money of the latest read that [`Self::grid_read`] does not hold, as lines: Balance's

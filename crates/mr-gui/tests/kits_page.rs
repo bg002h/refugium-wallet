@@ -18,8 +18,8 @@ use mr_gui::ui::{
     AppWindow, DashboardBridge, KitsBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge,
     ShellBridge,
 };
-use refugium_node::core::Method;
-use refugium_node::fake::ScriptedCore;
+use refugium_node::core::{Failure, Method};
+use refugium_node::fake::{Event, ScriptedCore};
 use refugium_view::fixtures;
 use refugium_view::saveload::format::Record;
 use serde_json::json;
@@ -691,6 +691,10 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     (
         care::KP_85_NOT_SEEN,
         "This program cannot see the coins of this Refugium on this node yet, so nothing was saved. Go to the dashboard: it says what to do. When it shows the amounts, press The coins are in new wallets again.",
+    ),
+    (
+        care::KP_85_UNCONFIRMED,
+        "A payment out of these wallets is not confirmed yet, so nothing was saved. When it is confirmed, press The coins are in new wallets again.",
     ),
     (care::KP_86, "<w> still holds <amount>. Move it first."),
     (
@@ -2487,6 +2491,7 @@ fn chain(blocks: u64) -> serde_json::Value {
     json!({
         "chain": "signet", "blocks": blocks, "headers": blocks, "time": now,
         "mediantime": now - 600, "initialblockdownload": false, "pruned": false,
+        "bestblockhash": format!("{blocks:064x}"),
     })
 }
 
@@ -4654,6 +4659,36 @@ fn watched_empty(name: &str, unspent: &str, trusted: &str) -> Win {
 
 /// [`watched_empty`] with Core's `immature` too.
 fn watched(name: &str, unspent: &str, trusted: &str, immature: &str) -> Win {
+    watched_on(name, unspent, trusted, immature).0
+}
+
+/// The script of one read of the coins after [Yes]: a Balance read, then Core's list of what was
+/// sent since the tip. `since` is the reply of the list.
+fn script_yes(
+    sc: &ScriptedCore,
+    usable: &serde_json::Value,
+    unspent: &str,
+    balances: &str,
+    since: Result<serde_json::Value, Failure>,
+) {
+    sc.reply(Method::GetBlockchainInfo, chain(324_700));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply_text(Method::ListUnspent, unspent);
+    sc.reply_text(Method::GetBalances, balances);
+    match since {
+        Ok(list) => sc.reply(Method::ListSinceBlock, list),
+        Err(failure) => sc.fail(Method::ListSinceBlock, failure),
+    };
+}
+
+/// The watched person page with KP-85 asked; the script then holds the read a [Yes] makes, with
+/// nothing sent out. A row may `clear` it and script another.
+fn watched_on(
+    name: &str,
+    unspent: &str,
+    trusted: &str,
+    immature: &str,
+) -> (Win, ScriptedCore, serde_json::Value, String) {
     let set = support::model_of(&support::family_setup())
         .record()
         .set
@@ -4697,7 +4732,95 @@ fn watched(name: &str, unspent: &str, trusted: &str, immature: &str) -> Win {
     settle(&w.app);
     press_row(&w, "moved");
     pause();
-    w
+    sc.clear();
+    script_yes(
+        &sc,
+        &usable,
+        unspent,
+        &balances,
+        Ok(json!({ "transactions": [] })),
+    );
+    (w, sc, usable, balances)
+}
+
+/// Core leaves out a coin that a payment with 0 confirmations spends, so [Yes] asks Core for what
+/// was sent since the tip too, and nothing is stored while one is not confirmed. An abandoned or
+/// conflicted payment is none; a list that fails or cannot be read stores nothing.
+#[test]
+fn kits_moved_waits_for_a_payment_out() {
+    let send = |confirmations: i64, abandoned: bool| json!({ "category": "send", "confirmations": confirmations, "abandoned": abandoned });
+    let receive = json!({ "category": "receive", "confirmations": 0 });
+    let list = |t: Vec<serde_json::Value>| Ok(json!({ "transactions": t }));
+    let waits = care::KP_85_UNCONFIRMED;
+    let failed = "The page could not be made. Nothing was saved. Close the Refugium, open it again and try once more.";
+    for (name, since, said) in [
+        ("out-unconfirmed", list(vec![send(0, false)]), Some(waits)),
+        // The payment of a second wallet of the set stands further down the one list.
+        (
+            "out-second",
+            list(vec![send(2, false), receive, send(0, false)]),
+            Some(waits),
+        ),
+        ("out-confirmed", list(vec![send(1, false)]), None),
+        ("out-abandoned", list(vec![send(0, true)]), None),
+        ("out-conflicted", list(vec![send(-1, false)]), None),
+        (
+            "out-fails",
+            Err(Failure::Rpc {
+                code: -5,
+                message: "Block not found".to_owned(),
+            }),
+            Some(failed),
+        ),
+        ("out-no-list", Ok(json!({})), Some(failed)),
+        (
+            "out-no-confirmations",
+            list(vec![json!({ "category": "send" })]),
+            Some(failed),
+        ),
+        (
+            "out-no-category",
+            list(vec![json!({ "confirmations": 0 })]),
+            Some(failed),
+        ),
+        (
+            "out-odd-abandoned",
+            list(vec![
+                json!({ "category": "send", "confirmations": 0, "abandoned": "no" }),
+            ]),
+            Some(failed),
+        ),
+    ] {
+        let (w, sc, usable, balances) = watched_on(name, "[]", "0.00000000", "0.00000000");
+        sc.clear();
+        script_yes(&sc, &usable, "[]", &balances, since);
+        let before = file_bytes(&w);
+        let asked = sc.events().len();
+        press_row(&w, "empty-yes");
+        settle(&w.app);
+        let calls: Vec<_> = sc.events().split_off(asked);
+        let at = |m: Method| {
+            calls
+                .iter()
+                .position(|e| matches!(e, Event::Call { method, .. } if *method == m))
+        };
+        assert!(
+            at(Method::ListUnspent) < at(Method::ListSinceBlock),
+            "{name}: {calls:?}"
+        );
+        assert!(
+            calls.iter().any(|e| matches!(e, Event::Call { wallet: Some(_), method, params }
+                if *method == Method::ListSinceBlock && *params == [json!(format!("{:064x}", 324_700))])),
+            "{name}: {calls:?}"
+        );
+        match said {
+            Some(said) => {
+                assert!(warns(&w, said), "{name}: {}", page(&w));
+                assert_eq!(file_bytes(&w), before, "{name}");
+            }
+            None => assert!(moved_on_disk(&on_disk(&w)), "{name}: {}", page(&w)),
+        }
+    }
 }
 
 /// P-B166: a watched read that Core's total does not agree with shows no empty wallet: nothing
@@ -4882,7 +5005,17 @@ fn kits_gone_page_says_the_amount() {
         let w = watched_empty(name, &unspent, total);
         press_row(&w, "empty-no");
         settle(&w.app);
-        assert_eq!(warns(&w, "At risk now: 0.00000000 sBTC"), known, "{name}: {}", page(&w));
-        assert_eq!(warns(&w, "At risk now: not known"), !known, "{name}: {}", page(&w));
+        assert_eq!(
+            warns(&w, "At risk now: 0.00000000 sBTC"),
+            known,
+            "{name}: {}",
+            page(&w)
+        );
+        assert_eq!(
+            warns(&w, "At risk now: not known"),
+            !known,
+            "{name}: {}",
+            page(&w)
+        );
     }
 }

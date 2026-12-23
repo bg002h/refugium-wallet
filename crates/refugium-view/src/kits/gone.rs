@@ -662,6 +662,16 @@ pub fn refused_new_kit(model: &KitsModel, i: usize, seed_only_with_them: bool) -
     }
 }
 
+/// The verdict after the payments out: `listunspent` leaves out the coins that a payment with 0
+/// confirmations spends, so `moved` is not stored while there is one, or while that is not known.
+pub fn settled(verdict: Moved, unconfirmed_out: Option<bool>) -> Moved {
+    match (verdict, unconfirmed_out) {
+        (Moved::Store, Some(true)) => Moved::Unknown(vec![words::KP_85_UNCONFIRMED.to_owned()]),
+        (Moved::Store, None) => Moved::Unknown(vec![page_words::FAILED.to_owned()]),
+        (other, _) => other,
+    }
+}
+
 /// What [The coins are in new wallets] may do, after the person's Yes (spec 10.4).
 pub fn still_held(
     records: &[Record],

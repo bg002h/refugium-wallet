@@ -114,12 +114,28 @@ fn on_window(f: impl FnOnce(&AppWindow, &Shared)) {
     }
 }
 
-/// What follows a Balance read, on the window's thread: the read, or `None` when it failed.
-type After<T> = fn(&AppWindow, &Shared, T, Option<GridRead>, Vec<String>);
+/// What one Balance read gives the page.
+#[derive(Default)]
+pub(super) struct Seen {
+    /// The read; `None` when it failed.
+    pub(super) grid: Option<GridRead>,
+    /// What the read could not place, as lines.
+    pub(super) rest: Vec<String>,
+    /// Whether a payment out has 0 confirmations, when the read asked; `None`: not known.
+    pub(super) unconfirmed_out: Option<bool>,
+}
+
+/// What follows a Balance read, on the window's thread.
+type After<T> = fn(&AppWindow, &Shared, T, Seen);
 
 /// Start a Balance read of the setup watched on this node, then `then` with `keep`. `Err`: none
-/// started, and `keep` comes back.
-fn balance_read<T: Send + 'static>(c: &Shared, keep: T, then: After<T>) -> Result<(), T> {
+/// started, and `keep` comes back. `payments_out`: ask for the payments out too.
+fn balance_read<T: Send + 'static>(
+    c: &Shared,
+    keep: T,
+    payments_out: bool,
+    then: After<T>,
+) -> Result<(), T> {
     let (handle, node) = {
         let ctl = c.borrow();
         (ctl.save.restore_handle(), ctl.node.clone())
@@ -130,9 +146,12 @@ fn balance_read<T: Send + 'static>(c: &Shared, keep: T, then: After<T>) -> Resul
         return Err(keep);
     };
     let mut model = BalanceModel::new();
-    let Ok(call) = h.with_model(|r| node.with(|n, _| model.begin_read(r, n))) else {
+    let Ok(mut call) = h.with_model(|r| node.with(|n, _| model.begin_read(r, n))) else {
         return Err(keep);
     };
+    if payments_out {
+        call.ask_payments_out();
+    }
     let mut core = node.with(|_, make| make(call.values()));
     let api = crate::balance_round::api_in_use();
     let slot = Arc::new(Mutex::new(Some(call)));
@@ -165,12 +184,19 @@ fn balance_read<T: Send + 'static>(c: &Shared, keep: T, then: After<T>) -> Resul
                 let grid = handle
                     .as_ref()
                     .and_then(|h| h.with_model(|r| node.with_ref(|n| model.grid_read(r, n))));
-                // What the read could not place, as lines.
                 let rest = handle
+                    .as_ref()
                     .map(|h| h.with_model(|r| node.with_ref(|n| model.not_placed(r, n))))
                     .unwrap_or_default();
+                let unconfirmed_out = handle
+                    .and_then(|h| h.with_model(|r| node.with_ref(|n| model.unconfirmed_out(r, n))));
                 node.changed();
-                then(app, c, keep, grid, rest);
+                let seen = Seen {
+                    grid,
+                    rest,
+                    unconfirmed_out,
+                };
+                then(app, c, keep, seen);
             });
         },
     );
@@ -187,7 +213,8 @@ fn balance_read<T: Send + 'static>(c: &Shared, keep: T, then: After<T>) -> Resul
 
 /// The coins of one read for spec 10; `false` when no read started.
 pub(super) fn coins_read(c: &Shared, look: super::gone::Look) -> bool {
-    let started = balance_read(c, look, super::gone::looked).is_ok();
+    let moved = look.moved();
+    let started = balance_read(c, look, moved, super::gone::looked).is_ok();
     // `changed` draws the window: no borrow of `c` may be held over it.
     let node = c.borrow().node.clone();
     node.changed();
@@ -204,8 +231,9 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
     let watched = handle
         .is_some_and(|h| h.with_model(|r| node.with_ref(|n| r.amounts(n) == Amounts::Watching)));
     let started = if watched {
-        balance_read(c, job, |app, c, job, grid, _| {
+        balance_read(c, job, false, |app, c, job, seen| {
             // Spec 8.1: the tip of this read, not of the Connect.
+            let grid = seen.grid;
             let tip = grid.as_ref().map(|g| Tip {
                 blocks: g.epochs.blocks,
                 mediantime: g.epochs.mediantime,

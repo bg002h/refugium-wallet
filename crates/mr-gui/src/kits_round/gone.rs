@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use refugium_node::node::Tip;
 use refugium_view::app::kits_care_words as care;
-use refugium_view::dashboard::grid::GridRead;
 use refugium_view::kits::gone::{self, Held, Looked, Moved};
 use refugium_view::kits::moves::Move;
 use refugium_view::kits::record::{GoneHow, Role};
@@ -41,6 +40,13 @@ pub(super) struct Look {
     token: u64,
     /// [Yes] at KP-85: `moved` waits for it.
     moved: bool,
+}
+
+impl Look {
+    /// Whether `moved` waits for this read: it asks for the payments out too.
+    pub(super) fn moved(&self) -> bool {
+        self.moved
+    }
 }
 
 /// One line of the spec, its bold words (`**..**` at its start) a row of their own first.
@@ -335,7 +341,8 @@ fn empty(app: &AppWindow, c: &Shared) {
         None
     };
     match outcome {
-        Some(looked) => settle(app, c, &node, looked),
+        // No read was made: there is no list of payments to ask.
+        Some(looked) => settle(app, c, &node, looked, Some(false)),
         // No read starts while this node does not show the coins: nothing is stored.
         None => {
             if !start(app, c, true) {
@@ -345,7 +352,13 @@ fn empty(app: &AppWindow, c: &Shared) {
     }
 }
 
-fn settle(app: &AppWindow, c: &Shared, node: &NodeView, looked: Looked<'_>) {
+fn settle(
+    app: &AppWindow,
+    c: &Shared,
+    node: &NodeView,
+    looked: Looked<'_>,
+    unconfirmed_out: Option<bool>,
+) {
     let verdict = {
         let ctl = c.borrow();
         let Some(page) = ctl.save.kits.page.as_ref() else {
@@ -354,7 +367,10 @@ fn settle(app: &AppWindow, c: &Shared, node: &NodeView, looked: Looked<'_>) {
         let Ok(model) = page.model.as_ref() else {
             return;
         };
-        gone::still_held(&page.records, model, node, looked)
+        gone::settled(
+            gone::still_held(&page.records, model, node, looked),
+            unconfirmed_out,
+        )
     };
     match verdict {
         Moved::Store => do_move(app, c, &Move::Moved, Done::Nothing),
@@ -364,13 +380,12 @@ fn settle(app: &AppWindow, c: &Shared, node: &NodeView, looked: Looked<'_>) {
 }
 
 /// The read of `look` ended; `None`: it failed.
-pub(super) fn looked(
-    app: &AppWindow,
-    c: &Shared,
-    look: Look,
-    read: Option<GridRead>,
-    rest: Vec<String>,
-) {
+pub(super) fn looked(app: &AppWindow, c: &Shared, look: Look, seen: make::Seen) {
+    let make::Seen {
+        grid: read,
+        rest,
+        unconfirmed_out,
+    } = seen;
     let node = node_view(&c.borrow());
     let held = {
         let mut ctl = c.borrow_mut();
@@ -401,13 +416,12 @@ pub(super) fn looked(
         held
     };
     if look.moved {
-        match &held {
-            Some(held) if read.as_ref().is_some_and(|g| g.complete) => {
-                settle(app, c, &node, Looked::Coins(held));
-            }
-            Some(held) => settle(app, c, &node, Looked::Incomplete(held, &rest)),
-            None => settle(app, c, &node, Looked::Waits(&node.state)),
-        }
+        let looked = match &held {
+            Some(held) if read.as_ref().is_some_and(|g| g.complete) => Looked::Coins(held),
+            Some(held) => Looked::Incomplete(held, &rest),
+            None => Looked::Waits(&node.state),
+        };
+        settle(app, c, &node, looked, unconfirmed_out);
     }
     super::draw(app, c);
 }
