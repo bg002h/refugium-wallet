@@ -229,17 +229,26 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
         match node.with(|n, _| n.begin_job(JobKind::BalanceRead)) {
             Err(_) => Err(job),
             Ok(ticket) => {
-                let mut core = node.with(|_, make| make(ticket.values()));
+                let core = node.with(|_, make| make(ticket.values()));
+                // Held so that a thread that does not start gives the ticket and the job back.
+                let held = Arc::new(Mutex::new(Some((ticket, core))));
+                let kept = Arc::new(Mutex::new(Some(job)));
+                let (taken, back) = (held.clone(), kept.clone());
                 let spawned = worker::spawn_blocking(
                     move || {
+                        let (ticket, mut core) = taken.lock().ok()?.take()?;
                         let end = {
                             let mut run = JobRun::new(&ticket, core.as_mut(), &SystemClock);
                             let _ = run.call(None, Method::GetBlockchainInfo, Vec::new());
                             run.end()
                         };
-                        (ticket, end)
+                        Some((ticket, end))
                     },
-                    move |(ticket, end)| {
+                    move |done| {
+                        let job = back.lock().ok().and_then(|mut k| k.take());
+                        let Some(((ticket, end), job)) = done.zip(job) else {
+                            return;
+                        };
                         on_window(|app, c| {
                             let node = c.borrow().node.clone();
                             let tip = end.tip;
@@ -249,8 +258,17 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
                         });
                     },
                 );
-                let _ = spawned;
-                Ok(())
+                if spawned.is_ok() {
+                    Ok(())
+                } else {
+                    if let Some((ticket, _)) = held.lock().ok().and_then(|mut h| h.take()) {
+                        node.with(|n, _| n.abandon(ticket));
+                    }
+                    kept.lock()
+                        .ok()
+                        .and_then(|mut k| k.take())
+                        .map_or(Ok(()), Err)
+                }
             }
         }
     };
@@ -446,7 +464,7 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
     let path = app.global::<KitsBridge>().get_save_path().trim().to_owned();
     // A page is written only when the move that follows can be saved (spec 5.4).
     if !writable(c) {
-        if c.borrow().save.is_saving() {
+        if super::saving(c) {
             super::with_page(c, |p| p.busy = true);
         }
         draw(app, c);

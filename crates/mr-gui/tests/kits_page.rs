@@ -4638,6 +4638,31 @@ fn kits_writes_during_dialog_save() {
     assert_eq!(m.state(support::who(&m, "hal")), Some(State::Given));
 }
 
+/// P-B174: a page is not written while a Save as runs: the move that marks it could not be
+/// saved, and the file would stand with nothing said.
+#[test]
+fn kits_no_page_file_during_a_save_as() {
+    let (w, _sc) = fay_to_make("page-busy");
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    let save = w.app.global::<SaveLoadBridge>();
+    save.invoke_header_save_as();
+    save.set_save_to(w.dir.join("other.dat").display().to_string().into());
+    save.set_save_password("pw".into());
+    save.set_save_again("pw".into());
+    save.invoke_save_press();
+    assert!(save.get_running(), "{}", save.get_save_message());
+    let path = w.dir.join("page.html");
+    let kits = w.app.global::<KitsBridge>();
+    kits.set_save_path(path.display().to_string().into());
+    kits.invoke_save_page();
+    assert!(!path.exists(), "{}", page(&w));
+    assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    pump_until(&w.app, "the Save as runs on", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+}
+
 /// P-B165: [Make new wallets] opens Create, which asks before it closes the file that is
 /// open, and writes nothing.
 #[test]

@@ -2167,15 +2167,24 @@ fn read_check_file(path: &Path) -> Vec<u8> {
     })
 }
 
-/// Whether the page's changes can be saved now (spec 5.4).
-fn writable(c: &Shared) -> bool {
+/// A save runs, a dialog's (Save as) included.
+fn saving(c: &Shared) -> bool {
     let ctl = c.borrow();
-    let session = &ctl.save.session;
-    ctl.save
-        .kits
-        .page
-        .as_ref()
-        .is_some_and(|p| !p.unsaved && !p.several && session.is_open() && !ctl.save.is_saving())
+    ctl.save.is_saving() || ctl.save.job_runs()
+}
+
+/// Whether the page's changes can be saved now (spec 5.4). No file is written while a save
+/// runs: the move that follows would be refused.
+fn writable(c: &Shared) -> bool {
+    !saving(c) && {
+        let ctl = c.borrow();
+        let session = &ctl.save.session;
+        ctl.save
+            .kits
+            .page
+            .as_ref()
+            .is_some_and(|p| !p.unsaved && !p.several && session.is_open())
+    }
 }
 
 fn write_refusal(e: &refugium_view::kits::request::WriteError) -> String {
@@ -2194,7 +2203,7 @@ fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
     // A check file is only read here; every other choice writes a file, and only when the move
     // that follows can be saved (spec 5.4). A save may have started while the chooser was open.
     if !matches!(why, For::Check) && !writable(c) {
-        if c.borrow().save.is_saving() {
+        if saving(c) {
             with_page(c, |p| p.busy = true);
         }
         return;
