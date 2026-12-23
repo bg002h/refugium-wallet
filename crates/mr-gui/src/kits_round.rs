@@ -106,6 +106,10 @@ struct Page {
     /// What is typed in the ending's field, and the line under it.
     ending: String,
     said: String,
+    /// Enter was pressed on the ending while a save ran: nothing was taken.
+    held: bool,
+    /// That save ended: the field's text is selected, so that typing replaces it.
+    select: bool,
     /// What is typed for KP-51.
     arranged: String,
     /// Persons who chose [Check them] at KP-25.
@@ -151,6 +155,8 @@ pub(crate) struct Kits {
     limits: (usize, usize),
     page: Option<Page>,
     after: Option<After>,
+    /// A save's failure that came after Close: said when Kits opens again, once.
+    unsaid: Option<String>,
     /// Raised when the page or the item it was opened over is left: a chooser opened before
     /// answers nothing.
     generation: u64,
@@ -170,6 +176,7 @@ impl Default for Kits {
             limits: (files::MAX_CODES, files::MAX_BYTES),
             page: None,
             after: None,
+            unsaid: None,
             generation: 0,
             chooser_open: false,
             rows: Rc::new(VecModel::default()),
@@ -273,6 +280,8 @@ impl Page {
             later: BTreeSet::new(),
             ask_new_wallets: false,
             busy: false,
+            held: false,
+            select: false,
             unsaved,
             several,
             flow: None,
@@ -339,6 +348,8 @@ impl Page {
         self.ending.zeroize();
         self.arranged.zeroize();
         self.entry.zeroize();
+        self.held = false;
+        self.select = false;
     }
 
     /// The rail leaves the page: nothing typed in any field, and no open question, stays.
@@ -494,7 +505,9 @@ fn open(app: &AppWindow, c: &Shared) {
         };
         let several = ctl.save.session.is_read_only();
         let seams = seams(&ctl);
-        ctl.save.kits.page = Some(Page::new(records, seams, several, false));
+        let mut page = Page::new(records, seams, several, false);
+        page.message.extend(ctl.save.kits.unsaid.take());
+        ctl.save.kits.page = Some(page);
         ctl.save.kits.drop_chooser_answers();
     }
     app.global::<ShellBridge>().invoke_navigate(Route::RailKits);
@@ -504,6 +517,8 @@ fn open(app: &AppWindow, c: &Shared) {
 /// Another item opened, or the item ended: the page's work is over.
 pub(crate) fn item_changed(app: &AppWindow, c: &Shared) {
     c.borrow_mut().save.kits.drop_chooser_answers();
+    // Another item's page never says this one's failure.
+    c.borrow_mut().save.kits.unsaid = None;
     let had = c.borrow_mut().save.kits.page.take().is_some();
     if had && app.global::<ShellBridge>().get_route() == Route::RailKits {
         app.global::<ShellBridge>().invoke_close_page();
@@ -533,7 +548,14 @@ pub(crate) fn sync(app: &AppWindow, c: &Shared) {
         let mut ctl = c.borrow_mut();
         let records = ctl.save.session.kits_records();
         let seams = seams(&ctl);
+        let running = ctl.save.is_saving();
         let kits = &mut ctl.save.kits;
+        if let Some(page) = kits.page.as_mut()
+            && !running
+            && std::mem::take(&mut page.held)
+        {
+            page.select = true;
+        }
         if let (Some(page), Some(records)) = (kits.page.as_mut(), records)
             && !page.unsaved
             && kits.after.is_none()
@@ -614,6 +636,9 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
         let open = ctl.save.session.is_open();
         let kits = &mut ctl.save.kits;
         let after = kits.after.take();
+        if kits.page.is_none() {
+            kits.unsaid = result.clone().err();
+        }
         if let Some(page) = kits.page.as_mut() {
             page.unwritten = None;
             page.looks.clear();
@@ -1415,11 +1440,17 @@ fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], n
     }
     r.head(words::STEP_CHECK);
     r.text(words::KP_24);
-    r.field(4, words::STEP_CHECK, "end", &page.ending, &page.said);
+    let note = if page.held {
+        words::NOT_SAVED_BUSY
+    } else {
+        &page.said
+    };
+    r.field(4, words::STEP_CHECK, "end", &page.ending, note);
     let typing = r.typing;
     if let Some(last) = r.out.last_mut() {
         last.enabled = typing;
         last.focus = page.focus.as_deref() == Some("end");
+        last.select = page.select;
     }
     r.button(words::WHOLE_LINE, "whole", false);
     let mut at = 0;
@@ -1694,6 +1725,7 @@ fn answer(c: &Shared, text: &str) {
 fn edited(c: &Shared, id: &str, text: &str) {
     with_page(c, |p| {
         p.focus = None;
+        p.select = false;
         match id.split_once(':') {
             Some(("name", seat)) => {
                 if let Ok(seat) = seat.parse::<u8>() {
@@ -1851,8 +1883,14 @@ fn code(app: &AppWindow, c: &Shared) {
 fn ending(app: &AppWindow, c: &Shared) {
     let mv = {
         let mut ctl = c.borrow_mut();
-        // While a save runs the text stays for another Enter.
+        // While a save runs the text stays, and the holder is told that nothing took it.
         if ctl.save.is_saving() {
+            if let Some(page) = ctl.save.kits.page.as_mut() {
+                page.held = true;
+                page.select = false;
+            }
+            drop(ctl);
+            draw(app, c);
             return;
         }
         let Some(page) = ctl.save.kits.page.as_mut() else {

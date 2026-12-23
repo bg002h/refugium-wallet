@@ -3024,3 +3024,64 @@ fn kits_close_wipes_the_drawn_rows() {
         assert_eq!(rows_hold(&w, TYPED), 0, "{way}");
     }
 }
+
+#[test]
+fn kits_enter_during_a_save_is_said() {
+    let w = kits_page("held-enter", fay_answered());
+    open_person(&w, "fay");
+    let ends = fay_ends();
+    click_in(&w, words::STEP_CHECK);
+    keys_at_once(&w, &ends[0]);
+    common::enter(w.app.window());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    keys_at_once(&w, &ends[1]);
+    common::enter(w.app.window());
+    // Said at once, while the save still runs, and nothing is taken.
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    assert_eq!(row(&w, "end").note, words::NOT_SAVED_BUSY, "{}", page(&w));
+    settle(&w.app);
+    // A second turn: the field takes what the save left and selects it.
+    settle(&w.app);
+    assert_ne!(row(&w, "end").note, words::NOT_SAVED_BUSY, "{}", page(&w));
+    assert_eq!(value(&w, words::STEP_CHECK), ends[1], "{}", page(&w));
+    // The next typing replaces the text; it does not join it.
+    keys(&w, &ends[2]);
+    assert_eq!(value(&w, words::STEP_CHECK), ends[2], "{}", page(&w));
+    // The refused Enter stored nothing: one tick.
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.ticks.iter().filter(|t| **t).count(), 1);
+}
+
+#[test]
+fn kits_save_failed_after_close_is_said() {
+    let w = kits_page("closed-fail", support::family_setup());
+    open_person(&w, "fay");
+    let before = file_bytes(&w);
+    w.ops.full.store(true, Ordering::SeqCst);
+    let label = row(&w, "box:1").note.to_string();
+    for label in [label.as_str(), "Close"] {
+        by_role(&w, AccessibleRole::Button, label)
+            .unwrap_or_else(|| panic!("no button {label:?}\n{}", page(&w)))
+            .invoke_accessible_default_action();
+    }
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    assert_ne!(route(&w), Route::RailKits);
+    settle(&w.app);
+    w.ops.full.store(false, Ordering::SeqCst);
+    assert_eq!(file_bytes(&w), before);
+    // Kits opens again: the failure is said, once.
+    let failed = |w: &Win| {
+        let rows = w.app.global::<KitsBridge>().get_rows();
+        rows.iter()
+            .filter(|r| r.kind == 5 && r.text.contains("w.dat"))
+            .count()
+    };
+    w.app.global::<KitsBridge>().invoke_open();
+    settle(&w.app);
+    assert_eq!(failed(&w), 1, "{}", page(&w));
+    press(&w, "Close");
+    w.app.global::<KitsBridge>().invoke_open();
+    settle(&w.app);
+    assert_eq!(failed(&w), 0, "{}", page(&w));
+}

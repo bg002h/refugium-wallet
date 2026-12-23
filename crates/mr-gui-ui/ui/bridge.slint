@@ -230,6 +230,8 @@ export struct KitsRow {
     markable: bool,
     marked: bool,
     focus: bool,
+    // The field's text is selected, so that typing replaces it.
+    select: bool,
 }
 
 // The Kits page and the two "Kits" buttons; mr-gui's kits_round holds the rules.

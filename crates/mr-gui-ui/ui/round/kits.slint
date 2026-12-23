@@ -10,11 +10,14 @@ import { Modal } from "modal.slint";
 component KitsField inherits GuardedField {
     in property <string> value;
     in property <bool> want-focus;
+    in property <bool> want-select;
+    changed want-select => { if (self.want-select) { self.text = self.value; self.select-all(); } }
     changed value => { self.text = self.value; }
     changed want-focus => { if (self.want-focus) { self.focus(); } }
     init => {
         self.text = self.value;
         if (self.want-focus) { self.focus(); }
+        if (self.want-select) { self.select-all(); }
     }
 }
 
@@ -85,6 +88,7 @@ export component KitsPage inherits RoundPage {
                 enabled: row.enabled;
                 value: row.value;
                 want-focus: row.focus;
+                want-select: row.select;
                 edited(t) => { KitsBridge.edited(row.id, t); }
                 accepted => { KitsBridge.accepted(row.id); }
                 left => { KitsBridge.left(row.id); }

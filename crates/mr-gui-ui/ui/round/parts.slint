@@ -443,6 +443,7 @@ export component GuardedField inherits VerticalLayout {
     callback accepted();
     // The field lost the keyboard focus.
     callback left();
+    public function select-all() { input.select-all(); }
     forward-focus: input;
     spacing: Theme.sp-6;
     Text {
