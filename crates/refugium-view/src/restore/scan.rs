@@ -49,6 +49,8 @@ struct Kit {
     last_label: String,
     card_id: Option<u32>,
     card: Parts,
+    /// The fields held every part of the card before the scan added a line.
+    typed_card: bool,
     digest: Option<String>,
     keys: BTreeMap<String, KeyParts>,
     lines: BTreeMap<u8, String>,
@@ -120,12 +122,10 @@ impl Kit {
             .chars()
             .filter(|c| !c.is_ascii_whitespace() && !matches!(c, '-' | ','))
             .collect();
-        let decoded = decode_string(&clean).map_err(|e| {
-            unread_key(
-                &e,
-                refugium_words::restore::UNREADABLE_KEY_PART_RESCAN_THE_MK1,
-            )
-        })?;
+        // No version sentence here: `decode_string` checks the checksum only;
+        // mk-codec reads the version from the header, below.
+        let decoded = decode_string(&clean)
+            .map_err(|_| refugium_words::restore::UNREADABLE_KEY_PART_RESCAN_THE_MK1)?;
         if decoded.corrections_applied != 0 {
             return Err(refugium_words::restore::KEY_PART_HAS_A_TRANSCRIPTION_ERROR.into());
         }
@@ -376,11 +376,13 @@ impl Kit {
         for line in raw {
             // A typed entry of a version this release does not read is named.
             if kit.add(&line).is_err() {
-                return Err(kit.unread.take().unwrap_or_else(|| {
-                    refugium_words::restore::AN_EXISTING_MANUAL_ENTRY_COULD_NOT.into()
-                }));
+                return Err(kit.unread.take().map_or_else(
+                    || refugium_words::restore::AN_EXISTING_MANUAL_ENTRY_COULD_NOT.into(),
+                    |said| refugium_words::restore::an_existing_manual_entry_is_not_read(&said),
+                ));
             }
         }
+        kit.typed_card = kit.card.complete();
         Ok(kit)
     }
 
@@ -388,10 +390,16 @@ impl Kit {
         let card = if self.card.complete() {
             let rows: Vec<_> = self.card.rows.values().collect();
             Some(chunked::decode_strings(&rows, net).map_err(|e| {
-                mr_codec::error::version_text_or(
-                    &e,
-                    refugium_words::restore::THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID,
-                )
+                match mr_codec::error::version_text(&e) {
+                    // A complete typed card: named as a typed entry is.
+                    Some(said) if self.typed_card => {
+                        refugium_words::restore::an_existing_manual_entry_is_not_read(&said)
+                    }
+                    Some(said) => said,
+                    None => {
+                        refugium_words::restore::THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID.to_owned()
+                    }
+                }
             })?)
         } else {
             None

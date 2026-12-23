@@ -478,7 +478,7 @@ fn restore_digest_field() {
         DIGEST,
         "0AF3092ECC3E776C",
         "0af3 092e cc3e 776c",
-        " 688C 769b\t7ED8 2cee ",
+        " 0AF3 092e\tCC3E 776c ",
     ] {
         assert!(!m.edit_digest(ok));
         assert_eq!(m.digest_refusal(), None, "{ok:?}");
@@ -2747,9 +2747,56 @@ fn versioning_rw_restore_names_it() {
     let node = Node::new(Network::signet(), "/unused-cookie".into());
     let mut m = RestoreModel::new();
     let _ = m.edit_card(MR1_V0);
-    let got = m.scan_public_records(&node, "card digest: 0123456789abcdef");
-    if got.as_ref().err() != Some(&t1(0)) {
+    let typed = format!(
+        "An existing manual entry could not be read. Correct or clear that field before scanning. {}",
+        t1(0)
+    );
+    // The scanned card is a good one: the text says the fault is in the field.
+    let got = m.scan_public_records(&node, CARD);
+    if got.as_ref().err() != Some(&typed) {
         wrong.push(format!("scan over a typed version 0 card: {got:?}"));
+    }
+    let _ = m.edit_card("");
+    let got = m.scan_public_records(&node, CARD);
+    if got.is_err() {
+        wrong.push(format!("scan after the field is cleared: {got:?}"));
+    }
+    // A key typed into Restore's own field, then a scan.
+    let mut m = RestoreModel::new();
+    let at = m.add_plate();
+    let _ = m.edit_plate(at, &MK1_V1.join(" "));
+    let got = m.scan_public_records(&node, "card digest: 0123456789abcdef");
+    let want = "An existing manual entry could not be read. Correct or clear that field before \
+                scanning. mk1 version 1 is not one this release reads (it reads 0)"
+        .to_owned();
+    if got.as_ref().err() != Some(&want) {
+        wrong.push(format!("scan over a typed version 1 key: {got:?}"));
+    }
+    // A complete typed card that joins and then is not read (T2, T3): the
+    // same beginning, so the fault is not laid on the scanned record.
+    for (label, card, said) in [
+        ("content version 2", MR1_CONTENT_V2.join("\n"), T2),
+        ("md1 field", mr1_carrying_field_4(), T3),
+    ] {
+        let mut m = RestoreModel::new();
+        let _ = m.edit_card(&card);
+        let got = m.scan_public_records(&node, "card digest: 0123456789abcdef");
+        let want = format!(
+            "An existing manual entry could not be read. Correct or clear that field before scanning. {said}"
+        );
+        if got.as_ref().err() != Some(&want) {
+            wrong.push(format!("scan over a typed {label} card: {got:?}"));
+        }
+    }
+    // A chunk of another version after a part of a card is held: it is named
+    // for its version, not as another Refugium's plate.
+    let mut m = RestoreModel::new();
+    let first = m.scan_public_records(&node, MR1_CONTENT_V2[0]);
+    let got = m.scan_public_records(&node, MR1_V0_SET[0]);
+    if first.is_err() || got.as_ref().err() != Some(&t1(0)) {
+        wrong.push(format!(
+            "scan version 0 chunk over a held part: {first:?} {got:?}"
+        ));
     }
     // Restore's Check.
     for (label, card, want) in [
@@ -2783,7 +2830,9 @@ fn versioning_rw_restore_names_it() {
         dialog.set_password(PW);
         let job = dialog.press_open(&svc).expect("the checks pass");
         let opened = dialog.finish_with(job.run(), &mut create, &mut restore, &mut session);
-        if opened || dialog.message() != Some(want) {
+        // R57: T2 and T3 end as T1 does.
+        let want = format!("{want} Nothing in the file has changed.");
+        if opened || dialog.message() != Some(want.as_str()) {
             wrong.push(format!("open {label}: {opened} {:?}", dialog.message()));
         }
     }

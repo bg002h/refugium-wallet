@@ -207,7 +207,7 @@ fn red_two_digests_refused() {
     m.scan_public_records(&n, "card digest: 0af3092ecc3e776c")
         .unwrap();
     assert!(
-        m.scan_public_records(&n, "card digest: 688c769b7ed82cef")
+        m.scan_public_records(&n, "card digest: 0af3092ecc3e776d")
             .is_err()
     );
 }

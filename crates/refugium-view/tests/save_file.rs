@@ -11234,6 +11234,32 @@ const MR1_V0: &str = "mr1qqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuq74d3ddemuwdh2";
 const MR1_V0_SET: &str =
     "mr1qjvf9sgqypggyq74anyqqpfuts3e79g4gj\nmr1qjvf9sgxpqsqrqsuygvaa5l9uxl46wrn";
 
+/// `mr1-ok-single` and `mr1-content-version-2` (its two chunks).
+const MR1_SINGLE: &str = "mr1pqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuqdlnd53qja4rke";
+const MR1_CONTENT_V2: &str =
+    "mr1pep6yqgqgpggyq74anyqqmq8xtgx64tml3\nmr1pep6yqgxpqsqrqsuygv45h5rhf045yuj";
+/// The vector file's `md1-field-4-single` and `md1-version-2-single`.
+const MD1_FIELD_4: &str = "md1pqpm6j8pqqxqz9sg2vsrdu5ptfqxpqw8";
+const MD1_VERSION_2: &str = "md1zqqgqpss0ua5xjffut5cg";
+
+/// `mr1-ok-single`'s header, with the path convention off, over `md1`'s
+/// payload symbols: a hand-made card that carries it.
+fn mr1_carrying(md1: &str) -> String {
+    use mr_codec::{codex32, header, rows::CardRows};
+    let symbols = codex32::unwrap(MR1_SINGLE).unwrap();
+    let mut h = header::decode(&symbols, &CardRows).unwrap().header;
+    h.path_convention = false;
+    let mut out = h.encode(&CardRows).unwrap().to_symbols();
+    let data = &md1[3..md1.len() - 13];
+    out.extend(data.bytes().map(|c| {
+        b"qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+            .iter()
+            .position(|&a| a == c)
+            .unwrap() as u8
+    }));
+    codex32::wrap(&out).unwrap()
+}
+
 /// `item` with its card record holding `card`.
 fn with_card(mut item: Item, card: &str) -> Item {
     for r in item.records.iter_mut().filter(|r| r.kind == 4) {
@@ -11253,7 +11279,35 @@ fn versioning_rw_saved_setup_old_mr1() {
     let minted = peek(&svc, &path);
     let mut held = RestoreModel::new();
     let _ = held.edit_card(MR1_V0);
+    let holding = |card: &str| {
+        let mut m = RestoreModel::new();
+        let _ = m.edit_card(card);
+        m
+    };
+    let ending = |said: &str| format!("{said} Nothing in the file has changed.");
     let cases = [
+        // T2 and T3 end as T1 does.
+        (
+            "finished setup, content version 2",
+            setup_item(3, 1_700_000_000, &holding(MR1_CONTENT_V2), None),
+            ending("mr1: the strings say version 1 and their content says version 2"),
+        ),
+        (
+            "restore draft, md1 field",
+            r_item(2, 1_700_000_000, &holding(&mr1_carrying(MD1_FIELD_4)), None),
+            ending("md1 field 0x04 is not one this release reads"),
+        ),
+        // A card that carries an `md1` of another version.
+        (
+            "restore draft, carried md1 version 2",
+            r_item(
+                2,
+                1_700_000_000,
+                &holding(&mr1_carrying(MD1_VERSION_2)),
+                None,
+            ),
+            ending("md1 version 2 is not one this release reads (it reads 1)"),
+        ),
         (
             "minted setup",
             with_card(minted[0].clone(), MR1_V0),
@@ -11329,4 +11383,29 @@ fn versioning_rw_saved_setup_old_mr1() {
         "the listed file changed"
     );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn versioning_rw_older_setup_old_mr1() {
+    const WANT: &str = "mr1 version 0 is not one this release reads (it reads 1) \
+                        Nothing in the file has changed.";
+    let (svc, path) = minted_file("versioning-older-setup", &mut example());
+    let mut item = with_card(peek(&svc, &path)[0].clone(), MR1_V0);
+    for r in item
+        .records
+        .iter_mut()
+        .filter(|r| r.kind == KIND_CREATE_DRAFT)
+    {
+        let mut v: Value = serde_json::from_slice(&r.data).unwrap();
+        v["schema"] = json!(3);
+        r.data = v.to_string().into_bytes();
+    }
+    let old = path.with_file_name("older-setup.dat");
+    file_of(&svc, &old, vec![item]);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &old, "pw");
+    assert!(!ok);
+    assert_eq!(d.message(), Some(WANT));
+    assert!(!d.restore_offered(), "no advice that cannot work");
 }

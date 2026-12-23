@@ -366,6 +366,12 @@ pub const CORRECT_THE_REFUSED_MANUAL_INPUT_BEFORE: &str =
     "Correct the refused manual input before adding scans.";
 pub const AN_EXISTING_MANUAL_ENTRY_COULD_NOT: &str =
     "An existing manual entry could not be grouped. Correct that field before scanning.";
+/// The same for an entry of a version this release does not read: `said` is the codec's sentence.
+pub fn an_existing_manual_entry_is_not_read(said: &str) -> String {
+    format!(
+        "An existing manual entry could not be read. Correct or clear that field before scanning. {said}"
+    )
+}
 pub const THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID: &str =
     "The completed Refugium plate is invalid for this network.";
 pub const THE_CARD_AND_SUPPLIED_DIGEST_DIFFER: &str = "The card and supplied digest differ.";

@@ -788,7 +788,13 @@ impl OpenDialog {
                     ),
                     // An old finished setup is not continued: RF-G9b, and Open in Restore (DS-23).
                     [row] if !forced && items::old_setup(file.body(), row.id) => {
-                        super::texts::RF_G9B.to_owned()
+                        // R57 first: a card this release does not read does not open in Restore either.
+                        file.body()
+                            .items
+                            .iter()
+                            .find(|i| i.id == row.id)
+                            .and_then(|i| RestoreModel::unread_card(&i.records))
+                            .unwrap_or_else(|| super::texts::RF_G9B.to_owned())
                     }
                     // One item opens directly (SL-9).
                     [row] => match load_item(&file, row.id, create, restore) {
