@@ -3248,12 +3248,14 @@ fn kits_page_failed_read_is_said() {
     sc.clear();
     sc.fail(
         Method::GetBlockchainInfo,
-        refugium_node::core::Failure::CookieMissing,
+        refugium_node::core::Failure::Rpc {
+            code: -1,
+            message: "refused".to_owned(),
+        },
     );
     press_row(&w, "page");
     wait(&w, "the read's answer", |w| {
-        warns(w, "The page waits for a synced node (Node: ")
-            || warns(w, "The page could not be made. Nothing was saved.")
+        warns(w, "The page could not be made. Nothing was saved.")
     });
     assert!(!dialog(&w), "{}", page(&w));
     assert_eq!(written(&w), Vec::<String>::new());
@@ -3267,7 +3269,11 @@ fn kits_pack_and_give_drop_on_close() {
     open_person(&w, "fay");
     press_row(&w, "pack");
     type_row(&w, "title", "SEED E");
-    assert!(has_row(&w, "pack-yes") || has_row(&w, "bag"), "{}", page(&w));
+    assert!(
+        has_row(&w, "pack-yes") || has_row(&w, "bag"),
+        "{}",
+        page(&w)
+    );
     press(&w, "Close");
     press(&w, "Kits");
     open_person(&w, "fay");
@@ -3285,8 +3291,13 @@ fn kits_pack_and_give_drop_on_close() {
     open_person(&w, "fay");
     press_row(&w, "give");
     plates_page(&w);
-    press(&w, "Kits");
-    open_person(&w, "fay");
+    // Back to the same page, not a new one.
+    w.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::RailKits);
+    settle(&w.app);
+    // The question is gone, the button is back.
     assert!(!has_row(&w, "word"), "{}", page(&w));
+    assert!(has_row(&w, "give"), "{}", page(&w));
     assert_eq!(state_on_disk(&w, "fay"), Some(State::Packed));
 }
