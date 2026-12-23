@@ -196,6 +196,105 @@ fn shape_words_past_cap_table() {
     }
 }
 
+/// An all-of `thresh` of one `multi(1, …)` of each size in `sizes`, its keys
+/// from `@from`: as many signing sets as the sizes' product, and no k-of form
+/// (the `thresh` has children that are not single keys).
+fn one_of_each(sizes: &[usize], from: usize) -> String {
+    let mut next = from;
+    let children: Vec<String> = sizes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let keys: Vec<String> = (next..next + n).map(|k| format!("@{k}")).collect();
+            next += n;
+            let wrap = if i == 0 { "" } else { "a:" };
+            format!("{wrap}multi(1,{})", keys.join(","))
+        })
+        .collect();
+    format!("thresh({},{})", sizes.len(), children.join(","))
+}
+
+/// Each path's quorum of `template` as mr reads it: "sets <count>", "groups"
+/// or "over".
+fn quorums(template: &str) -> Vec<String> {
+    let template = template.to_owned();
+    big(move || {
+        let tp = parse_template(&template, Keys::Synthetic, Network::Testnet).unwrap();
+        let axis = EpochAxis {
+            delta_height: None,
+            delta_time: None,
+            anchor_height: None,
+            anchor_time: None,
+        };
+        let ev = Evaluator::new(&tp.descriptor, axis, vec![]).unwrap();
+        ev.member_key_sets(0, 0)
+            .unwrap()
+            .iter()
+            .map(|(_, q)| match q {
+                Quorum::Sets(s) => format!("sets {}", s.len()),
+                Quorum::Groups { .. } => "groups".to_owned(),
+                Quorum::Over => "over".to_owned(),
+            })
+            .collect()
+    })
+}
+
+/// Under and at the cap of 4,096 signing sets the number needed is printed;
+/// over it, with no k-of form, the path is "<n> keys" (RW362-W1).
+#[test]
+fn shape_words_cap_edges() {
+    let rows: [(&[usize], &str, &str); 3] = [
+        // 3 * 3 * 5 * 7 * 13 = 4,095.
+        (&[3, 3, 5, 7, 13], "sets 4095", "5-of-31"),
+        // 4^6 = 4,096.
+        (&[4, 4, 4, 4, 4, 4], "sets 4096", "6-of-24"),
+        // 4 * 3 * 7 * 7 * 7 = 4,116.
+        (&[4, 3, 7, 7, 7], "over", "28 keys"),
+    ];
+    for (sizes, quorum, want) in rows {
+        let t = format!("wsh({})", one_of_each(sizes, 0));
+        assert_eq!(quorums(&t), [quorum], "{t}");
+        assert_eq!(words(&t, true), want, "{t}");
+        assert_eq!(words(&t, false), want, "{t}");
+    }
+}
+
+/// A path with no known number needed is "<n> keys" as the lead path, with its
+/// wait, and as a later path.
+#[test]
+fn shape_words_over_lead_and_later() {
+    let over = one_of_each(&[4, 3, 7, 7, 7], 0);
+    let t = format!("wsh(or_d({over},and_v(v:pkh(@28),older(26280))))");
+    assert_eq!(quorums(&t), ["over", "sets 1"], "{t}");
+    assert_eq!(words(&t, true), "28 keys and heir", "{t}");
+
+    let t = format!("wsh(and_v(v:{over},older(4320)))");
+    assert_eq!(quorums(&t), ["over"], "{t}");
+    assert_eq!(
+        words(&t, true),
+        "28 keys, wait 4,320 blocks (27 to 33 days)",
+        "{t}"
+    );
+
+    let later = one_of_each(&[4, 3, 7, 7, 7], 1);
+    let t = format!("wsh(or_d(pk(@0),and_v(v:{later},older(1000))))");
+    assert_eq!(quorums(&t), ["sets 1", "over"], "{t}");
+    assert_eq!(words(&t, true), "Owner and 28 keys", "{t}");
+}
+
+/// A path every key of which signs still says so, beside a path over the cap.
+#[test]
+fn shape_words_all_of_beside_over() {
+    let over = one_of_each(&[4, 3, 7, 7, 7], 2);
+    let t = format!("wsh(or_d(multi(2,@0,@1),and_v(v:{over},older(1000))))");
+    assert_eq!(quorums(&t), ["sets 1", "over"], "{t}");
+    assert_eq!(words(&t, true), "2-of-2 and 28 keys", "{t}");
+
+    let t = "wsh(thresh(2,pk(@0),a:multi(2,@1,@2)))";
+    assert_eq!(quorums(t), ["sets 1"], "{t}");
+    assert_eq!(words(t, true), "3-of-3", "{t}");
+}
+
 #[test]
 fn refuge_titles_disambiguate() {
     let none = |n: usize| vec![None; n];
