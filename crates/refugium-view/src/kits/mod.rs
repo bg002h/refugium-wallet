@@ -16,9 +16,7 @@ use refugium_words::kits as words;
 
 use crate::balance::receive::RealAddressApi;
 use crate::saveload::file::{Clock, Random};
-use crate::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_KITS, Record,
-};
+use crate::saveload::format::{KIND_KIT_NOTES, KIND_KITS, Record};
 
 pub mod check;
 pub mod cover;
@@ -372,6 +370,8 @@ impl KitsModel {
             }
             out.people.push(state);
         }
+        // Every seat is one of `people`'s: a state of nobody here claims none.
+        old.iter_mut().for_each(|s| s.seats.clear());
         out.people.append(&mut old);
         out
     }
@@ -785,6 +785,7 @@ fn people_of(r: &KitsRecord, seeds: &[Seed]) -> Option<Vec<Person>> {
                 .cloned()
                 .collect(),
         })
+        .filter(|p| !p.seeds.is_empty())
         .collect();
     people::covers(&people, seeds).then_some(people)
 }
@@ -792,12 +793,12 @@ fn people_of(r: &KitsRecord, seeds: &[Seed]) -> Option<Vec<Person>> {
 /// The card, keys, check numbers and wallets of the item's records.
 fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     let network = crate::restore::session_network();
-    let card: Vec<String> = text_of(records, KIND_CARD_TEXT)
-        .next()?
-        .lines()
-        .map(code_form)
-        .filter(|l| !l.is_empty())
-        .collect();
+    // The entries as Restore reads them: its Check accepts forms the file keeps as typed.
+    let mut entries = crate::restore::RestoreModel::new();
+    if !entries.from_setup(records) {
+        return None;
+    }
+    let card: Vec<String> = entries.card_values().iter().map(|v| code_form(v)).collect();
     let decoded = mr_codec::app::common::read_card(&card, network).ok()?;
     let set = decoded.set_id().to_hex();
     let digest = decoded.digest().to_hex();
@@ -807,17 +808,9 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         .map(|&l| mr_codec::header::letter_char(l))
         .collect();
 
-    // The entries as Restore reads them: its Check accepts forms the file keeps as typed.
-    let mut entries = crate::restore::RestoreModel::new();
-    if !entries.from_setup(records) {
-        return None;
-    }
     let mut held = crate::restore::HeldInputs {
         card: card.clone(),
-        digest: text_of(records, KIND_CARD_DIGEST)
-            .next()
-            .unwrap_or(&digest)
-            .to_owned(),
+        digest: entries.digest_value().unwrap_or_else(|| digest.clone()),
         plates: plate_entries(&entries.plate_values(), &card, network),
         seat_checks: Vec::new(),
         born: None,

@@ -212,3 +212,28 @@ fn kits_over_still_use() {
         assert!(text.contains("bob can still use"), "{text}");
     });
 }
+
+/// A minor of chain b PR1, not about the cap: it is here for `create`, since only a card whose
+/// notes hold `kit mk1 plate` recipes reads keys from the notes.
+#[test]
+fn kits_reads_the_digest_as_restore_does() {
+    on_codec_stack(|| {
+        let ann = |j: u8| [0, 4, 7, 14, 21].contains(&j);
+        let mut records = minted(&create(wsh_open(), letters(ann), &[ANN, BOB]));
+        records.retain(|r| r.kind != PLATE);
+        let keys = |records: &[Record]| {
+            let model = model_of(records);
+            let i = model.person("ann").expect("ann");
+            kit_of(records, &model, i).expect("a kit").keys.len()
+        };
+        let plain = keys(&records);
+        assert!(plain > 0, "the notes give no key");
+        // A digest typed in groups of four is the digest.
+        for r in records.iter_mut().filter(|r| r.kind == CARD_DIGEST) {
+            let text = String::from_utf8(r.data.clone()).unwrap();
+            let grouped: Vec<&str> = (0..4).map(|k| &text[k * 4..k * 4 + 4]).collect();
+            r.data = grouped.join(" ").into_bytes();
+        }
+        assert_eq!(keys(&records), plain);
+    });
+}
