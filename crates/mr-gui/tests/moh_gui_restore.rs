@@ -344,6 +344,31 @@ fn moh_r3_interrupted_automatic_check_is_shown() {
     assert!(!b.get_watch_enabled());
 }
 
+/// The check that runs by itself finds no node (Bitcoin Core stopped since Connect, row E18): step 5
+/// shows at once what the check waits for, as it does for a refusal.
+#[test]
+fn moh_r3_unreachable_automatic_check_is_shown() {
+    let sc = ScriptedCore::new().synced(now());
+    sc.fail(
+        Method::GetBlockchainInfo,
+        refugium_node::core::Failure::NoReply,
+    );
+    let r = rig_in("r12d", sc);
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    assert!(b.invoke_open_step(3));
+    read_all_but_code_1(app);
+    settle(app);
+    assert_eq!(b.get_step(), 5, "the reason is on the holder's page");
+    assert!(
+        shows_line(
+            app,
+            "Check waits for a synced node (Node: Node not reachable)."
+        ),
+        "the reason shows"
+    );
+    assert!(!b.get_watch_enabled());
+}
+
 /// R-50 (RW-6, RW-18): R4 exposes no More, and no rw text holds "Skip Checks".
 #[test]
 fn moh_r4_w3_no_more_and_no_skip_checks() {

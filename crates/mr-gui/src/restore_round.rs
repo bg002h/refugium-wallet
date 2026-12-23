@@ -831,17 +831,20 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     refresh(app, c);
     finish_checked(app, c);
     // MOH R3: a check that ran by itself shows its result at R4, a refusal too, and the node's
-    // reason when the node ended it.
-    let (idle, step5) = {
+    // reason when the node ended it. A node no longer reachable (row E18) leaves no result: step 5
+    // then says what Check waits for.
+    let (idle, step5, synced) = {
         let ctl = c.borrow();
         (
             ctl.finish.is_none(),
             ctl.node.with_ref(|n| ctl.model.step5(n)),
+            ctl.node.with_ref(|n| n.state() == &NodeState::Synced),
         )
     };
     // Only from the entry steps (2 to 4): a holder who moved to step 1 or 6 stays there.
     let entering = (2..=4).contains(&c.borrow().model.current_step());
-    let shown = step5.interrupted.is_some()
+    let shown = !synced
+        || step5.interrupted.is_some()
         || matches!(
             step5.state,
             Step5State::Checked
