@@ -1052,6 +1052,12 @@ pub fn box_page(
         return Err(waits());
     }
     let people = model.people();
+    let passphrase: BTreeSet<u8> = (0..people.len())
+        .filter_map(|j| model.person_state(j))
+        .flat_map(|s| &s.seeds)
+        .filter(|s| s.passphrase)
+        .map(|s| s.seat)
+        .collect();
     let cover = on_stack(|| {
         let seen = see(records, node)?;
         let facts = Facts {
@@ -1059,7 +1065,7 @@ pub fn box_page(
             people,
             creator: creator(records),
         };
-        Some(cover::box_cover(&facts, answers))
+        Some(cover::box_cover(&facts, answers, &passphrase))
     })
     .ok_or_else(waits)?;
     let mut said = Vec::new();

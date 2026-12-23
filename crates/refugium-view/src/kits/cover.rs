@@ -264,15 +264,27 @@ fn own_line(
     }
     let name = &facts.wallets.get(wallet)?.name;
     let mut rests: Vec<BTreeSet<u8>> = Vec::new();
+    // Past mr's cap: who else must sign, and how many more of each group.
+    let mut many: Option<String> = None;
     if way.spend.sets.is_empty() {
         if way.spend.alone(own) {
             rests.push(BTreeSet::new());
         } else if let Some((mand, groups)) = &way.spend.groups {
-            let mut all: BTreeSet<u8> = mand.difference(own).copied().collect();
-            all.extend(groups.iter().flat_map(|(_, s)| s.difference(own).copied()));
-            rests.push(all);
+            let mut parts = facts.names(&mand.difference(own).copied().collect());
+            for (k, s) in groups {
+                let more = k.saturating_sub(s.intersection(own).count());
+                if more > 0 {
+                    let left = facts.names(&s.difference(own).copied().collect());
+                    parts.push(format!("{} of {}", count_word(more), and_list(&left)));
+                }
+            }
+            many = Some(parts.join(", and "));
         } else {
-            return None;
+            many = Some(format!(
+                "{} {}",
+                words::ENOUGH_OF,
+                and_list(&facts.names(&way.spend.seats.difference(own).copied().collect()))
+            ));
         }
     } else {
         for set in way.spend.sets.iter().filter(|s| !s.is_disjoint(own)) {
@@ -322,6 +334,8 @@ fn own_line(
     }
     let together = if alone {
         None
+    } else if let Some(names) = many {
+        Some((None, names))
     } else {
         let mut union: BTreeSet<u8> = BTreeSet::new();
         union.extend(rests.iter().flatten().copied());
@@ -394,6 +408,8 @@ pub(super) struct Said {
     pub(super) later: Vec<Line>,
     /// CV-08.
     pub(super) others: Vec<String>,
+    /// One of them says "now".
+    pub(super) now_others: bool,
     /// CV-07 or CV-07a.
     pub(super) cannot: Option<&'static str>,
 }
@@ -403,6 +419,7 @@ pub(super) fn said(facts: &Facts<'_>, own: &BTreeSet<u8>, plate_of: &BTreeMap<u8
     let mut now: Vec<Line> = Vec::new();
     let mut later: Vec<Line> = Vec::new();
     let mut others: Vec<String> = Vec::new();
+    let mut now_others = false;
     let mut alone = false;
     let mut alone_later = false;
     for (k, wallet) in facts.wallets.iter().enumerate() {
@@ -414,10 +431,15 @@ pub(super) fn said(facts: &Facts<'_>, own: &BTreeSet<u8>, plate_of: &BTreeMap<u8
             if way.spend.seats.is_disjoint(own) {
                 if way.locked() {
                     let names = facts.names(&way.spend.seats);
-                    let line = words::CV_08
-                        .replace("<name>", &and_list(&names))
-                        .replace("<w>", &wallet.name)
-                        .replace("<lock>", &lock_text(way, false));
+                    let line = if way.unlocked() {
+                        now_others = true;
+                        words::CV_08_NOW
+                    } else {
+                        words::CV_08
+                    }
+                    .replace("<name>", &and_list(&names))
+                    .replace("<w>", &wallet.name)
+                    .replace("<lock>", &lock_text(way, false));
                     if !names.is_empty() && !others.contains(&line) {
                         others.push(line);
                     }
@@ -453,6 +475,7 @@ pub(super) fn said(facts: &Facts<'_>, own: &BTreeSet<u8>, plate_of: &BTreeMap<u8
         now,
         later,
         others,
+        now_others,
         cannot,
     }
 }
@@ -672,7 +695,12 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
 
     let cards = words::THE_CARDS.to_owned();
     let look = words::TO_LOOK.replace("<plate>", plate);
-    let spend = words::TO_SPEND.replace(
+    let to_spend = if holder.no_notes {
+        words::TO_SPEND_BARE
+    } else {
+        words::TO_SPEND
+    };
+    let spend = to_spend.replace(
         "<first>",
         &if several {
             needs(facts, &lines)
@@ -731,6 +759,15 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         ));
     }
 
+    // Who can still use a wallet is worked out without the owner's seats and this person's.
+    let mut gone = own.clone();
+    gone.extend(
+        facts
+            .people
+            .iter()
+            .filter(|p| p.name == owner)
+            .flat_map(Person::seats),
+    );
     let still: Vec<String> = facts
         .wallets
         .iter()
@@ -740,14 +777,9 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
                 .ways
                 .iter()
                 .filter(|way| way.spend.locks.is_empty())
-                .flat_map(|way| way.spend.seats.clone())
-                .filter(|s| !own.contains(s))
+                .flat_map(|way| way.spend.without(&gone))
                 .collect();
-            let names: Vec<String> = facts
-                .names(&seats)
-                .into_iter()
-                .filter(|n| *n != owner)
-                .collect();
+            let names: Vec<String> = facts.names(&seats);
             (!names.is_empty()).then(|| {
                 words::STILL_USE
                     .replace("<names>", &and_list(&names))
@@ -806,7 +838,12 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     if in_open {
         out.push(words::WHAT_YOU_CAN_DO.replace("<lines>", &mine.join(" ")));
         if !said.others.is_empty() {
-            out.push(words::LATER_OTHERS.replace("<lines>", &said.others.join(" ")));
+            let head = if said.now_others {
+                words::NOW_OTHERS
+            } else {
+                words::LATER_OTHERS
+            };
+            out.push(head.replace("<lines>", &said.others.join(" ")));
         }
         out.extend(secret);
         out.extend([cards, look, spend]);
@@ -920,7 +957,11 @@ pub enum InBox {
 }
 
 /// The box's page, one paragraph per item. `answers` go by the seed's first seat.
-pub(super) fn box_cover(facts: &Facts<'_>, answers: &BTreeMap<u8, InBox>) -> Vec<String> {
+pub(super) fn box_cover(
+    facts: &Facts<'_>,
+    answers: &BTreeMap<u8, InBox>,
+    passphrase: &BTreeSet<u8>,
+) -> Vec<String> {
     let mut plates: Vec<String> = Vec::new();
     let mut roots: Vec<String> = Vec::new();
     let mut here: BTreeSet<u8> = BTreeSet::new();
@@ -987,7 +1028,13 @@ pub(super) fn box_cover(facts: &Facts<'_>, answers: &BTreeMap<u8, InBox>) -> Vec
         } else {
             lines.join(" ")
         };
-        words::BOX_CAN.replace("<lines>", &lines)
+        let mut can = words::BOX_CAN.replace("<lines>", &lines);
+        for seed in facts.people.iter().flat_map(seeds_by_seat) {
+            if here.contains(&seed.seat()) && passphrase.contains(&seed.seat()) {
+                can.push_str(&words::BOX_PASSPHRASE.replace("<L>", &seed.letter.to_string()));
+            }
+        }
+        can
     } else {
         words::BOX_CANNOT.replace("<names>", &and_list(&absent))
     };

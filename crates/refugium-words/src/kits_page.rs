@@ -21,6 +21,8 @@ pub const CV_07: &str = "You cannot spend alone.";
 pub const CV_07A: &str = "Until then you cannot spend that money alone.";
 /// CV-08.
 pub const CV_08: &str = "<name> can later spend from <w> without you: <lock>.";
+/// CV-08 once the block or date has come.
+pub const CV_08_NOW: &str = "<name> can now spend from <w> without you.";
 
 /// A block height, with the months.
 pub const FROM_BLOCK: &str = "from block <H>, expected between <from> and <to>";
@@ -69,6 +71,8 @@ pub const WHAT_YOU_CAN_DO: &str =
     "WHAT YOU CAN DO. See the money. Get a new receiving address. <lines>";
 /// The co-signer's lines of other people.
 pub const LATER_OTHERS: &str = "LATER, OTHERS CAN SPEND WITHOUT YOU. <lines>";
+/// The same when one of the lines says "now".
+pub const NOW_OTHERS: &str = "OTHERS CAN SPEND WITHOUT YOU. <lines>";
 /// The heir's lines.
 pub const WHEN_YOU_CAN: &str = "WHEN YOU CAN SPEND. <lines>";
 /// Said after the heir's date lines.
@@ -97,10 +101,14 @@ pub const PUT_SEEDS: &str = "Put the seeds into signing devices: <needs>.";
 pub const NEEDS: &str = "<w> needs plate <n>";
 /// One wallet whose line needs more than one plate.
 pub const NEEDS_BOTH: &str = "<w> needs plates <n>";
+/// A path with more signing sets than can be listed.
+pub const ENOUGH_OF: &str = "enough of";
 /// Added when the lines differ.
 pub const AS_ITS_LINES_SAY: &str = ", as its lines say";
 /// The rest of TO SPEND.
 pub const TO_SPEND: &str = "TO SPEND. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow \"to put a seed on a signer\" in the notes behind this page. Never type the ms1 line into the device.";
+/// The rest of TO SPEND on a page without notes (CV-20).
+pub const TO_SPEND_BARE: &str = "TO SPEND. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words. Get them with the program ms on a computer that never goes online: type ms decode - and press Enter, type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words it shows into the device. Never type the ms1 line into the device.";
 /// Losing the page.
 pub const IF_YOU_LOSE: &str = "IF YOU LOSE THIS PAGE. You can still look and spend, but you need your signing device first: it gives your own public key.";
 /// A lost plate.
@@ -225,6 +233,8 @@ pub const OTHER_CARDS: &str = "<m> other cards";
 pub const ROOT_PLATES: &str = "<r> root plates, from which SEED <L> grow.";
 /// What the box can do.
 pub const BOX_CAN: &str = "WHAT IT CAN DO. Whoever has these seed plates can spend: <lines>";
+/// What it can do when a card is not there.
+pub const BOX_PASSPHRASE: &str = " SEED <L> also needs a passphrase, which is not on the plate. Without it a device shows a wrong, empty wallet.";
 /// What it can do when a card is not there.
 pub const BOX_CANNOT: &str = "WHAT IT CAN DO. These plates open no wallet by themselves: the card with the key of <names> is not here. Ask <names> for it.";
 /// Who holds a kit.

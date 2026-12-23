@@ -9,6 +9,7 @@ mod support {
 }
 use std::collections::{BTreeMap, BTreeSet};
 
+use mr_codec::sitting::kit_files::{Passphrase, check_code};
 use refugium_node::node::Tip;
 use refugium_view::kits::cover::InBox;
 use refugium_view::kits::moves::Move;
@@ -526,4 +527,209 @@ fn kits_policy_per_epoch() {
         }
         assert_eq!(policies.len(), 2 * wallets, "{name}: one policy per epoch");
     }
+}
+
+/// Read and accept a check file for one seed, with its answer about a passphrase.
+fn read_passphrase(model: &mut KitsModel, dir: &str, letter: char, seat: u8, answer: Passphrase) {
+    let request = save_request(model, &scratch(dir));
+    let mut file = check_file(model, &request, letter, seat);
+    file.passphrase = answer;
+    let text_of_file = file.to_text();
+    let found = model.read_check(text_of_file.as_bytes()).expect("read");
+    let mv = model
+        .code_typed(&found, &check_code(text_of_file.as_bytes()))
+        .expect("the code agrees");
+    do_move(model, mv);
+}
+
+fn typed_names(names: &[&str], owner: u8, one_person: &[&str]) -> Names {
+    Names {
+        by_seat: names
+            .iter()
+            .enumerate()
+            .map(|(s, n)| (u8::try_from(s).unwrap(), (*n).to_owned()))
+            .collect(),
+        owner,
+        one_person: one_person.iter().map(|n| (*n).to_owned()).collect(),
+    }
+}
+
+const FAMILY_NAMES: [&str; 8] = ["Alice", "Fay", "Bob", "Cara", "Dan", "Eve", "Gus", "Hal"];
+
+/// The family without `mr`'s notes, its names typed.
+fn unnoted(names: &Names) -> (Vec<Record>, KitsModel) {
+    let bare = setup();
+    let model = KitsModel::open(&bare, seams(), Some(names), false).expect("the page opens");
+    (bare, model)
+}
+
+/// Spec 8.4: who "can still use" a wallet holds no seat of the owner and reaches the keys.
+#[test]
+fn kits_still_use_needs_the_keys() {
+    let records = variant!("joint");
+    let model = model_of(&records);
+    let fay = page(&records, &model, "Fay", 331_300);
+    assert!(
+        !text(&fay).contains("can still use Joint"),
+        "{}",
+        text(&fay)
+    );
+    assert_eq!(
+        para(&fay, DIED),
+        "IF ALICE HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG HER THINGS. \
+         THROW NOTHING AWAY. Bob and Cara can still use Two of three. Talk to them."
+    );
+}
+
+/// CV-08a: once the block or date has come, another's path is said as open now.
+#[test]
+fn kits_others_can_now() {
+    let records = real_family();
+    let model = model_of(&records);
+    const REST: &str = "Hal can later spend from Estate 3of5 without you: money that has rested \
+                        for 65,535 blocks (409 to 501 days).";
+    for blocks in [1_260_000, 1_261_000, 2_000_000] {
+        let bob = page(&records, &model, "bob", blocks);
+        assert_eq!(
+            para(&bob, "OTHERS CAN SPEND WITHOUT YOU."),
+            format!(
+                "OTHERS CAN SPEND WITHOUT YOU. Fay can now spend from Family 2of3 without you. \
+                 {REST} Fay can now spend from Estate 3of5 without you."
+            ),
+            "{blocks}"
+        );
+        assert!(!text(&bob).contains("expected between"), "{}", text(&bob));
+        assert!(!text(&bob).contains("LATER, OTHERS"), "{}", text(&bob));
+    }
+    let before = page(&records, &model, "bob", 1_259_999);
+    assert!(
+        para(&before, "LATER, OTHERS").contains("Fay can later spend from Family 2of3"),
+        "{}",
+        text(&before)
+    );
+
+    // A calendar date that has come, beside paths still to come.
+    let records = variant!("v4");
+    let model = model_of(&records);
+    let early = page(&records, &model, "Bob", 331_300);
+    assert!(para(&early, "LATER, OTHERS").contains("from 18 May 2033."));
+    let after = page(&records, &model, "Bob", 700_000);
+    let others = para(&after, "OTHERS CAN SPEND WITHOUT YOU.");
+    assert!(
+        others.contains("Eve can now spend from Calendar without you."),
+        "{others}"
+    );
+    assert!(others.contains("Hal can later spend from Days without you"));
+    assert!(others.contains("Gus and Dan can later spend from Group without you"));
+    assert!(!others.contains("18 May 2033"), "{others}");
+}
+
+/// Spec 8.4 (CV-20): a page without notes never sends the reader to them.
+#[test]
+fn kits_no_notes_steps() {
+    let (bare, model) = unnoted(&typed_names(&FAMILY_NAMES, 0, &[]));
+    for name in FAMILY_NAMES {
+        let p = page(&bare, &model, name, 331_300);
+        assert!(
+            !p.html.contains("in the notes behind this page"),
+            "{name}: {}",
+            text(&p)
+        );
+        assert_eq!(
+            para(&p, "TO SPEND."),
+            "TO SPEND. Put plate 1's seed into a signing device. If it can scan a seed code, \
+             scan the square code on the plate. If not, it needs words. Get them with the \
+             program ms on a computer that never goes online: type ms decode - and press Enter, \
+             type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words \
+             it shows into the device. Never type the ms1 line into the device.",
+            "{name}"
+        );
+    }
+}
+
+/// Spec 8.6: the box's page says which of its seeds needs a passphrase.
+#[test]
+fn kits_box_passphrase() {
+    let records = real_family();
+    let mut model = model_of(&records);
+    let node = synced(331_300);
+    read_passphrase(
+        &mut model,
+        "kits_box_passphrase",
+        'E',
+        1,
+        Passphrase::Typed,
+    );
+    const SAID: &str = "SEED E also needs a passphrase, which is not on the plate. Without it a \
+                        device shows a wrong, empty wallet.";
+    let own: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
+    let boxed = |seat: u8, answer: InBox| {
+        let mut a = own.clone();
+        a.insert(seat, answer);
+        let p = box_page(&records, &model, &a, &node).expect("the box's page");
+        para(&p, "WHAT IT CAN DO").to_owned()
+    };
+    for (seat, answer) in [(0, InBox::Own), (1, InBox::Root)] {
+        let can = boxed(seat, answer);
+        assert!(can.ends_with(&format!(" {SAID}")), "{can}");
+        assert_eq!(count(&can, "passphrase,"), 1, "{can}");
+    }
+    // The seed is not in this box.
+    let can = boxed(1, InBox::No { card: true });
+    assert!(!can.contains("passphrase"), "{can}");
+}
+
+/// Spec 5.6: a page made before the passphrase was known or arranged is not the page to pack.
+#[test]
+fn kits_passphrase_empties_the_page() {
+    let records = real_family();
+    let mut model = model_of(&records);
+    let fay = who(&model, "fay");
+    let page_day = |m: &KitsModel| m.person_state(fay).and_then(|s| s.page.clone());
+    let made_now = |m: &mut KitsModel| do_move(m, Move::PageMade { person: fay });
+    let read = |m: &mut KitsModel, dir: &str, answer| read_passphrase(m, dir, 'E', 1, answer);
+
+    made_now(&mut model);
+    read(&mut model, "kits_pass_none", Passphrase::None);
+    assert!(page_day(&model).is_some(), "no passphrase, as before");
+    do_move(&mut model, Move::Arranged { person: fay });
+    assert!(page_day(&model).is_some(), "arranged, no passphrase");
+
+    let mut model = model_of(&records);
+    made_now(&mut model);
+    read(&mut model, "kits_pass_typed", Passphrase::Typed);
+    assert_eq!(page_day(&model), None, "a passphrase was learned");
+    made_now(&mut model);
+    read(&mut model, "kits_pass_again", Passphrase::Typed);
+    assert!(page_day(&model).is_some(), "the same answer");
+    do_move(&mut model, Move::Arranged { person: fay });
+    assert_eq!(page_day(&model), None, "arranged: CV-11 is not on the page");
+    made_now(&mut model);
+    do_move(&mut model, Move::Arranged { person: fay });
+    assert!(page_day(&model).is_some(), "arranged before");
+    read(&mut model, "kits_pass_gone", Passphrase::None);
+    assert_eq!(page_day(&model), None, "the passphrase is gone");
+}
+
+/// CV-03 past mr's cap of signing sets, on a card `mr create` made: 7 of 15 keys.
+#[test]
+fn kits_many_sets_named() {
+    let records = variant!("big");
+    let model = model_of(&records);
+    let p1 = page(&records, &model, "P1", 331_300);
+    assert_eq!(
+        para(&p1, "WHAT YOU CAN DO"),
+        "WHAT YOU CAN DO. See the money. Get a new receiving address. Spend from Big together \
+         with six of Alice, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13 and P14. You \
+         cannot spend alone."
+    );
+    let fay = page(&records, &model, "Fay", 331_300);
+    assert!(
+        para(&fay, DIED).ends_with(
+            "P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13 and P14 can still use Big. \
+             Talk to them."
+        ),
+        "{}",
+        text(&fay)
+    );
 }
