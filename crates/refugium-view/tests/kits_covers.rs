@@ -502,7 +502,7 @@ fn kits_squares_and_table() {
     assert_eq!(starts("@2="), 0, "{s:#?}");
     assert_eq!(starts("seat key: seat @2 (letter F): "), 1, "{s:#?}");
     for seat in 0..8u8 {
-        let head = format!("13c4b468c0602615:@{seat}=sc:");
+        let head = format!("7158f72c1db9fe83:@{seat}=sc:");
         assert_eq!(starts(&head), 1, "{seat}: {s:#?}");
     }
     assert_eq!(s.len(), 1 + card().len() + 7 + 1 + 8);
@@ -748,7 +748,7 @@ fn kits_page_failure_said() {
 /// Spec 8.4 (CV-20): `mr`'s notes of another card's set are no notes.
 #[test]
 fn kits_notes_of_this_card() {
-    const SET: &str = "13c4b468c0602615";
+    const SET: &str = "7158f72c1db9fe83";
     let other = with_notes(setup(), &CREATE.replace(SET, "0000000000000000"));
     let model = model_of(&other);
     let p = page(&other, &model, "bob", 331_300);

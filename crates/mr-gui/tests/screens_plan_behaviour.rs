@@ -288,12 +288,12 @@ fn open_restore(dir: &Path, knobs: &Arc<Knobs>) -> AppWindow {
     app
 }
 
-const RCARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const RCARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
 const RPLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
 const RPLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
-const RSC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
-const RSC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
-const RN: &str = "watch-2137a84b";
+const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
+const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
+const RN: &str = "watch-52f7710e";
 
 fn r_usable() -> serde_json::Value {
     json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
@@ -1896,9 +1896,9 @@ fn scp_deposit_epoch_refused_kinds() {
 
 use refugium_view::balance::FirstEpoch;
 
-/// Two refuges on one card (shape 0 and shape 1, set d61ec4786a1ce74d; the card of
+/// Two refuges on one card (shape 0 and shape 1, set 4bd0732aa9c679de; the card of
 /// refugium-view's regtest_send fixture).
-const TCARD: &str = "mr1l7032qsqzs3zzpqrmyyyqpq3p332ml40veqpqqgqpsg5z6pxn2ykqzpqakgxcnm7h2fxl\nmr1l7032qsgsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphvqk63nfkw2kvf5v";
+const TCARD: &str = "mr1pe7gqsgqy9pzyyzq8kcggqzpzrrz4hl27ejqyqpqqxpzstgy6dgjcqzqtfw9kw3m6hvps\nmr1pe7gqsg9qsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphva37wu5uy2e7dm";
 const TPLATES: [&str; 4] = [
     "@0=mk1qphr22pqqsqeyz84jzdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7d0jetxzm00srzp9 mk1qphr22ppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5m349rlqsnq0kz40z8rjmmu",
     "@1=mk1qp70gnpqqsqeeawdg6x8ufgqlcpue0vssqygrqyqsqygrqyqsqyqgdv8eukzwm62nd2r29k222un0dak94cxl6zuarshqnrv0uh76nwqp9u6 mk1qp70gnpp3s3que6jsgd6caqx5adgy2grwy0ygr9gpfw0lecl2zmdnpd38hxqyw8yend63fjz09ly57q09pt085f6wcp9e4qv97jve67w0",
@@ -1906,12 +1906,12 @@ const TPLATES: [&str; 4] = [
     "@3=mk1qpcv5gpqqsqeeawdgewn3qmklcpue0vssqygrqyqsqyg8qyqsqyqgdv8eucqhdw0vvj3j2ljv7dte6f6aavymvad9aj056kg3lza2xym093k mk1qpcv5gppx0mz2mdrsfk5symyyrwzxyqz6wsnrngmr323648juvc6ckhd4cdlk43xlc32cglsllsujt9jrj3vx2yv2vfgwwqnyf3ywgt2v",
 ];
 const TSC: [&str; 4] = [
-    "d61ec4786a1ce74d:@0=sc:e07e-8190-bc26-c1aa-d55d-aa99-832c-0592",
-    "d61ec4786a1ce74d:@1=sc:2f26-6231-f435-75ec-5fb0-f928-c5c0-95a3",
-    "d61ec4786a1ce74d:@2=sc:613a-a00b-a7fa-f460-a834-2446-57d8-fd1c",
-    "d61ec4786a1ce74d:@3=sc:bb8c-61e9-5f92-f7c9-45c3-0e02-c110-64d5",
+    "4bd0732aa9c679de:@0=sc:d114-0f78-87b6-4013-1d10-348b-7ad7-8c49",
+    "4bd0732aa9c679de:@1=sc:6398-17a1-303c-d58c-d8b7-1ab7-b046-99a2",
+    "4bd0732aa9c679de:@2=sc:de2b-6ae4-3d17-fd61-0559-cf3a-1c28-c45a",
+    "4bd0732aa9c679de:@3=sc:7215-771c-6e5a-13c6-43bc-649c-c937-bd27",
 ];
-const TN: &str = "watch-d61ec478";
+const TN: &str = "watch-4bd0732a";
 
 /// The two-refuge card's watch descriptors, as mr exports them.
 fn t_descriptors() -> Vec<mr_codec::api::WatchDescriptor> {

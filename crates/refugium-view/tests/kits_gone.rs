@@ -121,7 +121,10 @@ fn lost_on(time: u64, template: &str, letters: &[char], roles: &[&str]) -> Vec<R
 }
 
 fn deep(f: impl FnOnce() + Send + 'static) {
+    // Under the test's name: `scratch()` makes its folder from it.
+    let name = std::thread::current().name().unwrap().to_owned();
     std::thread::Builder::new()
+        .name(name)
         .stack_size(mr_codec::par::STACK_BYTES)
         .spawn(f)
         .unwrap()

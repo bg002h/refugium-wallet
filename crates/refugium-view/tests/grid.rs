@@ -1806,7 +1806,7 @@ fn scratch(name: &str) -> std::path::PathBuf {
 #[test]
 fn grid_order_remembered_hashed() {
     let dir = scratch("hashed");
-    let set_id = "2137a84b584e5429";
+    let set_id = "52f7710efc8c50c5";
     let mut st = Store::open(Some(&dir));
     st.set(
         set_id,
@@ -1865,7 +1865,7 @@ fn grid_order_remembered_hashed() {
 #[test]
 fn grp_settings_file_robustness() {
     let dir = scratch("robust");
-    let (a, b) = ("2137a84b584e5429", "aaaaaaaaaaaaaaaa");
+    let (a, b) = ("52f7710efc8c50c5", "aaaaaaaaaaaaaaaa");
     let mut st = Store::open(Some(&dir));
     st.set(
         a,

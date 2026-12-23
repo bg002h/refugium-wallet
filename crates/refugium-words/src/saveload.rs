@@ -385,3 +385,10 @@ pub const FILE_NAME_12: &str = "file name";
 pub const THE_REFUGIUM_ITSELF: &str = "the Refugium itself";
 pub const THE_REFUGIUM_ITSELF_2: &str = "the Refugium itself";
 pub const FILE_NAME_13: &str = "file name";
+
+/// A saved setup or Restore draft whose card this release does not read:
+/// the codec's sentence, then that the file is as it was
+/// (`SPEC_versioning_v0_1.md` R57).
+pub fn unread_saved_card(sentence: &str) -> String {
+    format!("{sentence} Nothing in the file has changed.")
+}

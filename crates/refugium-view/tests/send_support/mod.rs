@@ -288,7 +288,7 @@ pub fn watching_set(
 
 /// A card with two refuges (shape 0 `wsh(pk(@0))`, shape 1 `wsh(or_i(multi(2,@1,@2),
 /// and_v(v:pkh(@3),older(26280))))`, as `mr create` minted it for regtest_send.rs), no plates.
-pub const TWO_CARD: &str = "mr1l7032qsqzs3zzpqrmyyyqpq3p332ml40veqpqqgqpsg5z6pxn2ykqzpqakgxcnm7h2fxl\nmr1l7032qsgsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphvqk63nfkw2kvf5v";
+pub const TWO_CARD: &str = "mr1pe7gqsgqy9pzyyzq8kcggqzpzrrz4hl27ejqyqpqqxpzstgy6dgjcqzqtfw9kw3m6hvps\nmr1pe7gqsg9qsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphva37wu5uy2e7dm";
 
 /// [`watching_set`] on the restore set `m`.
 pub fn watching_set_in(

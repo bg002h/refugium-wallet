@@ -34,14 +34,14 @@ use serde_json::json;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
 /// The restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.3).
-const CARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const CARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
 const PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
 const PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
-const SC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
-const SC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
+const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
-const SET_ID: &str = "2137a84b584e5429";
-const DIGEST: &str = "688c769b7ed82cee";
+const SET_ID: &str = "52f7710efc8c50c5";
+const DIGEST: &str = "0af3092ecc3e776c";
 const TIP_TIME: u64 = 1_790_985_704;
 /// RS-04 and RS-05, word for word.
 pub(crate) const RS_04: &str = "This is a private key. Refugium Wallet never takes one, and nothing was kept. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
@@ -198,7 +198,7 @@ fn restore_screens_render_model() {
         &app,
         "Line 1 is not a Refugium plate string: a Refugium plate string begins with mr1."
     ));
-    b.invoke_edit_digest("688c".into());
+    b.invoke_edit_digest("0af3".into());
     let digest_text = "A Refugium digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after 'card digest'.";
     assert!(has_label(&app, digest_text));
     b.invoke_edit_digest(DIGEST.into());
@@ -275,7 +275,7 @@ fn restore_screens_render_model() {
 
 // ---- D23-5: step 6 --------------------------------------------------------------
 
-const N: &str = "watch-2137a84b";
+const N: &str = "watch-52f7710e";
 const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
 
 /// The restore set typed into steps 2 to 4.
@@ -1192,12 +1192,50 @@ fn restore_step4_says_what_a_seat_check_is() {
              Refugium was minted with. Seat checks are optional: without them Check still runs, \
              and if nothing ties every seat's key to this wallet it says so in amber, and \
              Receive can refuse to give an address until you add them. Your kit notes print one \
-             line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. \
+             line for each seat check, with a value such as `--seat-check 52f7710e:@0=sc:c0f3-…`. \
              Paste that line, or only its value, into its own entry; use Add another for the next \
              one."
         ),
         "step 4 shows no seat-check intro"
     );
+    // The example is the beginning of what mr prints for the restore set today.
+    let printed = restore_set_verify_stdout();
+    let example = refugium_view::restore::SEAT_CHECK_INTRO
+        .split('`')
+        .nth(1)
+        .and_then(|s| s.strip_prefix("--seat-check "))
+        .and_then(|s| s.strip_suffix('…'))
+        .expect("the intro quotes one example");
+    let (set_id, check) = example.split_once(":@0=").expect("seat @0's example");
+    assert!(
+        printed.contains(&format!("set id: {set_id}")),
+        "mr prints no set id beginning {set_id}:\n{printed}"
+    );
+    assert!(
+        printed.contains(&format!("seat @0: filled by plate 1, {check}")),
+        "mr prints no seat check beginning {check} for seat @0:\n{printed}"
+    );
+}
+
+/// What `mr verify` prints for the restore set with its two plates.
+fn restore_set_verify_stdout() -> String {
+    use mr_codec::api::{KeyRequest, Network, ScriptedIo, VerifyRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            // `VerifyRequest` is `Drop`, so no `..Default::default()`.
+            let mut req = VerifyRequest::default();
+            req.card = vec![CARD.to_owned()];
+            req.keys = KeyRequest {
+                keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            mr_codec::api::verify(req, Network::Signet, &mut io).stdout()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
 }
 
 /// Canvas C3d item 1 (G5-N9): the Restore step rail is a compact list too.
@@ -1392,7 +1430,7 @@ fn restore_entry_fields_refuse_a_seedqr() {
 // ---- RS-04 and RS-05: private keys (kits slice 1 spec section 11) -------------
 
 /// An `md1` string (public).
-const MD1: &str = "md1fv9wjpqpqpm6jzzqqvqpdqnf4ztqq4gy99tzyzyzdv7xh9vpdwu3t7dhhesk2tl3";
+const MD1: &str = "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq";
 
 /// Whether any record holds `text`.
 fn records_hold(records: &[Record], text: &str) -> bool {

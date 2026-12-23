@@ -36,7 +36,7 @@ fn entry(seat: u8, letter: char) -> SeedEntry {
         from: "plate".into(),
         passphrase: false,
         seedhammer: "erased".into(),
-        code: "AF6E-5FA4".into(),
+        code: "D7E4-1C00".into(),
         read: DAY.into(),
         request: "r".into(),
     }

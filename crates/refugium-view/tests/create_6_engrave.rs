@@ -146,13 +146,13 @@ fn c6ep_payload_counts() {
 /// The unsealed systemwide vectors of mnemonic-engrave at aa1bc2db
 /// (`crates/me-cli/testdata/sysw_vectors.json`): the records and the digest of S-A, S-I, S-J,
 /// copied from that file.
-const S_I: &str = "md1fv9wjpqpqpm6jzzqqvqpdqnf4ztqq4gy99tzyzyzdv7xh9vpdwu3t7dhhesk2tl3";
+const S_I: &str = "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq";
 const S_J: [&str; 8] = [
-    "md1fv9wjpqpqpm6jzzqqvqpdqnf4ztqq4gy99tzyzyzdv7xh9vpdwu3t7dhhesk2tl3",
-    "md1fv9wjpqg0yq82l0czvx85ae43vtfd26hsmngjecmqy44k2pgttqh74qwxlawq374",
-    "md1fv9wjpqsp2026hh65xpvugtfhd9792zxgunymm0a82pdju6442q0jskj9gzfaqmz",
-    "md1fe4dazspq3m67zzqqvzrs3pstucnf4ztqz4pk6ujgjycfn6zhs79nmzdp9frd6dzth6asfu2za4mwgfkg6",
-    "md1yqpqqxqq8xtwhw4xwn4qh",
+    "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq",
+    "md1pesneqs8pusqatalqfsc7nhxk93d94t27rwdzt8rvqjkkeg9pdvc7zkehdh4cklu",
+    "md1pesneqsgq9fat27l2sc9n3pdxa5hc4ggerjvn0dl5ag9ktn2k4g26xfap6qtaefe",
+    "md1p6d0h3gqyz80tcggqpsgwzyxp0nzdx5fvq25xmtjfzgnpx0g27rck0vf5y4ydhf5fwltsu3f2m867ctprk",
+    "md1pqqgqpsqw3qj3kpgceney",
     "mk1qpzg69pqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kx98j76m4mjlwphf",
     "mk1qpzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3dpug2mmjtfel6x",
     "mk1qpykrepqqspjtpuhfqjc096gykrewjy6dgjcqpcy3zepaggqseet8ky6z2jxm56yh04m5mqslrmueekdmecm0js2h978k03jfvkwz2rxj8r8",
@@ -181,12 +181,12 @@ fn c6e_payload_digest() {
     );
     assert_eq!(
         payload_digest(&[S_I.to_owned()]),
-        "753c 5936 da81 af0f 5df0 a732 4eb4 c83a"
+        "4fc5 c004 2bc6 6ae9 3fe1 edc3 f3db 2e23"
     );
     let sj: Vec<String> = S_J.iter().map(|s| (*s).to_owned()).collect();
     assert_eq!(
         payload_digest(&sj),
-        "2132 5069 9096 0fc4 897c 09c9 65d1 791a"
+        "bb02 172b ff23 b4ad 25f7 59a8 92c0 274d"
     );
 }
 
@@ -201,9 +201,9 @@ fn c6e_handshake_line() {
     assert_eq!(
         got,
         [
-            "Card 1 of 4: mr1, begins mr1q2qyy, ends 3q0s",
+            "Card 1 of 4: mr1, begins mr1ppgqs, ends rukv",
             "Card 2 of 4: mk1, begins mk1qplq0, ends 8pfq",
-            "Card 3 of 4: mr1, begins mr1q2qyy, ends 3q0s",
+            "Card 3 of 4: mr1, begins mr1ppgqs, ends rukv",
             "Card 4 of 4: mk1, begins mk1qpe88, ends yfdq",
         ]
     );

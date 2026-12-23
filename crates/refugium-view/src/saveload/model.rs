@@ -788,7 +788,13 @@ impl OpenDialog {
                     ),
                     // An old finished setup is not continued: RF-G9b, and Open in Restore (DS-23).
                     [row] if !forced && items::old_setup(file.body(), row.id) => {
-                        super::texts::RF_G9B.to_owned()
+                        // R57 first: a card this release does not read does not open in Restore either.
+                        file.body()
+                            .items
+                            .iter()
+                            .find(|i| i.id == row.id)
+                            .and_then(|i| RestoreModel::unread_card(&i.records))
+                            .unwrap_or_else(|| super::texts::RF_G9B.to_owned())
                     }
                     // One item opens directly (SL-9).
                     [row] => match load_item(&file, row.id, create, restore) {
@@ -812,6 +818,7 @@ impl OpenDialog {
                             self.message = None;
                             return true;
                         }
+                        Some(Loaded::Unread(text)) => text,
                         None => T14.to_owned(),
                     },
                     // Two or more: the list, Create untouched.
@@ -1928,6 +1935,10 @@ impl SaveSession {
                 self.land_on_overview();
                 return false;
             }
+            Some(Loaded::Unread(text)) => {
+                self.list_message = Some(text);
+                return false;
+            }
             None => return false,
         };
         self.item = Some(id);
@@ -2360,6 +2371,8 @@ enum Loaded {
     Item(Shape, Zeroizing<Vec<u8>>),
     /// A minted setup with no engraving recorded: T30 asks first; nothing is loaded.
     Ask(Box<Reopen>),
+    /// Its card is one this release does not read: what Open says (R57).
+    Unread(String),
 }
 
 /// Load item `id` of `file` into the screen that owns its kind (a Restore kind
@@ -2371,6 +2384,12 @@ fn load_item(
     restore: Option<&mut RestoreModel>,
 ) -> Option<Loaded> {
     let item = file.body().items.iter().find(|i| i.id == id)?;
+    if matches!(item.kind, ITEM_KIND_RESTORE | ITEM_KIND_SETUP)
+        && restore.is_some()
+        && let Some(text) = RestoreModel::unread_card(&item.records)
+    {
+        return Some(Loaded::Unread(text));
+    }
     match item.kind {
         ITEM_KIND_CREATE => {
             let data = item_draft(file, id)?;

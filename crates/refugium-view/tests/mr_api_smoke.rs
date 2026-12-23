@@ -13,7 +13,7 @@ use support::{
 
 /// UI spec §8.3's example card, as printed there.
 const SPEC_EXAMPLE_CARD: &str =
-    "mr1q2qyyter2scsqz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcc7fysh2jx3q0s";
+    "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
 /// UI spec §12.2 Receive item 3: the restore set's address at (0, 0, 0).
 const ADDRESS0: &str = "tb1qpa9tgjmjwlauwrnny0c5g5am9xgxmcznk4pgyx5pav2gavml3tlstfsw2n";
 
@@ -85,8 +85,8 @@ fn api_create_spec_example_card() {
         r.value,
         Some(Some(MintedCard {
             strings: vec![SPEC_EXAMPLE_CARD.to_owned()],
-            set_id: "881b843e8775d317".into(),
-            digest: "e453a45deb8c4ca4".into(),
+            set_id: "d4b55973d663a7a1".into(),
+            digest: "aa92eb63129bd726".into(),
         }))
     );
 }
@@ -99,7 +99,7 @@ fn api_create_restore_set_card() {
     assert_eq!(
         card.strings,
         vec![
-            "mr1q2qgyter2sc5zz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc3e9cfazdr2smk"
+            "mr1ppgpq30yd2rzsggl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkg9yptw4vm6mac"
                 .to_owned()
         ]
     );

@@ -56,7 +56,7 @@ fn multi_read(
             limit: vec![],
             time_axis: vec![],
         },
-        set_id: "2137a84b584e5429".to_owned(),
+        set_id: "52f7710efc8c50c5".to_owned(),
         complete: true,
     }
 }
@@ -65,7 +65,7 @@ fn sample_plate_kits(app: &AppWindow) {
     use mr_gui::ui::{CrKit, CrTile, CreateBridge, RestoreBridge};
     let create = app.global::<CreateBridge>();
     let restore = app.global::<RestoreBridge>();
-    let set_id = "2137a84b584e5429";
+    let set_id = "52f7710efc8c50c5";
     create.set_set_id(set_id.into());
     restore.set_set_id(set_id.into());
     restore.set_s5_text("The entered plates belong to this Refugium.".into());

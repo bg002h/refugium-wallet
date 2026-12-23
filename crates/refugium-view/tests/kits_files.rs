@@ -30,7 +30,7 @@ fn kits_cards_by_place() {
             assert_eq!(
                 p.name,
                 format!(
-                    "refugium-kit-13c4b468-{}-{}.txt",
+                    "refugium-kit-7158f72c-{}-{}.txt",
                     m.people()[person].file_name(),
                     i + 1
                 )

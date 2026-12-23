@@ -1424,7 +1424,7 @@ impl CreateApi for CardApi {
                 0,
                 Some(MintedCard {
                     strings: vec!["mr1cardone".to_owned(), "mr1cardtwo".to_owned()],
-                    set_id: "881b843e8775d317".into(),
+                    set_id: "d4b55973d663a7a1".into(),
                     digest: "0000000000000003".into(),
                 }),
             )),

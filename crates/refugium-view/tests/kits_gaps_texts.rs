@@ -74,7 +74,7 @@ fn kits_name_refused() {
     {
         let name = format!("a{c}b");
         let text = format!(
-            "refugium-kit-request 1\nrequest {}\nnetwork signet\nset 13c4b468c0602615\ncard 6fcdb7f8d5f32c31\nseeds 1\nseed F {name}\nkey @2 0d9dbf98 m/270028'/1'/2' tpubDCytpUXawMApMn6CTyFkqrfhgR24YfgzRrChqX4LDAq99PpEEand4c7PMgtWMQVJHLgA48bjBd7qzqAH37SYCKaJXCgXzrChCdmwM7CwZkE\nend\n",
+            "refugium-kit-request 1\nrequest {}\nnetwork signet\nset 7158f72c1db9fe83\ncard 55b66637ab9baa9d\nseeds 1\nseed F {name}\nkey @2 0d9dbf98 m/270028'/1'/2' tpubDCytpUXawMApMn6CTyFkqrfhgR24YfgzRrChqX4LDAq99PpEEand4c7PMgtWMQVJHLgA48bjBd7qzqAH37SYCKaJXCgXzrChCdmwM7CwZkE\nend\n",
             "0".repeat(32)
         );
         let taken = mr_codec::sitting::kit_files::read_request(text.as_bytes()).is_ok();
@@ -116,9 +116,9 @@ fn kits_print_list() {
     let m = family_model();
     let bob = who(&m, "bob");
     let (name, text) = m.print_list(bob).unwrap();
-    assert_eq!(name, "refugium-kit-print-13c4b468-bob-2.txt");
+    assert_eq!(name, "refugium-kit-print-7158f72c-bob-2.txt");
     let cards = m.cards(bob);
-    let mut want = String::from("bob: cards and keys, Refugium 13c4b468\n");
+    let mut want = String::from("bob: cards and keys, Refugium 7158f72c\n");
     for (k, (card, what)) in cards
         .iter()
         .zip([

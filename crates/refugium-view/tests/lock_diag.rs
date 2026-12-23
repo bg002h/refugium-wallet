@@ -43,7 +43,7 @@ fn key() -> RecordKey {
     RecordKey {
         port: 38332,
         cookie_file: PathBuf::from("/home/h/.bitcoin/signet/.cookie"),
-        wallet: "watch-2137a84b".to_owned(),
+        wallet: "watch-52f7710e".to_owned(),
     }
 }
 

@@ -8,8 +8,8 @@ const REQUEST: &str = concat!(
     "refugium-kit-request 1\n",
     "request 3f9c0a7de1b24c5886d2f0417b9e6a35\n",
     "network signet\n",
-    "set 13c4b468c0602615\n",
-    "card 6fcdb7f8d5f32c31\n",
+    "set 7158f72c1db9fe83\n",
+    "card 55b66637ab9baa9d\n",
     "seeds 2\n",
     "seed E fay\n",
     "key @1 c54303d1 m/270028'/1'/1' tpubDDMjX4f7Neaw4J4wGiuPrpQVXKnYFYcLtMbomxRZt2fkLueHMgrN66jDpJbzbJYkEk2U8uMe3RcLQr7FDr24rWdnuHB6nVE4mUvk114ehiC\n",
@@ -22,10 +22,10 @@ const REQUEST: &str = concat!(
 const CHECK: &str = concat!(
     "refugium-kit-check 1\n",
     "request 3f9c0a7de1b24c5886d2f0417b9e6a35\n",
-    "request-sha256 130cb0dca23269a7cdc9a99f928ba3852dc4663c23068576d6db09c069057da3\n",
+    "request-sha256 5427dd89dd209998eceb5e9ae81d0fcecf5c07732edb66d967bf5fa5d624a7ec\n",
     "network signet\n",
-    "set 13c4b468c0602615\n",
-    "card 6fcdb7f8d5f32c31\n",
+    "set 7158f72c1db9fe83\n",
+    "card 55b66637ab9baa9d\n",
     "seed F @2\n",
     "from plate\n",
     "passphrase none\n",
@@ -43,5 +43,5 @@ fn kits_pin_reads_kit_files() {
     assert_eq!(check.to_text(), CHECK);
     assert_eq!(check.request_sha256, request_sha256(REQUEST.as_bytes()));
     // Spec 3.3.
-    assert_eq!(check_code(CHECK.as_bytes()), "AF6E-5FA4");
+    assert_eq!(check_code(CHECK.as_bytes()), "D7E4-1C00");
 }
