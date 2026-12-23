@@ -4151,7 +4151,7 @@ fn kits_page_of_a_watched_read_with_a_coin() {
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
         7
     );
-    let (w, html) = watched_page_holding("watched-coin", &unspent, "0.00100000");
+    let (w, html, sc, usable) = watched_page_holding("watched-coin", &unspent, "0.00100000");
     let wallets = support::model_of(&fay_answered()).wallets().len();
     let mut held = vec![std::collections::BTreeSet::new(); wallets];
     held[0].insert(0);
@@ -4164,6 +4164,20 @@ fn kits_page_of_a_watched_read_with_a_coin() {
     assert!(
         html == with_the_coin,
         "not the coin's epoch, see {}",
+        w.dir.display()
+    );
+    // The coin is spent: the page made again is read again.
+    settle(&w.app);
+    sc.clear();
+    balance_reply(&sc, &usable, 1_250_000, "[]", "0.00000000");
+    press_make_page(&w);
+    wait(&w, "the save dialog again", dialog);
+    let second = w.dir.join("page-again.html");
+    save_as(&w, &second);
+    let again = no_squares(&std::fs::read_to_string(&second).unwrap()).replace("\r", "");
+    assert!(
+        again == without,
+        "the coins of the first read stayed, see {}",
         w.dir.display()
     );
 }
@@ -4200,7 +4214,8 @@ fn page_by_hand(coins: Option<Vec<std::collections::BTreeSet<u64>>>, dir: &str) 
 /// Fay's page saved in the window of a watched setup: opened at block 324,700, pressed when the
 /// read says block 1,250,000, no coin and Core's `trusted`.
 fn watched_page(name: &str, trusted_at_the_press: &str) -> (Win, String) {
-    watched_page_holding(name, "[]", trusted_at_the_press)
+    let (w, html, ..) = watched_page_holding(name, "[]", trusted_at_the_press);
+    (w, html)
 }
 
 /// [`watched_page`] with what `listunspent` answers at the press.
@@ -4208,7 +4223,7 @@ fn watched_page_holding(
     name: &str,
     at_the_press: &str,
     trusted_at_the_press: &str,
-) -> (Win, String) {
+) -> (Win, String, ScriptedCore, serde_json::Value) {
     let set = support::model_of(&support::family_setup())
         .record()
         .set
@@ -4229,30 +4244,38 @@ fn watched_page_holding(
             "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
     );
     // The Balance read of the opening.
-    let balance = |blocks: u64, unspent: &str, trusted: &str| {
-        sc.reply(Method::GetBlockchainInfo, chain(blocks));
-        sc.reply(Method::GetWalletInfo, usable.clone());
-        sc.reply_text(Method::ListUnspent, unspent);
-        sc.reply_text(
-            Method::GetBalances,
-            &format!(
-                "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}"
-            ),
-        );
-    };
-    balance(324_700, "[]", "0.00000000");
+    balance_reply(&sc, &usable, 324_700, "[]", "0.00000000");
     let w = kits_page_on(name, fay_answered(), &sc);
     settle(&w.app);
     open_person(&w, "fay");
     wait(&w, "the page's button", |w| row(w, "page").enabled);
     sc.clear();
     // Months later, at the press.
-    balance(1_250_000, at_the_press, trusted_at_the_press);
+    balance_reply(&sc, &usable, 1_250_000, at_the_press, trusted_at_the_press);
     press_make_page(&w);
     wait(&w, "the save dialog", dialog);
     let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
     let html = html.replace("\r", "");
-    (w, html)
+    (w, html, sc, usable)
+}
+
+/// The four replies of one Balance read.
+fn balance_reply(
+    sc: &ScriptedCore,
+    usable: &serde_json::Value,
+    blocks: u64,
+    unspent: &str,
+    trusted: &str,
+) {
+    sc.reply(Method::GetBlockchainInfo, chain(blocks));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply_text(Method::ListUnspent, unspent);
+    sc.reply_text(
+        Method::GetBalances,
+        &format!(
+            "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}"
+        ),
+    );
 }
 
 /// Spec 11: no field of packing and giving takes a seed or a private key, and what is typed in
