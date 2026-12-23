@@ -696,6 +696,10 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         care::KP_85_UNCONFIRMED,
         "A payment out of these wallets is not confirmed yet, so nothing was saved. When it is confirmed, press The coins are in new wallets again.",
     ),
+    (
+        care::KP_85_NO_ANSWER,
+        "The node this program is set up with has not answered, so nothing was saved. Start it, press Connect on the Node screen, then press The coins are in new wallets again. If that node is gone for good: on the Node screen, type another file into Cookie file, then press Forget under each file in the list.",
+    ),
     (care::KP_86, "<w> still holds <amount>. Move it first."),
     (
         care::KP_86_MINED,
@@ -4596,6 +4600,35 @@ fn kits_moved_without_a_node() {
         page(&w)
     );
     assert!(moved_on_disk(&on_disk(&w)));
+}
+
+/// A node that is set up but does not answer is not "no node": the Yes alone is not stored. The
+/// way out for a node that is gone is the Node screen's Forget, and the line names it.
+#[test]
+fn kits_moved_waits_for_a_node_that_does_not_answer() {
+    let sc = ScriptedCore::new().synced(now());
+    let w = asked_empty("moved-away", &sc);
+    let node = w.app.global::<NodeBridge>();
+    sc.clear();
+    node.invoke_connect();
+    settle(&w.app);
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert_eq!(file_bytes(&w), before, "{}", page(&w));
+    assert!(warns(&w, care::KP_85_NO_ANSWER), "{}", page(&w));
+    // The step the line names: another file in Cookie file, then Forget under each file listed.
+    node.invoke_edit_cookie("/nowhere/.cookie".into());
+    let listed: Vec<_> = node.get_remembered().iter().collect();
+    assert!(!listed.is_empty(), "the node is set up");
+    for path in listed {
+        node.invoke_forget_path(path);
+    }
+    press_row(&w, "moved");
+    pause();
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert!(moved_on_disk(&on_disk(&w)), "{}", page(&w));
 }
 
 /// P-B163: with a node that cannot show every wallet empty nothing is stored, and the page says

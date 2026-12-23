@@ -328,12 +328,17 @@ fn start(app: &AppWindow, c: &Shared, moved: bool) -> bool {
     started
 }
 
-/// [Yes] at KP-85: with no node the Yes alone is stored; with one, only after a read of every
-/// wallet shows them empty.
+/// [Yes] at KP-85: with no node set up the Yes alone is stored; with one, only after a read of
+/// every wallet shows them empty.
 fn empty(app: &AppWindow, c: &Shared) {
     let node = node_view(&c.borrow());
-    // A node that does not answer is not connected.
     let outcome = if matches!(node.state.as_str(), "Not connected" | "Node not reachable") {
+        // A node is set up while the program remembers a cookie file that worked: it is waited
+        // for, until the Node screen forgets it.
+        if c.borrow().node.with_ref(|n| !n.remembered().is_empty()) {
+            with_page(c, |p| p.message = vec![care::KP_85_NO_ANSWER.to_owned()]);
+            return;
+        }
         Some(Looked::NoNode)
     } else if node.tip.is_none() {
         Some(Looked::Waits(&node.state))
