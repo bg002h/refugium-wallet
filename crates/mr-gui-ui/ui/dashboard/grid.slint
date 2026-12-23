@@ -1384,6 +1384,16 @@ component LabelCard inherits Rectangle {
             rows-top: root.rows-top;
         }
     }
+    // The strip is painted over the card's own border, so the outline is drawn again above it.
+    Rectangle {
+        border-width: root.border-width;
+        border-color: root.border-color;
+        border-top-left-radius: root.border-top-left-radius;
+        border-top-right-radius: root.border-top-right-radius;
+        border-bottom-left-radius: root.border-bottom-left-radius;
+        border-bottom-right-radius: root.border-bottom-right-radius;
+        accessible-role: none;
+    }
     VerticalLayout {
         padding-left: GridBridge.single ? Theme.sp-12 : 56px;
         padding-right: Theme.sp-8;

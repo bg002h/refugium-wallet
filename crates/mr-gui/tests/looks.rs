@@ -193,16 +193,30 @@ fn looks_marks_have_stems() {
 /// B5: the refuge's label card is a card: its own ground and a `control-edge` outline.
 #[test]
 fn looks_label_card_is_a_card() {
-    let (app, all) = dashboard("Midnight", "Map");
+    let (window, app) = window();
+    let all = draw(&window, &app, "Midnight", "Map");
     let theme = app.global::<Theme>();
+    let frame = screenshot::capture(&window, SIZE, 1.0);
+    let edge = theme.get_control_edge();
     let cards: Vec<_> = own(&all, "LabelCard").collect();
     assert_eq!(cards.len(), 2);
     for c in cards {
         assert_eq!(c.background, theme.get_card());
-        assert_eq!(
-            (c.border_width, c.border_color),
-            (1.0, theme.get_control_edge())
-        );
+        assert_eq!((c.border_width, c.border_color), (1.0, edge));
+        // The outline is on the screen down the left side too, where the handle strip is.
+        let (x, y, _, h) = c.rect;
+        let column = x.round() as usize;
+        let (top, bottom) = (y as usize + 20, (y + h) as usize - 20);
+        let drawn = (top..bottom)
+            .filter(|py| {
+                let i = (py * frame.width as usize + column) * 3;
+                [edge.red(), edge.green(), edge.blue()]
+                    .iter()
+                    .enumerate()
+                    .all(|(n, want)| frame.rgb[i + n].abs_diff(*want) <= 6)
+            })
+            .count();
+        assert_eq!(drawn, bottom - top, "the left edge at x {column}");
     }
 }
 
