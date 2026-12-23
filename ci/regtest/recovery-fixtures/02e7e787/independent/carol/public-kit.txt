@@ -1,9 +1,9 @@
 # Refugium public kit v1
 # heir1's kit
 # Refugium card digest
-card digest: cf65d9606b047917
+card digest: 9eccc22e06fe0b3f
 # Refugium card · part 1 of 1
-mr1qwqyqgyqzzgcg8rhpatmxgqyzpqqxpxsseg8zjw9gue3ynsqqqqqxp0nz0xw6at22cvccn2unld5sdfh42msa5vq6p
+mr1ppcqspqsqgfrpquwu840veqpqsgqpsf5yx2pc5n328xvfyuqqqqqpstucnenkh26jkrxxy6hylmdy3ycp5kpvfk674
 # Key B · seat @0 · part 1 of 2
 @0=mk1qpffx6pqqsquva0xx70xw6atlcpue0vssqygrqyqsqygpqyqsqyqgdv8euttwwe46lnp37ku6qmxqna9duypke8h0hxak863mhmelwk9ydwy
 # Key B · seat @0 · part 2 of 2
@@ -15,8 +15,8 @@ mr1qwqyqgyqzzgcg8rhpatmxgqyzpqqxpxsseg8zjw9gue3ynsqqqqqxp0nz0xw6at22cvccn2unld5s
 # Public seat key @2
 seat key: seat @2 (letter D): origin path m/270028'/1'/2', xpub tpubDDV1trJ1oQoL3TmGEPijGgREC8d5jbG8MhSE2QBhiyoxCYRdUxWtYnAE12q8Rq5fij8d4AyoYmuNS8ywbVus8cqXngMX77mhJXBvQH7iwZn, fingerprint ae4feda4
 # Mint-issued seat check @0
---seat-check 248c2e246579125b:@0=sc:5d39-1e18-a14b-58d5-538b-07ec-c6e2-bebe
+--seat-check dd7d1cd92db554d7:@0=sc:de94-b17b-9039-bbea-5735-c6be-7423-202a
 # Mint-issued seat check @1
---seat-check 248c2e246579125b:@1=sc:973a-9206-c1e5-099e-1875-cbf5-1aef-b2ce
+--seat-check dd7d1cd92db554d7:@1=sc:4bd4-ddcd-bacc-e105-e53a-1d74-4842-3cdd
 # Mint-issued seat check @2
---seat-check 248c2e246579125b:@2=sc:cb7b-1f62-cffd-bad0-722a-0157-6d78-732a
+--seat-check dd7d1cd92db554d7:@2=sc:7c67-62f4-6173-4e2d-d87e-0770-5871-34af
