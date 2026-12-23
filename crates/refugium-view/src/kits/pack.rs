@@ -36,14 +36,14 @@ pub enum Unmet {
 }
 
 impl Unmet {
-    /// KP-57's line. The spec gives none for the page and the passphrase.
-    pub fn text(&self) -> Option<String> {
-        let k = match self {
-            Unmet::Card(k) => k.to_string(),
-            Unmet::SeedPlate(n) => n.clone(),
-            Unmet::Page | Unmet::Arranged => return None,
-        };
-        Some(words::KP_57.replace("<k>", &k))
+    /// KP-57's line, for the kit of `name`.
+    pub fn text(&self, name: &str) -> String {
+        match self {
+            Unmet::Card(k) => words::KP_57_CARD.replace("<k>", &k.to_string()),
+            Unmet::SeedPlate(n) => words::KP_57.replace("<k>", n),
+            Unmet::Page => words::KP_57_PAGE.replace("<name>", name),
+            Unmet::Arranged => words::KP_57_PASSPHRASE.replace("<name>", name),
+        }
     }
 }
 
@@ -68,7 +68,7 @@ pub enum Screen {
         /// The text.
         text: String,
     },
-    /// KP-58a: yes, or no or not sure.
+    /// KP-58a or KP-58c: yes, or no or not sure.
     Envelope(String),
     /// KP-60 or KP-60a: yes or no.
     SecondPlate(String),
@@ -101,13 +101,16 @@ struct Ask {
 #[derive(Clone, Debug)]
 pub struct Packing {
     person: usize,
+    name: String,
+    /// The person's record at [Pack it].
+    was: PersonState,
+    /// The letters of all the person's seeds.
+    letters: Vec<char>,
     asks: Vec<Ask>,
     at: usize,
-    one_plate: bool,
+    /// The seeds with no second plate in the box.
+    lacking: Vec<char>,
     screen: Screen,
-    put_back: String,
-    do_not_pack: String,
-    wrong: String,
     close: (Vec<String>, Pack),
 }
 
@@ -116,6 +119,15 @@ fn is_title(typed: &str, letter: char) -> bool {
     let typed = typed.trim();
     let short = format!("SEED {letter}");
     typed.eq_ignore_ascii_case(&short) || typed.eq_ignore_ascii_case(&format!("{short}: DEVICE"))
+}
+
+/// A bag number as it is compared: no case, spaces or hyphens.
+fn number_form(number: &str) -> String {
+    number
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// The field guard of spec 11; `Err` is its text.
@@ -149,7 +161,15 @@ impl Packing {
             return Ok(());
         };
         if !is_title(typed, ask.letter) {
-            return Err(self.wrong.replace("<L>", &ask.letter.to_string()));
+            // An equal letter has the same title and never comes here.
+            let other = self.letters.iter().find(|l| is_title(typed, **l));
+            let text = match other {
+                Some(l) => words::KP_59_OTHER.replace("<L2>", &l.to_string()),
+                None => words::KP_59.to_owned(),
+            };
+            return Err(text
+                .replace("<name>", &self.name)
+                .replace("<L>", &ask.letter.to_string()));
         }
         self.screen = match &ask.envelope {
             Some(text) => Screen::Envelope(text.clone()),
@@ -158,16 +178,20 @@ impl Packing {
         Ok(())
     }
 
-    /// Yes or no at KP-58a, KP-60 or KP-60a.
+    /// Yes or no at KP-58a, KP-58c, KP-60 or KP-60a.
     pub fn answer(&mut self, yes: bool) {
         let Some(ask) = self.asks.get(self.at) else {
             return;
         };
         match self.screen {
             Screen::Envelope(_) if yes => self.screen = Screen::SecondPlate(ask.second.clone()),
-            Screen::Envelope(_) => self.screen = Screen::DoNotPack(self.do_not_pack.clone()),
+            Screen::Envelope(_) => {
+                self.screen = Screen::DoNotPack(words::KP_58B.replace("<name>", &self.name));
+            }
             Screen::SecondPlate(_) => {
-                self.one_plate |= !yes;
+                if !yes {
+                    self.lacking.push(ask.letter);
+                }
                 self.at += 1;
                 self.screen = self.next();
             }
@@ -182,12 +206,22 @@ impl Packing {
                 seat: a.seat,
                 text: a.title.clone(),
             },
-            None if self.one_plate => Screen::PutBack(self.put_back.clone()),
+            None if !self.lacking.is_empty() => Screen::PutBack(self.put_back()),
             None => Screen::Close {
                 texts: self.close.0.clone(),
                 how: self.close.1,
             },
         }
+    }
+
+    /// KP-61.
+    fn put_back(&self) -> String {
+        let text = if self.asks.len() > 1 {
+            words::KP_61_SEVERAL.replace("<seeds>", &super::seed_names(&self.lacking))
+        } else {
+            words::KP_61.to_owned()
+        };
+        text.replace("<name>", &self.name)
     }
 
     /// [I cannot find it].
@@ -198,8 +232,9 @@ impl Packing {
     }
 
     /// The kit is closed: the move to save. `bag` is the number printed on the bag, or `none`;
-    /// a pouch reads nothing. `Err(None)`: not at the end, or no number typed.
-    pub fn finish(&self, bag: &str) -> Result<Move, Option<String>> {
+    /// a pouch reads nothing. `Err(None)`: not at the end, or no number typed. `now` is the page
+    /// as it is: a record that changed since [Pack it] makes no move.
+    pub fn finish(&self, now: &KitsModel, bag: &str) -> Result<Move, Option<String>> {
         let Screen::Close { how, .. } = self.screen else {
             return Err(None);
         };
@@ -208,7 +243,7 @@ impl Packing {
             Pack::Bag => {
                 guard(bag)?;
                 let bag = bag.trim();
-                if bag.is_empty() {
+                if number_form(bag).is_empty() {
                     return Err(None);
                 }
                 if bag.eq_ignore_ascii_case(NO_NUMBER) {
@@ -218,6 +253,9 @@ impl Packing {
                 }
             }
         };
+        if now.person_state(self.person) != Some(&self.was) {
+            return Err(Some(words::KIT_CHANGED.to_owned()));
+        }
         Ok(Move::Packed {
             person: self.person,
             how,
@@ -239,6 +277,8 @@ pub enum Answered {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Giving {
     person: usize,
+    /// The person's record at [Give it].
+    was: PersonState,
     name: String,
     text: String,
     expected: Expected,
@@ -263,15 +303,18 @@ impl Giving {
         &self.text
     }
 
-    /// The word typed: the next question, or the move to save. `Err` is KP-68, or the
-    /// field guard's text.
-    pub fn answer(&self, typed: &str) -> Result<Answered, String> {
+    /// The word typed: the next question, or the move to save. `now` is the page as it is.
+    /// `Err` is KP-68, the field guard's text, or that the kit changed since [Give it].
+    pub fn answer(&self, now: &KitsModel, typed: &str) -> Result<Answered, String> {
         guard(typed)?;
+        if now.person_state(self.person) != Some(&self.was) {
+            return Err(words::KIT_CHANGED.to_owned());
+        }
         let same = |n: &str| super::people::same_form(typed) == super::people::same_form(n);
         let (right, word) = match &self.expected {
             Expected::Title { letter, .. } => (is_title(typed, *letter), GivenWord::Title),
             Expected::Whose(n) => (same(n), GivenWord::Title),
-            Expected::Number(n) => (typed.trim() == n, GivenWord::Seal),
+            Expected::Number(n) => (number_form(typed) == number_form(n), GivenWord::Seal),
             Expected::Name(n) => (same(n), GivenWord::Seal),
         };
         if !right {
@@ -293,6 +336,7 @@ impl Giving {
     fn whose(&self, other: &str) -> Giving {
         Giving {
             person: self.person,
+            was: self.was.clone(),
             name: self.name.clone(),
             text: words::KP_64A
                 .replace("<other>", other)
@@ -365,19 +409,25 @@ impl KitsModel {
             }
             _ => return Err(PackRefusal::NotNow),
         }
-        let name = &person.name;
         let seeds = self.kit_seeds(i);
-        let asks: Vec<Ask> = seeds.iter().map(|s| self.ask(i, person, s)).collect();
+        let asks: Vec<Ask> = seeds
+            .iter()
+            .enumerate()
+            .map(|(k, s)| {
+                let twin = seeds.iter().take(k).any(|e| e.letter == s.letter);
+                self.ask(i, person, s, twin)
+            })
+            .collect();
         let close = self.close_texts(i, person, state, &seeds)?;
         let mut packing = Packing {
             person: i,
+            name: person.name.clone(),
+            was: state.clone(),
+            letters: person.seeds.iter().map(|s| s.letter).collect(),
             asks,
             at: 0,
-            one_plate: false,
+            lacking: Vec::new(),
             screen: Screen::CannotFind,
-            put_back: words::KP_61.replace("<name>", name),
-            do_not_pack: words::KP_58B.replace("<name>", name),
-            wrong: words::KP_59.replace("<name>", name),
             close,
         };
         packing.screen = packing.next();
@@ -397,7 +447,8 @@ impl KitsModel {
             .map(|(_, p)| p)
     }
 
-    fn ask(&self, i: usize, person: &Person, seed: &Seed) -> Ask {
+    /// `twin`: an earlier seed of this kit has the same letter.
+    fn ask(&self, i: usize, person: &Person, seed: &Seed, twin: bool) -> Ask {
         let entry = self.entry(i, seed.seat());
         let title = if entry.is_some_and(|e| e.copy == "paper") {
             words::KP_58_PAPER
@@ -409,16 +460,24 @@ impl KitsModel {
         } else {
             words::KP_60
         };
-        let other = self.same_letter(seed, None);
+        let envelope = if twin {
+            Some(
+                words::KP_58C
+                    .replace("<name>", &person.name)
+                    .replace("<L>", &seed.letter.to_string()),
+            )
+        } else {
+            self.same_letter(seed, None).map(|o| {
+                words::KP_58A
+                    .replace("<other>", &o.name)
+                    .replace("<NAME>", &person.name.to_uppercase())
+            })
+        };
         Ask {
             seat: seed.seat(),
             letter: seed.letter,
             title: title.replace("<name>", &person.name),
-            envelope: other.map(|o| {
-                words::KP_58A
-                    .replace("<other>", &o.name)
-                    .replace("<NAME>", &person.name.to_uppercase())
-            }),
+            envelope,
             second: second.replace("<L>", &seed.letter.to_string()),
         }
     }
@@ -474,7 +533,9 @@ impl KitsModel {
                 (vec![text], Pack::Bag)
             }
         };
-        texts.extend(seeds.iter().map(|s| {
+        // The owner would tell herself.
+        let told = seeds.iter().filter(|_| person.role != Role::Owner);
+        texts.extend(told.map(|s| {
             words::KP_63
                 .replace("<L>", &s.letter.to_string())
                 .replace("<name>", &person.name)
@@ -511,6 +572,7 @@ impl KitsModel {
         };
         Some(Giving {
             person: i,
+            was: state.clone(),
             name: person.name.clone(),
             text: template.replace("<name>", &person.name),
             expected,
@@ -575,8 +637,9 @@ impl KitsModel {
             .any(|d| (0..LOOK_DAYS).contains(&(today - d).num_days()))
     }
 
-    /// KP-69 for an heir's given kit that no look of the last 365 days covers. `records` are
-    /// the item's, for the wallets' names.
+    /// KP-69 for an heir's given kit that no look of the last 365 days covers; KP-69a when the
+    /// kit only counts as given (KP-12) and so has no seal. `records` are the item's, for the
+    /// wallets' names.
     pub fn yearly_look(&self, records: &[Record], i: usize) -> Option<String> {
         let (person, state, now) = self.at(i)?;
         if now != State::Given || person.role != Role::Heir || self.looked(state) {
@@ -591,33 +654,39 @@ impl KitsModel {
                 .and_then(|h| h.join().ok())
                 .flatten()
         })?;
-        let mut out = vec![words::KP_69.replace("<name>", &person.name)];
+        let holder = state
+            .given
+            .as_ref()
+            .is_some_and(|g| g.word == GivenWord::Holder);
+        let ask = if holder { words::KP_69A } else { words::KP_69 };
+        let mut out = vec![ask.replace("<name>", &person.name)];
         for (wallet, wait) in &seen {
             let Some((kind, value)) = *wait else {
                 continue;
             };
-            let text = if kind == LockKind::Blocks {
-                // The lower estimate, 9 minutes a block, in whole days.
-                words::KP_69_REST.replace("<d1>", &(value * 540 / 86_400).to_string())
+            // Whole days; blocks by the lower estimate, 9 minutes a block.
+            let (template, mark, days) = if kind == LockKind::Blocks {
+                (words::KP_69_REST, "<d1>", value * 540 / 86_400)
             } else {
-                words::KP_69_REST_DAYS.replace("<D>", &(value * 512 / 86_400).to_string())
+                (words::KP_69_REST_DAYS, "<D>", value * 512 / 86_400)
+            };
+            let text = if days == 0 {
+                words::KP_69_REST_SHORT.to_owned()
+            } else {
+                template.replace(mark, &days.to_string())
             };
             out.push(text.replace("<name>", &person.name).replace("<w>", wallet));
         }
         for (wallet, (name, _)) in self.read.wallets.iter().zip(&seen) {
-            if let Some(names) = self.signers_needed(&wallet.paths) {
-                out.push(
-                    words::KP_69_MORE
-                        .replace("<names of the people in such a path>", &names)
-                        .replace("<w>", name),
-                );
+            if let Some(text) = self.signers_needed(&wallet.paths) {
+                out.push(text.replace("<w>", name));
             }
         }
         Some(out.join(" "))
     }
 
-    /// The names of the people in the wallet's paths with no lock, when there is such a path and
-    /// no one person signs one alone.
+    /// KP-69's sentence asking the people in the wallet's paths with no lock, the owner left
+    /// out, when there is such a path and no one person signs one alone. `<w>` is left to fill.
     fn signers_needed(&self, paths: &[Spend]) -> Option<String> {
         let open: Vec<&Spend> = paths.iter().filter(|p| p.locks.is_empty()).collect();
         let one = open
@@ -629,21 +698,25 @@ impl KitsModel {
         let names: Vec<&str> = self
             .people
             .iter()
+            .filter(|x| x.role != Role::Owner)
             .filter(|x| {
                 let own = x.seats();
                 open.iter().any(|p| !p.seats.is_disjoint(&own))
             })
             .map(|x| x.name.as_str())
             .collect();
-        match names.split_last()? {
-            (last, []) => Some((*last).to_owned()),
-            (last, rest) => Some(format!("{} and {last}", rest.join(", "))),
-        }
+        Some(match names.split_last()? {
+            (last, []) => words::KP_69_MORE_ONE.replace("<name>", last),
+            (last, rest) => words::KP_69_MORE.replace(
+                "<names of the people in such a path>",
+                &format!("{} and {last}", rest.join(", ")),
+            ),
+        })
     }
 
     /// Each wallet's name, and the shortest waiting time after which `own` spends from it
     /// alone, over every epoch that counts (spec 8.2); a block or date it also needs has come,
-    /// or no node can say.
+    /// as a synced node says.
     #[allow(clippy::type_complexity)]
     fn rests(
         &self,
@@ -716,17 +789,14 @@ impl KitsModel {
     }
 }
 
-/// Whether every block and date of the path has come; with no synced node none is known to be
-/// ahead.
+/// Whether every block and date of the path has come; with no synced node none is known to
+/// have come.
 fn come(spend: &Spend, tip: Option<Tip>) -> bool {
-    let Some(tip) = tip else {
-        return true;
-    };
     spend.locks.iter().all(|&(kind, value)| {
         let value = u64::try_from(value).unwrap_or(0);
         match kind {
-            LockKind::Height => tip.blocks >= value,
-            LockKind::Time => tip.mediantime >= value,
+            LockKind::Height => tip.is_some_and(|t| t.blocks >= value),
+            LockKind::Time => tip.is_some_and(|t| t.mediantime >= value),
             LockKind::Blocks | LockKind::Seconds => true,
         }
     })

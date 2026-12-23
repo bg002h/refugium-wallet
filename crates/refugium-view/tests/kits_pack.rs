@@ -66,8 +66,8 @@ fn ready(m: &mut KitsModel, name: &str, seeds: &[(u8, char)]) -> usize {
 }
 
 /// A word that gives the kit at once.
-fn given(g: &Giving, typed: &str) -> Move {
-    match g.answer(typed) {
+fn given(m: &KitsModel, g: &Giving, typed: &str) -> Move {
+    match g.answer(&m, typed) {
         Ok(Answered::Give(mv)) => mv,
         other => panic!("not given: {other:?}"),
     }
@@ -98,7 +98,7 @@ fn close(p: &Packing) -> (Vec<String>, Pack) {
 fn pack(m: &mut KitsModel, person: usize, bag: &str, letters: &[char]) {
     let mut p = m.start_pack(person).unwrap();
     pack_through(&mut p, letters);
-    let mv = p.finish(bag).unwrap();
+    let mv = p.finish(m, bag).unwrap();
     do_move(m, mv);
     assert_eq!(m.state(person), Some(State::Packed));
 }
@@ -116,8 +116,8 @@ fn kits_pack_needs_check_record() {
     };
     assert_eq!(unmet, [Unmet::SeedPlate("1".into())]);
     assert_eq!(
-        unmet[0].text().unwrap(),
-        "Plate 1 has not been checked. A bag you cannot look into later must be right today."
+        unmet[0].text("fay"),
+        "Plate 1 has not been checked. Everything in a kit must be right before you close it."
     );
     assert!(m.person_state(fay).unwrap().packed.is_none());
 
@@ -133,13 +133,13 @@ fn kits_pack_needs_check_record() {
     };
     assert_eq!(unmet, [card(last)]);
     assert_eq!(
-        unmet[0].text().unwrap(),
+        unmet[0].text("fay"),
         format!(
-            "Plate {last} has not been checked. A bag you cannot look into later must be right today."
+            "Card {last} has not been checked. Everything in a kit must be right before you close it."
         )
     );
 
-    // A missing page and a passphrase not arranged are named; the spec gives them no line.
+    // A missing page and a passphrase not arranged.
     let mut m = family_model();
     let fay = who(&m, "fay");
     read_check(
@@ -155,8 +155,14 @@ fn kits_pack_needs_check_record() {
         m.start_pack(fay).unwrap_err(),
         PackRefusal::Unmet(vec![Unmet::Page, Unmet::Arranged])
     );
-    assert_eq!(Unmet::Page.text(), None);
-    assert_eq!(Unmet::Arranged.text(), None);
+    assert_eq!(
+        Unmet::Page.text("fay"),
+        "fay's page must be made before you pack."
+    );
+    assert_eq!(
+        Unmet::Arranged.text("fay"),
+        "You have not said yet how fay will get the passphrase."
+    );
 
     // With both: packed.
     let mut m = family_model();
@@ -200,14 +206,14 @@ fn kits_pack_titles() {
             "Look in your backup box. Is a SEED F plate still there too? [Yes, two plates exist] [No, this is the only one]".into()
         )
     );
-    assert!(p.finish("").is_err(), "no packing at a question");
+    assert!(p.finish(&m, "").is_err(), "no packing at a question");
     // No: KP-61, S5, nothing marked.
     p.answer(false);
     assert_eq!(
         p.screen(),
         &Screen::PutBack("Put it back in your backup box. bob's kit needs a second plate.".into())
     );
-    assert!(p.finish("").is_err());
+    assert!(p.finish(&m, "").is_err());
     assert_eq!(m.record(), &before);
     assert_eq!(m.state(bob), Some(State::ReadyToPack));
 
@@ -215,7 +221,7 @@ fn kits_pack_titles() {
     let mut p = m.start_pack(bob).unwrap();
     p.cannot_find();
     assert_eq!(p.screen(), &Screen::CannotFind);
-    assert!(p.finish("").is_err());
+    assert!(p.finish(&m, "").is_err());
 
     // A co-signer's pouch, then KP-64.
     let mut p = m.start_pack(bob).unwrap();
@@ -230,7 +236,7 @@ fn kits_pack_titles() {
             Pack::Pouch
         )
     );
-    let mv = p.finish("").unwrap();
+    let mv = p.finish(&m, "").unwrap();
     do_move(&mut m, mv);
     assert_eq!(m.state(bob), Some(State::Packed));
     assert_eq!(m.unpack_question(bob), None, "a pouch has no seal");
@@ -240,11 +246,11 @@ fn kits_pack_titles() {
         "Give it to bob in person. Before bob leaves, let bob open it and read you the title of plate 1. Type it:"
     );
     assert_eq!(
-        g.answer("SEED C").unwrap_err(),
+        g.answer(&m, "SEED C").unwrap_err(),
         "That is not what is on this kit. Is this the right bag? Do not give it yet."
     );
     assert_eq!(
-        g.answer("seed f: device").unwrap(),
+        g.answer(&m, "seed f: device").unwrap(),
         Answered::Give(Move::Given {
             person: bob,
             word: GivenWord::Title
@@ -262,12 +268,12 @@ fn kits_pack_titles() {
         texts[0],
         "Put every plate, every card and the page in one sealed bag, with a USB stick that holds a copy of Refugium Wallet. Outside, write only: FAY. Kit of 2026-12-20. Sealed by alice. If you find it open, tell alice. Type the number printed on the bag, or none:"
     );
-    assert_eq!(p.finish("  "), Err(None), "the number is not typed");
+    assert_eq!(p.finish(&m, "  "), Err(None), "the number is not typed");
     assert_eq!(
-        p.finish("ms1qpzry9x8gf2tvdw0s3jn54khce6mua7l"),
+        p.finish(&m, "ms1qpzry9x8gf2tvdw0s3jn54khce6mua7l"),
         Err(Some(refugium_view::field_guard::SEED_RULE_TEXT.to_owned()))
     );
-    let mv = p.finish(" 4471-09 ").unwrap();
+    let mv = p.finish(&m, " 4471-09 ").unwrap();
     do_move(&mut m, mv);
     assert_eq!(
         m.unpack_question(fay),
@@ -279,12 +285,12 @@ fn kits_pack_titles() {
         "Read the name and the bag number back to each other. Do not open it. Type the bag number fay reads to you:"
     );
     assert_eq!(
-        g.answer("4471-08").unwrap_err(),
+        g.answer(&m, "4471-08").unwrap_err(),
         "That is not what is on this kit. Is this the right bag? Do not give it yet."
     );
     assert_eq!(m.state(fay), Some(State::Packed));
     assert_eq!(m.held_since(fay), None);
-    let mv = given(&g, "4471-09");
+    let mv = given(&m, &g, "4471-09");
     do_move(&mut m, mv);
     assert_eq!(m.state(fay), Some(State::Given));
     assert_eq!(
@@ -306,8 +312,8 @@ fn kits_pack_titles() {
         g.text(),
         "Read the name on the bag back to each other. Do not open it. Type the name:"
     );
-    assert!(g.answer("none").is_err());
-    assert!(g.answer(" FAY ").is_ok());
+    assert!(g.answer(&m, "none").is_err());
+    assert!(g.answer(&m, " FAY ").is_ok());
 
     // The owner's own set is kept and never given.
     let mut m = family_model();
@@ -317,7 +323,7 @@ fn kits_pack_titles() {
     let (texts, how) = close(&p);
     assert_eq!(how, Pack::Pouch);
     assert_eq!(texts[1], "Keep it in another place than your box.");
-    let mv = p.finish("").unwrap();
+    let mv = p.finish(&m, "").unwrap();
     do_move(&mut m, mv);
     assert!(m.giving(alice).is_none());
 }
@@ -503,10 +509,10 @@ fn kits_brought_pack() {
                 .all(|t| !t.contains(&format!("SEED {never}"))),
             "{asked:?} {texts:?}"
         );
-        let mv = p.finish("none").unwrap();
+        let mv = p.finish(&m, "none").unwrap();
         do_move(&mut m, mv);
         assert_eq!(m.yearly_look(&family_setup(), fay), None, "packed only");
-        let mv = given(&m.giving(fay).unwrap(), "fay");
+        let mv = given(&m, &m.giving(fay).unwrap(), "fay");
         do_move(&mut m, mv);
         assert!(
             m.yearly_look(&family_setup(), fay)
@@ -544,8 +550,8 @@ fn kits_brought_words() {
         m.giving(bob).unwrap().text(),
         "Give it to Bob in person. Before Bob leaves, let Bob open it and read you the title of plate 1b. Type it:"
     );
-    assert!(m.giving(bob).unwrap().answer("SEED F").is_err());
-    assert!(m.giving(bob).unwrap().answer("SEED C").is_ok());
+    assert!(m.giving(bob).unwrap().answer(&m, "SEED F").is_err());
+    assert!(m.giving(bob).unwrap().answer(&m, "SEED C").is_ok());
 
     // Both kept: plate 1, and both seeds are asked, seats rising.
     let mut m = KitsModel::open(&setup(), seams(), Some(&names), false).expect("the page opens");
@@ -590,7 +596,7 @@ fn kits_pack_same_letter() {
             "Do not pack it. On the offline computer run the kit sitting for bob again, choose have, and type this plate as the second copy.".into()
         )
     );
-    assert!(p.finish("").is_err());
+    assert!(p.finish(&m, "").is_err());
     let mut p = m.start_pack(bob).unwrap();
     p.type_title("SEED A").unwrap();
     p.answer(true);
@@ -697,7 +703,7 @@ fn pouch(m: &mut KitsModel, person: usize) {
             _ => break,
         }
     }
-    let mv = p.finish("").unwrap();
+    let mv = p.finish(&m, "").unwrap();
     do_move(m, mv);
 }
 
@@ -708,22 +714,26 @@ fn kits_give_shared_letter() {
     let bob = ready(&mut m, "bob", &[(1, 'A')]);
     pouch(&mut m, bob);
     let g = m.giving(bob).unwrap();
-    assert_eq!(g.answer("SEED C").unwrap_err(), NOT_THIS, "before KP-64a");
-    let Ok(Answered::Question(next)) = g.answer("SEED A") else {
-        panic!("given after the title alone: {:?}", g.answer("SEED A"));
+    assert_eq!(
+        g.answer(&m, "SEED C").unwrap_err(),
+        NOT_THIS,
+        "before KP-64a"
+    );
+    let Ok(Answered::Question(next)) = g.answer(&m, "SEED A") else {
+        panic!("given after the title alone: {:?}", g.answer(&m, "SEED A"));
     };
     assert_eq!(
         next.text(),
         "dan's seed plate has the same title. Let bob read you whose kit the first line of the page names. Type that name:"
     );
-    assert_eq!(next.answer("dan").unwrap_err(), NOT_THIS);
+    assert_eq!(next.answer(&m, "dan").unwrap_err(), NOT_THIS);
     assert_eq!(m.state(bob), Some(State::Packed));
     assert_eq!(
-        next.answer("abandon abandon abandon abandon abandon abandon")
+        next.answer(&m, "abandon abandon abandon abandon abandon abandon")
             .unwrap_err(),
         refugium_view::field_guard::SEED_RULE_TEXT
     );
-    let mv = given(&next, " BOB ");
+    let mv = given(&m, &next, " BOB ");
     assert_eq!(
         mv,
         Move::Given {
@@ -738,19 +748,19 @@ fn kits_give_shared_letter() {
     let mut m = family_model();
     let bob = ready(&mut m, "bob", &[(BOB, 'F')]);
     pack(&mut m, bob, "", &['F']);
-    given(&m.giving(bob).unwrap(), "SEED F");
+    given(&m, &m.giving(bob).unwrap(), "SEED F");
 
     // One person with two seeds of one letter: no KP-64a.
     let mut m = shared_people(["al", "al", "cara"], 2);
     let al = ready(&mut m, "al", &[(0, 'A'), (1, 'A')]);
     pouch(&mut m, al);
-    given(&m.giving(al).unwrap(), "SEED A");
+    given(&m, &m.giving(al).unwrap(), "SEED A");
 
     // The lowest plate in the kit decides: with all seeds kept it is SEED A.
     let mut m = shared_people(["al", "bob", "al"], 1);
     let al = ready(&mut m, "al", &[(0, 'A'), (2, 'C')]);
     pouch(&mut m, al);
-    let Ok(Answered::Question(next)) = m.giving(al).unwrap().answer("SEED A") else {
+    let Ok(Answered::Question(next)) = m.giving(al).unwrap().answer(&m, "SEED A") else {
         panic!("no KP-64a");
     };
     assert!(
@@ -769,5 +779,195 @@ fn kits_give_shared_letter() {
     );
     let al = ready(&mut m, "al", &[(2, 'C')]);
     pouch(&mut m, al);
-    given(&m.giving(al).unwrap(), "SEED C");
+    given(&m, &m.giving(al).unwrap(), "SEED C");
+}
+
+/// KP-66 broke the seal of an old bag: its cards are looked at again.
+#[test]
+fn kits_oldbag_unpack_checks_the_cards() {
+    let mut m = family_model();
+    let fay = who(&m, "fay");
+    do_move(
+        &mut m,
+        Move::InBox {
+            person: fay,
+            seat: FAY,
+        },
+    );
+    do_move(
+        &mut m,
+        Move::OldBag {
+            person: fay,
+            sealed: true,
+        },
+    );
+    read_check(&mut m, fay, entry(FAY, 'E'));
+    do_move(&mut m, Move::PageMade { person: fay });
+    pack(&mut m, fay, "B9", &['E']);
+    do_move(&mut m, Move::Unpack { person: fay });
+    assert_ne!(m.state(fay), Some(State::ReadyToPack));
+    assert_eq!(m.old_bag_cards_row(fay), None);
+    tick(&mut m, fay, 0);
+    let mut p = m.start_pack(fay).unwrap();
+    pack_through(&mut p, &['E']);
+    assert!(close(&p).0[0].starts_with("Put every plate, every card"));
+}
+
+#[test]
+fn kits_owner_is_not_told() {
+    let mut m = family_model();
+    let alice = ready(&mut m, "alice", &[(0, 'O')]);
+    let mut p = m.start_pack(alice).unwrap();
+    pack_through(&mut p, &['O']);
+    assert!(close(&p).0.iter().all(|t| !t.starts_with("Tell ")));
+}
+
+/// Bag numbers are compared without case, spaces and hyphens, and stored as typed.
+#[test]
+fn kits_give_bag_number_form() {
+    let mut m = family_model();
+    let fay = ready(&mut m, "fay", &[(FAY, 'E')]);
+    pack(&mut m, fay, " ab 12-c ", &['E']);
+    assert_eq!(
+        m.person_state(fay).unwrap().packed.clone().unwrap().bag,
+        "ab 12-c"
+    );
+    let g = m.giving(fay).unwrap();
+    assert!(g.answer(&m, "AB12D").is_err());
+    assert!(g.answer(&m, " - ").is_err());
+    given(&m, &g, "AB12C");
+    given(&m, &g, "a b-1 2c");
+}
+
+/// KP-59 for the person's own other seed plate.
+#[test]
+fn kits_pack_other_seed_title() {
+    let (mut m, _) = fay_two();
+    let fay = ready(&mut m, "fay", &[(FAY, 'E'), (HAL, 'H')]);
+    let mut p = m.start_pack(fay).unwrap();
+    assert_eq!(
+        p.type_title("seed h").unwrap_err(),
+        "That is fay's plate of SEED H. The plate of SEED E is needed now."
+    );
+    assert_eq!(
+        p.type_title("SEED B").unwrap_err(),
+        "That is not fay's seed plate. It should say SEED E: DEVICE."
+    );
+}
+
+/// KP-61 names the seeds whose second plate is missing, for a kit of several seeds.
+#[test]
+fn kits_pack_one_plate_named() {
+    let put_back = |answers: [bool; 2]| {
+        let (mut m, _) = fay_two();
+        let fay = ready(&mut m, "fay", &[(FAY, 'E'), (HAL, 'H')]);
+        let mut p = m.start_pack(fay).unwrap();
+        for (letter, yes) in ['E', 'H'].into_iter().zip(answers) {
+            p.type_title(&format!("SEED {letter}")).unwrap();
+            p.answer(yes);
+        }
+        match p.screen() {
+            Screen::PutBack(t) => t.clone(),
+            s => panic!("{s:?}"),
+        }
+    };
+    assert_eq!(
+        put_back([true, false]),
+        "Put them back in your backup box. fay's kit needs a second plate of SEED H."
+    );
+    assert_eq!(
+        put_back([false, false]),
+        "Put them back in your backup box. fay's kit needs a second plate of SEED E and SEED H."
+    );
+
+    // A kit of one seed (the other brought): one plate was fetched.
+    let (mut m, fay) = fay_two();
+    do_move(
+        &mut m,
+        Move::Brought {
+            person: fay,
+            seat: HAL,
+        },
+    );
+    let fay = ready(&mut m, "fay", &[(FAY, 'E')]);
+    let mut p = m.start_pack(fay).unwrap();
+    p.type_title("SEED E").unwrap();
+    p.answer(false);
+    assert_eq!(
+        p.screen(),
+        &Screen::PutBack("Put it back in your backup box. fay's kit needs a second plate.".into())
+    );
+}
+
+/// A record that changed while the questions were open makes no move.
+#[test]
+fn kits_pack_changed_kit_starts_again() {
+    const CHANGED: &str = "This kit has changed since you started. Start again.";
+    let paper = SeedEntry {
+        copy: "paper".into(),
+        ..entry(BOB, 'F')
+    };
+
+    // While packing: another check file of the seed.
+    let mut m = family_model();
+    let bob = ready(&mut m, "bob", &[(BOB, 'F')]);
+    let mut p = m.start_pack(bob).unwrap();
+    pack_through(&mut p, &['F']);
+    read_check(&mut m, bob, paper);
+    assert_eq!(p.finish(&m, ""), Err(Some(CHANGED.to_owned())));
+
+    // While giving: the bag unpacked and packed with another number.
+    let mut m = family_model();
+    let fay = ready(&mut m, "fay", &[(FAY, 'E')]);
+    pack(&mut m, fay, "A7", &['E']);
+    let g = m.giving(fay).unwrap();
+    do_move(&mut m, Move::Unpack { person: fay });
+    pack(&mut m, fay, "B8", &['E']);
+    assert_eq!(g.answer(&m, "A7").unwrap_err(), CHANGED);
+
+    // Between the two questions of a pouch.
+    let mut m = shared_people(["dan", "bob", "cara"], 2);
+    let bob = ready(&mut m, "bob", &[(1, 'A')]);
+    pouch(&mut m, bob);
+    let Ok(Answered::Question(next)) = m.giving(bob).unwrap().answer(&m, "SEED A") else {
+        panic!("no KP-64a");
+    };
+    do_move(&mut m, Move::Unpack { person: bob });
+    assert_eq!(next.answer(&m, "bob").unwrap_err(), CHANGED);
+}
+
+/// KP-58c: one person with two seeds of one letter.
+#[test]
+fn kits_pack_two_seeds_one_letter() {
+    let mut m = shared_people(["al", "al", "cara"], 2);
+    let al = ready(&mut m, "al", &[(0, 'A'), (1, 'A')]);
+    let at_second = |m: &KitsModel| {
+        let mut p = m.start_pack(al).unwrap();
+        p.type_title("SEED A").unwrap();
+        let Screen::Envelope(first) = p.screen().clone() else {
+            panic!("{:?}", p.screen());
+        };
+        assert!(first.starts_with("al's seed plate has the same title."));
+        p.answer(true);
+        p.answer(true);
+        p.type_title("SEED A").unwrap();
+        p
+    };
+    let mut p = at_second(&m);
+    assert_eq!(
+        p.screen(),
+        &Screen::Envelope(
+            "al has two different seeds with the title SEED A. Are both plates in front of you, and are their words different? [Yes] [No, or not sure]".into()
+        )
+    );
+    p.answer(false);
+    assert_eq!(
+        p.screen(),
+        &Screen::DoNotPack(
+            "Do not pack it. On the offline computer run the kit sitting for al again, choose have, and type this plate as the second copy.".into()
+        )
+    );
+    let mut p = at_second(&m);
+    p.answer(true);
+    assert!(matches!(p.screen(), Screen::SecondPlate(_)));
 }

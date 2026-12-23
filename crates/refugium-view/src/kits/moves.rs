@@ -360,6 +360,11 @@ fn apply_person(
         }
         Move::Unpack { .. } => {
             need(now == State::Packed)?;
+            // KP-66 breaks the seal: an old bag's cards are looked at again.
+            let bag = p.packed.as_ref().is_some_and(|k| k.how == Pack::Bag);
+            if bag && p.oldbag == Some(true) {
+                p.oldbag = Some(false);
+            }
             p.packed = None;
         }
         Move::Gone { how, .. } => {

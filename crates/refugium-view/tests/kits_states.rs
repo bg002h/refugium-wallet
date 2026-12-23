@@ -10,6 +10,8 @@ mod support {
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use mr_codec::Network;
+use refugium_node::node::Tip;
 use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::{Move, PersonKit, Refusal, apply};
 use refugium_view::kits::record::{
@@ -18,7 +20,11 @@ use refugium_view::kits::record::{
 };
 use refugium_view::kits::states::{KitShape, State, state};
 use refugium_view::saveload::file::Clock;
-use support::kits::{KIT_NOTES, KITS, do_move, family_model, family_setup, record, seams};
+use refugium_view::saveload::format::Record;
+use support::kits::{
+    CARD_DIGEST, CARD_TEXT, KIT_NOTES, KITS, PLATE, SEAT_CHECK, do_move, family_model,
+    family_setup, notes, plates, record, seams,
+};
 
 fn entry(seat: u8, passphrase: bool) -> SeedEntry {
     SeedEntry {
@@ -468,10 +474,172 @@ fn days_later(m: &KitsModel, days: u64) -> KitsModel {
     KitsModel::open(&records, s, None, false).expect("the page opens")
 }
 
+/// The person's kit checked, packed in a bag and given.
 fn given_to(m: &mut KitsModel, name: &str, seat: u8) -> usize {
     let person = m.person(name).unwrap();
-    do_move(m, Move::Brought { person, seat });
+    let entry = entry(seat, false);
+    do_move(m, Move::CheckRead { person, entry });
+    seal_and_give(m, person);
     person
+}
+
+fn seal_and_give(m: &mut KitsModel, person: usize) {
+    for code in 0..m.person_state(person).unwrap().ticks.len() {
+        do_move(m, Move::Tick { person, code });
+    }
+    do_move(m, Move::PageMade { person });
+    let (how, bag) = (Pack::Bag, "A7".to_owned());
+    do_move(m, Move::Packed { person, how, bag });
+    let word = GivenWord::Seal;
+    do_move(m, Move::Given { person, word });
+}
+
+/// An heir's kit that only counts as given (KP-12) has no seal: KP-69a.
+#[test]
+fn kits_yearly_holder_kit_has_no_seal() {
+    const ASK: &str =
+        "Does fay still have the kit? [Yes, it is there] [No, it is gone] Family 2of3 needs";
+    let records = named_setup();
+    let mut m = family_model();
+    let fay = m.person("fay").unwrap();
+    do_move(
+        &mut m,
+        Move::Brought {
+            person: fay,
+            seat: 1,
+        },
+    );
+    let text = m.yearly_look(&records, fay).unwrap();
+    assert!(text.starts_with(ASK), "{text}");
+    do_move(&mut m, Move::SealClosed { person: fay });
+    assert_eq!(m.yearly_look(&records, fay), None);
+    let later = days_later(&m, 366);
+    let text = later.yearly_look(&records, fay).unwrap();
+    assert!(text.starts_with(ASK), "{text}");
+    assert!(!text.contains("seal"), "{text}");
+}
+
+/// A card with the waits the family's has not (public signet cards: `mr create` on the family's
+/// plates of seats 0 to 2). Its wallets, seats al @0, fay @1 and @2:
+/// W0 al, or fay @1 after 60000 blocks, or fay @2 after 10000; W1 al, or fay @1 after block
+/// 1260000 and 20000 blocks; W2 fay @1 at once, or @2 after 30000; W3 al and fay; W4 al, or
+/// fay @1 after 100 blocks.
+const WAITS_CARD: &str = include_str!("fixtures/kits_care/waits_card.txt");
+
+fn waits_records() -> Vec<Record> {
+    let card: Vec<String> = WAITS_CARD.lines().map(str::to_owned).collect();
+    let decoded = mr_codec::chunked::decode_strings(&card, Network::Signet).unwrap();
+    let stub = mr_codec::plates::card_stub(decoded.descriptor()).unwrap();
+    let id = decoded.set_id();
+    let (mut kept, mut xpubs) = (vec![], vec![]);
+    for plate in plates().into_iter().take(3) {
+        let strings: Vec<&str> = plate.split_whitespace().collect();
+        let k = mk_codec::decode(&strings).unwrap();
+        let again = mk_codec::KeyCard::new(vec![stub], k.origin_fingerprint, k.origin_path, k.xpub);
+        kept.push(mk_codec::encode(&again).unwrap().join(" "));
+        xpubs.push(k.xpub);
+    }
+    let mut out = vec![
+        record(CARD_TEXT, card.join("\n")),
+        record(CARD_DIGEST, decoded.digest().to_hex()),
+    ];
+    out.extend(kept.into_iter().map(|p| record(PLATE, p)));
+    out.extend((0..3).map(|i| {
+        let sc = mr_codec::render::seat_check_xpubs(id.as_bytes(), i, &xpubs);
+        record(SEAT_CHECK, format!("{}:@{i}={sc}", id.to_hex()))
+    }));
+    out.push(record(
+        KIT_NOTES,
+        format!(
+            "{}{}",
+            notes(&[("al", "creator", &['A']), ("fay", "heir", &['B', 'C'])]),
+            (0..5)
+                .map(|k| format!(
+                    "\nrefuge {k} \"W{k}\" (shape {k}, id 00000000): 2 spending paths"
+                ))
+                .collect::<String>()
+        ),
+    ));
+    out
+}
+
+/// Fay's yearly look on that card, her kit given, with the node's tip at `blocks`.
+fn waits_look(blocks: Option<u64>) -> String {
+    let mut records = waits_records();
+    let mut m = KitsModel::open(&records, seams(), None, false).expect("the page opens");
+    let fay = m.person("fay").unwrap();
+    for (seat, letter) in [(1, "B"), (2, "C")] {
+        let entry = SeedEntry {
+            letter: letter.into(),
+            ..entry(seat, false)
+        };
+        do_move(&mut m, Move::CheckRead { person: fay, entry });
+    }
+    seal_and_give(&mut m, fay);
+    records.push(record(KITS, m.record().to_bytes()));
+    let mut s = seams();
+    s.node.tip = blocks.map(|blocks| Tip {
+        blocks,
+        mediantime: 1_797_805_524,
+    });
+    let m = KitsModel::open(&records, s, None, false).expect("the page opens");
+    m.yearly_look(&records, fay).unwrap()
+}
+
+fn wait_of(wallet: &str, time: &str) -> String {
+    format!("fay can spend from {wallet} alone when money has rested there for {time}.")
+}
+
+const BELOW: u64 = 1_259_999;
+const ABOVE: u64 = 1_260_000;
+
+#[test]
+fn kits_yearly_shortest_wait() {
+    let text = waits_look(Some(BELOW));
+    assert!(text.contains(&wait_of("W0", "62 days")), "{text}");
+    assert!(!text.contains("375 days"), "{text}");
+}
+
+#[test]
+fn kits_yearly_date_ahead() {
+    let text = waits_look(Some(BELOW));
+    assert!(!text.contains("spend from W1 "), "{text}");
+}
+
+#[test]
+fn kits_yearly_date_come() {
+    let text = waits_look(Some(ABOVE));
+    assert!(text.contains(&wait_of("W1", "125 days")), "{text}");
+}
+
+#[test]
+fn kits_yearly_open_today() {
+    let text = waits_look(Some(BELOW));
+    assert!(text.contains("spend from W0 "), "{text}");
+    assert!(!text.contains("spend from W2 "), "{text}");
+}
+
+/// Without a synced node no block or date is known to have come.
+#[test]
+fn kits_yearly_no_node_dates() {
+    let text = waits_look(None);
+    assert!(text.contains(&wait_of("W0", "62 days")), "{text}");
+    assert!(!text.contains("spend from W1 "), "{text}");
+}
+
+#[test]
+fn kits_yearly_owner_not_asked() {
+    let text = waits_look(Some(BELOW));
+    assert!(
+        text.contains("W3 needs more than one person to sign: ask fay whether they still can."),
+        "{text}"
+    );
+}
+
+#[test]
+fn kits_yearly_less_than_a_day() {
+    let text = waits_look(Some(BELOW));
+    assert!(text.contains(&wait_of("W4", "less than a day")), "{text}");
 }
 
 const LOOK_FAY: &str = "Look at fay's seal. [It is closed] [It is open or gone] Family 2of3 needs more than one person to sign: ask each of cara, bob and dan whether they still can. Estate 3of5 needs more than one person to sign: ask each of gus, cara, bob, dan and eve whether they still can.";
