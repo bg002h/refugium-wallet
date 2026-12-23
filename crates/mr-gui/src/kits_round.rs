@@ -22,6 +22,7 @@ use refugium_view::kits::{
 };
 use refugium_view::saveload::format::{KIND_BACKUP_STATUS, KIND_CARD_TEXT, Record};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use zeroize::Zeroize;
 
 use crate::create_round::Shared;
 use crate::picker::{Picker, SystemPicker};
@@ -68,8 +69,12 @@ enum Done {
     Read(Vec<String>),
     /// KP-51 is answered.
     Arranged,
-    /// The ending's line (KP-40), and the field is emptied.
-    Ticked(String),
+    /// The ending's line (KP-40) for `person`'s page, and `typed` leaves the field.
+    Ticked {
+        line: String,
+        person: String,
+        typed: String,
+    },
 }
 
 /// The page over one item's records.
@@ -105,6 +110,8 @@ struct Page {
     later: BTreeSet<u8>,
     /// KP-02 shows.
     ask_new_wallets: bool,
+    /// A file window answered while a save ran, and nothing was written.
+    busy: bool,
     /// The session holds no file: nothing is written.
     unsaved: bool,
     several: bool,
@@ -237,6 +244,7 @@ impl Page {
             digests: BTreeMap::new(),
             later: BTreeSet::new(),
             ask_new_wallets: false,
+            busy: false,
             unsaved,
             several,
         }
@@ -270,16 +278,35 @@ impl Page {
         self.focus = None;
         self.message.clear();
         self.found = None;
-        self.code.clear();
-        self.ending.clear();
         self.said.clear();
-        self.arranged.clear();
+        self.wipe_fields();
+    }
+
+    /// Text typed on a person's page can be a passphrase: it is wiped, not only dropped.
+    fn wipe_fields(&mut self) {
+        self.code.zeroize();
+        self.ending.zeroize();
+        self.arranged.zeroize();
     }
 
     fn person_at(&self) -> Option<usize> {
         let m = self.model.as_ref().ok()?;
         m.person(self.person.as_deref()?)
     }
+}
+
+impl Drop for Page {
+    /// Close, another item and a closed file end the page: what was typed goes with it.
+    fn drop(&mut self) {
+        self.wipe_fields();
+        self.typed.values_mut().for_each(Zeroize::zeroize);
+    }
+}
+
+/// Put `text` where `field` is, without leaving the old text behind.
+fn set_typed(field: &mut String, text: &str) {
+    field.zeroize();
+    field.push_str(text);
 }
 
 /// Register the page's callbacks; called once, when Restore is attached.
@@ -292,6 +319,12 @@ pub(crate) fn wire(app: &AppWindow, c: &Shared) {
     b.on_open(move || {
         if let Some(app) = weak.upgrade() {
             open(&app, &ctl);
+        }
+    });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_close(move || {
+        if let Some(app) = weak.upgrade() {
+            close(&app, &ctl);
         }
     });
     let (weak, ctl) = (app.as_weak(), c.clone());
@@ -455,16 +488,27 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                                 Done::Lines(l) => page.message = l,
                                 Done::Read(l) => {
                                     page.found = None;
-                                    page.code.clear();
+                                    page.code.zeroize();
                                     page.message = l;
                                 }
                                 Done::Arranged => {
-                                    page.arranged.clear();
+                                    page.arranged.zeroize();
                                     page.message.clear();
                                 }
-                                Done::Ticked(line) => {
-                                    page.ending.clear();
-                                    page.said = line;
+                                // Another page may show by now: its field is its own.
+                                Done::Ticked {
+                                    line,
+                                    person,
+                                    typed,
+                                } => {
+                                    if page.person == Some(person) {
+                                        // What was typed while the save ran stays.
+                                        if let Some(rest) = page.ending.strip_prefix(&typed) {
+                                            let rest = rest.to_owned();
+                                            set_typed(&mut page.ending, &rest);
+                                        }
+                                        page.said = line;
+                                    }
                                 }
                             },
                             Err(e) => page.message = vec![e],
@@ -509,6 +553,8 @@ struct Rows {
     out: Vec<KitsRow>,
     /// Whether controls that write are on.
     write: bool,
+    /// Whether the ending's field is on: also while a save runs, so that no key is lost.
+    typing: bool,
 }
 
 impl Rows {
@@ -602,6 +648,7 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
         let mut r = Rows {
             out: Vec::new(),
             write: !no_file && !page.several && !running,
+            typing: !no_file && !page.several,
         };
         if page.several {
             r.warn(refugium_view::saveload::texts::T46.replace("<file name>", session.file_name()));
@@ -613,8 +660,8 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
                 r.button(&l, "save", false);
             }
         }
-        for line in &page.message {
-            r.warn(line.clone());
+        for line in top_lines(page) {
+            r.warn(line);
         }
         render(&mut r, page);
         (r.out, kits.rows.clone())
@@ -626,7 +673,7 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
     let now = kits
         .page
         .as_ref()
-        .map(|p| (p.person.clone(), p.ask.is_some(), p.message.clone()));
+        .map(|p| (p.person.clone(), p.ask.is_some(), top_lines(p)));
     if kits.top != now {
         let line = now.as_ref().is_some_and(|n| !n.2.is_empty());
         let moved = kits.top.as_ref().map(|t| (&t.0, t.1)) != now.as_ref().map(|t| (&t.0, t.1));
@@ -636,6 +683,15 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
             b.set_view(b.get_view().wrapping_add(1));
         }
     }
+}
+
+/// The results and failures that stand at the page's top.
+fn top_lines(page: &Page) -> Vec<String> {
+    let mut lines = page.message.clone();
+    if page.busy {
+        lines.push(words::NOT_SAVED_BUSY.to_owned());
+    }
+    lines
 }
 
 /// Put `rows` into the model, keeping the row (and so its field, with its cursor) of each one
@@ -957,8 +1013,7 @@ fn sealed_text(kit: &[Seed], name: &str) -> String {
     let letters: Vec<char> = kit.iter().map(|s| s.letter).collect();
     if let [a, b] = letters[..] {
         return words::KP_14_TWO
-            .replace("SEED F", &format!("SEED {a}"))
-            .replace("SEED G", &format!("SEED {b}"))
+            .replace("SEED F and SEED G", &format!("SEED {a} and SEED {b}"))
             .replace("<NAME>", &name.to_uppercase())
             .replace("<name>", name);
     }
@@ -1093,10 +1148,10 @@ fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], n
     r.head(words::STEP_CHECK);
     r.text(words::KP_24);
     r.field(4, words::STEP_CHECK, "end", &page.ending, &page.said);
-    if page.focus.as_deref() == Some("end")
-        && let Some(last) = r.out.last_mut()
-    {
-        last.focus = true;
+    let typing = r.typing;
+    if let Some(last) = r.out.last_mut() {
+        last.enabled = typing;
+        last.focus = page.focus.as_deref() == Some("end");
     }
     r.button(words::WHOLE_LINE, "whole", false);
     let mut at = 0;
@@ -1151,6 +1206,7 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
     let (verb, arg) = id.split_once(':').unwrap_or((id, ""));
     let seat: Option<u8> = arg.parse().ok();
     let index: Option<usize> = arg.parse().ok();
+    with_page(c, |p| p.busy = false);
     match verb {
         "save" => {
             app.global::<crate::ui::SaveLoadBridge>()
@@ -1170,7 +1226,8 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
             let Some(i) = index else {
                 return;
             };
-            let (name, keep) = {
+            // Spec 6.1: any [Start] stores `kits`; no other button does.
+            let (name, start) = {
                 let ctl = c.borrow();
                 let m = ctl
                     .save
@@ -1180,11 +1237,13 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
                     .and_then(|p| p.model.as_ref().ok());
                 (
                     m.and_then(|m| m.people().get(i)).map(|p| p.name.clone()),
-                    m.and_then(|m| m.record().keep),
+                    m.is_some_and(|m| {
+                        m.state(i) == Some(State::NotStarted) && m.record().keep != Some(Keep::Kits)
+                    }),
                 )
             };
             with_page(c, |p| p.show(name));
-            if keep != Some(Keep::Kits) {
+            if start {
                 do_move(app, c, &Move::Keep(Keep::Kits), Done::Nothing);
             }
         }
@@ -1267,8 +1326,9 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
         }
         "req-cut" => answer(c, words::KP_18A),
         "req-unsure" => answer(c, words::KP_18C),
+        // KP-18b shows, then the file is saved (spec 6.2).
         "req-clear" => {
-            take_ask(c);
+            answer(c, words::KP_18B);
             choose(app, c, For::Request(vec![words::KP_18B.to_owned()]));
         }
         "read" => choose(app, c, For::Check),
@@ -1318,7 +1378,7 @@ fn take_ask(c: &Shared) -> Option<Ask> {
     c.borrow_mut().save.kits.page.as_mut()?.ask.take()
 }
 
-/// KP-18a or KP-18c: nothing is saved.
+/// The question is answered and `text` shows.
 fn answer(c: &Shared, text: &str) {
     take_ask(c);
     with_page(c, |p| p.message = vec![text.to_owned()]);
@@ -1335,12 +1395,12 @@ fn edited(c: &Shared, id: &str, text: &str) {
                 }
             }
             _ => match id {
-                "code" => p.code = text.to_owned(),
+                "code" => set_typed(&mut p.code, text),
                 "end" => {
-                    p.ending = text.to_owned();
+                    set_typed(&mut p.ending, text);
                     p.said.clear();
                 }
-                "arranged" => p.arranged = text.to_owned(),
+                "arranged" => set_typed(&mut p.arranged, text),
                 _ => {}
             },
         }
@@ -1433,6 +1493,11 @@ fn same(app: &AppWindow, c: &Shared, one: bool) {
             let mut seats = same.seats.clone();
             seats.sort_unstable();
             p.focus = seats.get(1).map(|s| format!("name:{s}"));
+            // KP-94 is answered: it goes, until the names are compared again.
+            p.model = Err(OpenKits::Names {
+                need: NamesNeed::Missing,
+                seeds: seeds.clone(),
+            });
         }
     });
     if one {
@@ -1467,6 +1532,10 @@ fn code(app: &AppWindow, c: &Shared) {
 fn ending(app: &AppWindow, c: &Shared) {
     let mv = {
         let mut ctl = c.borrow_mut();
+        // While a save runs the text stays for another Enter.
+        if ctl.save.is_saving() {
+            return;
+        }
         let Some(page) = ctl.save.kits.page.as_mut() else {
             return;
         };
@@ -1503,7 +1572,12 @@ fn ending(app: &AppWindow, c: &Shared) {
                     .replace("<what it is>", &what(model, cards.get(k)))
                     .replace("<m>", &m.to_string())
                     .replace("<M>", &len.to_string());
-                Some((Move::Tick { person, code: at }, line))
+                let done = Done::Ticked {
+                    line,
+                    person: page.person.clone().unwrap_or_default(),
+                    typed: page.ending.clone(),
+                };
+                Some((Move::Tick { person, code: at }, done))
             }
             other => {
                 let name = page.person.clone().unwrap_or_default();
@@ -1512,8 +1586,8 @@ fn ending(app: &AppWindow, c: &Shared) {
             }
         }
     };
-    if let Some((mv, line)) = mv {
-        do_move(app, c, &mv, Done::Ticked(line));
+    if let Some((mv, done)) = mv {
+        do_move(app, c, &mv, done);
     }
 }
 
@@ -1609,6 +1683,9 @@ fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
     // A check file is only read here; every other choice writes a file, and only when the move
     // that follows can be saved (spec 5.4). A save may have started while the chooser was open.
     if !matches!(why, For::Check) && !writable(c) {
+        if c.borrow().save.is_saving() {
+            with_page(c, |p| p.busy = true);
+        }
         return;
     }
     match why {
@@ -1735,5 +1812,16 @@ mod tests {
         let all: Vec<&Seed> = seeds.iter().collect();
         let shown: Vec<String> = all.iter().map(|s| seed_label(s, &all)).collect();
         assert_eq!(shown, ["SEED A, seat @0", "SEED A, seat @1", "SEED C"]);
+    }
+
+    #[test]
+    fn kits_sealed_text_names_both_seeds() {
+        let kit = [('G', 0), ('K', 1)].map(|(letter, seat)| Seed {
+            letter,
+            seats: vec![seat],
+        });
+        let text = sealed_text(&kit, "Fay");
+        assert!(text.contains("SEED G and SEED K are in"), "{text}");
+        assert!(text.contains("marked FAY, SECRET"), "{text}");
     }
 }

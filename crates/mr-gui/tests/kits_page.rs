@@ -449,6 +449,69 @@ fn kits_field_refuses_seed() {
 
 // The texts of the spec's section 7 that this page shows, copied from the spec's table by line.
 const SPEC_TEXTS: &[(&str, &str)] = &[
+    // Every constant of `words/kits.rs` has a row here: `kits_texts` reads the names.
+    (
+        words::KP_06,
+        "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed. [Start a new list] [Cancel]",
+    ),
+    (
+        words::KP_07,
+        "This list was kept by a newer Refugium Wallet. You can read it here. To change it, update this program.",
+    ),
+    (
+        words::KP_09,
+        "Your backup is what your box holds: every seed plate and the wallet card. Kits are optional.",
+    ),
+    // The notes of KP-94, KP-95 and KP-14.
+    (
+        words::KP_94_MANY,
+        "You gave the name <name> to <n> seeds. Is this one person? [Yes, one person] [No, change a name]",
+    ),
+    (
+        words::KP_95_MANY,
+        "Then you cannot make another plate of SEED <L>: it is not here. If <name> loses it, you cannot replace it. <name>'s kit still needs its own plates of <SEED G>. [<name> has it] [Cancel]",
+    ),
+    (
+        words::KP_14_TWO,
+        "Leave the bag sealed: do not open it. SEED F and SEED G are in their own envelopes outside the bag. When the second plates are checked, put them and this page in one envelope marked <NAME>, SECRET, and keep that envelope with the bag, never in it.",
+    ),
+    // Spec 5.5.
+    (words::STATE_OLD_KIT, "old kit"),
+    (words::STATE_PACKED_NOT_GIVEN, "packed, not given"),
+    (words::STATE_READY, "ready to pack"),
+    (words::STATE_WAITING, "waiting for its seed plate"),
+    (words::STATE_CARDS, "<n> of <N> cards checked"),
+    (words::STATE_SEED_CHECKED, ", seed plate checked"),
+    (words::STATE_NOT_STARTED, "not started"),
+    (words::BUTTON_NEW_KIT, "Make a new kit"),
+    (words::BUTTON_LOOK, "Look at it"),
+    (words::BUTTON_GIVE, "Give it"),
+    (words::BUTTON_PACK, "Pack it"),
+    (words::BUTTON_CONTINUE, "Continue"),
+    (words::BUTTON_START, "Start"),
+    // Spec 5.2 and 6.
+    (words::OWN_SPARE_SET, "Your own spare set"),
+    (words::ALL_KITS, "All kits"),
+    (
+        words::NOT_SAVED_BUSY,
+        "The file was not saved: another save was running. Press the button again.",
+    ),
+    (words::STEP_SEED, "1 Seed plate"),
+    (words::STEP_SAVE, "2 Save and load"),
+    (words::STEP_CUT, "3 Cut"),
+    (words::STEP_CHECK, "4 Check"),
+    (words::STEP_PAGE, "5 Page"),
+    (words::STEP_PACK, "6 Pack"),
+    (words::SAVE_REQUEST, "Save the kit request"),
+    (words::READ_CHECK, "Read a check file"),
+    (words::SAVE_KITS, "Save the kit files"),
+    (words::PRINT, "Print <name>'s cards and keys instead"),
+    (words::STEEL, "Cut <name>'s cards on steel instead"),
+    (words::MAKE_PAGE, "Make <name>'s page"),
+    (words::WHOLE_LINE, "Check a whole line"),
+    (words::UNTICK, "Take the tick off"),
+    (words::CARD_WALLET, "the wallet card"),
+    (words::CARD_KEY, "<name>'s key"),
     (
         words::KP_01,
         r##"This Refugium has one card for all its wallets. Everyone who has a kit can see every wallet in it. [Keep it, and look after the kits] [Make new wallets and move the coins] [Not now]"##,
@@ -640,8 +703,8 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
         r##"<name>'s plates and page work: <every wallet, or every wallet of the person> open."##,
     ),
     (
-        words::KP_51,
-        r##"<name>'s seed needs a passphrase that is on no plate. How will <name> get it after you are gone? Write that down somewhere other than this bag. Type arranged:"##,
+        words::KP_50A,
+        r##"<name>'s plates and page do not open <wallet>: <mr's first line>. The page was not made."##,
     ),
     (
         words::KP_52,
@@ -679,6 +742,24 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
 
 #[test]
 fn kits_texts() {
+    // No constant of the page's words is without a row.
+    let source = include_str!("../../refugium-words/src/kits.rs");
+    let table = include_str!("kits_page.rs")
+        .split_once("const SPEC_TEXTS")
+        .and_then(|(_, rest)| rest.split_once("\n];"))
+        .unwrap()
+        .0;
+    let names: Vec<&str> = source
+        .lines()
+        .filter_map(|l| l.strip_prefix("pub const "))
+        .map(|l| l.split_once(':').unwrap().0)
+        .collect();
+    assert!(names.len() > 80, "{}", names.len());
+    let unnamed: Vec<&&str> = names
+        .iter()
+        .filter(|n| !table.contains(&format!("words::{n},")))
+        .collect();
+    assert!(unnamed.is_empty(), "no table row names {unnamed:?}");
     for (i, (ours, spec)) in SPEC_TEXTS.iter().enumerate() {
         // KP-20 and KP-22 are compared after their command is filled.
         let command = if *ours == words::KP_20 {
@@ -701,7 +782,7 @@ fn kits_texts() {
 use refugium_view::app::kits_words as words;
 use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
-use refugium_view::kits::record::Where;
+use refugium_view::kits::record::{Keep, Where};
 
 const NAMES: [&str; 8] = ["Ada", "Bo", "Cy", "Di", "Ed", "Flo", "Gil", "Hu"];
 
@@ -1463,6 +1544,21 @@ fn keys(w: &Win, text: &str) {
 
 #[test]
 fn kits_arranged_is_not_carried_to_another_heir() {
+    // Both checks already in the record: the field alone is at work.
+    let records = records_after(support::family_setup(), both_heirs_checked);
+    let w = kits_page("s2-arranged", records);
+    open_person(&w, "fay");
+    type_row(&w, "arranged", "arranged");
+    open_person(&w, "hal");
+    assert_eq!(value(&w, &field_label(&w, "arranged")), "");
+    let label = field_label(&w, "arranged");
+    enter_in(&w, &label);
+    let m = support::model_of(&on_disk(&w));
+    let hal = m.person_state(support::who(&m, "hal")).unwrap();
+    assert_eq!(hal.arranged, None);
+    drop(w);
+
+    // The same through the check files, read in the window.
     let w = kits_page("s1-arranged", support::family_setup());
     let request = to_request(&w);
     let code = read_check_of(&w, &request, 'E', 1, true);
@@ -1601,4 +1697,486 @@ fn kits_stick_line_waits_for_every_seed() {
         let w = kits_page(&format!("s1-stick-{i}"), prepare(sealed, seeds));
         assert_eq!(shows(&w, words::KP_92), seeds, "{sealed} {seeds}");
     }
+}
+
+// ---- rows of review s2 and of the fold -------------------------------------
+
+/// Fay's and Hal's seeds in the box, their bags not sealed, both checked with a passphrase.
+fn both_heirs_checked(m: &mut KitsModel) {
+    let dir = support::scratch("both-heirs-request");
+    for (name, seat) in [("fay", 1u8), ("hal", 7u8)] {
+        let person = support::who(m, name);
+        support::do_move(m, Move::InBox { person, seat });
+        support::do_move(
+            m,
+            Move::OldBag {
+                person,
+                sealed: false,
+            },
+        );
+    }
+    let request = support::save_request(m, &dir);
+    for (letter, seat) in [('E', 1u8), ('H', 7u8)] {
+        let mut check = support::check_file(m, &request, letter, seat);
+        check.passphrase = mr_codec::sitting::kit_files::Passphrase::Typed;
+        let text = check.to_text();
+        let found = m.read_check(text.as_bytes()).expect("read");
+        let code = mr_codec::sitting::kit_files::check_code(text.as_bytes());
+        let mv = m.code_typed(&found, &code).expect("code");
+        support::do_move(m, mv);
+    }
+}
+
+/// Click into the field; the cursor is then in it.
+fn click_in(w: &Win, label: &str) {
+    let e = field(w, label);
+    let (p, s) = (e.absolute_position(), e.size());
+    let at = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    w.app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    w.app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    settle(&w.app);
+}
+
+/// Keys as they come, with no wait for a save that runs.
+fn keys_at_once(w: &Win, text: &str) {
+    for c in text.chars() {
+        common::press(w.app.window(), c.to_string());
+    }
+}
+
+#[test]
+fn kits_sealed_heir_still_checks_its_seed_plate() {
+    let records = records_after(support::family_setup(), |m| {
+        let person = support::who(m, "fay");
+        support::do_move(m, Move::InBox { person, seat: 1 });
+        support::do_move(
+            m,
+            Move::OldBag {
+                person,
+                sealed: true,
+            },
+        );
+    });
+    let w = kits_page("s2-sealed", records);
+    open_person(&w, "fay");
+    assert!(
+        has_row(&w, "request") && has_row(&w, "read"),
+        "{}",
+        page(&w)
+    );
+    assert!(warns(&w, "marked FAY, SECRET"), "{}", page(&w));
+    assert!(
+        !warns(&w, "<NAME>") && !has_row(&w, "plans"),
+        "{}",
+        page(&w)
+    );
+}
+
+#[test]
+fn kits_check_file_keeps_its_person() {
+    let records = records_after(support::family_setup(), |m| {
+        let person = support::who(m, "bob");
+        let seat = *m.people()[person].seats().iter().next().unwrap();
+        support::do_move(m, Move::Brought { person, seat });
+        let alice = support::who(m, "alice");
+        support::do_move(
+            m,
+            Move::InBox {
+                person: alice,
+                seat: 0,
+            },
+        );
+        let fay = support::who(m, "fay");
+        support::do_move(
+            m,
+            Move::InBox {
+                person: fay,
+                seat: 1,
+            },
+        );
+        support::do_move(
+            m,
+            Move::OldBag {
+                person: fay,
+                sealed: false,
+            },
+        );
+    });
+    let w = kits_page("s2-checknow", records);
+    let request = to_request_again(&w);
+    let _ = read_check(&w, &request);
+    let id = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .find(|r| r.id.starts_with("check-now"))
+        .expect("KP-13")
+        .id;
+    press_row(&w, &id);
+    assert!(!warns(&w, "(alice)"), "{}", page(&w));
+}
+
+/// Fay's request, saved from her page when KP-10 and KP-11 are answered.
+fn to_request_again(w: &Win) -> PathBuf {
+    open_person(w, "fay");
+    w.picks.next.borrow_mut().push(Some(w.dir.clone()));
+    press_row(w, "request");
+    press_row(w, "req-no");
+    std::fs::read_dir(&w.dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("refugium-kit-request")
+        })
+        .expect("request")
+}
+
+#[test]
+fn kits_failed_save_keeps_the_typed_code() {
+    let w = kits_page("s2-codefail", fay_answered());
+    let request = to_request_again(&w);
+    let code = read_check(&w, &request);
+    w.ops.full.store(true, Ordering::SeqCst);
+    type_row(&w, "code", &code);
+    w.ops.full.store(false, Ordering::SeqCst);
+    assert_eq!(value(&w, &field_label(&w, "code")), code);
+    let label = field_label(&w, "code");
+    enter_in(&w, &label);
+    assert!(!has_row(&w, "code"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let fay = support::who(&m, "fay");
+    assert_eq!(m.person_state(fay).unwrap().seeds.len(), 1);
+}
+
+#[test]
+fn kits_failed_move_marks_nothing_on_the_page() {
+    let w = kits_page("failed-move", support::family_setup());
+    open_person(&w, "fay");
+    let before = file_bytes(&w);
+    w.ops.full.store(true, Ordering::SeqCst);
+    press_row(&w, "box:1");
+    assert!(!row(&w, "box:1").marked, "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+}
+
+#[test]
+fn kits_owner_answer_is_the_saved_owner() {
+    let w = kits_page("owner-three", support::setup());
+    for ((_, letter, _), name) in support::FAMILY.iter().zip(NAMES) {
+        type_in(&w, &name_label(*letter), name);
+    }
+    press_row(&w, "owner:3");
+    let m = support::model_of(&on_disk(&w));
+    let owners: Vec<&str> = m
+        .people()
+        .iter()
+        .filter(|p| p.role == refugium_view::kits::record::Role::Owner)
+        .map(|p| p.name.as_str())
+        .collect();
+    assert_eq!(owners, [NAMES[3]]);
+}
+
+/// Text that may be a passphrase: the field guard cannot know it.
+const TYPED: &str = "Tr0ub4dor-and-3";
+
+/// No field and no row of the page holds [`TYPED`].
+fn nothing_typed_left(w: &Win, at: &str) {
+    let rows = w.app.global::<KitsBridge>().get_rows();
+    assert!(
+        rows.iter().all(|r| !r.value.contains(TYPED)
+            && !r.text.contains(TYPED)
+            && !r.note.contains(TYPED)),
+        "{at}\n{}",
+        page(w)
+    );
+    for r in rows.iter().filter(|r| r.kind == 3 || r.kind == 4) {
+        assert_eq!(value(w, &r.text), "", "{at}: {}", r.id);
+    }
+}
+
+#[test]
+fn kits_no_field_keeps_typed_text() {
+    // The name fields (KP-04): the file is closed (locked), and it or another is opened.
+    for way in ["file closed", "another file"] {
+        let other = support::scratch(&format!("forgets-names-{way}-other"));
+        let svc = support::services(support::ops());
+        support::new_file(&svc, &other, support::setup()).close();
+        let w = kits_page(&format!("forgets-names-{way}"), support::setup());
+        let before = file_bytes(&w);
+        for (_, letter, _) in support::FAMILY {
+            type_in(&w, &name_label(letter), TYPED);
+        }
+        w.app.global::<SaveLoadBridge>().invoke_header_close();
+        settle(&w.app);
+        assert_eq!(
+            w.app.global::<KitsBridge>().get_rows().row_count(),
+            0,
+            "{way}: rows stay\n{}",
+            page(&w)
+        );
+        assert_eq!(file_bytes(&w), before, "{way}: stored");
+        if way == "another file" {
+            open_path(&w, &other.join("w.dat"));
+        } else {
+            open_file(&w);
+        }
+        plates_page(&w);
+        press(&w, "Kits");
+        nothing_typed_left(&w, way);
+    }
+    // The check code, the ending and KP-51, on a person's page.
+    for way in [
+        "another person",
+        "list and back",
+        "Close",
+        "file closed",
+        "another file",
+    ] {
+        let tail = way.replace(' ', "-");
+        let records = records_after(support::family_setup(), both_heirs_checked);
+        let other = support::scratch(&format!("forgets-{tail}-other"));
+        let svc = support::services(support::ops());
+        support::new_file(&svc, &other, records.clone()).close();
+        let w = kits_page(&format!("forgets-{tail}"), records);
+        let request = to_request_again(&w);
+        let _ = read_check(&w, &request);
+        let before = file_bytes(&w);
+        for id in ["code", "end", "arranged"] {
+            type_in(&w, &field_label(&w, id), TYPED);
+        }
+        match way {
+            "another person" => open_person(&w, "hal"),
+            "list and back" => press_row(&w, "list"),
+            "Close" => press(&w, "Close"),
+            _ => {
+                w.app.global::<SaveLoadBridge>().invoke_header_close();
+                settle(&w.app);
+                assert_eq!(
+                    w.app.global::<KitsBridge>().get_rows().row_count(),
+                    0,
+                    "{way}: rows stay\n{}",
+                    page(&w)
+                );
+            }
+        }
+        match way {
+            "another person" => nothing_typed_left(&w, way),
+            "list and back" => nothing_typed_left(&w, way),
+            "another file" => open_path(&w, &other.join("w.dat")),
+            "file closed" => open_file(&w),
+            _ => {}
+        }
+        if !matches!(way, "another person" | "list and back") {
+            plates_page(&w);
+            press(&w, "Kits");
+        }
+        if way != "another person" {
+            open_person(&w, "fay");
+        }
+        nothing_typed_left(&w, way);
+        assert!(!has_row(&w, "code"), "{way}: the check file stays");
+        if way == "another person" {
+            open_person(&w, "fay");
+            nothing_typed_left(&w, way);
+        }
+        if way != "another file" {
+            assert_eq!(file_bytes(&w), before, "{way}: stored");
+        }
+        let m = support::model_of(&on_disk(&w));
+        for name in ["fay", "hal"] {
+            let s = m.person_state(support::who(&m, name)).unwrap();
+            assert_eq!(s.arranged, None, "{way}: {name}");
+            assert!(s.ticks.iter().all(|t| !*t), "{way}: {name}");
+        }
+    }
+}
+
+#[test]
+fn kits_close_drops_a_waiting_answer() {
+    for way in ["Close", "Esc"] {
+        let w = kits_page(&format!("late-{way}"), fay_answered());
+        open_person(&w, "fay");
+        let before = file_bytes(&w);
+        w.picks.hold.set(true);
+        choose_folder(&w);
+        press_row(&w, "print");
+        if way == "Close" {
+            press(&w, "Close");
+        } else {
+            common::press(w.app.window(), slint::platform::Key::Escape);
+            settle(&w.app);
+        }
+        assert_ne!(route(&w), Route::RailKits, "{way}");
+        release(&w);
+        assert_eq!(written(&w), Vec::<String>::new(), "{way}");
+        assert_eq!(file_bytes(&w), before, "{way}");
+    }
+}
+
+#[test]
+fn kits_same_name_question_goes_on_no() {
+    let w = kits_page("same-no-gone", support::setup());
+    let mut names = NAMES;
+    names[2] = names[1];
+    fill_names(&w, &names);
+    assert!(has_row(&w, "same-no"), "{}", page(&w));
+    press_row(&w, "same-no");
+    assert!(
+        !has_row(&w, "same-yes") && !has_row(&w, "same-no") && !warns(&w, "to two seeds"),
+        "{}",
+        page(&w)
+    );
+    // The same name again is asked about again.
+    type_in(&w, &name_label(support::FAMILY[2].1), names[1]);
+    let label = name_label(support::FAMILY[2].1);
+    enter_in(&w, &label);
+    assert!(has_row(&w, "same-no"), "{}", page(&w));
+}
+
+#[test]
+fn kits_clear_text_shows_before_the_save() {
+    let w = kits_page("kp18b-first", fay_answered());
+    open_person(&w, "fay");
+    w.picks.hold.set(true);
+    choose_folder(&w);
+    press_row(&w, "request");
+    press_row(&w, "req-clear");
+    assert_eq!(written(&w), Vec::<String>::new());
+    assert!(shows(&w, words::KP_18B), "{}", page(&w));
+    release(&w);
+    assert_eq!(written(&w).len(), 1);
+    assert!(shows(&w, words::KP_18B), "{}", page(&w));
+}
+
+#[test]
+fn kits_typing_during_a_save_is_kept() {
+    let w = kits_page("typing-save", fay_answered());
+    open_person(&w, "fay");
+    let ends = fay_ends();
+    click_in(&w, words::STEP_CHECK);
+    keys_at_once(&w, &ends[0]);
+    common::enter(w.app.window());
+    // The save of the first tick runs; the next ending is typed already.
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    keys_at_once(&w, &ends[1][..3]);
+    settle(&w.app);
+    keys(&w, &ends[1][3..]);
+    assert_eq!(value(&w, words::STEP_CHECK), ends[1], "{}", page(&w));
+    common::enter(w.app.window());
+    settle(&w.app);
+    // A second turn: the field takes what the save left (no change handler runs by itself).
+    settle(&w.app);
+    assert_eq!(value(&w, words::STEP_CHECK), "", "{}", page(&w));
+    // Enter during a save keeps the text for another Enter.
+    keys_at_once(&w, &ends[2]);
+    common::enter(w.app.window());
+    keys_at_once(&w, &ends[3]);
+    common::enter(w.app.window());
+    settle(&w.app);
+    settle(&w.app);
+    assert_eq!(value(&w, words::STEP_CHECK), ends[3], "{}", page(&w));
+    common::enter(w.app.window());
+    settle(&w.app);
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.ticks.iter().filter(|t| **t).count(), 4);
+}
+
+#[test]
+fn kits_field_note_clear_of_the_ring() {
+    let w = kits_page("note-gap", fay_answered());
+    open_person(&w, "fay");
+    type_row(&w, "end", "abc");
+    let note = row(&w, "end").note.to_string();
+    assert!(!note.is_empty(), "{}", page(&w));
+    let input = field(&w, words::STEP_CHECK);
+    let shown = ElementHandle::find_by_accessible_label(&w.app, &note)
+        .next()
+        .or_else(|| {
+            ElementHandle::find_by_element_type_name(&w.app, "SelectableText")
+                .find(|e| e.accessible_value().is_some_and(|v| v == note.as_str()))
+        })
+        .expect("the note");
+    // The focus ring reaches 4 px under the field's frame.
+    let ring = input.absolute_position().y + input.size().height + 4.0;
+    let top = shown.absolute_position().y;
+    assert!(top >= ring, "the note at {top}, the ring to {ring}");
+}
+
+#[test]
+fn kits_close_whole_at_page_end() {
+    let w = kits_page("close-whole", fay_answered());
+    open_person(&w, "fay");
+    w.app
+        .window()
+        .set_size(slint::LogicalSize::new(1240.0, 640.0));
+    settle(&w.app);
+    let end: slint::SharedString = slint::platform::Key::End.into();
+    w.app
+        .window()
+        .dispatch_event(WindowEvent::KeyPressed { text: end.clone() });
+    w.app
+        .window()
+        .dispatch_event(WindowEvent::KeyReleased { text: end });
+    // The page's scroll takes its time.
+    for _ in 0..60 {
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    }
+    settle(&w.app);
+    let view = ElementHandle::find_by_element_type_name(&w.app, "KitsPage")
+        .next()
+        .expect("the page");
+    let close = by_role(&w, AccessibleRole::Button, "Close").expect("Close");
+    let bottom = view.absolute_position().y + view.size().height;
+    let edge = close.absolute_position().y + close.size().height;
+    assert!(
+        edge + 4.0 <= bottom,
+        "Close ends at {edge}, the page at {bottom}"
+    );
+}
+
+#[test]
+fn kits_answer_during_a_save_is_said() {
+    let w = kits_page("busy-answer", fay_answered());
+    open_person(&w, "fay");
+    w.picks.hold.set(true);
+    choose_folder(&w);
+    press_row(&w, "print");
+    // A tick's save runs when the window answers.
+    click_in(&w, words::STEP_CHECK);
+    keys_at_once(&w, &fay_ends()[0]);
+    common::enter(w.app.window());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    release(&w);
+    assert_eq!(written(&w), Vec::<String>::new());
+    assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    // The next press takes the line away, and the file is written.
+    w.picks.hold.set(false);
+    choose_folder(&w);
+    press_row(&w, "print");
+    assert_eq!(written(&w).len(), 1);
+    assert!(!warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+}
+
+#[test]
+fn kits_continue_stores_no_keep() {
+    let records = records_after(fay_answered(), |m| {
+        support::do_move(m, Move::Keep(Keep::Later));
+        let person = support::who(m, "fay");
+        support::do_move(m, Move::Tick { person, code: 0 });
+    });
+    let w = kits_page("continue-keep", records);
+    open_person(&w, "fay");
+    let m = support::model_of(&on_disk(&w));
+    assert_eq!(m.record().keep, Some(Keep::Later));
 }

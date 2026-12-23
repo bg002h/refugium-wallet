@@ -27,10 +27,15 @@ export component KitsPage inherits RoundPage {
         alignment: start;
         Heading { text: "Kits"; font-size: Theme.fs-title-page; }
         for row in KitsBridge.rows: VerticalLayout {
+            // The note stands clear of the field's focus ring.
+            spacing: Theme.sp-6;
             if row.kind == 0 || row.kind == 5: SelectableText {
                 text: row.text;
                 font-family: Theme.body;
                 color: row.kind == 5 ? Theme.amber : Theme.text;
+                // A layout's own estimate takes a wrapped text as one line.
+                min-height: self.text-height;
+                preferred-height: self.text-height;
             }
             if row.kind == 1: SectionTitle { text: row.text; }
             if row.kind == 2: HorizontalLayout {
@@ -60,11 +65,13 @@ export component KitsPage inherits RoundPage {
                 text: row.note;
                 font-family: Theme.body;
                 color: Theme.amber;
+                min-height: self.text-height;
+                preferred-height: self.text-height;
             }
         }
         HorizontalLayout {
             alignment: start;
-            IceButton { label: ShellBridge.nv-close; clicked => { ShellBridge.close-page(); } }
+            IceButton { label: ShellBridge.nv-close; clicked => { KitsBridge.close(); } }
         }
     }
 }

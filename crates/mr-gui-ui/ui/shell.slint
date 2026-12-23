@@ -3,7 +3,7 @@
 // the content.
 import { Motion, Theme } from "theme.slint";
 import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, FadeInText, PageKeys, Paging, PulseDot } from "widgets.slint";
-import { Route, ProfileItem, ShellBridge } from "bridge.slint";
+import { Route, ProfileItem, ShellBridge, KitsBridge } from "bridge.slint";
 import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
 import { DashboardScreen } from "dashboard/dashboard.slint";
@@ -625,7 +625,7 @@ export component AppWindow inherits Window {
         // the page it was opened from.
         if ShellBridge.route == Route.rail-kits: kits-keys := PageKeys {
             esc: true;
-            escaped => { ShellBridge.close-page(); }
+            escaped => { KitsBridge.close(); }
             paged(k) => { kits-page.page(k); }
             init => { self.focus(); }
             RailFrame {

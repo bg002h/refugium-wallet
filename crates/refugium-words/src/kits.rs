@@ -171,6 +171,9 @@ pub const TITLE_CHECK: &str = "Choose the check file";
 pub const OWN_SPARE_SET: &str = "Your own spare set";
 /// Spec 6: from a person's page to the list.
 pub const ALL_KITS: &str = "All kits";
+/// Spec 5.4: a file window answered while another save ran.
+pub const NOT_SAVED_BUSY: &str =
+    "The file was not saved: another save was running. Press the button again.";
 /// Spec 6.2: the six steps.
 pub const STEP_SEED: &str = "1 Seed plate";
 pub const STEP_SAVE: &str = "2 Save and load";
