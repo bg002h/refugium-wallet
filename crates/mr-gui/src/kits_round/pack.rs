@@ -7,7 +7,7 @@ use refugium_view::kits::pack::{Answered, Giving, PackRefusal, Packing, Screen};
 use refugium_view::kits::record::Pack;
 use zeroize::Zeroize;
 
-use super::{Ask, Done, Page, Rows, care, cut, do_move, with_page, words, writable};
+use super::{Ask, Done, Page, Rows, cut, do_move, with_page, words, writable};
 use crate::create_round::Shared;
 use crate::ui::AppWindow;
 
@@ -196,7 +196,7 @@ pub(super) fn entered(app: &AppWindow, c: &Shared, id: &str) {
             }
             ("bag", Some(Flow::Pack(p))) => match p.finish(model, &page.entry) {
                 Ok(mv) => Then::Save(mv),
-                Err(Some(t)) if t == care::KIT_CHANGED => {
+                Err(Some(t)) if p.stale(model) => {
                     page.drop_steps();
                     page.message = vec![t];
                     Then::Nothing
@@ -215,7 +215,7 @@ pub(super) fn entered(app: &AppWindow, c: &Shared, id: &str) {
                     page.note.clear();
                     Then::Nothing
                 }
-                Err(t) if t == care::KIT_CHANGED => {
+                Err(t) if g.stale(model) => {
                     page.drop_steps();
                     page.message = vec![t];
                     Then::Nothing

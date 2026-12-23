@@ -146,6 +146,11 @@ fn plate_number(person: &Person, seat: u8) -> String {
 }
 
 impl Packing {
+    /// Whether the person's record is no longer the one this started from.
+    pub fn stale(&self, now: &KitsModel) -> bool {
+        now.person_state(self.person) != Some(&self.was)
+    }
+
     /// What shows now.
     pub fn screen(&self) -> &Screen {
         &self.screen
@@ -282,7 +287,7 @@ impl Packing {
                 }
             }
         };
-        if now.person_state(self.person) != Some(&self.was) {
+        if self.stale(now) {
             return Err(Some(words::KIT_CHANGED.to_owned()));
         }
         Ok(Move::Packed {
@@ -327,6 +332,11 @@ enum Expected {
 }
 
 impl Giving {
+    /// Whether the person's record is no longer the one this started from.
+    pub fn stale(&self, now: &KitsModel) -> bool {
+        now.person_state(self.person) != Some(&*self.was)
+    }
+
     /// KP-64, KP-64a, KP-65 or KP-65a.
     pub fn text(&self) -> &str {
         &self.text
@@ -336,7 +346,7 @@ impl Giving {
     /// `Err` is KP-68, the field guard's text, or that the kit changed since [Give it].
     pub fn answer(&self, now: &KitsModel, typed: &str) -> Result<Answered, String> {
         guard(typed)?;
-        if now.person_state(self.person) != Some(&*self.was) {
+        if self.stale(now) {
             return Err(words::KIT_CHANGED.to_owned());
         }
         let same = |n: &str| super::people::same_form(typed) == super::people::same_form(n);
