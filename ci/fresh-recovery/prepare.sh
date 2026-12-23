@@ -9,10 +9,10 @@ build=$(cd "$build" && pwd)
 mode=${1:---pinned}
 case "$mode" in --head|--pinned) ;; *) echo "Usage: $0 [--pinned|--head]" >&2; exit 2;; esac
 repos=(descriptor-mnemonic mnemonic-key mnemonic-secret mnemonic-toolkit mnemonic-refugium refugium-wallet mnemonic-transaction)
-revs=(dca903fc4ff0954ff81fddf5d7e34582e72d9cf8 a4e28217c30c43dc0c2f51e91256820b138732d6
-      42befa0450d11c8885800bad27a9d3eb545a12b5 fb68725a0ab8fa8dea14f34479f6ae91f0733e44
+revs=(e78bfdbb50288506172292af3376ddee7e6c244b d8c38089ee0d1557861a99926d1e7fec7e64c5ab
+      4c4f4040ab6f768fdd9867dc1890dd55eb770087 392c8f7dc1ce32df61ab17356392d9041289923c
       02e7e78740aa9f7ecd0fc657fef2beb22c8ead18 c41be5e4a55221baf7cacaddd02dab60cf58f6be
-      34bdab16a26c3fb3c2117235406cc8655e829898)
+      49686ff38818c4e93dae484d8ec3ac7d8dd71053)
 src=$(mktemp -d "${DRILL_PREP_PARENT:-$build}/five-tool-checkouts.XXXXXXXX")
 manifest=$src/environment.sh
 coord=${COORDINATOR_REPOS:-/scratch/code/shibboleth}
