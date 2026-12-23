@@ -100,10 +100,18 @@ impl FileOps for FaultOps {
     }
 }
 
-/// A fresh folder for `name`.
+/// A fresh folder for `name`, this test's own: the harness names the test's thread after the
+/// test, and two tests that share a `name` must not empty each other's folder. A thread
+/// without a name (a spawned one) would share it, so that call panics.
 pub fn scratch(name: &str) -> PathBuf {
+    let thread = std::thread::current();
+    let test = thread
+        .name()
+        .expect("scratch() is called on the test's own thread")
+        .replace("::", "-");
     let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join("kits")
+        .join(test)
         .join(name);
     if d.exists() {
         fs::remove_dir_all(&d).unwrap();
