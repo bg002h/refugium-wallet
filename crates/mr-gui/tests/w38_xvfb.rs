@@ -131,8 +131,8 @@ fn on_ui<T: Send + 'static>(
 /// ring leaves its stop (every such key in these rows moves it). Then 250 ms,
 /// so that a second move would show. The next key is not sent before this
 /// returns, so a slow frame cannot make a read see a later key. A ring that
-/// never moves is left to the row's assertions after 60 s.
-fn press(xdotool: &str, weak: &slint::Weak<AppWindow>, key: &str) {
+/// has not moved in 60 s gives the stop it sits on, for `read` to flag.
+fn press(xdotool: &str, weak: &slint::Weak<AppWindow>, key: &str) -> Option<String> {
     let from = on_ui(weak, focused);
     let st = std::process::Command::new(xdotool)
         .args(["key", "--delay", "80", key])
@@ -140,10 +140,25 @@ fn press(xdotool: &str, weak: &slint::Weak<AppWindow>, key: &str) {
         .unwrap();
     assert!(st.success(), "xdotool key {key}");
     let until = Instant::now() + Duration::from_secs(60);
-    while on_ui(weak, focused) == from && Instant::now() < until {
+    let mut stuck = None;
+    while on_ui(weak, focused) == from {
+        if Instant::now() >= until {
+            stuck = Some(from);
+            break;
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
     std::thread::sleep(Duration::from_millis(250));
+    stuck
+}
+
+/// The focused stop, or `<...>` (which every row refuses) for a key that did
+/// not move the ring.
+fn read(app: &AppWindow, stuck: Option<String>) -> String {
+    match stuck {
+        Some(from) => format!("<the key did not move the ring in 60 s from {from:?}>"),
+        None => focused(app),
+    }
 }
 
 #[test]
@@ -201,18 +216,9 @@ fn w38_real_x11_shift_tab_on_minted() {
     if app.global::<ShellBridge>().get_route() != Route::Start {
         common::by_label(&app, "Back to start").invoke_accessible_default_action();
     }
-    let b = app.global::<CreateBridge>();
-    common::by_label(&app, "Create a Refugium").invoke_accessible_default_action();
-    common::plane_preset_example_kept(&app);
-    pump_until(&app, "the example", idle);
-    assert!(b.invoke_open_step(5));
-    sc.reply(Method::GetBlockchainInfo, tip());
-    ElementHandle::find_by_accessible_label(&app, "Mint")
-        .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
-        .unwrap()
-        .invoke_accessible_default_action();
-    pump_until(&app, "the Mint", idle);
-    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // With T24 closed: while it holds the keyboard the ring has only two
+    // stops, and there Shift+Tab and Tab cannot be told apart.
+    walk_to_minted(&app, &sc);
 
     // The keys, from another thread, through the X server; after each, the
     // focused stop is read on the UI thread.
@@ -250,20 +256,21 @@ fn w38_real_x11_shift_tab_on_minted() {
     let driver = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(800));
         for (name, args) in steps {
-            if name == "focus" {
+            let stuck = if name == "focus" {
                 let st = std::process::Command::new(&xdotool)
                     .args(&args)
                     .status()
                     .unwrap();
                 assert!(st.success(), "xdotool {args:?}");
                 std::thread::sleep(Duration::from_millis(250));
+                None
             } else {
-                press(&xdotool, &weak, args[args.len() - 1]);
-            }
+                press(&xdotool, &weak, args[args.len() - 1])
+            };
             let r = rec.clone();
             let name = name.to_owned();
             on_ui(&weak, move |a| {
-                let f = focused(a);
+                let f = read(a, stuck);
                 r.lock().unwrap().push(format!("{name} -> {f}"));
             });
         }
@@ -293,6 +300,9 @@ fn w38_real_x11_shift_tab_on_minted() {
         at(8),
         "the first Tab after Shift+Tab goes forward to stop 8"
     );
+    assert_ne!(at(8), at(7), "stops 7 and 8 differ");
+    assert_eq!(at(13), at(11), "the second Shift+Tab goes back one stop");
+    assert_eq!(at(14), at(12), "the first Tab after it goes forward again");
 }
 
 /// The walk to Create step 6 Minted on the plane (RW-1; SH-1a), as `w38_real_x11_shift_tab_on_minted`.
@@ -407,11 +417,11 @@ fn wired(renderer: &str, screen: &str, want: &[&str]) {
             .unwrap();
         assert!(st.success(), "xdotool {focus:?}");
         for key in names {
-            press(&xdotool, &weak, key);
+            let stuck = press(&xdotool, &weak, key);
             let (r, rec) = (r.clone(), rec.clone());
             let shift = key == "shift+Tab";
             on_ui(&weak, move |a| {
-                r.lock().unwrap().push(focused(a));
+                r.lock().unwrap().push(read(a, stuck));
                 if shift {
                     *rec.lock().unwrap() = mr_gui::modifiers::resync_record();
                 }
