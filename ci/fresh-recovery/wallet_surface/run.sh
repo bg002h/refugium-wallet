@@ -92,7 +92,7 @@ route2_probe() {
     t=$(mktemp -d "$scratch/tmp/probe.XXXXXXXX")
     mkdir -m700 "$t/rt" "$t/state"
     jq -cn --rawfile plan "$MR_SRC/crates/mr-sitting/tests/fixtures/plan-c.txt" \
-        '{format:"refugium-offline-sitting-2",network:"signet",plan:$plan}' >"$t/a.json"
+        '{format:"refugium-offline-sitting-3",network:"signet",plan:$plan}' >"$t/a.json"
     h=$(sha256sum "$t/a.json" | cut -c1-64)
     mv "$t/a.json" "$t/refugium-approval-$h.json"
     echo x >"$t/there"

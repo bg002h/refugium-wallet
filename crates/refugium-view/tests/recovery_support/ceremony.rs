@@ -169,7 +169,7 @@ pub(crate) fn configure_model(m: &mut CreateModel, layout: Option<drill::Layout>
 
 /// A byte-for-byte copy of `mr_gui::sitting_spawn::SCRIPT` (refugium-view cannot depend on
 /// mr-gui); mr-gui's `ceremony_script_is_the_launcher_script` keeps the two equal.
-pub(crate) const LAUNCH_SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-2 ]; }; then printf "%s" "mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+pub(crate) const LAUNCH_SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 
 /// Ends the terminal.py process if the case panics.
 struct Reap(Child);

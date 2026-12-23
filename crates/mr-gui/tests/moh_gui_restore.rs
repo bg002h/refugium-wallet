@@ -289,6 +289,86 @@ fn moh_r3_scan_checks_at_once_and_watch_creates() {
     assert!(common::has_label(app, "Watching"));
 }
 
+/// One string of another wallet's key plate scanned before the seven good records: the check that
+/// runs by itself is refused, and the refusal is shown at once (step 5), not left on a page the
+/// holder is not on.
+#[test]
+fn moh_r3_refused_automatic_check_is_shown() {
+    const FOREIGN: &str = "mk1qp07jfpqqsq5gjlze9eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpmsyvjry0j4sfv0zz3";
+    let r = rig_in("r12b", watch_script());
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    let good = [CARD]
+        .into_iter()
+        .chain(PLATE0.split(' '))
+        .chain(PLATE1.split(' '))
+        .chain([SC0, SC1]);
+    for record in [FOREIGN].into_iter().chain(good) {
+        b.invoke_scan_public_records(record.into());
+        assert!(!b.get_scan_error(), "{}", b.get_scan_feedback());
+    }
+    settle(app);
+    assert_eq!(b.get_step(), 5, "the refusal is on the holder's page");
+    assert!(
+        common::dump(app)
+            .iter()
+            .any(|n| n.label.contains("given without the plate's other strings")),
+        "mr's refusal shows"
+    );
+    assert!(!b.get_watch_enabled());
+}
+
+/// The check that runs by itself is ended by the node (its newest block is 3 hours old): the
+/// reason is shown at once (step 5), as a refusal is.
+#[test]
+fn moh_r3_interrupted_automatic_check_is_shown() {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now() - 3 * 3600,
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let r = rig_in("r12c", sc);
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    read_all_but_code_1(app);
+    settle(app);
+    assert_eq!(b.get_step(), 5, "the reason is on the holder's page");
+    assert!(b.get_has_interrupted());
+    assert!(
+        common::dump(app).iter().any(|n| n
+            .label
+            .contains("Your node's newest block is more than 2 hours old.")),
+        "the reason shows"
+    );
+    assert!(!b.get_watch_enabled());
+}
+
+/// The check that runs by itself finds no node (Bitcoin Core stopped since Connect, row E18): step 5
+/// shows at once what the check waits for, as it does for a refusal.
+#[test]
+fn moh_r3_unreachable_automatic_check_is_shown() {
+    let sc = ScriptedCore::new().synced(now());
+    sc.fail(
+        Method::GetBlockchainInfo,
+        refugium_node::core::Failure::NoReply,
+    );
+    let r = rig_in("r12d", sc);
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    assert!(b.invoke_open_step(3));
+    read_all_but_code_1(app);
+    settle(app);
+    assert_eq!(b.get_step(), 5, "the reason is on the holder's page");
+    assert!(
+        shows_line(
+            app,
+            "Check waits for a synced node (Node: Node not reachable)."
+        ),
+        "the reason shows"
+    );
+    assert!(!b.get_watch_enabled());
+}
+
 /// R-50 (RW-6, RW-18): R4 exposes no More, and no rw text holds "Skip Checks".
 #[test]
 fn moh_r4_w3_no_more_and_no_skip_checks() {

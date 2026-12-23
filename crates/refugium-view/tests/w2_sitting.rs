@@ -5101,7 +5101,7 @@ fn rv_sitting_page_texts_new_w2_si() {
 fn rv_approval_v2_format_value_and_no_text_plan_written() {
     let mut ex = example();
     let (dir, path, a) = approved_example(&mut ex);
-    assert_eq!(a["format"], "refugium-offline-sitting-2");
+    assert_eq!(a["format"], "refugium-offline-sitting-3");
     assert_eq!(
         a["plan"].as_str().map(|p| p.contains("record-seed")),
         Some(false)

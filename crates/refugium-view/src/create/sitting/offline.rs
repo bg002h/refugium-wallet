@@ -4,7 +4,7 @@ use crate::create::RealApi;
 use std::collections::BTreeMap;
 use std::io::Write;
 
-const FORMAT: &str = "refugium-offline-sitting-2";
+const FORMAT: &str = "refugium-offline-sitting-3";
 /// The import waits for the holder's comparison of the result check (Brian 2026-12-08: compare, never type).
 pub const RESULT_CHECK_ASK: &str = refugium_words::create::RESULT_CHECK_ASK;
 const INVALID: &str =
