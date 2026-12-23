@@ -82,7 +82,7 @@ pub(crate) struct Ctl {
     pub(crate) node: NodeHandle,
     pub(crate) api: Arc<dyn CreateApi>,
     clock: Arc<dyn Clock>,
-    home: PathBuf,
+    pub(crate) home: PathBuf,
     save_open: bool,
     save_target: SaveTarget,
     /// K1: the line after a printed page that did not open.
@@ -265,7 +265,13 @@ impl CreateHandle {
             public_kit::close(app, &mut self.ctl.borrow_mut());
         }
         crate::save_load::after_refresh(app, &self.ctl);
+        crate::kits_round::route_changed(app, &self.ctl);
     }
+}
+
+/// A square of a page (kits spec 8.1) is drawn as the public kit's are.
+pub(crate) fn qr_svg(value: &str) -> Option<String> {
+    public_kit::qr_svg(value)
 }
 
 /// The home directory the save dialog starts in.

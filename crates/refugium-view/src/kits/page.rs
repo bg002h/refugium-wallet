@@ -118,9 +118,9 @@ pub struct Page {
     pub squares: Vec<String>,
     /// The whole file.
     pub html: String,
-    /// The letters of the box's seeds not checked when the box's page was made, seats rising;
-    /// empty on a person's page.
-    pub unchecked: Vec<char>,
+    /// The box's seeds not checked when the box's page was made, as (letter, first seat), seats
+    /// rising; empty on a person's page.
+    pub unchecked: Vec<(char, u8)>,
 }
 
 impl Page {
@@ -134,16 +134,20 @@ impl Page {
         Some(line.replace("<seeds>", &cover::seeds_said(&self.unchecked)))
     }
 
-    /// Write the file into `dir`, replacing one that is there (the window asks first). Refused,
-    /// with nothing written, when its text or a square holds what looks like a seed.
+    /// Write the file into `dir` under its own name.
     pub fn save(&self, dir: &Path) -> Result<PathBuf, WriteError> {
+        let path = dir.join(&self.file);
+        self.save_to(&path)?;
+        Ok(path)
+    }
+
+    /// Write the file at `path`, replacing one that is there (the window asks first). Refused,
+    /// with nothing written, when its text or a square holds what looks like a seed.
+    pub fn save_to(&self, path: &Path) -> Result<(), WriteError> {
         if request::holds_seed(&self.html) || self.squares.iter().any(|s| request::holds_seed(s)) {
             return Err(WriteError::Secret);
         }
-        let path = dir.join(&self.file);
-        crate::saveload::file::write_private(&path, self.html.as_bytes())
-            .map_err(WriteError::Io)?;
-        Ok(path)
+        crate::saveload::file::write_private(path, self.html.as_bytes()).map_err(WriteError::Io)
     }
 }
 
@@ -1134,7 +1138,7 @@ pub fn box_page(
 }
 
 /// The builder could not make the page, and the node is not the reason.
-fn failed() -> NoPage {
+pub fn failed() -> NoPage {
     NoPage::Failed(pages::FAILED.to_owned())
 }
 

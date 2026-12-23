@@ -1013,11 +1013,11 @@ pub enum InBox {
 }
 
 /// `SEED E and SEED F`.
-pub(super) fn seeds_said(letters: &[char]) -> String {
+pub(super) fn seeds_said(seeds: &[(char, u8)]) -> String {
     and_list(
-        &letters
+        &seeds
             .iter()
-            .map(|l| format!("SEED {l}"))
+            .map(|&(l, seat)| super::seed_label(l, seat, seeds.iter().filter(|s| s.0 == l).count()))
             .collect::<Vec<_>>(),
     )
 }
@@ -1029,7 +1029,7 @@ pub(super) fn box_cover(
     answers: &BTreeMap<u8, InBox>,
     passphrase: &BTreeSet<u8>,
     checked: &BTreeSet<u8>,
-) -> (Vec<String>, Vec<char>) {
+) -> (Vec<String>, Vec<(char, u8)>) {
     let mut plates: Vec<String> = Vec::new();
     let mut roots: Vec<String> = Vec::new();
     let mut here: BTreeSet<u8> = BTreeSet::new();
@@ -1132,10 +1132,10 @@ pub(super) fn box_cover(
         .filter(|s| here.contains(&s.seat()) && !checked.contains(&s.seat()))
         .map(|s| (s.seat(), s.letter))
         .collect();
-    let unchecked: Vec<char> = unchecked.into_values().collect();
+    let unchecked: Vec<(char, u8)> = unchecked.into_iter().map(|(s, l)| (l, s)).collect();
     match unchecked.as_slice() {
         [] => {}
-        [one] => can.push_str(&words::BOX_UNCHECKED_ONE.replace("<L>", &one.to_string())),
+        [one] => can.push_str(&words::BOX_UNCHECKED_ONE.replace("<L>", &one.0.to_string())),
         many => can.push_str(&words::BOX_UNCHECKED.replace("<seeds>", &seeds_said(many))),
     }
     let mut holders: Vec<String> = Vec::new();
@@ -1220,5 +1220,16 @@ mod tests {
         );
         // Nothing more is needed of the group.
         assert_eq!(line(&[0, 1], 1), "Spend from W together with Bob and Cara.");
+    }
+}
+
+#[cfg(test)]
+mod seeds_said_tests {
+    #[test]
+    fn kits_unchecked_seeds_of_one_letter_show_seats() {
+        assert_eq!(
+            super::seeds_said(&[('E', 0), ('E', 1), ('F', 2)]),
+            "SEED E, seat @0, SEED E, seat @1 and SEED F"
+        );
     }
 }

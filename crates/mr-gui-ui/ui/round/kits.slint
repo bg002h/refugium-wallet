@@ -3,17 +3,49 @@
 import { Theme } from "../theme.slint";
 import { Heading, IceButton } from "../widgets.slint";
 import { ShellBridge, KitsBridge, KitsRow } from "../bridge.slint";
-import { RoundPage, GuardedField, SectionTitle, SelectableText } from "parts.slint";
+import { RoundPage, GuardedField, SectionTitle, SelectableText, SelectableNotice } from "parts.slint";
+import { Modal } from "modal.slint";
 
 // A guarded field that takes the row's value when Rust changes it, and the cursor when asked.
 component KitsField inherits GuardedField {
+    wrap-label: true;
     in property <string> value;
     in property <bool> want-focus;
+    in property <bool> want-select;
+    changed want-select => { if (self.want-select) { self.text = self.value; self.select-all(); } }
     changed value => { self.text = self.value; }
     changed want-focus => { if (self.want-focus) { self.focus(); } }
     init => {
         self.text = self.value;
         if (self.want-focus) { self.focus(); }
+        if (self.want-select) { self.select-all(); }
+    }
+}
+
+// Where a page is saved: the path, KP-like replace question, and why it was not written.
+export component KitsSaveDialog inherits Rectangle {
+    Modal {
+        focus-first => { kit-path.focus(); }
+        focus-last => { kit-back.focus(); }
+        cancel => { KitsBridge.cancel-page(); }
+        kit-path := GuardedField {
+            label: KitsBridge.save-field-label;
+            in-page: false;
+            text <=> KitsBridge.save-path;
+        }
+        if KitsBridge.save-message != "": SelectableNotice { text: KitsBridge.save-message; in-page: false; }
+        if KitsBridge.save-ask-replace: Text {
+            text: KitsBridge.save-question;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            if !KitsBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { KitsBridge.save-page(); } }
+            if KitsBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { KitsBridge.replace-page(); } }
+            kit-back := IceButton { label: "Go back"; clicked => { KitsBridge.cancel-page(); } }
+        }
     }
 }
 
@@ -30,6 +62,11 @@ export component KitsPage inherits RoundPage {
             // The note stands clear of the field's focus ring.
             spacing: Theme.sp-6;
             if row.kind == 0 || row.kind == 5: SelectableText {
+                // A line or a button the page asks the view to go to takes the focus, which
+                // scrolls it in.
+                property <bool> want-focus: row.focus;
+                changed want-focus => { if (self.want-focus) { self.take-focus(); } }
+                init => { if (row.focus) { self.take-focus(); } }
                 text: row.text;
                 font-family: Theme.body;
                 color: row.kind == 5 ? Theme.amber : Theme.text;
@@ -41,6 +78,9 @@ export component KitsPage inherits RoundPage {
             if row.kind == 2: HorizontalLayout {
                 alignment: start;
                 IceButton {
+                    property <bool> want-focus: row.focus;
+                    changed want-focus => { if (self.want-focus) { self.focus(); } }
+                    init => { if (row.focus) { self.focus(); } }
                     label: row.text;
                     spoken: row.note;
                     enabled: row.enabled;
@@ -57,6 +97,7 @@ export component KitsPage inherits RoundPage {
                 enabled: row.enabled;
                 value: row.value;
                 want-focus: row.focus;
+                want-select: row.select;
                 edited(t) => { KitsBridge.edited(row.id, t); }
                 accepted => { KitsBridge.accepted(row.id); }
                 left => { KitsBridge.left(row.id); }
