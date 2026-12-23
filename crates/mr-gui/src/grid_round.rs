@@ -753,8 +753,8 @@ pub(crate) fn render(app: &AppWindow) {
     let mut attention_count = 0;
     let mut any_warn = false;
     let mut y = 0.0_f32;
-    // The Map station uses a horizontal bar. Alternative views size their own entries.
-    let base_height = CELL_H - BAR_WELL + 12.0;
+    // Alternative views size their own entries.
+    let base_height = CELL_H;
     let k_total = grid.rows.len();
     for (n, row) in shown.iter().filter_map(|k| grid.row(*k)).enumerate() {
         let drawn: Vec<(&Cell, &refugium_view::dashboard::grid::layout::CellLayout)> = layout

@@ -81,7 +81,7 @@ component Sidebar inherits Rectangle {
             }
             NavItem {
                 label: "Receive";
-                icon: "M12 4v12 M6 10l6 6 6-6 M5 20h14";
+                icon: "M18 6 6 18 M15 18H6V9";
                 active: root.route == Route.receive;
                 activated => { ShellBridge.navigate(Route.receive); }
             }

@@ -5388,6 +5388,17 @@ fn wv_lanes_one_per_coin_oldest_first() {
     );
 }
 
+/// Board D3 (B6): a lane warns only while its own coin's opening is ahead and inside the lead.
+#[test]
+fn wv_lane_near_opening() {
+    // Opens after 52,560 blocks; the lead is 25,920.
+    let s = Wal::new(WAIT_ONLY)
+        .coins(&[(1_000, 60_000), (2_000, 40_000), (3_000, 10)])
+        .screen();
+    let near: Vec<bool> = s.lanes.iter().map(|l| l.near).collect();
+    assert_eq!(near, [false, true, false], "due, near, far");
+}
+
 /// A date wallet draws no deposit lanes.
 #[test]
 fn wv_date_wallet_has_no_lanes() {

@@ -3354,9 +3354,7 @@ fn grid_no_member_list_under_key() {
     // has_label does not see the page's button (a planted page Send passed it); the drawn text does.
     let drawn = texts(&app);
     assert!(
-        drawn
-            .iter()
-            .any(|t| t.starts_with("Total in this Refugium: ")),
+        drawn.iter().any(|t| t == "Total in this Refugium"),
         "the drawn texts are read (the total line is among them)"
     );
     for gone in ["Show details", "Send"] {

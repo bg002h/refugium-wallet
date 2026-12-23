@@ -33,6 +33,7 @@ mod kits_page;
 mod kits_support;
 mod launcher;
 mod launcher_windows;
+mod looks;
 #[path = "../../refugium-view/tests/support/menu_records.rs"]
 mod menu_records;
 mod message_keys;

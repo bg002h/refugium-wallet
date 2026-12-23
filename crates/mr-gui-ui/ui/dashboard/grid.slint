@@ -562,6 +562,19 @@ component VariantChip inherits Rectangle {
     }
 }
 
+// The dashed ring of the "deposit made now" dot (GR-5.5): Slint has no dashed border, so six arcs.
+component DashedRing inherits Path {
+    width: 10px;
+    height: 10px;
+    viewbox-width: 10;
+    viewbox-height: 10;
+    commands: "M9.25 5 A4.25 4.25 0 0 1 8.68 7.12 M7.12 8.68 A4.25 4.25 0 0 1 5 9.25 M2.88 8.68 A4.25 4.25 0 0 1 1.32 7.12 M0.75 5 A4.25 4.25 0 0 1 1.32 2.88 M2.88 1.32 A4.25 4.25 0 0 1 5 0.75 M7.12 1.32 A4.25 4.25 0 0 1 8.68 2.88";
+    fill: transparent;
+    stroke-width: 1.5px;
+    stroke: Theme.caption;
+    accessible-role: none;
+}
+
 // A cell's balance bar (GR-5.2).
 component BalanceBar inherits Rectangle {
     accessible-role: none;
@@ -658,9 +671,10 @@ export component GridCell inherits Rectangle {
     width: 124px;
     height: root.c.h;
     border-radius: Theme.r-14;
-    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.panel;
+    // Board D1 `.cell`: a card at rest (B3).
+    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.card;
     border-width: 1px;
-    border-color: root.selected ? Theme.ice : transparent;
+    border-color: root.selected ? Theme.ice : Theme.line-soft;
     drop-shadow-blur: 24px;
     drop-shadow-color: root.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
     drop-shadow-offset-x: 0px;
@@ -883,13 +897,18 @@ export component GridCell inherits Rectangle {
             color: Theme.caption;
             accessible-role: none;
         }
+        // The bar well (GR-5.2, board D1 `.well`): the bar's height is the balance.
         Rectangle {
-            height: Theme.sp-12;
+            height: 58px;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line-soft; }
             BalanceBar {
-                height: 3px;
-                y: (parent.height - self.height) / 2;
-                width: parent.width * (root.c.bar / 58px);
-                background: root.c.empty ? Theme.empty-bar : root.c.warned ? Theme.amber : Theme.ice;
+                x: (parent.width - self.width) / 2;
+                y: parent.height - 1px - self.height;
+                width: 32px;
+                height: root.c.bar;
+                border-top-left-radius: 5px;
+                border-top-right-radius: 5px;
+                background: root.c.empty ? Theme.empty-bar : root.c.warned ? Theme.amber : @linear-gradient(180deg, Theme.frost 0%, Theme.ice-deep 100%);
             }
         }
         // The amount: the value never breaks, the unit wraps to a second line.
@@ -1267,18 +1286,20 @@ component LabelCard inherits Rectangle {
     width: 224px;
     // Board D1: the card fills the row, 7 px under its top down to the tiles' bottom edge (5 px above the row's).
     height: root.r.h - 12px;
-    background: root.held ? Theme.panel-deep : transparent;
+    // Board D1 `.lab` (B5): a card with a `control-edge` outline; the rail is its top edge.
+    out property <bool> pointed: grab-area.has-hover;
+    background: root.held ? Theme.panel-deep : Theme.card;
     border-top-left-radius: 14px;
     border-top-right-radius: 0px;
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
-    border-width: root.held ? 1px : 0px;
+    border-width: 1px;
     // A 1 px `line-focus` outline while held (Slint draws no dashed border: logged).
     border-color: root.held ? Theme.ice : Theme.control-edge;
     accessible-role: groupbox;
     accessible-label: root.r.a11y;
     // The card is the row's handle (GR-9.6): a press and a move of more than 4 px picks the row up.
-    TouchArea {
+    grab-area := TouchArea {
         enabled: !GridBridge.single;
         pointer-event(e) => {
             if (e.button == PointerEventButton.right) {
@@ -1452,7 +1473,7 @@ component GridRow inherits Rectangle {
     in property <length> panel-w;
     in property <length> panel-h;
     height: root.r.h;
-    LabelCard {
+    card := LabelCard {
         x: 0px;
         y: 7px;
         r: root.r;
@@ -1472,6 +1493,8 @@ component GridRow inherits Rectangle {
         background: Theme.caption;
         accessible-role: none;
     }
+    // Board D1: the pointed-at card's top edge turns ice.
+    if card.pointed: Rectangle { x: 0px; y: 7px; width: 224px; height: 2px; background: Theme.ice; accessible-role: none; }
     Rectangle {
         x: 240px;
         y: 0px;
@@ -1525,8 +1548,30 @@ component GridRow inherits Rectangle {
                         viewbox-height: 24;
                         commands: c.leader-path;
                         fill: transparent;
-                        stroke-width: 1px;
-                        stroke: Theme.line-soft;
+                        stroke-width: 1.5px;
+                        stroke: c.mark-kind == 4 ? Theme.empty-bar : Theme.caption;
+                        accessible-role: none;
+                    }
+                    // The stem from a mark down to the card under it (GR-5.1, board D1); dashed under a dashed dot.
+                    if !c.leader && c.mark-kind > 0 && c.mark-kind != 4: Rectangle {
+                        x: c.mark-x - 0.75px;
+                        y: 13px;
+                        width: 1.5px;
+                        height: 14px;
+                        background: Theme.caption;
+                        accessible-role: none;
+                    }
+                    if !c.leader && c.mark-kind == 4: Path {
+                        x: c.mark-x - 1px;
+                        y: 13px;
+                        width: 2px;
+                        height: 14px;
+                        viewbox-width: 2;
+                        viewbox-height: 14;
+                        commands: "M1 1 L1 4 M1 7 L1 10 M1 12 L1 14";
+                        fill: transparent;
+                        stroke-width: 1.5px;
+                        stroke: Theme.empty-bar;
                         accessible-role: none;
                     }
                     // The amber X, the ice dot, the dim dot and the dashed dot (GR-5.5).
@@ -1550,10 +1595,9 @@ component GridRow inherits Rectangle {
                         height: 10px;
                         border-radius: 5px;
                         background: c.mark-kind == 2 ? Theme.ice : c.mark-kind == 3 ? Theme.empty-bar : Theme.panel;
-                        border-width: c.mark-kind == 4 ? 1.5px : 0px;
-                        border-color: Theme.caption;
                         accessible-role: none;
                     }
+                    if c.mark-kind == 4: DashedRing { x: c.mark-x - 5px; y: 3px; }
                 }
                 Rectangle {
                     y: 58px;
@@ -1748,7 +1792,7 @@ export component GridKey inherits VerticalLayout {
         spacing: Theme.sp-12;
         Path { width: 10px; height: 10px; y: 6px; viewbox-width: 10; viewbox-height: 10; commands: "M0 0 L10 10 M10 0 L0 10"; fill: transparent; stroke-width: 2px; stroke: Theme.amber; accessible-role: none; }
         Rectangle { width: 10px; height: 10px; y: 6px; border-radius: 5px; background: Theme.ice; accessible-role: none; }
-        Rectangle { width: 10px; height: 10px; y: 6px; border-radius: 5px; border-width: 1.5px; border-color: Theme.caption; accessible-role: none; }
+        DashedRing { y: 6px; }
         KeyText { text: GridBridge.key[7]; horizontal-stretch: 1; }
     }
     // 5: bars, and the footer's sums.

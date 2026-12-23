@@ -304,20 +304,33 @@ component LaneBar inherits Rectangle {
     in property <bool> bar;
     in property <float> x0;
     in property <float> x1;
+    in property <bool> near;
     height: 14px;
     Rectangle {
-        y: 3px;
-        height: 8px;
-        border-radius: Theme.r-4;
+        y: 2px;
+        height: 10px;
+        border-radius: 5px;
         background: Theme.line;
     }
-    if root.bar: Rectangle {
+    // Board D3 (B6): the time already waited is dim, what remains is bright (amber when near).
+    if root.bar && root.x0 < 0.5: Rectangle {
         x: parent.width * root.x0;
-        y: 3px;
-        width: max(4px, parent.width * (root.x1 - root.x0));
-        height: 8px;
-        border-radius: Theme.r-4;
-        background: Theme.ice;
+        y: 2px;
+        width: max(4px, parent.width * (min(root.x1, 0.5) - root.x0));
+        height: 10px;
+        border-radius: 5px;
+        background: Theme.line;
+        border-width: 1px;
+        border-color: Theme.empty-bar;
+    }
+    if root.bar && root.x1 > 0.5: Rectangle {
+        x: parent.width * max(root.x0, 0.5);
+        y: 2px;
+        width: max(4px, parent.width * (root.x1 - max(root.x0, 0.5)));
+        height: 10px;
+        border-radius: 5px;
+        background: root.near ? @linear-gradient(90deg, Theme.amber-pale 0%, Theme.amber 100%)
+            : @linear-gradient(90deg, Theme.frost 0%, Theme.ice-deep 100%);
     }
     Rectangle {
         x: parent.width * 0.5;
@@ -342,6 +355,7 @@ component Lane inherits HorizontalLayout {
     in property <bool> bar;
     in property <float> x0;
     in property <float> x1;
+    in property <bool> near;
     spacing: Theme.sp-12;
     VerticalLayout {
         width: 150px;
@@ -364,7 +378,7 @@ component Lane inherits HorizontalLayout {
     VerticalLayout {
         spacing: Theme.sp-4;
         horizontal-stretch: 1;
-        LaneBar { bar: root.bar; x0: root.x0; x1: root.x1; }
+        LaneBar { bar: root.bar; x0: root.x0; x1: root.x1; near: root.near; }
         LaneNote { text: root.note; }
     }
 }
@@ -508,6 +522,7 @@ component LanesCard inherits Card {
                 bar: l.bar;
                 x0: l.x0;
                 x1: l.x1;
+                near: l.near;
             }
             for l[i] in ShellBridge.wallet-lanes: LaneNote {
                 row: i + 1;
@@ -526,6 +541,7 @@ component LanesCard inherits Card {
                 bar: l.bar;
                 x0: l.x0;
                 x1: l.x1;
+                near: l.near;
             }
         }
         if !ShellBridge.wallet-is-wait: VerticalLayout {
@@ -746,7 +762,7 @@ component ActivityCard inherits Card {
                             spacing: Theme.sp-4;
                             Rectangle {
                                 width: 16px;
-                                if a.received: Icon { d: "M12 4v12 M6 10l6 6 6-6 M5 20h14"; width: 14px; height: 14px; y: 2px; stroke: Theme.text-muted; }
+                                if a.received: Icon { d: "M18 6 6 18 M15 18H6V9"; width: 14px; height: 14px; y: 2px; stroke: Theme.text-muted; }
                             }
                             Text {
                                 text: a.what;
@@ -789,7 +805,7 @@ component ActivityCard inherits Card {
                         // row's text aligns.
                         Rectangle {
                             width: 16px;
-                            if a.received: Icon { d: "M12 4v12 M6 10l6 6 6-6 M5 20h14"; width: 14px; height: 14px; y: 2px; stroke: Theme.text-muted; }
+                            if a.received: Icon { d: "M18 6 6 18 M15 18H6V9"; width: 14px; height: 14px; y: 2px; stroke: Theme.text-muted; }
                         }
                         VerticalLayout {
                             horizontal-stretch: 1;
@@ -1058,7 +1074,7 @@ export component WalletScreen inherits RoundPage {
                             fit-label: true;
                             label: ShellBridge.wallet-controls[0].label;
                             // No glyph at the minimum width: the two buttons then fit the window.
-                            icon: root.compact ? "" : "M12 4v12 M6 10l6 6 6-6 M5 20h14";
+                            icon: root.compact ? "" : "M18 6 6 18 M15 18H6V9";
                             enabled: ShellBridge.wallet-controls[0].enabled;
                             reason: ShellBridge.wallet-controls[0].line;
                             clicked => { root.go-receive(); }
@@ -1068,7 +1084,7 @@ export component WalletScreen inherits RoundPage {
                         max-height: Theme.min-target;
                         fit-label: true;
                         label: ShellBridge.wallet-controls[1].label;
-                        icon: root.compact ? "" : "M12 20V8 M6 14l6-6 6 6 M5 4h14";
+                        icon: root.compact ? "" : "M6 18 18 6 M9 6h9v9";
                         enabled: ShellBridge.wallet-controls[1].enabled && BalanceBridge.send-enabled;
                         reason: ShellBridge.wallet-controls[1].enabled ? BalanceBridge.send-reason : ShellBridge.wallet-controls[1].line;
                         clicked => {

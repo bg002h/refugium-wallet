@@ -21,10 +21,12 @@ export component WalletEntry inherits Rectangle {
     min-height: max(Theme.min-target, details.preferred-height);
     background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile && !root.cell.empty ? Theme.colors.cards-funded : transparent;
     border-radius: root.tile ? Theme.r-4 : 0px;
+    // A wallet card has a visible edge at rest (B3); pointed at or focused it brightens.
+    border-width: root.tile ? 1px : 0px;
+    border-color: hit.has-hover || focus.has-focus ? Theme.ice : Theme.line-soft;
     if root.ledger && GridBridge.map-has-selection && GridBridge.map-selection.k == root.cell.k && GridBridge.map-selection.e == root.cell.e: Rectangle {
         y: parent.height - 1px; height: 1px; background: Theme.ice;
     }
-    if root.tile && root.cell.empty: Rectangle { x: 0px; y: 0px; width: 1px; background: Theme.line-soft; }
     accessible-role: button;
     accessible-label: root.cell.name;
     accessible-checkable: root.ledger;

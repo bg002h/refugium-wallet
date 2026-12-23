@@ -688,8 +688,15 @@ fn scpp_dashboard_header() {
         refugium_view::balance::sbtc(200_000)
     );
     assert!(has_label(&app, &total), "T-DB-02 without of-which: {total}");
+    // B7: the amount stands under its words as a large figure.
+    let figure = ElementHandle::find_by_element_id(&app, "BalanceHeader::total-figure")
+        .next()
+        .expect("the total's figure");
+    assert!(figure.size().height >= 30.0, "{:?}", figure.size());
     let t = rect_of(&app, "Where your bitcoin rests");
-    let tl = rect_of(&app, &total);
+    // Drawn as the board's two pieces; the whole line is the accessible name above.
+    let tl = rect_of(&app, "Total in this Refugium");
+    rect_of(&app, &refugium_view::balance::sbtc(200_000));
     let read = common::text_items(app.window())
         .into_iter()
         .find(|i| i.text.starts_with("Read from Bitcoin Core at "))

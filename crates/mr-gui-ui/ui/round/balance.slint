@@ -86,6 +86,10 @@ export global BalanceBridge {
     // The dashboard's total line (T-DB-02, T-DB-03) and the panel's T-EN-02
     // button (empty: none).
     in property <string> total-line;
+    // The same words in the board's three pieces (D1 header, B7): head, large figure, the rest.
+    in property <string> total-head;
+    in property <string> total-figure;
+    in property <string> total-tail;
     in property <string> enter-label;
     callback enter-restore();
 
@@ -218,11 +222,27 @@ component BalanceHeader inherits HorizontalLayout {
     VerticalLayout {
         spacing: Theme.sp-8;
         alignment: start;
-        if !GridBridge.shown || (Theme.map && !Theme.station-map): dashboard-total := SelectableText {
-            text: BalanceBridge.total-line;
-            font-family: Theme.body;
-            font-size: Theme.body-size;
-            color: Theme.text;
+        if !GridBridge.shown || (Theme.map && !Theme.station-map): dashboard-total := VerticalLayout {
+            accessible-role: text;
+            accessible-label: BalanceBridge.total-line;
+            SelectableText {
+                text: BalanceBridge.total-head;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+            }
+            if BalanceBridge.total-figure != "": total-figure := SelectableText {
+                text: BalanceBridge.total-figure;
+                font-size: 30px;
+                font-weight: 500;
+                color: Theme.text;
+            }
+            if BalanceBridge.total-tail != "": SelectableText {
+                text: BalanceBridge.total-tail;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+            }
         }
         if BalanceBridge.has-sums: balance-read-line := SelectableText {
             text: BalanceBridge.read-line;
@@ -249,7 +269,7 @@ component BalanceHeader inherits HorizontalLayout {
                     tip-width: 340px;
                     WizButton {
                         label: BalanceBridge.receive-label;
-                        icon: "M17 7 7 17 M7 9v8h8";
+                        icon: "M18 6 6 18 M15 18H6V9";
                         enabled: BalanceBridge.header-receive-enabled;
                         reason: BalanceBridge.header-receive-reason;
                         clicked => { BalanceBridge.header-receive(); }

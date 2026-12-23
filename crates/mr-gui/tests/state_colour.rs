@@ -10,7 +10,7 @@ use refugium_view::dashboard::grid::{GridCoin, GridRead, GridWallet};
 use refugium_view::epoch::EpochValues;
 use slint::{ComponentHandle, Model};
 
-const SIZE: (u32, u32) = (1440, 5200);
+const SIZE: (u32, u32) = (1440, 7000);
 const EMPTY: i32 = 1;
 const OPEN: i32 = 2;
 const MOVE: i32 = 3;
@@ -150,8 +150,9 @@ fn grid_state_colour_follows_tag() {
     let cases = cases();
     for palette in ["Midnight", "Paper"] {
         let theme = app.global::<Theme>();
-        theme.invoke_choose_palette(palette.into());
-        theme.invoke_choose_view("Map".into());
+        // The pickers' callbacks need the session's handlers; set what they set.
+        theme.set_paper(palette == "Paper");
+        theme.set_dashboard_view("Map".into());
         mr_gui::grid_round::show(&app, Some(&read(&cases)));
         screenshot::capture(&window, SIZE, 1.0);
         let grid = app.global::<GridBridge>();
@@ -213,13 +214,19 @@ fn grid_state_colour_follows_tag() {
                 c.tag_kind
             );
             let warned = (OPEN..=REFRESH).contains(&c.tag_kind);
-            let (right, other) = if warned { (amber, ice) } else { (ice, amber) };
+            let other = if warned { ice } else { amber };
             if c.tag_kind != EMPTY {
                 let bar = bars
                     .iter()
                     .find(|b| inside(**b, at))
                     .unwrap_or_else(|| panic!("{who}: no bar"));
-                if count(&frame, right, *bar) == 0 || count(&frame, other, *bar) != 0 {
+                // Warned: solid amber. Funded: the gradient, whose top rows are frost.
+                let (right, wrong_one) = if warned {
+                    (amber, theme.get_frost())
+                } else {
+                    (theme.get_frost(), amber)
+                };
+                if count(&frame, right, *bar) == 0 || count(&frame, wrong_one, *bar) != 0 {
                     wrong.push(format!("{who}: bar"));
                 }
             }

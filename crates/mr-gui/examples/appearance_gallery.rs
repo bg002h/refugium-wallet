@@ -197,7 +197,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let balance = app.global::<BalanceBridge>();
     balance.set_balance_title("Family Refugium".into());
     balance.set_has_sums(true);
-    balance.set_total_line("0.85000000 sBTC".into());
+    balance.set_total_line("Total in this Refugium: 0.85000000 sBTC".into());
+    balance.set_total_head("Total in this Refugium".into());
+    balance.set_total_figure("0.85000000 sBTC".into());
+    balance.set_total_tail("".into());
     app.global::<mr_gui::ui::NodeBridge>().set_synced(true);
     balance.set_enter_label("".into());
     balance.set_read_line("Illustrative signet read".into());

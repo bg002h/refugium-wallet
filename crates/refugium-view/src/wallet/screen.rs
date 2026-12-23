@@ -150,6 +150,9 @@ pub struct Lane {
     pub x0: f64,
     /// The bar's end.
     pub x1: f64,
+    /// The opening is still ahead and within the lead (`lead_blocks`): the rest of the bar warns
+    /// (board D3, B6).
+    pub near: bool,
 }
 
 /// One row of the Activity list.
@@ -530,6 +533,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 bar: false,
                 x0: 0.5,
                 x1: 0.5,
+                near: false,
             };
             if coin.confirmations == 0 && !r.date_part_open(calendar_reached) {
                 lane.note = texts::row_unconfirmed(&lane.amount);
@@ -540,6 +544,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                     lane.bar = true;
                     lane.x0 = axis(-(coin.confirmations as i64 - 1));
                     lane.x1 = axis(open as i64 - blocks as i64);
+                    let ahead = open as i64 - blocks as i64;
+                    lane.near = ahead > 0 && ahead < crate::dashboard::grid::lead_blocks();
                 }
             }
             s.lanes.push(lane);

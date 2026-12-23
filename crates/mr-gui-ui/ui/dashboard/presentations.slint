@@ -130,6 +130,8 @@ component AttentionList inherits VerticalLayout {
         for cell in row.cells: VerticalLayout {
             if cell.tag-kind >= 2 && cell.tag-kind <= 4: Rectangle {
                 background: Theme.nav-active; border-radius: Theme.r-8;
+                // A wallet card has a visible edge at rest (B3).
+                border-width: 1px; border-color: Theme.line-soft;
                 min-height: max(126px,notice.preferred-height);
                 notice := GridLayout {
                     padding: Theme.sp-16; spacing: Theme.sp-12;
