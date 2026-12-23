@@ -7,8 +7,10 @@
 mod watch_support;
 
 use mr_codec::Network;
+use mr_codec::app::common::read_card_any_network;
 use mr_codec::app::create::TEMPLATE_PRESETS;
 use mr_codec::eval::{EpochAxis, Evaluator};
+use mr_codec::paths::Quorum;
 use mr_codec::template::{Keys, parse_template};
 use refugium_view::balance::title::{
     kit_note_names, member_of, refuge_titles, shape_words, title_line, title_spoken,
@@ -128,6 +130,69 @@ fn shape_words_table() {
         };
         assert_eq!(words(&t, true), known, "{t}, roles known");
         assert_eq!(words(&t, false), unknown, "{t}, roles unknown");
+    }
+}
+
+/// The `big` card of the Kits fixtures (7 of 15 keys and one heir key) is past
+/// mr's cap of signing sets, so its first path is read as a group.
+#[test]
+fn shape_words_past_cap_of_the_big_card() {
+    let card: Vec<String> = include_str!("goldens/kits/big.create.txt")
+        .lines()
+        .skip_while(|l| !(l.starts_with("card (") && l.ends_with("chunks):")))
+        .skip(1)
+        .take_while(|l| l.trim_start().starts_with("mr1"))
+        .map(|l| l.trim().to_owned())
+        .collect();
+    big(move || {
+        let c = read_card_any_network(&card, Network::Signet).unwrap();
+        let shape = c.shape(0).unwrap();
+        let ev = shape.evaluator();
+        assert!(matches!(
+            ev.member_key_sets(0, 0).unwrap()[0].1,
+            Quorum::Groups { .. }
+        ));
+        assert_eq!(shape_words(ev, true), "7-of-15 and heir");
+        assert_eq!(shape_words(ev, false), "7-of-15 and heir or emergency key");
+    });
+}
+
+/// Past the cap the number needed is the seats every set needs and each group's
+/// number.
+#[test]
+fn shape_words_past_cap_table() {
+    let keys = |from: usize, to: usize| {
+        (from..=to)
+            .map(|i| format!("@{i}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let rows = [
+        // One seat every set needs, and one group.
+        (
+            format!("wsh(and_v(v:pk(@0),multi(7,{})))", keys(1, 15)),
+            "8-of-16",
+        ),
+        // Two groups.
+        (
+            format!(
+                "wsh(and_v(v:multi(2,{}),multi(7,{})))",
+                keys(0, 2),
+                keys(3, 17)
+            ),
+            "9-of-18",
+        ),
+        // A later path.
+        (
+            format!(
+                "wsh(or_d(pk(@0),and_v(v:multi(7,{}),older(1000))))",
+                keys(1, 15)
+            ),
+            "Owner and 7-of-15",
+        ),
+    ];
+    for (template, want) in rows {
+        assert_eq!(words(&template, true), want, "{template}");
     }
 }
 
