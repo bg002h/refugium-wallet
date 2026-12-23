@@ -1041,7 +1041,13 @@ fn kits_box_unchecked_said() {
     assert_eq!(fay.make_again(), None);
 
     // The sentence of a seed known to need one stands first, though its seat is higher.
-    read_passphrase(&mut model, "kits_box_unchecked_f", 'F', 2, Passphrase::Typed);
+    read_passphrase(
+        &mut model,
+        "kits_box_unchecked_f",
+        'F',
+        2,
+        Passphrase::Typed,
+    );
     let (can, again) = made(&model, &own);
     assert!(can.ends_with(&format!(" {F_NEEDS} {ONE}")), "{can}");
     assert_eq!(
