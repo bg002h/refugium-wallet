@@ -10,6 +10,9 @@ pub const KP_57_CARD: &str =
 pub const KP_57_PAGE: &str = "<name>'s page must be made before you pack.";
 /// KP-57 for the passphrase.
 pub const KP_57_PASSPHRASE: &str = "You have not said yet how <name> will get the passphrase.";
+/// In place of [Pack it] when KP-62a has no owner to name.
+pub const KP_57_NO_OWNER: &str = "This kit cannot be packed: the words on its bag name the \
+                                  owner, and nobody on this page is the owner.";
 /// Pack or give: the person's record changed while the questions were open.
 pub const KIT_CHANGED: &str = "This kit has changed since you started. Start again.";
 /// KP-59 when the typed title is another seed of the same person.

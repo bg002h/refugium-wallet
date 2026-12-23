@@ -72,7 +72,10 @@ pub(super) fn pack_step(r: &mut Rows, model: &KitsModel, i: usize, name: &str) {
                 r.warn(u.text(name));
             }
         }
-        Err(PackRefusal::NotNow | PackRefusal::NoOwnerName) => {}
+        Err(PackRefusal::NoOwnerName) => {
+            r.warn(refugium_view::app::kits_care_words::KP_57_NO_OWNER)
+        }
+        Err(PackRefusal::NotNow) => {}
     }
 }
 

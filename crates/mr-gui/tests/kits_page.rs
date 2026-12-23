@@ -471,6 +471,10 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         "You have not said yet how <name> will get the passphrase.",
     ),
     (
+        care::KP_57_NO_OWNER,
+        "This kit cannot be packed: the words on its bag name the owner, and nobody on this page is the owner.",
+    ),
+    (
         care::KIT_CHANGED,
         "This kit has changed since you started. Start again.",
     ),
@@ -4114,6 +4118,28 @@ fn kits_page_of_an_incomplete_read_has_every_epoch() {
         "not every epoch's policy, see {}",
         w.dir.display()
     );
+}
+
+/// P-B178: an heir's kit of a set whose kit notes give the owner no seed says why it cannot
+/// be packed.
+#[test]
+fn kits_pack_without_an_owner_says_why() {
+    let notes: Vec<(&str, &str, &[char])> = vec![
+        ("alice", "co-signer", &['O']),
+        ("fay", "heir", &['E']),
+        ("bob", "co-signer", &['F']),
+        ("cara", "co-signer", &['C']),
+        ("dan", "co-signer", &['J']),
+        ("eve", "co-signer", &['L']),
+        ("gus", "co-signer", &['B']),
+        ("hal", "heir", &['H']),
+    ];
+    let mut records = support::setup();
+    records.push(support::record(support::KIT_NOTES, support::notes(&notes)));
+    let w = kits_page("no-owner", ready(records, "fay", &[(1, 'E')]));
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    assert!(warns(&w, care::KP_57_NO_OWNER), "{}", page(&w));
 }
 
 /// P-B177: the watched read with a coin: the page takes the policy of the epoch that holds it.
