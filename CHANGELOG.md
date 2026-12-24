@@ -27,6 +27,9 @@ the crates still take version 0.1.0-alpha.1.
   keep their own slot table.
 - The dashboard's and the wallet screen's opening dates no longer move later
   when Continue or Receive reads a later block than the last Recheck balance.
+- Create: a spending path's row says that the creator alone meets the threshold
+  when their own drawn or brought key and the seeds grown from their root are
+  enough. It counted only the grown seeds.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.

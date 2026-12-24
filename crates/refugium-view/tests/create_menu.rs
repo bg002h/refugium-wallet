@@ -3386,6 +3386,67 @@ fn grow_non_cosigners(m: &mut CreateModel) {
     }
 }
 
+/// The custody sentence counts what root 1's holder has on the path, however each seed is made:
+/// the seeds grown from the root, and the holder's own key when it is drawn or brought.
+#[test]
+fn path_row_counts_the_root_holders_own_key() {
+    use refugium_view::create::menu::seeds::Make;
+    const ALONE: &str = ", and Alice also holds Alice's own key. Once this path opens, Alice alone meets the threshold.";
+    let mut wrong = Vec::new();
+    for alice in Make::RADIOS {
+        for bob in Make::RADIOS {
+            let (mut m, a) = alice_only();
+            let b = person(&mut m, "Bob", &[Role::Cosigner]);
+            let r = m.add_refuge(Band::Vault).unwrap();
+            let p = add_path(&mut m, r, &[a, b], PathKind::Multisig);
+            assert!(m.path_summary(p).contains("Alice and Bob together"));
+            for s in m.build_seeds() {
+                let make = if s.person == a { alice } else { bob };
+                m.set_seed_make(s, make);
+                assert_eq!(m.seed_make(s), Some(make));
+            }
+            let row = m.path_row(p);
+            let want = match (alice, bob) {
+                (Make::Grown, Make::Grown) => {
+                    "can sign for Alice, Bob. Once this path opens, the root alone meets the threshold."
+                }
+                (_, Make::Grown) => ALONE,
+                (Make::Grown, _) => {
+                    "can sign for Alice. Once this path opens, one additional signature is needed."
+                }
+                // No key of the path comes from the root: no sentence about it.
+                _ => "any time",
+            };
+            if !row.ends_with(want) {
+                wrong.push(format!("{alice:?}, {bob:?}: {row}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // Three people, one of them grown: Alice's drawn key makes two of the three.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Cosigner]);
+    let r = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, r, &[a, b, c], PathKind::Multisig);
+    m.set_path_keys(p, 3);
+    for s in m.build_seeds() {
+        let make = if s.person == b {
+            Make::Grown
+        } else {
+            Make::Draws
+        };
+        m.set_seed_make(s, make);
+    }
+    assert!(
+        m.path_row(p).ends_with(
+            "root 1 (Alice) can sign for Bob, and Alice also holds Alice's own key. Once this path opens, one additional signature is needed."
+        ),
+        "{}",
+        m.path_row(p)
+    );
+}
+
 #[test]
 fn s2_second_refuge_rows_numbers_and_templates() {
     let ex = example();

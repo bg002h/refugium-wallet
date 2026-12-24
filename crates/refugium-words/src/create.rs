@@ -1615,6 +1615,15 @@ pub fn spending_path(p1: impl std::fmt::Display, j: impl std::fmt::Display) -> S
 }
 pub const THE_CREATOR: &str = "the creator";
 pub const THE_ROOT_ALONE_MEETS_THE_THRESHOLD: &str = "the root alone meets the threshold";
+/// In place of the sentence above when the root's holder has their own key on the path, not grown
+/// from the root (PROPOSED wording, with [`and_also_holds_the_own_key`]).
+pub fn alone_meets_the_threshold(holder: impl std::fmt::Display) -> String {
+    format!("{holder} alone meets the threshold")
+}
+/// After the people root 1 can sign for: its holder's own key is on the path too.
+pub fn and_also_holds_the_own_key(holder: impl std::fmt::Display) -> String {
+    format!(", and {holder} also holds {holder}'s own key")
+}
 pub const ONE_ADDITIONAL_SIGNATURE_IS_NEEDED: &str = "one additional signature is needed";
 pub fn additional_signatures_are_needed(n: impl std::fmt::Display) -> String {
     format!("{n} additional signatures are needed")
