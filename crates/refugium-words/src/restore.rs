@@ -90,21 +90,20 @@ pub const NOT_EVERY_KEY_TEXT: &str = "mr checked the Refugium plate, but not eve
 
 /// Step 5's line for the seats, each with its seed's letter, that no key plate or
 /// key record was compared for (PROPOSED wording).
-pub fn seats_not_compared(seats: &[(u8, char)]) -> String {
-    let named: Vec<String> = seats
-        .iter()
-        .map(|(seat, letter)| format!("seat @{seat} (SEED {letter})"))
-        .collect();
-    match named.as_slice() {
-        [one] => format!(
-            "Not checked: the key plate of {one}. No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 and check again."
-        ),
-        [first @ .., last] => format!(
-            "Not checked: the key plates of {} and {last}. No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 and check again.",
-            first.join(", ")
-        ),
-        [] => String::new(),
-    }
+pub fn seat_not_compared(seat: &str) -> String {
+    format!(
+        "Not checked: the key plate of {seat}. No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 and check again."
+    )
+}
+/// [`seat_not_compared`] for several: `first` (one seat or more) and `last`.
+pub fn seats_not_compared(first: &str, last: &str) -> String {
+    format!(
+        "Not checked: the key plates of {first} and {last}. No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 and check again."
+    )
+}
+/// One seat of these lines.
+pub fn seat_and_seed(seat: impl std::fmt::Display, letter: impl std::fmt::Display) -> String {
+    format!("seat @{seat} (SEED {letter})")
 }
 
 /// §12.1 "Step 5, Check": the state Nothing to watch.

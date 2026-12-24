@@ -1076,8 +1076,16 @@ impl RestoreModel {
         s.lines = r.lines(s.state);
         s.seats = r
             .seats_without_a_key()
-            .filter(|seats| s.state.amber() && !seats.is_empty())
-            .map(|seats| seats_not_compared(&seats));
+            .filter(|_| s.state.amber())
+            .and_then(|seats| {
+                let named: Vec<String> = seats.iter().map(|(n, l)| seat_and_seed(n, l)).collect();
+                let (last, first) = named.split_last()?;
+                Some(if first.is_empty() {
+                    seat_not_compared(last)
+                } else {
+                    seats_not_compared(&first.join(", "), last)
+                })
+            });
         s.set_id = first_with(&r.verify.stdout, SET_ID_PREFIX);
         s.card_digest = first_with(&r.verify.stdout, CARD_DIGEST_PREFIX);
         s.panels.push(call_panel(Call::Verify, &r.verify));
