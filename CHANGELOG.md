@@ -41,6 +41,8 @@ the crates still take version 0.1.0-alpha.1.
   warns for a card minted with no open file.
 - A text field refuses and clears an over-long value (past 200, 4,096 or 16,384
   characters by field); a password field takes at most 100 characters.
+- Send refuses, under Pay to, an address type this version does not know (witness
+  version 2 and up, or a version 1 address that is not taproot's).
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 

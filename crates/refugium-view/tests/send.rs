@@ -468,6 +468,60 @@ fn send_payto_invalid() {
     assert_eq!(view(&s, &b, &m, &node).pay_to.refusal, None);
 }
 
+/// rw-mainnet-unknown-address-type: an address Core accepts whose type this version does
+/// not know (witness version 2 and up, or a version 1 program that is not taproot's 32
+/// bytes) is refused before any money call.
+#[test]
+fn send_payto_unknown_address_type() {
+    use bitcoin::{WitnessProgram, WitnessVersion};
+    let at = |version, len: usize| {
+        let program = WitnessProgram::new(version, &vec![7u8; len]).unwrap();
+        bitcoin::Address::from_witness_program(program, bitcoin::KnownHrp::Testnets).to_string()
+    };
+    for (case, address) in [
+        ("version 2", at(WitnessVersion::V2, 32)),
+        ("version 16, two bytes", at(WitnessVersion::V16, 2)),
+        ("version 1, 20 bytes", at(WitnessVersion::V1, 20)),
+    ] {
+        for typed in [address.clone(), address.to_ascii_uppercase()] {
+            let (mut s, b, m, mut node, sc) = amounts_send();
+            fill(&mut s, &b, &m, &node, &typed);
+            let n = sc.events().len();
+            script_tip(&sc);
+            script_validate(&sc, &address, true);
+            build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+            assert_eq!(
+                calls_after(&sc, n),
+                vec![Method::GetBlockchainInfo, Method::ValidateAddress],
+                "{case}: Build ends at validateaddress"
+            );
+            let v = view(&s, &b, &m, &node);
+            assert_eq!(
+                v.pay_to.refusal.as_deref(),
+                Some("This version does not know this address type. Use a newer version."),
+                "{case}"
+            );
+            assert!(v.result.is_empty(), "{case}: {:?}", v.result);
+            assert!(v.review.is_none(), "{case}");
+            assert!(v.build.enabled, "{case}");
+            // Until Pay to changes.
+            assert!(!s.edit_pay_to(PAY));
+            assert_eq!(view(&s, &b, &m, &node).pay_to.refusal, None, "{case}");
+        }
+    }
+    // Taproot (version 1, 32 bytes) is a known type: the Build goes on.
+    let (mut s, b, m, mut node, sc) = amounts_send();
+    let taproot = at(WitnessVersion::V1, 32);
+    fill(&mut s, &b, &m, &node, &taproot);
+    let n = sc.events().len();
+    script_tip(&sc);
+    script_validate(&sc, &taproot, true);
+    script_addressinfo(&sc, &taproot, false);
+    let _ = build(&mut s, &b, &m, &mut node, &sc, &change_api());
+    assert!(calls_after(&sc, n).contains(&Method::GetAddressInfo));
+    assert_eq!(view(&s, &b, &m, &node).pay_to.refusal, None);
+}
+
 #[test]
 fn send_payto_checked_by_build_only() {
     let (mut s, b, m, mut node, sc) = amounts_send();
