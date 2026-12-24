@@ -2730,6 +2730,15 @@ fn grid_later_floored_date_part_is_not_reached() {
     fx.coin(2, 0, 0, 1_299_990, 50_000);
     let g = fx.grid();
     assert_eq!(first_f(&g, 2, 0), Some(1_299_990 + 52_560));
+    // rw-grid-reached-calendar-floor-at-the-earliest: with the earliest date passed, the cell no
+    // longer reads that it opens at that date "at the earliest".
+    fx.read.epochs.time_axis = vec![None, None, Some((1_800_000_000, 31_536_000))];
+    let t = text_or_empty(&fx, 2, 0);
+    assert!(
+        !t.reading.iter().any(|l| l.contains("at the earliest")),
+        "{:?}",
+        t.reading
+    );
 }
 
 #[test]

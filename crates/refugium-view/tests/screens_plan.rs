@@ -1142,7 +1142,12 @@ fn scpp_wallet_open_kind_claims_reached_date_only() {
             .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
             .date_ahead()
             .screen();
-        assert_eq!(s.note, None, "{case}");
+        let note = s.note.as_ref().map(|n| n.body.as_str()).unwrap_or_default();
+        assert!(
+            note.ends_with("Move these coins forward before then."),
+            "{case}: {note:?}"
+        );
+        assert!(!note.contains("inside your lead time"), "{case}: {note:?}");
         let all = format!("{s:?}");
         for claim in [
             "opened to",
@@ -3220,8 +3225,9 @@ fn scpp_fallback_open_kind_claims_reached_date_only() {
         format!("@0 any time; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"),
     ] {
         let t = fb(&paths, 0, FallbackKind::Open);
-        assert_eq!(t.lines, [FB_T_SD_10.to_owned()], "{paths}");
-        assert_eq!(t.ack, Ack::Sentence, "{paths}");
+        assert_eq!(t, fb(&paths, 0, FallbackKind::InsideLead), "{paths}");
+        assert_eq!(t.lines.len(), 2, "{paths}");
+        assert!(matches!(t.ack, Ack::Tick(_)), "{paths}");
     }
 }
 
@@ -3436,7 +3442,7 @@ fn scp_send_change_fallback() {
 
     // A refusing o call gives the open block.
     let mut f = fb_session(
-        &[(0, 1, &hd)],
+        &[(0, 1, &hd_past)],
         (0, 1),
         FirstEpoch::None,
         FirstEpoch::Refused("mr: refused".to_owned()),
@@ -3466,7 +3472,7 @@ fn scp_send_change_fallback() {
 /// SP-10: the next Build reads d and o again.
 #[test]
 fn scpp_fallback_next_build_cases() {
-    let hd = format!("@0 any time; @1 from height 1,260,000 {BAND}");
+    let hd = format!("@0 any time; @1 from height 300,000 {BAND}");
     let new =
         |d: FirstEpoch, o: FirstEpoch| fb_session(&[(0, 0, &hd), (0, 2, &hd)], (0, 0), d, o, false);
     // d still none, e of the same kind: the change of (0, 0) with accept_deadline true; d and o
@@ -3480,9 +3486,16 @@ fn scpp_fallback_next_build_cases() {
     assert_eq!(asked, [180, 0, 180, 0], "d and o read by each Build");
 
     // e of the other kind: the block is drawn again, unacknowledged, and Build stops.
-    let mut f = new(FirstEpoch::None, FirstEpoch::Epoch(1));
+    let ahead = format!("@0 any time; @1 from height 1,260,000 {BAND}");
+    let mut f = fb_session(
+        &[(0, 0, &ahead), (0, 2, &ahead)],
+        (0, 0),
+        FirstEpoch::None,
+        FirstEpoch::Epoch(1),
+        false,
+    );
     f.build_stops();
-    f.s.edit_sentence(SENTENCE);
+    f.s.set_tick(true);
     *f.ask.lock().unwrap() = (FirstEpoch::None, FirstEpoch::Epoch(0));
     f.build_stops();
     assert!(f.fake.sent().is_empty(), "no change request");

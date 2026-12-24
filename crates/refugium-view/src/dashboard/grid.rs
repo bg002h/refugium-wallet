@@ -642,7 +642,9 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     let floored = considered
         .iter()
         .any(|w| reading_of(w).is_some_and(|r| r.floor != crate::wallet::Floor::None));
-    let has_date = r0.as_ref().is_some_and(|r| r.calendar_date.is_some());
+    let has_date = r0.as_ref().is_some_and(|r| {
+        r.calendar_date.is_some() || matches!(r.floor, crate::wallet::Floor::Calendar(_))
+    });
     let calendar_reached = open && has_date;
     let height_reached = epoch_date.is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
     let date_reached = kind == Some(Kind::Open)

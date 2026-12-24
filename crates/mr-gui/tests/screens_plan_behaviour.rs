@@ -2893,12 +2893,11 @@ fn canvas_c3b_g4_r1_2_send_cards() {
     );
 }
 
-/// SP-10 Change fallback (D3), on the real screen: with d none and an open epoch the first Build
-/// stops and the block shows between Fee rate and Build (T-SD-09, T-SD-10, T-SD-13, T-AC-22,
-/// T-AC-23, T-SD-14 beside the off Build); the typed sentence turns Build on (T-AC-24).
-#[test]
-fn scpp_send_fallback_on_screen() {
+/// Send over the open epoch of the fixture's wallet at tip `blocks`, a Build pressed: the Change
+/// fallback block is on the screen.
+fn send_fallback_block(blocks: u64) -> AppWindow {
     use refugium_view::balance::FirstEpoch;
+    READ_BLOCKS.store(blocks, std::sync::atomic::Ordering::SeqCst);
     let sc = script();
     mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake {
         d: FirstEpoch::None,
@@ -2933,7 +2932,53 @@ fn scpp_send_fallback_on_screen() {
     pump_until(&app, "the block", |a| {
         idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_fallback()
     });
+    app
+}
+
+/// SP-10 Change fallback (D3), on the real screen: with d none and an open epoch the first Build
+/// stops and the block shows between Fee rate and Build (T-SD-09, T-SD-10, T-SD-13, T-AC-22,
+/// T-AC-23, T-SD-14 beside the off Build); the typed sentence turns Build on (T-AC-24).
+/// The sentence is asked only once the heirs' date is reached: while it is ahead the block names
+/// it and asks for a tick (rw-open-kind-claims-anchor-only).
+#[test]
+fn scpp_send_fallback_on_screen() {
+    // The heirs' date ahead: the date and a tick, never the sentence.
+    let app = send_fallback_block(324_700);
     let has = |t: &str| common::shows_line(&app, t);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    assert!(
+        has(
+            "Origin opens to your heirs at block 1,260,000, estimated between 2043-08-25 and 2045-06-04, 935,300 blocks (5,845 to 7,145 days) from now: from block 1,260,000 your heirs can spend this payment's change."
+        ),
+        "the date is named"
+    );
+    assert!(
+        has(
+            "I know my heir can spend this from block 1,260,000, 935,300 blocks (5,845 to 7,145 days) from now."
+        ),
+        "the tick"
+    );
+    for never in [
+        "To build with this change, type this sentence:",
+        "I know my heir can spend this immediately",
+        "Type the sentence above. Letter case and extra spaces do not matter.",
+        "Build turns on when the sentence matches.",
+    ] {
+        assert!(!has(never), "{never}");
+    }
+    assert_eq!(
+        s.get_build_reason().as_str(),
+        "Build turns on when the box is ticked."
+    );
+    assert!(!s.get_build_enabled(), "Build is off");
+    s.invoke_tick_toggled();
+    pump_until(&app, "the tick", |_| true);
+    assert!(s.get_build_enabled(), "Build is on");
+
+    // The date reached: the sentence.
+    let app = send_fallback_block(1_260_000);
+    let has = |t: &str| common::shows_line(&app, t);
+    let s = app.global::<mr_gui::ui::SendBridge>();
     assert!(
         has(&format!(
             "No epoch of {FIXTURE_R} takes deposits now, so the change goes back to Origin"

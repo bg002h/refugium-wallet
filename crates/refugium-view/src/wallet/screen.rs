@@ -292,7 +292,23 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     s.note = if r.floor != Floor::None {
         None
     } else {
+        // Open by an anchor-only axis, the label's date still ahead: the date and the move advice stay, without
+        // "opened" and without "inside your lead time" (the date can be further off).
+        let ahead = |t: String| {
+            Some(lead_note(if advise_move {
+                format!("{t} {}", texts::MOVE_BEFORE_THEN)
+            } else {
+                t
+            }))
+        };
         match (input.kind, &c.dates) {
+            (Some(Kind::Open), Dates::Epoch(h)) if !opened => {
+                ahead(texts::card_at(&when(*h as u64)))
+            }
+            (Some(Kind::Open), Dates::Calendar(d)) if !opened => ahead(texts::card_on(d)),
+            (Some(Kind::Open), Dates::Both(h, d)) if !opened => {
+                ahead(texts::card_at_both(&when(*h as u64), d))
+            }
             (Some(Kind::Open), Dates::Epoch(h)) => {
                 height_reached.then(|| open_note(texts::open_epoch(&e, &h_block(*h), advise_move)))
             }
@@ -347,7 +363,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         let h = oldest.map_or(blocks + 1, |c| blocks.saturating_sub(c) + 1);
         if let (Floor::Calendar(d), true, Some(n)) = (&r.floor, floor_ahead, r.wait_blocks) {
             s.card.push(texts::card_calendar_floor(&when(h + n), d));
-        } else if input.kind == Some(Kind::Open) {
+        } else if input.kind == Some(Kind::Open) && (opened || matches!(c.dates, Dates::None)) {
             // S-9: the epoch is open ("Your heirs can spend these coins now"): no future heir block under it.
             // G3-N18 (board R5): what is left of the oldest coin's own wait (its confirming block plus the
             // wait, less the tip; none once it has ended), and the epoch's own opening in the short form.

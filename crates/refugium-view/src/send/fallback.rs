@@ -139,8 +139,15 @@ pub fn fallback_text(
         _ => {}
     }
     let dates = classes(&r).dates;
-    if open {
-        let height_reached = |h: i64| u64::try_from(h).is_ok_and(|h| h <= blocks);
+    let height_reached = |h: i64| u64::try_from(h).is_ok_and(|h| h <= blocks);
+    // Open by an anchor-only axis, the label's date still ahead: the dated texts and tick below.
+    let date_ahead = match &dates {
+        Dates::Epoch(h) => !height_reached(*h),
+        Dates::Calendar(_) => !calendar_reached,
+        Dates::Both(h, _) => !height_reached(*h) && !calendar_reached,
+        Dates::None => false,
+    };
+    if open && !date_ahead {
         match &dates {
             Dates::Epoch(h) if height_reached(*h) => {
                 lines.push(refugium_words::send::opened_to_your_heirs_at_your(
