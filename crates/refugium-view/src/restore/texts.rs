@@ -24,9 +24,27 @@ pub const SET_ID_PREFIX: &str = "set id: ";
 
 /// verify's last stdout line when every check passed (`crates/mr-cli/src/verify.rs:985`).
 pub const VERIFY_PASSED: &str = "verify: passed";
-/// The start of verify's last stdout line when a seat is only filled
-/// (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`).
+/// The start of verify's last stdout line when a seat is only filled, or when
+/// not everything was compared (`crates/mr-codec/src/app/verify.rs`).
 pub const VERIFY_PASSED_BUT: &str = "verify: passed, but ";
+
+/// Whether `line`, verify's last, is mr's ending for seats that are only
+/// filled: [`VERIFY_PASSED_BUT`], then "seat @1 is only filled: …" or "seats
+/// @0, @1 are only filled: …". mr exports no constant or type for its endings;
+/// the test `verify_endings_are_the_pinned_mr_sources` pins its list.
+pub fn only_filled(line: &str) -> bool {
+    let Some((seats, _)) = line
+        .strip_prefix(VERIFY_PASSED_BUT)
+        .and_then(|l| l.split_once(" only filled: "))
+    else {
+        return false;
+    };
+    let one = seats.strip_prefix("seat @").zip(seats.strip_suffix(" is"));
+    let several = seats
+        .strip_prefix("seats @")
+        .zip(seats.strip_suffix(" are"));
+    one.or(several).is_some()
+}
 
 // ---- step 6 (§12.1 "Step 6, Watch wallet", the elapsed-time display) ----------
 
