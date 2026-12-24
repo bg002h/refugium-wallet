@@ -11412,6 +11412,7 @@ fn a_file_with_a_private_key_is_refused() {
         (1, rec(draft, 2, &named)),
         (2, rec(plate, 1, key.as_bytes())),
         (9, rec(0x7ffe, 2, key.as_bytes())),
+        (10, rec(0x7ffd, 2, format!("{{\"{key}\":1}}").as_bytes())),
     ] {
         let dir = scratch("holds-key");
         let (svc, path) = (std_p1b(&dir), dir.join("w.dat"));

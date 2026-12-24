@@ -55,7 +55,7 @@ the crates still take version 0.1.0-alpha.1.
   characters by field); a password field takes at most 100 characters.
 - A save file that holds a private key, in any item, record or name, is not
   opened and is not changed, and the Open dialog says why. No save writes a
-  private key to a file.
+  whole private key to a file.
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 

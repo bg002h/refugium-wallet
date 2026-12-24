@@ -47,9 +47,8 @@ elif [ -n "${MR_READ_TOKEN:-}" ]; then
 else
   cat >&2 << EOF
 ci-fetch: cannot read $repo, which holds the mr-codec git dependency.
-  Either give the runner a git credential for it (self-hosted runners), or set
-  the repository secret MR_READ_TOKEN to a fine-grained token with read access
-  to bg002h/mnemonic-refugium (needed on GitHub-hosted runners).
+  The repository is public: check the network and this machine's git
+  url.insteadOf settings, then run again.
 EOF
   exit 1
 fi
