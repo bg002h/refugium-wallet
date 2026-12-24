@@ -5132,6 +5132,14 @@ fn h14_a_refused_re_mint_keeps_mint_offered_after_a_retick() {
     assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
 }
 
+#[test]
+fn finish_seat_checks_drop_a_foreign_set_id() {
+    let value = "deadbeef:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
+    let out = [format!("`--seat-check {value}`")];
+    assert_eq!(create::finish::seat_checks(&out, "deadbeef00112233"), [value]);
+    assert!(create::finish::seat_checks(&out, "0a1b2c3d00112233").is_empty());
+}
+
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
