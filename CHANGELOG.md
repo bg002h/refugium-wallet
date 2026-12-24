@@ -5,8 +5,8 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
-- The wallet links `mr-codec` at `e4a122f1` (mnemonic-refugium
-  `pub/verify-card-only`), pinned in `Cargo.lock`. The pin has moved several
+- The wallet links `mr-codec` at `e91bd425` (mnemonic-refugium
+  `master`), pinned in `Cargo.lock`. The pin has moved several
   times since the release, first to `93643997` on 2026-11-05.
 - Restore step 5 no longer says "mr checked the Refugium plate, the key plates
   and every seat." when something you gave was compared with nothing (a key
