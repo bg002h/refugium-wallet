@@ -1,4 +1,4 @@
-//! Private keys made in the tests of RS-04 and RS-05 from a public byte
+//! Private keys made in the tests of private keys from a public byte
 //! pattern (the seed of BIP-32's test vector 1), so that none is pasted into a
 //! file. Their text stays out of assertion messages.
 

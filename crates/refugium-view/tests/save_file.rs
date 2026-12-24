@@ -11413,3 +11413,198 @@ fn a_file_with_a_private_key_is_refused() {
         assert!(lock_is_free(&path), "kind {kind}: closed");
     }
 }
+
+#[path = "support/family.rs"]
+#[allow(dead_code)]
+mod family_lines;
+
+fn test_account() -> private_keys::Account {
+    private_keys::Account::new(bitcoin::NetworkKind::Test)
+}
+
+fn test_tprv() -> String {
+    test_account().private_key(0x0435_8394)
+}
+
+/// A key in a name, and in the second item of a file of two, is refused too.
+#[test]
+fn a_private_key_in_a_name_or_a_second_item_is_refused() {
+    let key = test_account().wif;
+    let item = |id: u8, r: Record| Item {
+        id: [id; 16],
+        kind: 1,
+        saved_at: 5,
+        records: vec![r],
+    };
+    for (label, items) in [
+        ("name", vec![item(1, name_rec(&key))]),
+        (
+            "second",
+            vec![
+                item(1, name_rec("Ann")),
+                item(2, rec(0x7ffe, 2, key.as_bytes())),
+            ],
+        ),
+    ] {
+        let dir = scratch(&format!("holds-key-{label}"));
+        let (svc, path) = (std_p1b(&dir), dir.join("w.dat"));
+        file_of(&svc, &path, items);
+        let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+        let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+        assert!(!ok, "{label}");
+        assert_eq!(d.message(), Some(texts::HOLDS_KEY), "{label}");
+    }
+}
+
+/// Opening never writes: the bytes on disk after an open are those before it, for a file that
+/// opens and for a file that is refused.
+#[test]
+fn opening_never_writes() {
+    let key = test_tprv();
+    for (label, record, opens) in [
+        (
+            "opened",
+            rec(KIND_CREATE_DRAFT, 2, &bmo_full().to_draft()),
+            true,
+        ),
+        ("refused", rec(format::KIND_PLATE, 1, key.as_bytes()), false),
+    ] {
+        let dir = scratch(&format!("open-writes-{label}"));
+        let (svc, path) = (std_p1b(&dir), dir.join("w.dat"));
+        let item = Item {
+            id: [1; 16],
+            kind: 1,
+            saved_at: 5,
+            records: vec![record],
+        };
+        file_of(&svc, &path, vec![item]);
+        let before = fs::read(&path).unwrap();
+        let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
+        let (_, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+        assert_eq!(ok, opens, "{label}");
+        assert!(fs::read(&path).unwrap() == before, "{label}: written");
+        assert!(!tmp_path(&path).exists(), "{label}: a .tmp is left");
+    }
+}
+
+/// The writer keeps the same rule as Open: a change that would put a private key in the file is
+/// not written, the file stays open, and a change without the key is written after it.
+#[test]
+fn the_writer_refuses_a_private_key() {
+    let key = test_tprv();
+    let with_key = || rec(format::KIND_PLATE, 1, key.as_bytes());
+    let dir = scratch("writer-key");
+    let (svc, path) = (std_p1b(&dir), dir.join("w.dat"));
+
+    let made = OpenFile::create(&svc, &path, pw("pw"), 1, vec![with_key()]);
+    assert!(matches!(made, Err(CreateError::HoldsKey)), "create");
+    assert!(!path.exists(), "create: a file");
+    assert!(!tmp_path(&path).exists(), "create: a .tmp");
+    assert!(lock_is_free(&path), "create: the lock");
+
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let id = item_id(&f);
+    let before = fs::read(&path).unwrap();
+    let keyed = [with_key()];
+    for (label, got) in [
+        ("save", f.save(id, &keyed)),
+        ("convert", f.convert(id, 3, &keyed)),
+        ("add_item", f.add_item(1, &keyed).map(|_| ())),
+        (
+            "set_kits",
+            f.set_kits(id, rec(format::KIND_KITS, 2, key.as_bytes())),
+        ),
+        ("set_inputs", f.set_inputs(id, &keyed)),
+    ] {
+        assert!(matches!(got, Err(SaveError::HoldsKey)), "{label}");
+        assert!(fs::read(&path).unwrap() == before, "{label}: written");
+        assert!(f.is_open(), "{label}: closed");
+    }
+    f.save(id, &[draft(2, 10)]).expect("a save without the key");
+    assert!(fs::read(&path).unwrap() != before);
+}
+
+/// The same through the screens' models: a key given to a person's name, which no screen's
+/// field guard saw, is neither written by the first save nor by a later one, and T-text says so.
+#[test]
+fn a_key_as_a_name_is_not_saved() {
+    let key = test_tprv();
+    let dir = scratch("writer-key-name");
+    let (svc, path) = (std_p1b(&dir), dir.join("w.dat"));
+    let mut m = bmo_full();
+    let person = m.people()[0];
+
+    m.set_person_name(person, &key);
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(!ok, "the first save");
+    assert_eq!(d.message(), Some(texts::SAVE_HOLDS_KEY));
+    assert!(!path.exists(), "a file was made");
+
+    m.set_person_name(person, "Alice");
+    let (_, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "the first save without the key");
+    let before = fs::read(&path).unwrap();
+    m.set_person_name(person, &key);
+    let job = session.begin_save(m.to_draft()).expect("a save is due");
+    session.finish_save(job.run());
+    assert_eq!(
+        session.save_line(true),
+        SaveLine::Failed(texts::SAVE_HOLDS_KEY.to_owned())
+    );
+    assert!(fs::read(&path).unwrap() == before, "written");
+}
+
+/// Only a whole key with a right checksum is refused. Names, notes, addresses, public records,
+/// md1, mk1 and mr1 text, a WIF key with one wrong character and an extended private key that is
+/// cut short or mistyped are saved and opened.
+#[test]
+fn ordinary_texts_are_not_refused() {
+    let account = test_account();
+    let tprv = test_tprv();
+    let mut wrong_wif = account.wif.clone().into_bytes();
+    wrong_wif[20] = if wrong_wif[20] == b'2' { b'3' } else { b'2' };
+    let wrong_wif = String::from_utf8(wrong_wif).unwrap();
+    let mut texts_kept: Vec<String> = [
+        "Alice",
+        "Großmutter Ann-Marie",
+        "xprv notes",
+        "my xprv backup is in the safe",
+        "The spare plate is at the bank; ask Bob. Account m/270028'/1'/0', 5 of 9.",
+        "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+        "2NBFNJTktNa7GZusGbDbGKRZTxdK9VVez3n",
+        "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr",
+        "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq",
+        "md1zqqgqpss0ua5xjffut5cg",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    texts_kept.extend(family_lines::LINES.iter().map(|l| (*l).to_owned()));
+    texts_kept.push(family_lines::LINES.join("\n"));
+    texts_kept.push(account.public_key(0x0435_87cf));
+    texts_kept.push(format!("wpkh({wrong_wif})"));
+    texts_kept.push(wrong_wif);
+    texts_kept.push(tprv[..40].to_owned());
+    texts_kept.push(format!("{}z", &tprv[..110]));
+
+    let dir = scratch("ordinary");
+    let svc = std_p1b(&dir);
+    for (i, text) in texts_kept.iter().enumerate() {
+        let path = dir.join(format!("{i}.dat"));
+        // As bytes of their own, and as a value and a name of a JSON record.
+        let json = serde_json::json!({ "note": text, text.as_str(): [text] });
+        let records = vec![
+            name_rec(text),
+            rec(0x7ffe, 2, text.as_bytes()),
+            rec(0x7ffd, 2, &serde_json::to_vec(&json).unwrap()),
+        ];
+        let made = OpenFile::create(&svc, &path, pw("pw"), 1, records);
+        assert!(made.is_ok(), "text {i}: not saved");
+        drop(made);
+        let mut d = OpenDialog::new(&svc);
+        d.set_path(&text_of(&path));
+        d.set_password("pw");
+        let job = d.press_open(&svc).expect("the checks pass");
+        assert!(job.run().is_ok(), "text {i}: not opened");
+    }
+}

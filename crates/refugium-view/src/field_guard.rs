@@ -204,17 +204,12 @@ const EXTENDED_KEY_CHARS: usize = 111;
 /// first characters its version byte (0x80 or 0xEF) can give.
 const WIF_FORMS: [(usize, &[u8]); 2] = [(51, b"59"), (52, b"KLc")];
 
-/// RS-04: `Err` when the text holds a private key.
+/// RS-04: `Err` when the text holds a private key, by either rule below.
 fn check_private_key(text: &str) -> Result<(), Refused> {
-    if holds_private_key(text) {
+    if has_private_key_beginning(text) || holds_checked_private_key(text) {
         return Err(Refused::PrivateKey);
     }
     Ok(())
-}
-
-/// Whether the text holds a private key, by either rule below.
-pub(crate) fn holds_private_key(text: &str) -> bool {
-    has_private_key_beginning(text) || holds_whole_private_key(text)
 }
 
 /// Rule 1: a run of ASCII letters and digits, of [`PRIVATE_KEY_RUN`] or more,
@@ -233,7 +228,7 @@ fn has_private_key_beginning(text: &str) -> bool {
 /// line ends and the like inside a key do not hide it), some characters in a
 /// row check as base58check and are a WIF key or an extended private key,
 /// under whatever version bytes.
-pub(crate) fn holds_whole_private_key(text: &str) -> bool {
+pub(crate) fn holds_checked_private_key(text: &str) -> bool {
     // Sized first, so it never grows into a new block and frees a copy.
     let mut joined = Zeroizing::new(String::with_capacity(text.len()));
     joined.extend(text.chars().filter(char::is_ascii_alphanumeric));

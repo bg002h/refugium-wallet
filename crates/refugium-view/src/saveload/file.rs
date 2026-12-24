@@ -617,6 +617,8 @@ pub enum CreateError {
     Write(io::Error),
     /// Something other than a regular file is at the `.tmp` name, or it could not be replaced (T17 naming the `.tmp`, SL-E20).
     TmpInTheWay(io::Error),
+    /// The records hold a private key; nothing was written.
+    HoldsKey,
 }
 
 /// `save` failed.
@@ -634,6 +636,8 @@ pub enum SaveError {
     Write(io::Error),
     /// Something other than a regular file is at the `.tmp` name, or it could not be replaced (T17 naming the `.tmp`, SL-E20).
     TmpInTheWay(io::Error),
+    /// The file would hold a private key; nothing was written.
+    HoldsKey,
 }
 
 /// The save file this window opened or created: its lock and its key.
@@ -902,6 +906,9 @@ impl OpenFile {
                 records,
             }],
         };
+        if super::clean::body_holds_private_key(&body) {
+            return Err(CreateError::HoldsKey);
+        }
         let plain = SecretBytes::new(body.encode().map_err(|_| CreateError::Full)?);
 
         // The whole file from the CSPRNG; the salt is kept; slot 0 is sealed
@@ -1198,6 +1205,9 @@ impl OpenFile {
         let Some(made) = edit(&mut body, &self.svc) else {
             return Err(self.changed());
         };
+        if super::clean::body_holds_private_key(&body) {
+            return Err(SaveError::HoldsKey);
+        }
         let plain = SecretBytes::new(body.encode().map_err(|_| SaveError::Full)?);
         let Some(k1) = self.k1.as_ref().and_then(SecretBytes::as_key) else {
             return Err(SaveError::Changed);

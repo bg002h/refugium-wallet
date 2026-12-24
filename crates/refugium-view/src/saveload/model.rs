@@ -17,11 +17,11 @@ use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
-    FH_SAVED, HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15,
-    T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25,
-    T26, T27, T28, T30, T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37,
-    T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44, T44_RESTORE, T45,
-    T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
+    FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
+    T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
+    T24, T25, T26, T27, T28, T30, T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36,
+    T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44,
+    T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -535,6 +535,7 @@ impl SaveDialog {
             Err(CreateError::Full) => T21.to_owned(),
             Err(CreateError::Write(e)) => with_error(T17, &path, &e),
             Err(CreateError::TmpInTheWay(_)) => in_the_way(&path),
+            Err(CreateError::HoldsKey) => SAVE_HOLDS_KEY.to_owned(),
         };
         self.message = Some(text);
         false
@@ -1584,6 +1585,7 @@ impl SaveSession {
             Err(SaveError::Read(ref e)) => with_error(T18, &path, e),
             Err(SaveError::Write(ref e)) => with_error(T17, &path, e),
             Err(SaveError::TmpInTheWay(_)) => in_the_way_as(T17B, &path),
+            Err(SaveError::HoldsKey) => SAVE_HOLDS_KEY.to_owned(),
         };
         self.running = false;
         self.file = Some(done.file);
@@ -1666,6 +1668,7 @@ impl SaveSession {
             Err(SaveError::TmpInTheWay(_)) => {
                 in_the_way_as(if deleting { T17C } else { T17B }, &path)
             }
+            Err(SaveError::HoldsKey) => SAVE_HOLDS_KEY.to_owned(),
         };
         if deleting {
             self.list_message = Some(failure);
