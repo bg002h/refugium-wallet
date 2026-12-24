@@ -22,7 +22,7 @@ import { FindingPage, PlateKitEntry, ReferencePage } from "pages.slint";
 import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
 import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
-import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlKeyNotice, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlSaveDialog } from "round/save_dialog.slint";
+import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlSaveDialog } from "round/save_dialog.slint";
 import { KitsPage, KitsSaveDialog } from "round/kits.slint";
 import { YourScreens, YourScreensHost } from "yours/host.slint";
 
@@ -407,7 +407,7 @@ export component AppWindow inherits Window {
     // key): the screen's PageKeys takes it back (H-13).
     property <bool> modal-open: CreateBridge.sitting-guide-open || CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
         || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
-        || OverviewBridge.minted-open || OverviewBridge.add-open || OverviewBridge.delete-question != "" || SaveLoadBridge.open-question != "" || SaveLoadBridge.key-notice != "" || BalanceBridge.picker-open || KitsBridge.save-open;
+        || OverviewBridge.minted-open || OverviewBridge.add-open || OverviewBridge.delete-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open || KitsBridge.save-open;
     changed modal-open => {
         if (!root.modal-open) { Paging.typing = false; Paging.scrolled += 1; }
     }
@@ -736,8 +736,6 @@ export component AppWindow inherits Window {
     // (C9-10 item 6) over Settings.
     if HelpBridge.explainer-open && (ShellBridge.route == Route.dashboard || ShellBridge.route == Route.start): ExplainerModal { }
     if HelpBridge.off-open: OffModal { }
-    // RS-05, over what the file opened to.
-    if SaveLoadBridge.key-notice != "": SlKeyNotice { }
     // The Receive picker (SP-9), over the dashboard.
     if BalanceBridge.picker-open && ShellBridge.route == Route.dashboard: ReceivePicker { }
     if YourScreens.current != "": YourScreensHost { }

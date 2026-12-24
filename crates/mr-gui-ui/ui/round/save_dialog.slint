@@ -129,9 +129,6 @@ export global SaveLoadBridge {
     in property <string> delete-question;
     callback delete-confirm();
     callback delete-cancel();
-    // RS-05 or RS-05b: a file opened held a private key; empty: none.
-    in property <string> key-notice;
-    callback key-notice-read();
 }
 
 // A masked password field: a stock text input whose accessible name is its
@@ -401,22 +398,6 @@ export component SlDeleteQuestion inherits Modal {
             alignment: start;
             delete-confirm := IceButton { label: "Delete"; amber: true; clicked => { SaveLoadBridge.delete-confirm(); } }
             delete-go-back := IceButton { label: "Go back"; primary: true; clicked => { SaveLoadBridge.delete-cancel(); } }
-        }
-    }
-}
-
-// RS-05 and RS-05b, over whatever the opened file shows.
-export component SlKeyNotice inherits Modal {
-    init => { key-notice-ok.focus(); }
-    focus-first => { key-notice-ok.focus(); }
-    focus-last => { key-notice-ok.focus(); }
-    cancel => { SaveLoadBridge.key-notice-read(); }
-    VerticalLayout {
-        spacing: Theme.sp-14;
-        Text { text: SaveLoadBridge.key-notice; color: Theme.text; wrap: word-wrap; }
-        HorizontalLayout {
-            alignment: start;
-            key-notice-ok := IceButton { label: "OK"; primary: true; clicked => { SaveLoadBridge.key-notice-read(); } }
         }
     }
 }

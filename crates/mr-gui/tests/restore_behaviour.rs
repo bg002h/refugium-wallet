@@ -27,7 +27,9 @@ use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock as SavedWorkClock, OpenFile, OsRandom, SaveServices, StdOps,
 };
-use refugium_view::saveload::format::{KIND_PLATE, KIND_STEP, KdfParams, Password, Record};
+use refugium_view::saveload::format::{
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_PLATE, KIND_STEP, KdfParams, Password, Record,
+};
 use serde_json::json;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
@@ -41,8 +43,9 @@ const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmX
 const SET_ID: &str = "52f7710efc8c50c5";
 const DIGEST: &str = "0af3092ecc3e776c";
 const TIP_TIME: u64 = 1_790_985_704;
-/// RS-04, word for word.
+/// RS-04 and RS-05, word for word.
 pub(crate) const RS_04: &str = "This is a private key. Refugium Wallet never takes one, and nothing was kept. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+const RS_05: &str = "This saved item held a private key in one of its fields. Refugium Wallet never takes one: that field is now empty. The file still holds the key until you save it again, and so does every copy made before. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 
 fn now() -> u64 {
     SystemClock.now()
@@ -1549,14 +1552,9 @@ fn restore_seed_guard() {
     assert_eq!(route(&app), Route::Restore);
     let b = app.global::<RestoreBridge>();
     assert_eq!(b.get_step(), 2);
-    // RS-05 shows once over the opened item, until "OK".
-    let notice = app.global::<SaveLoadBridge>().get_key_notice().to_string();
-    assert!(notice.starts_with("work.dat held a private key."), "RS-05");
-    assert!(has_label(&app, &notice), "RS-05 is on the screen");
-    common::press_id(&app, "SlKeyNotice::key-notice-ok");
-    assert!(app.global::<SaveLoadBridge>().get_key_notice().is_empty());
-    assert!(!has_label(&app, &notice), "RS-05 goes with OK");
-    assert_eq!(b.get_step(), 2);
+    assert!(has_label(&app, RS_05), "RS-05 on step 2");
+    assert!(b.invoke_open_step(3));
+    assert!(has_label(&app, RS_05), "RS-05 on step 3");
 }
 
 // ---- kits slice 1, chain C: a key from a signing device (spec section 11) ----
@@ -1688,6 +1686,18 @@ fn restore_kit_texts() {
         assert_eq!(got, want);
     }
     assert!(w::NOT_TIED_TEXT.ends_with(" Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again."));
-    // RS-05 and RS-05b are compared in refugium-view's `saved_key_notice_every_open` and
-    // `saved_key_write_fails_then_open_again`: they show over an opened file.
+    // RS-05, as a saved item with a private key in a plate field opens.
+    let record = |kind: u16, data: Vec<u8>| Record {
+        kind,
+        tier: 0,
+        data,
+    };
+    let saved = [
+        record(KIND_CARD_TEXT, Vec::new()),
+        record(KIND_CARD_DIGEST, Vec::new()),
+        record(KIND_PLATE, common::keys::tprv().into_bytes()),
+    ];
+    let mut m = RestoreModel::new();
+    assert!(m.from_setup(&saved), "the item opens");
+    assert_eq!(m.saved_key_notice(), Some(RS_05));
 }

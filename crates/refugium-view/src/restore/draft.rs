@@ -143,6 +143,7 @@ impl RestoreModel {
             .join()
             .ok()??;
         mr_codec::error::version_text(&refused)
+            .map(|s| refugium_words::saveload::unread_saved_card(&s))
     }
 
     /// Load a Restore draft's `records` (D-10); `false` (T14) leaves the model

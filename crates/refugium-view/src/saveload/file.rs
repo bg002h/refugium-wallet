@@ -594,8 +594,8 @@ pub enum OpenError {
     LockFailed(io::Error),
     /// A read error that is not the one failure (T18).
     Read(io::Error),
-    /// The file changed while it was opened (T20d).
-    Changed,
+    /// The file holds a private key: it is closed as it was.
+    HoldsKey,
     /// The one failure: a wrong password, a damaged file, a file of the wrong
     /// size, a file this format did not write (T13).
     Unreadable,
@@ -636,16 +636,6 @@ pub enum SaveError {
     TmpInTheWay(io::Error),
 }
 
-/// A private key that was in a file when it was opened (RS-05). The body this
-/// window holds is without it from then on.
-#[derive(Debug)]
-pub enum KeyTaken {
-    /// The file on disk is written without it.
-    Written,
-    /// The write failed: the file on disk still holds it.
-    InFile(SaveError),
-}
-
 /// The save file this window opened or created: its lock and its key.
 pub struct OpenFile {
     svc: SaveServices,
@@ -661,8 +651,6 @@ pub struct OpenFile {
     /// Slot 0's wrap as this window last read or wrote it (SL-E41).
     wrap: [u8; WRAP_LEN],
     body: Body,
-    /// RS-05: a private key was in the file as it was opened.
-    key: Option<KeyTaken>,
 }
 
 impl Drop for OpenFile {
@@ -992,7 +980,6 @@ impl OpenFile {
             body_nonce,
             wrap: wrap_kept,
             body,
-            key: None,
         })
     }
 
@@ -1063,29 +1050,15 @@ impl OpenFile {
             body_nonce,
             wrap: wrap_kept,
             body,
-            key: None,
         })
     }
 
-    /// RS-05: take every private key out of the body and write the file without
-    /// it at once. `Err` when the file changed since it was read (it is closed);
-    /// any other failure is kept for [`OpenFile::key_taken`].
-    pub(super) fn take_out_private_keys(&mut self) -> Result<(), OpenError> {
-        if !super::clean::take_out_private_keys(&mut self.body) {
-            return Ok(());
+    /// This file, or `HoldsKey` (closed, never written) when it holds a private key.
+    pub(super) fn refuse_private_key(self) -> Result<OpenFile, OpenError> {
+        if super::clean::body_holds_private_key(&self.body) {
+            return Err(OpenError::HoldsKey);
         }
-        self.key = Some(match self.commit(|_, _| Some(())) {
-            Ok(()) => KeyTaken::Written,
-            Err(SaveError::Changed) => return Err(OpenError::Changed),
-            Err(e) => KeyTaken::InFile(e),
-        });
-        Ok(())
-    }
-
-    /// RS-05: whether a private key was taken out, and whether the file on
-    /// disk still holds it.
-    pub fn key_taken(&self) -> Option<&KeyTaken> {
-        self.key.as_ref()
+        Ok(self)
     }
 
     /// The path this file was opened or created at.
@@ -1260,10 +1233,6 @@ impl OpenFile {
         self.hold = Some(hold);
         self.body = body;
         self.body_nonce.copy_from_slice(&block[..NONCE_LEN]);
-        // Every write is of the whole body, which no longer holds the key.
-        if self.key.is_some() {
-            self.key = Some(KeyTaken::Written);
-        }
         Ok(made)
     }
 

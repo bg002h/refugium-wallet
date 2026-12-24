@@ -41,9 +41,6 @@ the crates still take version 0.1.0-alpha.1.
   warns for a card minted with no open file.
 - A text field refuses and clears an over-long value (past 200, 4,096 or 16,384
   characters by field); a password field takes at most 100 characters.
-- A save file of an earlier version that holds a private key, in any field, name
-  or record, is written without it as soon as it is opened, and a notice says so,
-  or says why the file could not be written.
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 
