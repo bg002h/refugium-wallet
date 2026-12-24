@@ -46,6 +46,8 @@ the crates still take version 0.1.0-alpha.1.
 - An epoch that reads open before any date on its label is reached no longer says
   it opened to the heirs: the wallet screen, the dashboard grid and its banners,
   and Send's change block name a date as past only once it is.
+- Refresh's Details row no longer says the epoch opened at a block that has not
+  arrived when the heirs' path opened by its calendar date; it names the date.
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 

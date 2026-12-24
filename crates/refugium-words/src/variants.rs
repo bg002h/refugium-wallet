@@ -299,6 +299,10 @@ pub fn now_opened_at(
 pub fn now_opened_at_2(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
     format!("now: {} opened at {}", p1, p2)
 }
+/// The same row for a path open by its calendar date while the epoch's height is ahead.
+pub fn now_opened_on(p1: impl std::fmt::Display, date: impl std::fmt::Display) -> String {
+    format!("now: {} opened on {}", p1, date)
+}
 pub fn from_now(p1: impl std::fmt::Display) -> String {
     format!("{} from now,", p1)
 }
