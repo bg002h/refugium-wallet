@@ -31,8 +31,10 @@ the crates still take version 0.1.0-alpha.1.
   when their own drawn or brought key and the seeds grown from their root are
   enough. It counted only the grown seeds.
 - Kits: a new list for another card keeps a kit marked lost and a seal found
-  open for a person who still has the same seeds, and so still refuses that
-  person a new kit.
+  open, for everyone who has one of those seeds, and so still refuses a new kit.
+  A mark that fits nobody is shown on the list. "Packed" and "given" stay only
+  for a person with the very same seeds. After an opened seal nothing of an
+  unpacked kit can be checked or packed until the coins have moved.
 - Kits: with two seeds of one letter, packing asks the backup box for a plate
   with the same words, for each seed. It asked by a seat number that is on no
   plate.

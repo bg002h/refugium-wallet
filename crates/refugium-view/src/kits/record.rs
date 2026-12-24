@@ -182,6 +182,16 @@ pub struct PersonState {
 }
 
 impl PersonState {
+    /// The kit was lost or stolen.
+    pub fn lost(&self) -> bool {
+        self.gone.as_ref().is_some_and(|g| g.how == GoneHow::Lost)
+    }
+
+    /// A seal was found open, or somebody else had the kit: a seed may be copied.
+    pub fn opened(&self) -> bool {
+        self.seals.iter().any(|s| !s.ok)
+    }
+
     /// A person about whom nothing is known yet, over a list of `codes` codes.
     pub fn new(name: String, role: Role, seats: Vec<u8>, list: String, codes: usize) -> Self {
         PersonState {

@@ -52,6 +52,8 @@ impl Unmet {
 pub enum PackRefusal {
     /// KP-57, one line for each, in place of [Pack it].
     Unmet(Vec<Unmet>),
+    /// KP-74: a seed of the kit may be copied, and the coins have not moved.
+    CoinsNotMoved,
     /// The kit is gone, old, packed or given, or there is no such person.
     NotNow,
     /// KP-62a names the owner and nobody has that part.
@@ -442,6 +444,9 @@ impl KitsModel {
     /// [Pack it].
     pub fn start_pack(&self, i: usize) -> Result<Packing, PackRefusal> {
         let (person, state, now) = self.at(i).ok_or(PackRefusal::NotNow)?;
+        if !now.closed() && state.opened() && self.record.moved.is_none() {
+            return Err(PackRefusal::CoinsNotMoved);
+        }
         match now {
             State::ReadyToPack => {}
             State::WaitingForSeedPlate | State::Checking { .. } | State::NotStarted => {

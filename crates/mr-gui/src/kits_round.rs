@@ -684,6 +684,7 @@ fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
                         *person,
                         r == Refusal::EverySeedBrought,
                     ),
+                    _ if r == Refusal::CoinsNotMoved => Some(care::KP_74.to_owned()),
                     _ => None,
                 });
                 page.message = text.into_iter().collect();
@@ -1193,6 +1194,9 @@ fn list(r: &mut Rows, page: &Page, model: &KitsModel) {
     }
     if page.ask_new_wallets {
         r.text(words::KP_02);
+    }
+    for line in model.marks_of_nobody() {
+        r.warn(line);
     }
     r.text(words::KP_09);
     let moved = model.record().moved.is_some();

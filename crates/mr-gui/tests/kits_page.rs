@@ -745,7 +745,15 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     // Every constant of `words/kits.rs` has a row here: `kits_texts` reads the names.
     (
         words::KP_06,
-        "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed, but a kit marked lost and a seal found open stay for a person who still has the same seeds. [Start a new list] [Cancel]",
+        "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed, but a kit marked lost and a seal found open stay, for everyone who has one of those seeds. [Start a new list] [Cancel]",
+    ),
+    (
+        words::KP_06A,
+        "The list of the earlier card says that <name>'s kit was lost, and nobody here fits that. If someone here has that seed now, open their kit and choose This kit is gone. Until then nothing here stops a new kit with it.",
+    ),
+    (
+        words::KP_06B,
+        "The list of the earlier card says that the seal of <name>'s kit was found open, and nobody here fits that. If someone here has that seed now, open their kit and choose This kit is gone. Until then nothing here stops a new kit with it.",
     ),
     (
         words::KP_07,
@@ -1187,6 +1195,57 @@ fn fay_answered() -> Vec<Record> {
 }
 
 // ---- the rows --------------------------------------------------------------
+
+/// After [Start a new list]: a lost kit that fits nobody stands on the list, and a person who got
+/// only an opened seal from the old list has KP-74 in place of [Pack it].
+#[test]
+fn kits_new_list_shows_the_marks_it_kept() {
+    use refugium_view::kits::record::{Gone, Seal};
+    // The old list: bob (SEED F) and gus (SEED B) apart, zoe with no seat.
+    let mut old = support::model_of(&support::family_setup()).record().clone();
+    old.card = "1111111111111111".to_owned();
+    for p in &mut old.people {
+        if p.name == "bob" {
+            p.seals.push(Seal {
+                day: "2026-12-21".to_owned(),
+                ok: false,
+            });
+        }
+        if p.name == "cara" {
+            p.name = "zoe".to_owned();
+            p.seats.clear();
+            p.gone = Some(Gone {
+                day: "2026-12-21".to_owned(),
+                how: GoneHow::Lost,
+            });
+        }
+    }
+    let mut records = two_seeds();
+    records.push(support::record(support::KITS, old.to_bytes()));
+    let records = records_after(records, |m| {
+        support::do_move(m, Move::NewList);
+        let person = support::who(m, "bob");
+        for s in m.kit_seeds(person) {
+            support::do_move(
+                m,
+                Move::InBox {
+                    person,
+                    seat: s.seat(),
+                },
+            );
+        }
+    });
+    let w = kits_page("new-list-marks", records);
+    assert!(
+        warns(&w, &words::KP_06A.replace("<name>", "zoe")),
+        "{}",
+        page(&w)
+    );
+    open_person(&w, "bob");
+    assert!(warns(&w, care::KP_76), "{}", page(&w));
+    assert!(warns(&w, care::KP_74), "{}", page(&w));
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+}
 
 #[test]
 fn kits_names_saved() {

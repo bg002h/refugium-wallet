@@ -683,17 +683,58 @@ fn kits_new_list_marks_follow_the_seeds() {
         states(&m, &["fay", "cara"]),
         [Some(State::Gone), Some(State::NotStarted)]
     );
-    // One person's seeds are two persons' now: neither had that kit, by any name.
+    // One person's seeds are two persons' now. Lost: both kits are, and neither gets a new one.
+    // An open seal: it is on both. Neither had the one kit, so nothing says given.
+    let split = |lost: bool| {
+        new_list(&|people| {
+            let more = person(people, "cara").seats.clone();
+            people.retain(|p| p.name != "cara");
+            let fay = person(people, "fay");
+            given(fay);
+            if lost {
+                gone(fay, GoneHow::Lost);
+            } else {
+                fay.seals.push(open_seal());
+            }
+            fay.seats.extend(more);
+            fay.seats.sort();
+        })
+    };
+    let (mut lost, opened) = (split(true), split(false));
+    for name in ["fay", "cara"] {
+        let i = who(&lost, name);
+        assert_eq!(lost.state(i), Some(State::Gone), "{name}");
+        assert!(lost.person_state(i).unwrap().given.is_none(), "{name}");
+        assert_eq!(
+            try_move(&mut lost, &Move::NewKit { person: i }),
+            Err(Refusal::CoinsNotMoved),
+            "{name}"
+        );
+        let s = opened.person_state(who(&opened, name)).unwrap();
+        assert_eq!(s.seals, [open_seal()], "{name}");
+        assert!(s.given.is_none(), "{name}");
+    }
+    // Without seats the name decides; a name of nobody here stays in the list.
     let m = new_list(&|people| {
-        let more = person(people, "cara").seats.clone();
-        people.retain(|p| p.name != "cara");
-        let fay = person(people, "fay");
-        given(fay);
-        fay.seals.push(open_seal());
-        fay.seats.extend(more);
-        fay.seats.sort();
+        for name in ["fay", "cara"] {
+            gone(person(people, name), GoneHow::Lost);
+            person(people, name).seats.clear();
+        }
+        person(people, "cara").name = "zoe".to_owned();
     });
-    assert_eq!(states(&m, &["fay", "cara"]), [Some(State::NotStarted); 2]);
+    assert_eq!(
+        states(&m, &["fay", "cara"]),
+        [Some(State::Gone), Some(State::NotStarted)]
+    );
+    assert_eq!(
+        m.marks_of_nobody(),
+        [refugium_words::kits::KP_06A.replace("<name>", "zoe")]
+    );
+    let zoe = m.record().people.iter().find(|p| p.name == "zoe");
+    assert_eq!(
+        zoe.and_then(|p| p.gone.as_ref()).map(|g| g.how),
+        Some(GoneHow::Lost)
+    );
     // Two persons are one now: what was lost or open stands, and nothing says that the one
     // kit of both seeds was packed or given.
     let kits: &[(&str, &str, &[char])] = &[
@@ -707,6 +748,48 @@ fn kits_new_list_marks_follow_the_seeds() {
     ];
     let mut now = setup();
     now.push(record(KIT_NOTES, notes(kits)));
+    // Only an opened seal comes along: no kit of these seeds is checked or packed until the
+    // coins have moved.
+    let mut m = new_list_for(now.clone(), &|people| {
+        let bob = person(people, "bob");
+        given(bob);
+        bob.seals.push(open_seal());
+    });
+    let bob = who(&m, "bob");
+    assert_eq!(m.person_state(bob).unwrap().seals, [open_seal()]);
+    assert_eq!(m.state(bob), Some(State::NotStarted));
+    let entry = refugium_view::kits::record::SeedEntry {
+        letter: "F".to_owned(),
+        seat: m.kit_seeds(bob)[0].seat(),
+        copy: "steel".to_owned(),
+        from: "plate".to_owned(),
+        passphrase: false,
+        seedhammer: "erased".to_owned(),
+        code: "D7E4-1C00".to_owned(),
+        read: "2026-12-21".to_owned(),
+        request: "r".to_owned(),
+    };
+    let gated = [
+        Move::CheckRead { person: bob, entry },
+        Move::Tick {
+            person: bob,
+            code: 0,
+        },
+        Move::Packed {
+            person: bob,
+            how: refugium_view::kits::record::Pack::Pouch,
+            bag: String::new(),
+        },
+    ];
+    for mv in &gated {
+        assert_eq!(try_move(&mut m, mv), Err(Refusal::CoinsNotMoved), "{mv:?}");
+    }
+    assert_eq!(
+        m.start_pack(bob).unwrap_err(),
+        refugium_view::kits::pack::PackRefusal::CoinsNotMoved
+    );
+    do_move(&mut m, Move::Moved);
+    do_move(&mut m, gated[1].clone());
     let mut m = new_list_for(now, &|people| {
         let bob = person(people, "bob");
         given(bob);

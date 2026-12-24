@@ -38,7 +38,7 @@ use files::PlanFile;
 use moves::{Move, PersonKit, Refusal};
 use paths::{Kind, Spend};
 use people::{KitCard, Names, NamesNeed, Person, Seed};
-use record::{Form, GoneHow, KitsRecord, PersonState, Role, SeedEntry, Where};
+use record::{Form, KitsRecord, PersonState, Role, SeedEntry, Where};
 use request::WriteError;
 use states::State;
 
@@ -237,51 +237,53 @@ fn text_of(records: &[Record], kind: u16) -> impl Iterator<Item = &str> {
 }
 
 /// What an earlier card's list says of things in the world, for the new list: each person whose kit
-/// was lost or whose seal was found open, with those marks and nothing of its checks. With the
-/// same seats (`same_set`) an old person is the one who has all their seeds now, whatever the
-/// names; with other seats, the one of that name. Nobody such: the marks are dropped. That a kit
-/// was packed or given is said only of a person with the very same seeds.
+/// was lost or whose seal was found open, with those marks and nothing of its checks. They go to
+/// every present person who shares a seat with the marked one, whatever the names. Where seats
+/// say nothing (the entry has none, or the set is another: not `same_set`), the name decides. An
+/// entry that fits nobody stays, last. That a kit was packed, given or destroyed is said only of
+/// a person with the very same seats.
 fn still_true(old: &KitsRecord, same_set: bool, people: &[Person]) -> Vec<PersonState> {
-    let lost = |p: &PersonState| p.gone.as_ref().is_some_and(|g| g.how == GoneHow::Lost);
-    people
+    let marked: Vec<&PersonState> = old
+        .people
         .iter()
-        .filter_map(|q| {
-            let seats = q.seats();
-            let marked: Vec<&PersonState> = old
-                .people
-                .iter()
-                .filter(|p| lost(p) || p.seals.iter().any(|s| !s.ok))
-                .filter(|p| {
-                    if same_set {
-                        !p.seats.is_empty() && p.seats.iter().all(|s| seats.contains(s))
-                    } else {
-                        people::same_form(&p.name) == people::same_form(&q.name)
-                    }
-                })
-                .collect();
-            let first = *marked.first()?;
-            let mut state = PersonState::new(
-                q.name.clone(),
-                q.role,
-                seats.iter().copied().collect(),
-                first.list.clone(),
-                0,
-            );
-            // Two old persons can be one now: a lost kit goes before a destroyed one.
-            state.gone = marked
-                .iter()
-                .find(|p| lost(p))
-                .unwrap_or(&first)
-                .gone
-                .clone();
-            state.seals = marked.iter().flat_map(|p| p.seals.clone()).collect();
-            if same_set && first.seats.len() == seats.len() {
-                state.packed = first.packed.clone();
-                state.given = first.given.clone();
-            }
-            Some(state)
-        })
-        .collect()
+        .filter(|p| p.lost() || p.opened())
+        .collect();
+    let fits = |p: &PersonState, q: &Person| {
+        if same_set && !p.seats.is_empty() {
+            p.seats.iter().any(|s| q.seats().contains(s))
+        } else {
+            people::same_form(&p.name) == people::same_form(&q.name)
+        }
+    };
+    let bad = |mut state: PersonState, from: &[&PersonState]| {
+        state.gone = from.iter().find(|p| p.lost()).and_then(|p| p.gone.clone());
+        state.seals = from.iter().flat_map(|p| p.seals.clone()).collect();
+        state
+    };
+    let here = people.iter().filter_map(|q| {
+        let from: Vec<&PersonState> = marked.iter().copied().filter(|p| fits(p, q)).collect();
+        let list = from.first()?.list.clone();
+        let seats: Vec<u8> = q.seats().into_iter().collect();
+        let new = PersonState::new(q.name.clone(), q.role, seats, list, 0);
+        let mut state = bad(new, &from);
+        let same = |p: &&&PersonState| {
+            same_set && p.seats.iter().copied().collect::<BTreeSet<u8>>() == q.seats()
+        };
+        if let Some(p) = from.iter().find(same) {
+            state.packed = p.packed.clone();
+            state.given = p.given.clone();
+            state.gone = state.gone.or_else(|| p.gone.clone());
+        }
+        Some(state)
+    });
+    let nobody = marked
+        .iter()
+        .filter(|p| !people.iter().any(|q| fits(p, q)))
+        .map(|p| {
+            let new = PersonState::new(p.name.clone(), p.role, Vec::new(), p.list.clone(), 0);
+            bad(new, &[*p])
+        });
+    here.chain(nobody).collect()
 }
 
 impl KitsModel {
@@ -495,6 +497,25 @@ impl KitsModel {
         } else {
             None
         }
+    }
+
+    /// The lost kits and open seals of an earlier card's list that fit nobody here, a line each.
+    pub fn marks_of_nobody(&self) -> Vec<String> {
+        self.record
+            .people
+            .iter()
+            .skip(self.people.len())
+            .filter_map(|p| {
+                let text = if p.lost() {
+                    words::KP_06A
+                } else if p.opened() {
+                    words::KP_06B
+                } else {
+                    return None;
+                };
+                Some(text.replace("<name>", &p.name))
+            })
+            .collect()
     }
 
     /// The card's wallets.
