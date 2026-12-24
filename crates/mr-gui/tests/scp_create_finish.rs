@@ -711,6 +711,12 @@ fn scp_create_finish_not_tied_stays() {
     );
 }
 
+#[cfg(unix)]
+const NOT_COMPARED_LINE: &str = "plate at m/270028'/1'/7': no seat of this card";
+#[cfg(unix)]
+const NOT_EVERYTHING: &str =
+    "verify: passed, but not everything you gave was compared: the lines above name what was not";
+
 /// The real check, its last line replaced: mr passed without comparing everything.
 #[cfg(unix)]
 struct NotEverythingApi;
@@ -724,9 +730,10 @@ impl refugium_view::restore::RestoreApi for NotEverythingApi {
         io: &mut dyn Io,
     ) -> Outcome<()> {
         let mut o = refugium_view::restore::RealApi.verify(req, network, io);
-        *o.report.out.last_mut().expect("mr's last line") =
-            "verify: passed, but not everything you gave was compared: the lines above name what was not"
-                .to_owned();
+        o.report.out.pop().expect("mr's last line");
+        o.report
+            .out
+            .extend([NOT_COMPARED_LINE, NOT_EVERYTHING].map(str::to_owned));
         o
     }
 
@@ -741,7 +748,8 @@ impl refugium_view::restore::RestoreApi for NotEverythingApi {
 }
 
 /// As `scp_create_finish_not_tied_stays`, where mr passed without comparing everything: Create's
-/// finish goes on from "Checked" only.
+/// finish goes on from "Checked" only, and says Restore step 5's sentence with mr's lines, not
+/// T-EN-05 (no seat is untied).
 #[cfg(unix)]
 #[test]
 fn scp_create_finish_not_everything_compared_stays() {
@@ -760,7 +768,14 @@ fn scp_create_finish_not_everything_compared_stays() {
         idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
     });
     assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
-    assert!(common::shows_line(&app, T_EN_05), "T-EN-05 shows");
+    for line in [
+        "Checked, but not everything was compared. mr's message below names what is missing.",
+        NOT_COMPARED_LINE,
+        NOT_EVERYTHING,
+    ] {
+        assert!(common::shows_line(&app, line), "{line}");
+    }
+    assert!(!common::shows_line(&app, T_EN_05), "T-EN-05 does not fit");
     let calls = sc.calls();
     assert!(
         !calls[before..].contains(&Method::ImportDescriptors)

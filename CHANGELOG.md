@@ -12,7 +12,9 @@ the crates still take version 0.1.0-alpha.1.
   and every seat." when something you gave was compared with nothing (a key
   plate at a seat this Refugium does not use, a seat check of another Refugium)
   or when only the Refugium plate was given. It says so in amber and shows mr's
-  line; watching goes on as before.
+  lines that name what was not compared, as Receive and Create's finish do;
+  watching goes on as before. A warning that both of step 5's mr calls print is
+  shown once.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.

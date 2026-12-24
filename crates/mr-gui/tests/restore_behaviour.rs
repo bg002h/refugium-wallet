@@ -1156,41 +1156,130 @@ const ADDENDUM_CHECKS: [&str; 2] = [
     "40ca06694f00706b:@3=sc:6852-91fb-3b64-cec8-71d8-1bbc-e6de-7d02",
 ];
 
-/// mr passed without comparing everything (here a wrong plate at a seat this
-/// Refugium does not use): the check that runs by itself opens step 5, which
-/// says so in amber, never "mr checked ... every seat.", with mr's line
-/// verbatim as a block above "Watch this Refugium", which stays on.
-#[test]
-fn restore_not_everything_compared_line_above_the_fold() {
-    const TEXT: &str =
-        "Checked, but not everything was compared. The line below, from mr, names what is missing.";
-    let sc = script();
-    let app = open_restore(&sc);
+const NOT_COMPARED: &str =
+    "Checked, but not everything was compared. mr's message below names what is missing.";
+const NOT_EVERYTHING: &str =
+    "verify: passed, but not everything you gave was compared: the lines above name what was not";
+const FOREIGN_CHECK: &str = "0000000000000000:@1=sc:1535-1c29-55a4-1356-e4c9-f3ab-e9cb-9313";
+
+/// Restore with the addendum, `plates`, and `checks` before its own two seat
+/// checks: the check that runs by itself opens step 5. With another
+/// Refugium's seat check none does, and the holder presses Check.
+fn addendum_checked(sc: &ScriptedCore, plates: &[&str], checks: &[&str]) -> AppWindow {
+    let app = open_restore(sc);
     let b = app.global::<RestoreBridge>();
     b.invoke_edit_card(ADDENDUM.into());
-    for plate in ADDENDUM_PLATES {
+    for plate in plates {
         let i = b.invoke_add_plate();
-        b.invoke_edit_plate(i, plate.into());
+        b.invoke_edit_plate(i, (*plate).into());
     }
-    for value in ADDENDUM_CHECKS {
+    for value in checks.iter().chain(&ADDENDUM_CHECKS) {
         let i = b.invoke_add_seat_check();
-        b.invoke_edit_seat_check(i, value.into());
+        b.invoke_edit_seat_check(i, (*value).into());
     }
     settle(&app);
+    if !checks.is_empty() {
+        assert!(b.invoke_open_step(5));
+        press(&app, "Check");
+        settle(&app);
+    }
     assert_eq!(b.get_step(), 5, "that check shows its result at step 5");
-    assert!(common::shows_line(&app, TEXT), "{}", b.get_s5_text());
+    app
+}
+
+/// Step 5 shows `lines`, each as one block of its own, whole and in this
+/// order, then "Watch this Refugium", which is on.
+#[track_caller]
+fn blocks_then_watch(app: &AppWindow, lines: &[&str]) {
+    let mut end = 0.0;
+    for line in lines {
+        let blocks = blocks_of(app, line);
+        assert_eq!(blocks.len(), 1, "{line:?} is one block above the fold");
+        let (y, h) = (blocks[0].absolute_position().y, blocks[0].size().height);
+        assert!(
+            y >= end && h > 0.0,
+            "{line:?} at {y}, {h} high, after {end}"
+        );
+        end = y + h;
+    }
+    let watch = by_role(app, AccessibleRole::Button, "Watch this Refugium").expect("Watch");
+    assert!(watch.absolute_position().y >= end);
+    let b = app.global::<RestoreBridge>();
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+}
+
+/// mr passed without comparing everything (here a wrong plate at a seat this
+/// Refugium does not use): the check that runs by itself opens step 5, which
+/// says so in amber, never "mr checked ... every seat.", with mr's lines that
+/// name that plate and then its last line, verbatim, as blocks above "Watch
+/// this Refugium", which stays on.
+#[test]
+fn restore_not_everything_compared_line_above_the_fold() {
+    let sc = script();
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES, &[]);
+    let b = app.global::<RestoreBridge>();
     assert!(b.get_s5_amber());
     assert!(!common::shows_line(
         &app,
         "mr checked the Refugium plate, the key plates and every seat."
     ));
-    let line = "verify: passed, but not everything you gave was compared: the lines above name what was not";
-    assert_eq!(b.get_s5_tie(), line);
-    let blocks = blocks_of(&app, line);
-    assert_eq!(blocks.len(), 1, "mr's line is a block above the fold");
-    let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium").expect("Watch");
-    assert!(blocks[0].absolute_position().y < watch.absolute_position().y);
-    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+    assert_eq!(b.get_s5_tie(), NOT_EVERYTHING);
+    // The wrong plate is this set's first entry.
+    blocks_then_watch(
+        &app,
+        &[
+            NOT_COMPARED,
+            "plate 1 → seat @1",
+            "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+            "seat @1 (letter C): sits in no shape of this card",
+            NOT_EVERYTHING,
+        ],
+    );
+}
+
+/// Verify and the export both warn of another Refugium's seat check: step 5
+/// shows the warning once, above mr's last line.
+#[test]
+fn restore_warning_of_both_calls_shown_once() {
+    let sc = script();
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES[1..], &[FOREIGN_CHECK]);
+    let warning = "warning: `--seat-check` value 1 names no card given here, so it checks nothing";
+    let panels = app.global::<RestoreBridge>().get_panels();
+    assert_eq!(panels.row_count(), 2, "precondition: verify and the export");
+    blocks_then_watch(&app, &[NOT_COMPARED, warning, NOT_EVERYTHING]);
+}
+
+/// Three stray plates and two seat checks of another Refugium: every line of
+/// mr's stands whole on step 5, and the wheel reaches the page's end.
+#[test]
+fn restore_many_strays_all_reachable() {
+    let sc = script();
+    let strays = [
+        "mk1qpvw7spqqsq6yd0wwhqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2xd8x2w4j2fva8tl mk1qpvw7sppyheamfks3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x80gx8g5fl8xncqdmxfw6f",
+        "mk1qp3e4cpqqsq6yd0ww4tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatgne0z9847vsxpht8 mk1qp3e4cppe83pgyraz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hcu6u2gc43u6pdvkfu80uku",
+    ];
+    let second = FOREIGN_CHECK.replace("0000000000000000", "1111111111111111");
+    let app = addendum_checked(
+        &sc,
+        &[&ADDENDUM_PLATES[..], &strays].concat(),
+        &[FOREIGN_CHECK, &second],
+    );
+    let lines = [
+        NOT_COMPARED,
+        "plate at m/270028'/1'/7': no seat of this card",
+        "plate 1 → seat @1",
+        "plate 4 → seat @2",
+        "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+        "seat @2: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+        "seat @1 (letter C): sits in no shape of this card",
+        "seat @2 (letter F): sits in no shape of this card",
+        "warning: `--seat-check` value 1 names no card given here, so it checks nothing",
+        "warning: `--seat-check` value 2 names no card given here, so it checks nothing",
+        NOT_EVERYTHING,
+    ];
+    blocks_then_watch(&app, &lines);
+    let errs = common::last_control_errors(&app, "step 5, strays", &[900.0, 700.0, 500.0]);
+    assert!(errs.is_empty(), "{errs:#?}");
 }
 
 /// R12: the warning lines of mr's panels each stand above "Show details" as

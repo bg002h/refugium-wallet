@@ -28,6 +28,7 @@ pub mod check;
 pub mod device;
 mod draft;
 pub mod lock_diag;
+mod not_compared;
 pub mod r2;
 pub mod run;
 mod scan;
@@ -100,7 +101,7 @@ pub enum Step5State {
 
 impl Step5State {
     /// Whether the state is shown in amber: mr passed with a "but", whose line
-    /// ([`VERIFY_PASSED_BUT`]) the screen repeats.
+    /// ([`VERIFY_PASSED_BUT`]) the screen repeats ([`Step5::lines`]).
     pub fn amber(self) -> bool {
         matches!(
             self,
@@ -134,6 +135,10 @@ pub struct Step5 {
     pub text: Option<&'static str>,
     /// §4.1.1's lines before the panels of a refusal or usage state.
     pub lead: Vec<String>,
+    /// mr's lines an amber state repeats, verbatim, verify's last line last;
+    /// before it, in [`Step5State::NotEverythingCompared`], every line of
+    /// verify's that says a given value was not compared. Empty otherwise.
+    pub lines: Vec<String>,
     /// "Set id": the first verify stdout line beginning `set id: `.
     pub set_id: Option<String>,
     /// "Card digest": the first verify stdout line beginning `card digest: `.
@@ -167,6 +172,18 @@ impl Results {
             line if only_filled(line) => Some(Step5State::NotEveryTied),
             line if line.starts_with(VERIFY_PASSED_BUT) => Some(Step5State::NotEverythingCompared),
             _ => None,
+        }
+    }
+
+    /// [`Step5::lines`] of a Check that ended in `state`.
+    fn lines(&self, state: Step5State) -> Vec<String> {
+        match (state, self.verify.stdout.last()) {
+            (Step5State::NotEveryTied, Some(last)) => vec![last.clone()],
+            (Step5State::NotEverythingCompared, Some(last)) => {
+                let lines = self.verify.panel.lines().iter().map(|l| l.text.as_str());
+                not_compared::with_last(lines, last)
+            }
+            _ => Vec::new(),
         }
     }
 }
@@ -207,7 +224,8 @@ pub struct RestoreModel {
     /// Create's finish (SP-4 item 3): the holder's own inputs, set aside while the fields above
     /// hold the finish's inputs read-only. Every save-load reader sees these, never the held ones.
     parked: Option<Box<Parked>>,
-    /// Create's finish: why it watches nothing (a refused `record_plates`, T-EN-05).
+    /// Create's finish: why it watches nothing (a refused `record_plates`, T-EN-05,
+    /// [`NOT_COMPARED_TEXT`]).
     finish_note: Option<String>,
     /// R2's discovery (MOH spec 5.1 R2).
     r2: r2::R2State,
@@ -635,7 +653,7 @@ impl RestoreModel {
     }
 
     /// Create's finish watches nothing, with `note` as its reason (a refused `record_plates`,
-    /// T-EN-05).
+    /// T-EN-05, [`NOT_COMPARED_TEXT`]).
     pub fn set_finish_note(&mut self, note: Option<String>) {
         self.finish_note = note;
     }
@@ -1002,6 +1020,7 @@ impl RestoreModel {
             state: Step5State::WaitsForCheck,
             text: None,
             lead: Vec::new(),
+            lines: Vec::new(),
             set_id: None,
             card_digest: None,
             panels: Vec::new(),
@@ -1016,6 +1035,7 @@ impl RestoreModel {
             return s;
         };
         s.state = Self::state_of(r);
+        s.lines = r.lines(s.state);
         s.set_id = first_with(&r.verify.stdout, SET_ID_PREFIX);
         s.card_digest = first_with(&r.verify.stdout, CARD_DIGEST_PREFIX);
         s.panels.push(call_panel(Call::Verify, &r.verify));

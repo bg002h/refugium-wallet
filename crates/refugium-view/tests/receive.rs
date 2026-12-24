@@ -417,7 +417,8 @@ fn receive_not_tied_repeats_line() {
 
 /// As (b) of `receive_not_tied_repeats_line`, after a Check that passed
 /// without comparing everything (another Refugium's seat check): the address
-/// shows, and the amber block repeats verify's last line.
+/// shows, and the amber block repeats verify's last line after the line that
+/// names the value, so "the lines above" is true there too.
 #[test]
 fn receive_not_everything_compared_repeats_line() {
     let foreign = SC1.replace(SET_ID, "0000000000000000");
@@ -433,7 +434,6 @@ fn receive_not_everything_compared_repeats_line() {
         s5.state,
         refugium_view::restore::Step5State::NotEverythingCompared
     );
-    let last = s5.panels[0].stdout.last().unwrap().clone();
     script_import_run(&sc);
     watch(&mut m, &mut node, &sc);
     sc.clear();
@@ -448,7 +448,12 @@ fn receive_not_everything_compared_repeats_line() {
     assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
     assert_eq!(
         r.amber_block,
-        [TRAILER.to_owned(), NO_SIGNER.to_owned(), last]
+        [
+            TRAILER,
+            NO_SIGNER,
+            "warning: `--seat-check` value 3 names no card given here, so it checks nothing",
+            "verify: passed, but not everything you gave was compared: the lines above name what was not",
+        ]
     );
 }
 

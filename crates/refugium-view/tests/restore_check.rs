@@ -2842,7 +2842,7 @@ fn versioning_rw_restore_names_it() {
 // ---- "verify: passed, but ": what was not compared ---------------------------------
 
 const NOT_COMPARED: &str =
-    "Checked, but not everything was compared. The line below, from mr, names what is missing.";
+    "Checked, but not everything was compared. mr's message below names what is missing.";
 
 /// mr's ending where some given value was compared and another was not.
 const NOT_EVERYTHING: &str =
@@ -2931,6 +2931,188 @@ fn check_not_everything_compared() {
         last.starts_with("verify: passed, but only the card itself was read: "),
         "{last}"
     );
+}
+
+/// Seat @2's plate, which only the parent uses too, and a plate at a path of
+/// no seat (both carry the addendum's stub).
+const SECOND_PARENT_PLATE: &str = "mk1qpvw7spqqsq6yd0wwhqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2xd8x2w4j2fva8tl mk1qpvw7sppyheamfks3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x80gx8g5fl8xncqdmxfw6f";
+const NO_SEAT_PLATE: &str = "mk1qp3e4cpqqsq6yd0ww4tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatgne0z9847vsxpht8 mk1qp3e4cppe83pgyraz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hcu6u2gc43u6pdvkfu80uku";
+const UNUSED_SEAT_1: &str = "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it";
+const UNUSED_SEAT_2: &str = "seat @2: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it";
+const FOREIGN_CHECK: &str = "0000000000000000:@1=sc:1535-1c29-55a4-1356-e4c9-f3ab-e9cb-9313";
+const FOREIGN_WARNING: &str =
+    "warning: `--seat-check` value 3 names no card given here, so it checks nothing";
+
+/// On the real mr: step 5 repeats, before mr's last line, every line that names
+/// a given value mr did not compare, each once and in mr's order, and no line
+/// that only reports the card or a value that passed. A seat of the parent's
+/// where nothing was given (@2 beside a plate at @1) is not named.
+#[test]
+fn check_lines_name_what_was_not_compared() {
+    /// What it is, the plates and the seat checks given beside the addendum's
+    /// own, and the lines that name them.
+    type Row = (
+        &'static str,
+        &'static [&'static str],
+        &'static [&'static str],
+        &'static [&'static str],
+    );
+    let rows: [Row; 7] = [
+        (
+            "a wrong plate at a parent-only seat",
+            &[WRONG_PARENT_PLATE],
+            &[],
+            &[
+                "plate 3 → seat @1",
+                UNUSED_SEAT_1,
+                "seat @1 (letter C): sits in no shape of this card",
+            ],
+        ),
+        (
+            "the right plate there",
+            &[PARENT_PLATE],
+            &[],
+            &[
+                "plate 3 → seat @1",
+                UNUSED_SEAT_1,
+                "seat @1 (letter C): sits in no shape of this card",
+            ],
+        ),
+        (
+            "two stray plates",
+            &[WRONG_PARENT_PLATE, SECOND_PARENT_PLATE],
+            &[],
+            &[
+                "plate 3 → seat @1",
+                "plate 4 → seat @2",
+                UNUSED_SEAT_1,
+                UNUSED_SEAT_2,
+                "seat @1 (letter C): sits in no shape of this card",
+                "seat @2 (letter F): sits in no shape of this card",
+            ],
+        ),
+        (
+            "a plate at no seat's path",
+            &[NO_SEAT_PLATE],
+            &[],
+            &["plate at m/270028'/1'/7': no seat of this card"],
+        ),
+        (
+            "another Refugium's seat check",
+            &[],
+            &[FOREIGN_CHECK],
+            &[FOREIGN_WARNING],
+        ),
+        (
+            "a seat check of a parent-only seat",
+            &[],
+            &["40ca06694f00706b:@1=sc:1535-1c29-55a4-1356-e4c9-f3ab-e9cb-9313"],
+            &[
+                "warning: `--seat-check` value 3 names seat @1, which no shape of this card uses, so it checks nothing",
+            ],
+        ),
+        (
+            "a stray plate and another Refugium's seat check",
+            &[WRONG_PARENT_PLATE],
+            &[FOREIGN_CHECK],
+            &[
+                "plate 3 → seat @1",
+                UNUSED_SEAT_1,
+                "seat @1 (letter C): sits in no shape of this card",
+                FOREIGN_WARNING,
+            ],
+        ),
+    ];
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    for (what, plates, checks, named) in rows {
+        let mut m = model(
+            ADDENDUM,
+            &[&ADDENDUM_KEYS[..], plates].concat(),
+            &[&ADDENDUM_CHECKS[..], checks].concat(),
+        );
+        check(&mut m, &mut node, &sc, &api);
+        not_everything_compared(&m, &node, what);
+        let want = [named, &[NOT_EVERYTHING]].concat();
+        assert_eq!(m.step5(&node).lines, want, "{what}");
+    }
+    // A card that carries its keys: alone, mr's last line says it all.
+    let mut m = model(&KEYED_CARD.join("\n"), &[], &[]);
+    check(&mut m, &mut node, &sc, &api);
+    let last = verify_last_line(&m, &node);
+    assert_eq!(m.step5(&node).lines, [last], "the card alone");
+    // With another Refugium's seat check, "The lines above say why".
+    let mut m = model(&KEYED_CARD.join("\n"), &[], &[FOREIGN_CHECK]);
+    check(&mut m, &mut node, &sc, &api);
+    let last = verify_last_line(&m, &node);
+    assert!(last.ends_with("The lines above say why"), "{last}");
+    let warning = FOREIGN_WARNING.replace("value 3", "value 1");
+    assert_eq!(m.step5(&node).lines, [warning, last]);
+    // Checked repeats nothing.
+    let mut m = model(ADDENDUM, &ADDENDUM_KEYS, &ADDENDUM_CHECKS);
+    check(&mut m, &mut node, &sc, &api);
+    assert!(m.step5(&node).lines.is_empty());
+}
+
+/// The real check of the restore set, with `before` put before mr's last line,
+/// and that line "not everything you gave was compared".
+struct LinesApi {
+    before: Vec<String>,
+}
+
+impl RestoreApi for LinesApi {
+    fn verify(&self, req: VerifyRequest, network: MrNetwork, io: &mut dyn Io) -> Outcome<()> {
+        let mut o = restore::RealApi.verify(req, network, io);
+        o.report.out.pop().expect("mr's last line");
+        o.report.out.extend(self.before.iter().cloned());
+        o.report.out.push(NOT_EVERYTHING.to_owned());
+        o
+    }
+
+    fn export(
+        &self,
+        req: ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>> {
+        restore::RealApi.export(req, network, io)
+    }
+}
+
+/// A line of mr's this wallet does not know is shown, once, and so is one that
+/// only begins as a known one does; the known reports beside it are not.
+#[test]
+fn check_unknown_line_is_shown() {
+    let unknown = [
+        "a line this wallet does not know",
+        "seat @0: compared with nothing, for a reason this wallet does not know",
+        "seat @1 (letter B): not compared",
+        "seat @1 (keyed by the card) was not compared",
+        "seat @1: unconfirmed",
+        "plate 2 → seat @1 was not compared",
+        "plate 2: not compared",
+        "shape 1: not compared",
+        "seat @1: in no shape of any card given, so plate 2 checks nothing",
+    ];
+    let known = [
+        "horizon: 40 years",
+        "shape 1: own wallet: no row marked",
+        "seat @1 (letter B): sits in shapes 0 and 1",
+        "seat @1: confirmed by the Pubkeys TLV",
+        "seat @1 (keyed by the card)",
+        "set id: matches",
+        "card digest: matches",
+    ];
+    let before = [&unknown[..], &known[..], &unknown[..1]].concat();
+    let api = LinesApi {
+        before: before.into_iter().map(str::to_owned).collect(),
+    };
+    let (mut node, sc) = connected(100);
+    let mut m = restore_set();
+    watch_support::check_at(&mut m, &mut node, &sc, &api, TIP_HEIGHT.into());
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::NotEverythingCompared);
+    assert_eq!(s.lines, [&unknown[..], &[NOT_EVERYTHING]].concat());
 }
 
 /// Every ending of mr's `verify` that begins "verify: passed, but " has its

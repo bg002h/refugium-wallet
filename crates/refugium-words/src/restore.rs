@@ -69,7 +69,7 @@ pub const NOT_TIED_TEXT: &str = "mr checked the Refugium plate and the key plate
 /// Step 5's state where mr passed, but compared some of what was given, or the
 /// Refugium plate itself, with nothing (amber; PROPOSED wording).
 pub const NOT_COMPARED_TEXT: &str =
-    "Checked, but not everything was compared. The line below, from mr, names what is missing.";
+    "Checked, but not everything was compared. mr's message below names what is missing.";
 
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this Refugium and these keys.";

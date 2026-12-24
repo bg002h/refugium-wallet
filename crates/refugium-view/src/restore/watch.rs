@@ -182,9 +182,9 @@ struct KeptAt {
     /// Steps 2 to 4's values the kept results were checked with (§12.2
     /// Receive item 3: "the card, keys and seat checks of §12.1").
     inputs: Inputs,
-    /// Verify's last line when the kept results' Check ended in an amber
-    /// state (§12.2 Address ready repeats it).
-    untied: Option<String>,
+    /// Step 5's [`super::Step5::lines`] when the kept results' Check ended in
+    /// an amber state (§12.2 Address ready repeats them), else none.
+    amber_lines: Vec<String>,
     epoch: u64,
     generation: u64,
 }
@@ -463,16 +463,14 @@ impl RestoreModel {
                 node.abandon(ticket);
                 return Err(self.watch_gate(node));
             };
-            let untied = self.results(node).and_then(|r| {
-                Self::state_of(r)
-                    .amber()
-                    .then(|| r.verify.stdout.last().cloned())
-                    .flatten()
-            });
+            let amber_lines = self
+                .results(node)
+                .map(|r| r.lines(Self::state_of(r)))
+                .unwrap_or_default();
             self.watch.kept = Some(KeptAt {
                 kept: kept.clone(),
                 inputs,
-                untied,
+                amber_lines,
                 epoch: node.results_epoch(),
                 generation: self.generation,
             });
@@ -943,9 +941,10 @@ impl RestoreModel {
     }
 
     /// The kept results' inputs (steps 2 to 4's values they were checked
-    /// with), and verify's last line when that Check ended in an amber state.
-    pub(crate) fn kept_inputs(&self, node: &Node) -> Option<(&Inputs, Option<&str>)> {
-        self.kept_at(node).map(|k| (&k.inputs, k.untied.as_deref()))
+    /// with), and mr's lines that Check's amber state repeated, if it was one.
+    pub(crate) fn kept_inputs(&self, node: &Node) -> Option<(&Inputs, &[String])> {
+        self.kept_at(node)
+            .map(|k| (&k.inputs, k.amber_lines.as_slice()))
     }
 
     /// What §12.2's and §12.3's screens may show (the machine's output

@@ -3730,6 +3730,7 @@ component FinishBlock inherits VerticalLayout {
             wrap: word-wrap;
         }
         for l in RestoreBridge.s5-lead: create-finish-s5-lead := SelectableNotice { text: l; }
+        for l in RestoreBridge.s5-lines: create-finish-s5-line := SelectableNotice { text: l; }
         if RestoreBridge.s5-tie != "": create-finish-s5-tie := SelectableNotice { text: RestoreBridge.s5-tie; font-size: Theme.body-size; }
         for w in RestoreBridge.s5-warnings: create-finish-s5-warning := SelectableNotice { text: w; }
         if RestoreBridge.has-interrupted: create-finish-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
