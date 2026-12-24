@@ -1827,8 +1827,9 @@ fn scp_create_finish_refuses_unmatched_seat_check() {
     );
 }
 
-/// D1b Q2: the finish's keys are those of the card as it was made. Writing the sitting's plan
-/// again empties the key fields while the card shows; the finish still holds the card's keys.
+/// D1b Q2: the finish's keys are those of the card as it was made. Back on Create after the
+/// dashboard, an edit of a key field is refused and no Mint button is offered: the card and the
+/// finish's keys stay.
 #[cfg(unix)]
 #[test]
 fn scp_create_finish_keys_pinned_at_mint() {
@@ -1838,22 +1839,52 @@ fn scp_create_finish_keys_pinned_at_mint() {
     shell::start_up_connect(&app);
     settle(&app);
     minted_preset(&app);
-    let source = || {
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let keys = spy.last_keys();
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    let pinned = || {
         installed
             .create
             .with_model(&app, |m| m.finish_source())
             .expect("the finish has a source")
+            .keys
     };
-    let first = source().keys;
-    assert!(!first.is_empty() && first.iter().all(|k| !k.is_empty()));
-    installed.create.with_model(&app, |m| {
-        let node = refugium_node::node::Node::new(
-            refugium_node::node::Network::signet(),
-            PathBuf::from("/nonexistent/signet/.cookie"),
-        );
-        m.export_plan(&node, &crate::w2_sitting_wiring::PathApi);
-    });
-    assert_eq!(source().keys, first, "the finish's keys are still the card's");
+    let before = pinned();
+    assert!(!before.is_empty());
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC1.replace("@1=", "@0=").into());
+    settle(&app);
+    assert!(b.get_minted(), "the edit cleared the card");
+    assert_eq!(card_lines(&app), card, "the card is the first one");
+    assert_eq!(pinned(), before, "the finish's keys");
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(req.keys.keys, plates_of(&card, &keys), "the card's keys");
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    let mint = by_role(&app, AccessibleRole::Button, "Mint");
+    assert!(
+        mint.as_ref()
+            .is_none_or(|m| m.accessible_enabled() != Some(true)),
+        "a Mint is offered on the made card"
+    );
 }
 
 /// The preset's whole journey (C9-1): the card, the finish run, "Open your Refugium", and at the
