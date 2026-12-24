@@ -1,5 +1,6 @@
 //! Brian 2026-12-24, "Grey out taproot presets for now": Create shows the three `-tr` presets
 //! with a reason and none can be chosen, until Send can pay from a taproot wallet.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 #[path = "support/taproot.rs"]
 mod taproot;
