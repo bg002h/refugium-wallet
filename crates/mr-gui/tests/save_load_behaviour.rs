@@ -35,8 +35,9 @@ use refugium_view::saveload::file::{
     lock_path,
 };
 use refugium_view::saveload::format::{
-    Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_NAME, KIND_PLATE,
-    KIND_SEAT_CHECK, KdfParams, Password, Record,
+    self, BODY0_OFFSET, Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_NAME,
+    KIND_PLATE, KIND_SEAT_CHECK, KdfParams, PART_BODY, PART_WRAP, Password, Record, SALT_LEN,
+    SLOT0_OFFSET, WRAP_LEN,
 };
 use refugium_view::saveload::texts;
 use serde_json::json;
@@ -4515,4 +4516,132 @@ fn sl_old_draft_dialog_start_new_refugium_button() {
     assert!(!has_field(&app, "Open from"), "the dialog goes");
     assert_eq!(route(&app), Route::CreateSetup);
     assert_eq!(std::fs::read(&path).unwrap(), before, "the file changed");
+}
+
+/// The two texts of a file that holds a private key, word for word (both PROPOSED).
+const HOLDS_KEY: &str = "This file holds a private key. Refugium Wallet never takes one, so it does not open this file, and nothing in it has changed. Whoever has the file and its password can read the key. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+const SAVE_HOLDS_KEY: &str = "Not saved: your work holds a private key, and Refugium Wallet never writes one to a file. Take the key out and save again. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+
+/// Seal `body` into the file at `path`, whose first body is the current one.
+fn reseal(path: &Path, body: &Body) {
+    let mut bytes = std::fs::read(path).unwrap();
+    let salt: [u8; SALT_LEN] = bytes[..SALT_LEN].try_into().unwrap();
+    let derived = format::derive(&KdfParams::TEST, &Password::new(PW), &salt).unwrap();
+    let p: [u8; 32] = derived.p.as_slice().try_into().unwrap();
+    let wrap = &bytes[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN];
+    let plain = format::open_block(&p, &format::aad(0, PART_WRAP, &salt), wrap).unwrap();
+    let k1: [u8; 32] = plain.as_slice()[..32].try_into().unwrap();
+    let block = format::seal(
+        &k1,
+        &OsRandom,
+        &format::aad(0, PART_BODY, &salt),
+        &body.encode().unwrap(),
+    );
+    bytes[BODY0_OFFSET..BODY0_OFFSET + block.len()].copy_from_slice(&block);
+    std::fs::write(path, bytes).unwrap();
+}
+
+/// A file of one Create draft whose name is a private key, as no version's writer makes it now:
+/// a clean file whose body is sealed again.
+fn key_file(dir: &Path) -> PathBuf {
+    let path = file_with(dir, "key.dat", &TWO[..1]);
+    let mut records = recs("owner-heir", "x");
+    records[1].data = common::keys::tprv().into_bytes();
+    let item = Item {
+        id: [1; 16],
+        kind: 1,
+        saved_at: 5,
+        records,
+    };
+    reseal(&path, &Body { items: vec![item] });
+    path
+}
+
+/// A finished setup whose kept draft is of an earlier schema: Open answers RF-G9b.
+fn old_setup_file(dir: &Path) -> PathBuf {
+    let app = open_create(&script(), services(dir, &Arc::new(Knobs::default()), true));
+    minted(&app);
+    let saved = dir.join("home").join("minted.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(saved.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    let mut items = items_in(dir, &saved);
+    for r in &mut items[0].records {
+        if r.kind == KIND_CREATE_DRAFT {
+            let mut v: serde_json::Value = serde_json::from_slice(&r.data).unwrap();
+            v["schema"] = json!(3);
+            r.data = v.to_string().into_bytes();
+        }
+    }
+    let path = file_with(dir, "old-setup.dat", &TWO[..1]);
+    reseal(&path, &Body { items });
+    path
+}
+
+/// The Open dialog showing, fill it for `path` and press its button (`in_restore`: "Open in
+/// Restore"), then: the sentence is on the screen, the dialog stays, the file is as it was.
+fn refused_here(app: &AppWindow, dir: &Path, path: &Path, in_restore: bool, way: &str) {
+    let before = std::fs::read(path).unwrap();
+    field(app, "Open from").set_accessible_value(path.display().to_string());
+    field(app, "Password, hidden").set_accessible_value(PW);
+    if in_restore {
+        app.global::<SaveLoadBridge>().invoke_open_in_restore();
+    } else {
+        press_id(app, "SlOpenDialog::open-button");
+    }
+    settle(app);
+    assert!(has_label(app, HOLDS_KEY), "{way}: the sentence");
+    assert!(has_field(app, "Open from"), "{way}: the dialog stays");
+    assert!(
+        !app.global::<SaveLoadBridge>().get_file_open(),
+        "{way}: open"
+    );
+    assert!(std::fs::read(path).unwrap() == before, "{way}: written");
+    assert!(!lock_held(dir, path), "{way}: the lock");
+}
+
+#[test]
+fn gui_a_file_with_a_private_key_is_refused_every_way() {
+    assert_eq!(texts::HOLDS_KEY, HOLDS_KEY);
+    assert_eq!(texts::SAVE_HOLDS_KEY, SAVE_HOLDS_KEY);
+    let knobs = Arc::new(Knobs::default());
+
+    // The start screen's "Open saved work".
+    let dir = root("key_start");
+    let path = key_file(&dir);
+    let app = start_window(&dir, &knobs);
+    press(&app, "Open saved work");
+    refused_here(&app, &dir, &path, false, "start");
+
+    // "Open in Restore", offered for an old setup, with the path then naming a file with a key.
+    let dir = root("key_ir");
+    let path = key_file(&dir);
+    let old = old_setup_file(&dir);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &old);
+    assert!(has_label(&app, texts::RF_G9B), "open in restore: offered");
+    refused_here(&app, &dir, &path, true, "open in restore");
+
+    // A list's "Open another file".
+    let dir = root("key_list");
+    let path = key_file(&dir);
+    let two = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &two);
+    press(&app, "Open another file");
+    refused_here(&app, &dir, &path, false, "another file");
+
+    // "Close and open", with a file and its item open.
+    let dir = root("key_close");
+    let path = key_file(&dir);
+    let one = file_with(&dir, "one.dat", &TWO[..1]);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &one);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQS_CLOSE);
+    refused_here(&app, &dir, &path, false, "close and open");
 }

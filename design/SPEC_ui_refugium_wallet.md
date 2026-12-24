@@ -3123,15 +3123,9 @@ display and an NFC reader [A5-I1].
   holds coins, plan a move (Recovery manual)." The field then drops further typing and a pasted
   clipboard is emptied, as after the seed rule. Fields for public records, the scan window,
   Paste and Import show RS-04 alone; for a seed they keep their texts.
-- **A saved file with a private key.** Refugium Wallet of before this rule keeps a private key
-  typed in Restore or in a key field of Create, and saves it. Such an item still opens: only
-  that field opens empty, and the text RS-05 shows (in Restore above the step on every step
-  until the item is closed; in Create as that field's refusal). Check is not blocked by it, and
-  the item counts as changed, so that saving writes the file without the key. RS-05: "This saved
-  item held a private key in one of its fields. Refugium Wallet never takes one: that field is
-  now empty. The file still holds the key until you save it again, and so does every copy made
-  before. If it comes from one of your seeds, treat that seed as exposed: before any deposit,
-  make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual)."
+- **A save file with a private key.** A file that holds a whole private key is not opened, and no
+  save writes one: `SPEC_gui_save_load_v0.md` SL-2 "A private key in a file". There is no text
+  RS-05.
 - **No field takes an over-long value.** Every field the seed rule guards also refuses and
   clears a text longer than its class takes, after the seed rule (which wins on a text both
   refuse), and leaves the clipboard alone. The classes: a participant's or a refuge's name,

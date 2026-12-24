@@ -594,6 +594,8 @@ pub enum OpenError {
     LockFailed(io::Error),
     /// A read error that is not the one failure (T18).
     Read(io::Error),
+    /// The file holds a private key: it is closed as it was.
+    HoldsKey,
     /// The one failure: a wrong password, a damaged file, a file of the wrong
     /// size, a file this format did not write (T13).
     Unreadable,
@@ -615,6 +617,8 @@ pub enum CreateError {
     Write(io::Error),
     /// Something other than a regular file is at the `.tmp` name, or it could not be replaced (T17 naming the `.tmp`, SL-E20).
     TmpInTheWay(io::Error),
+    /// The records hold a private key; nothing was written.
+    HoldsKey,
 }
 
 /// `save` failed.
@@ -632,6 +636,8 @@ pub enum SaveError {
     Write(io::Error),
     /// Something other than a regular file is at the `.tmp` name, or it could not be replaced (T17 naming the `.tmp`, SL-E20).
     TmpInTheWay(io::Error),
+    /// The file would hold a private key; nothing was written.
+    HoldsKey,
 }
 
 /// The save file this window opened or created: its lock and its key.
@@ -900,6 +906,9 @@ impl OpenFile {
                 records,
             }],
         };
+        if super::clean::body_holds_private_key(&body) {
+            return Err(CreateError::HoldsKey);
+        }
         let plain = SecretBytes::new(body.encode().map_err(|_| CreateError::Full)?);
 
         // The whole file from the CSPRNG; the salt is kept; slot 0 is sealed
@@ -1051,6 +1060,14 @@ impl OpenFile {
         })
     }
 
+    /// This file, or `HoldsKey` (closed, never written) when it holds a private key.
+    pub(super) fn refuse_private_key(self) -> Result<OpenFile, OpenError> {
+        if super::clean::body_holds_private_key(&self.body) {
+            return Err(OpenError::HoldsKey);
+        }
+        Ok(self)
+    }
+
     /// The path this file was opened or created at.
     pub fn path(&self) -> &Path {
         &self.path
@@ -1188,6 +1205,9 @@ impl OpenFile {
         let Some(made) = edit(&mut body, &self.svc) else {
             return Err(self.changed());
         };
+        if super::clean::body_holds_private_key(&body) {
+            return Err(SaveError::HoldsKey);
+        }
         let plain = SecretBytes::new(body.encode().map_err(|_| SaveError::Full)?);
         let Some(k1) = self.k1.as_ref().and_then(SecretBytes::as_key) else {
             return Err(SaveError::Changed);

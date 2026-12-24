@@ -50,6 +50,12 @@ pub const T18: &str = "Refugium Wallet could not read <path>: <error>.";
 /// T19: the lock failed for a reason other than another window.
 pub const T19: &str = "Refugium Wallet could not lock <path>: <error>.";
 
+/// A file that holds a private key is not opened.
+pub const HOLDS_KEY: &str = "This file holds a private key. Refugium Wallet never takes one, so it does not open this file, and nothing in it has changed. Whoever has the file and its password can read the key. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+
+/// A save that would put a private key in the file is not made.
+pub const SAVE_HOLDS_KEY: &str = "Not saved: your work holds a private key, and Refugium Wallet never writes one to a file. Take the key out and save again. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+
 /// T20: the open file changed or moved.
 pub const T20: &str = "Not saved: <file name> changed or moved since it was opened. Save again to save your work in a new file.";
 

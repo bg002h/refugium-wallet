@@ -14,22 +14,13 @@ use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
-use mr_gui::ui::{
-    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
-};
+use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, ShellBridge};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::field_guard::public_record_refusal_text;
 use refugium_view::fixtures;
-use refugium_view::restore::RestoreModel;
-use refugium_view::restore::scan_record::ConfigEnv;
-use refugium_view::saveload::file::{
-    Clock as SavedWorkClock, OpenFile, OsRandom, SaveServices, StdOps,
-};
-use refugium_view::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_PLATE, KIND_STEP, KdfParams, Password, Record,
-};
+use refugium_view::saveload::format::Record;
 use serde_json::json;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
@@ -43,9 +34,8 @@ const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmX
 const SET_ID: &str = "52f7710efc8c50c5";
 const DIGEST: &str = "0af3092ecc3e776c";
 const TIP_TIME: u64 = 1_790_985_704;
-/// RS-04 and RS-05, word for word.
+/// RS-04, word for word.
 pub(crate) const RS_04: &str = "This is a private key. Refugium Wallet never takes one, and nothing was kept. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
-const RS_05: &str = "This saved item held a private key in one of its fields. Refugium Wallet never takes one: that field is now empty. The file still holds the key until you save it again, and so does every copy made before. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 
 fn now() -> u64 {
     SystemClock.now()
@@ -1668,7 +1658,7 @@ fn restore_entry_fields_refuse_a_seedqr() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-// ---- RS-04 and RS-05: private keys (kits slice 1 spec section 11) -------------
+// ---- RS-04: private keys (kits slice 1 spec section 11) -----------------------
 
 /// An `md1` string (public).
 const MD1: &str = "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq";
@@ -1678,14 +1668,6 @@ fn records_hold(records: &[Record], text: &str) -> bool {
     records
         .iter()
         .any(|r| r.data.windows(text.len()).any(|w| w == text.as_bytes()))
-}
-
-struct SaveClock;
-
-impl SavedWorkClock for SaveClock {
-    fn now_secs(&self) -> u64 {
-        1_000
-    }
 }
 
 #[test]
@@ -1746,56 +1728,6 @@ fn restore_seed_guard() {
             .restore
             .with_model(|m| assert!(records_hold(&m.to_draft(), text), "{label}"));
     }
-
-    // A draft an older version saved with a key in a plate field.
-    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("restore_seed_guard");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("home")).unwrap();
-    let mut model = RestoreModel::new();
-    model.edit_card(CARD);
-    model.add_plate();
-    model.edit_plate(0, PLATE0);
-    let mut records = model.to_draft();
-    for r in &mut records {
-        if r.kind == KIND_PLATE {
-            r.data = tprv.clone().into_bytes();
-        } else if r.kind == KIND_STEP {
-            r.data = vec![2];
-        }
-    }
-    let home = dir.join("home").display().to_string();
-    let svc = SaveServices {
-        clock: std::sync::Arc::new(SaveClock),
-        ops: std::sync::Arc::new(StdOps),
-        kdf: KdfParams::TEST,
-        random: std::sync::Arc::new(OsRandom),
-        env: ConfigEnv {
-            xdg_config_home: Some(home.clone()),
-            home: Some(home.clone()),
-            appdata: Some(home),
-        },
-    };
-    let path = dir.join("work.dat");
-    drop(OpenFile::create(&svc, &path, Password::new("test"), 2, records).unwrap());
-
-    let (app, installed) = app_installed(&sc);
-    installed.create.set_services(svc);
-    app.show().unwrap();
-    press(&app, "Open saved work");
-    by_role(&app, AccessibleRole::TextInput, "Open from")
-        .expect("the path field")
-        .set_accessible_value(path.display().to_string());
-    by_role(&app, AccessibleRole::TextInput, "Password, hidden")
-        .expect("the password field")
-        .set_accessible_value("test");
-    common::press_id(&app, "SlOpenDialog::open-button");
-    settle_until(&app, |a| !a.global::<SaveLoadBridge>().get_running());
-    assert_eq!(route(&app), Route::Restore);
-    let b = app.global::<RestoreBridge>();
-    assert_eq!(b.get_step(), 2);
-    assert!(has_label(&app, RS_05), "RS-05 on step 2");
-    assert!(b.invoke_open_step(3));
-    assert!(has_label(&app, RS_05), "RS-05 on step 3");
 }
 
 // ---- kits slice 1, chain C: a key from a signing device (spec section 11) ----
@@ -1927,18 +1859,6 @@ fn restore_kit_texts() {
         assert_eq!(got, want);
     }
     assert!(w::NOT_TIED_TEXT.ends_with(" Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again."));
-    // RS-05, as a saved item with a private key in a plate field opens.
-    let record = |kind: u16, data: Vec<u8>| Record {
-        kind,
-        tier: 0,
-        data,
-    };
-    let saved = [
-        record(KIND_CARD_TEXT, Vec::new()),
-        record(KIND_CARD_DIGEST, Vec::new()),
-        record(KIND_PLATE, common::keys::tprv().into_bytes()),
-    ];
-    let mut m = RestoreModel::new();
-    assert!(m.from_setup(&saved), "the item opens");
-    assert_eq!(m.saved_key_notice(), Some(RS_05));
+    // The two texts of a file that holds a private key are compared in
+    // `save_load_behaviour.rs`, where they are on the screen.
 }
