@@ -3217,6 +3217,15 @@ fn check_not_tied_names_what_was_not_compared() {
         &[plate_at_1[0], plate_at_1[1], plate_at_1[2], &foreign_2],
         "a stray plate and another Refugium's seat check",
     );
+    run(
+        &[],
+        &["0000000000000000:@1=sc:1535-1c29-55a4-1356-e4c9"],
+        NOT_TIED_OTHER_VALUE,
+        &[
+            "warning: `--seat-check` value 1 is a seat check in a former form and names no card given here: re-print that card's kit notes from its kit's re-mint note",
+        ],
+        "another Refugium's seat check in a former form",
+    );
 }
 
 /// "Not every seat tied" with lines put before mr's last one: a line this

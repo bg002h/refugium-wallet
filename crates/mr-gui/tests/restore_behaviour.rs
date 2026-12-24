@@ -1274,6 +1274,26 @@ fn restore_not_tied_names_the_wrong_plate_above_the_fold() {
     );
 }
 
+/// The Plates page repeats step 5's result: its sentence, mr's lines that name
+/// what was not compared, and mr's last line.
+#[test]
+fn plates_page_repeats_the_lines_naming_what_was_not_compared() {
+    let sc = script();
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES, &[]);
+    let tie = app.global::<RestoreBridge>().get_s5_tie();
+    app.global::<mr_gui::ui::ShellBridge>()
+        .invoke_navigate(Route::RailPlates);
+    assert_eq!(route(&app), Route::RailPlates);
+    for line in [
+        "plate 1 → seat @1",
+        "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+        "seat @1 (letter C): sits in no shape of this card",
+        &tie,
+    ] {
+        assert!(common::shows_line(&app, line), "{line}");
+    }
+}
+
 /// Verify and the export both warn of another Refugium's seat check: step 5
 /// shows the warning once, above mr's last line.
 #[test]
@@ -1284,6 +1304,49 @@ fn restore_warning_of_both_calls_shown_once() {
     let panels = app.global::<RestoreBridge>().get_panels();
     assert_eq!(panels.row_count(), 2, "precondition: verify and the export");
     blocks_then_watch(&app, &[NOT_COMPARED, warning, NOT_EVERYTHING]);
+}
+
+/// The real check, where verify and the export both print one more warning.
+struct WarnsTwiceApi;
+
+impl refugium_view::restore::RestoreApi for WarnsTwiceApi {
+    fn verify(
+        &self,
+        req: mr_codec::api::VerifyRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<()> {
+        let mut o = refugium_view::restore::RealApi.verify(req, network, io);
+        o.report.warn("a warning of both calls");
+        o
+    }
+
+    fn export(
+        &self,
+        req: mr_codec::api::ExportRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Vec<mr_codec::api::WatchDescriptor>> {
+        let mut o = refugium_view::restore::RealApi.export(req, network, io);
+        o.report.warn("a warning of both calls");
+        o
+    }
+}
+
+/// A warning verify and the export both print, which no line of step 5 above it
+/// repeats, shows once.
+#[test]
+fn restore_warning_of_both_calls_shown_once_when_checked() {
+    let sc = script();
+    mr_gui::restore_round::set_test_api(Some(std::sync::Arc::new(WarnsTwiceApi)));
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES[1..], &[]);
+    mr_gui::restore_round::set_test_api(None);
+    assert_eq!(
+        app.global::<RestoreBridge>().get_panels().row_count(),
+        2,
+        "precondition: verify and the export"
+    );
+    assert_eq!(blocks_of(&app, "warning: a warning of both calls").len(), 1);
 }
 
 /// Three stray plates and two seat checks of another Refugium: every line of
