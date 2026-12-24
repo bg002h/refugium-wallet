@@ -1160,12 +1160,15 @@ impl Real {
         r
     }
 
-    /// Run the event loop until the jobs and workers are idle (at most 10 s).
+    /// Run the event loop until the jobs and workers are idle.
     fn settle(&mut self) {
         // In the walk the watchdog's action cap ends a worker that never ends;
         // giving up quietly after 10 s would turn that stall into a pass.
-        let wait = if self.armed { 3_600 } else { 10 };
-        let until = Instant::now() + Duration::from_secs(wait);
+        // Before the walk there is no watchdog, and a walk started on a screen
+        // that is still working gets another action list (a slow machine did:
+        // the Check was still running). So the hour is only an end for a
+        // worker that never finishes, and there it fails.
+        let until = Instant::now() + Duration::from_secs(3_600);
         for _ in 0..2 {
             loop {
                 slint::quit_event_loop().unwrap();
@@ -1174,6 +1177,7 @@ impl Real {
                     break;
                 }
                 if Instant::now() > until {
+                    assert!(self.armed, "the walk's preparation never settled");
                     self.settle_timeouts += 1;
                     return;
                 }
