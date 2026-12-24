@@ -790,6 +790,17 @@ pub fn letter_table() -> Vec<String> {
         .collect()
 }
 
+/// Whether Create lets a taproot (`-tr`) preset be chosen. Off while Send cannot pay from a
+/// taproot wallet (Brian 2026-12-24, "Grey out taproot presets for now"): the cards are shown,
+/// greyed, with the reason. Turn it on with `rw-gui-taproot-send`, which gives Send that.
+pub const TAPROOT_PRESETS_OFFERED: bool = false;
+
+/// Why preset `name` cannot be chosen; `None` when it can.
+pub fn preset_refusal(name: &str) -> Option<&'static str> {
+    (!TAPROOT_PRESETS_OFFERED && name.ends_with("-tr"))
+        .then_some(refugium_words::create::TAPROOT_PRESET_REASON)
+}
+
 /// The `wsh` form of a `-tr` preset.
 fn wsh_form(name: &'static str) -> &'static str {
     let Some(base) = name.strip_suffix("-tr") else {
@@ -1180,9 +1191,33 @@ impl CreateModel {
         self.entry
     }
 
+    /// Why the Shape cannot go on to mint: it holds a preset that cannot be chosen, which
+    /// only a saved draft brings.
+    pub fn preset_in_shape_refusal(&self) -> Option<&'static str> {
+        self.plane
+            .refuges
+            .iter()
+            .filter_map(|r| r.catalog)
+            .find_map(preset_refusal)
+    }
+
+    /// Why nothing can be added from `from`: a preset that cannot be chosen, or a copy of a
+    /// refuge of one.
+    pub fn start_from_refusal(&self, from: StartFrom) -> Option<&'static str> {
+        match from {
+            StartFrom::Preset(p) => preset_refusal(p),
+            StartFrom::Copy(id) => self
+                .plane
+                .get(id)
+                .and_then(|r| r.catalog)
+                .and_then(preset_refusal),
+            StartFrom::BuildMyOwn => None,
+        }
+    }
+
     /// Step 1's cards in order: the offered presets, then Build my own (SH-1). A preset's card
     /// is selected ("Added") while its refuge is in the Shape; at 8 refuges the cards that would
-    /// add one say why they cannot (RF-S1).
+    /// add one say why they cannot (RF-S1), and a `-tr` card that would add one says why.
     pub fn step1_cards(&self, dating: Dating) -> Vec<cards::Step1Card> {
         let mut v: Vec<cards::Step1Card> = self
             .preset_cards(dating)
@@ -1196,6 +1231,7 @@ impl CreateModel {
                 spoken: c.spoken,
                 selected,
                 disabled: self.start_add_reason(c.name),
+                note: preset_refusal(c.name),
             })
             .collect();
         let mut bmo = cards::build_my_own_card(false);
@@ -2039,13 +2075,34 @@ impl CreateModel {
     }
 
     /// Every item of step 3's gate that applies, in the gate's order (S4-6).
+    ///
+    /// A preset that cannot be chosen (a `-tr` one, from a saved draft) comes first, while no
+    /// card is Minted: a finished setup, whose card exists, still continues.
     pub fn refuges_gate_items(&self) -> Vec<menu::checks::Item> {
-        menu::checks::items(
+        let mut items = menu::checks::items(
             &self.people,
             &self.plane,
             self.level == Level::Advanced,
             self.now,
-        )
+        );
+        if self.minted.is_none()
+            && let Some((id, why)) = self
+                .plane
+                .refuges
+                .iter()
+                .find_map(|r| r.catalog.and_then(preset_refusal).map(|why| (r.id, why)))
+        {
+            items.insert(
+                0,
+                menu::checks::Item {
+                    n: menu::checks::PRESET_REFUSED,
+                    text: why.to_owned(),
+                    refuge: Some(id),
+                    path: None,
+                },
+            );
+        }
+        items
     }
 
     /// Step 3's gate (S4-6): off with the first item's text.
@@ -3669,7 +3726,11 @@ impl CreateModel {
                 let reason = if b.enabled {
                     None
                 } else if bmo {
-                    self.people.gate().reason
+                    // A preset route passes step 3 by, so its reason shows here.
+                    self.people
+                        .gate()
+                        .reason
+                        .or_else(|| self.preset_in_shape_refusal().map(str::to_owned))
                 } else {
                     self.step2_gate().reason
                 };
@@ -3995,6 +4056,10 @@ impl CreateModel {
         // Step 4 shows no wallet-file buttons: the node's own line, which names Restore's step 6.
         if let Some(line) = node.job_line() {
             return Gate::off(line);
+        }
+        // Also while a card is Minted (a finished taproot setup): no new card of it.
+        if let Some(why) = self.preset_in_shape_refusal() {
+            return Gate::off(why);
         }
         if let Some(g) = self.step3_gate_off() {
             return g;

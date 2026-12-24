@@ -33,10 +33,10 @@ use crate::save_load::{self, SaveState};
 use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrDateNote, CrEdPart, CrKit, CrLetter,
-    CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge,
-    CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge, CrSummaryRefuge,
-    CrSummaryRow, CrTile, CrWalkRow, CrWarning, CreateBridge, PanelView,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrDateNote, CrEdPart, CrExtra, CrKit,
+    CrLetter, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail,
+    CrRefuge, CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge,
+    CrSummaryRefuge, CrSummaryRow, CrTile, CrWalkRow, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -111,7 +111,7 @@ pub(crate) struct Ctl {
     walk_addr_tx: Sender<create::walk_address::WalkAddressDone>,
     walk_addr_rx: Receiver<create::walk_address::WalkAddressDone>,
     walk_addr_running: bool,
-    extra_choices: Rc<VecModel<CrChoice>>,
+    extra_choices: Rc<VecModel<CrExtra>>,
     start_refuges: Rc<VecModel<CrStartRefuge>>,
     rows: Rc<VecModel<CrRow>>,
     people: Rc<VecModel<CrPerson>>,
@@ -2585,13 +2585,14 @@ fn draw(app: &AppWindow, c: &Shared) {
         let cards = m.step1_cards(create::cards::dating(node));
         // SH-1: "Add another preset" offers the presets not yet added (the Build my own card is
         // its own control).
-        let extra: Vec<CrChoice> = cards
+        let extra: Vec<CrExtra> = cards
             .iter()
             .filter(|c| c.name != create::menu::BMO_CARD && !c.selected)
-            .map(|c| CrChoice {
+            .map(|c| CrExtra {
                 label: c.title.as_str().into(),
                 value: c.name.into(),
                 selected: false,
+                off: c.note.unwrap_or_default().into(),
             })
             .collect();
         let presets: Vec<CrPreset> = cards
@@ -2613,6 +2614,7 @@ fn draw(app: &AppWindow, c: &Shared) {
                 spoken: c.spoken.into(),
                 selected: c.selected,
                 disabled: c.disabled.unwrap_or_default().into(),
+                note: c.note.unwrap_or_default().into(),
             })
             .collect();
         b.set_manual_preset(false);
@@ -2628,6 +2630,10 @@ fn draw(app: &AppWindow, c: &Shared) {
                 remove_spoken: m.remove_refuge_spoken(r).into(),
                 date_line: m
                     .start_date_line(r, create::cards::dating(node))
+                    .unwrap_or_default()
+                    .into(),
+                note: m
+                    .start_from_refusal(create::StartFrom::Copy(r))
                     .unwrap_or_default()
                     .into(),
                 remove_lock: save_state

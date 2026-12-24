@@ -12,6 +12,8 @@
 mod menu_records;
 #[allow(dead_code)]
 mod support;
+#[path = "support/taproot.rs"]
+mod taproot;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -2864,12 +2866,15 @@ fn create_step1_advanced_choices() {
     assert_eq!(cards.len(), 7);
     assert_eq!(cards[6].title, "Build my own");
     assert_eq!(cards[5].title, "3-of-5 and two heirs (taproot)");
-    // Each -tr form is a preset of its own, and `classic` reaches the request.
-    for p in ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"] {
+    // Each -tr form is a preset of its own (Create offers none to choose, Brian 2026-12-24),
+    // and `classic` reaches the request.
+    for wsh in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
+        let p = format!("{wsh}-tr");
         let mut one = CreateModel::new();
         one.set_level(Level::Advanced);
-        assert!(one.start_toggle_preset(p).is_ok(), "{p}");
-        assert_eq!(one.preset(), Some(p));
+        assert!(one.start_toggle_preset(&p).is_err(), "{p}");
+        assert!(one.start_toggle_preset(wsh).is_ok(), "{wsh}");
+        assert_eq!(taproot::as_taproot(&one, wsh).preset(), Some(p.as_str()));
     }
     let mut m = example();
     m.set_level(Level::Advanced);
@@ -2888,7 +2893,7 @@ fn create_step1_advanced_to_guided() {
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
     api.gate_same_seed();
-    let mut m = same_seed_fixture("2of3-heir-tr");
+    let mut m = same_seed_fixture("2of3-heir");
     mint(&mut m, &mut node, &sc, &api);
     assert!(m.minted().is_none());
     tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
@@ -2910,6 +2915,18 @@ fn create_step1_advanced_to_guided() {
             "3-of-5 and two heirs",
             "Build my own"
         ]
+    );
+    // A -tr refuge from a saved draft stays through the switch too.
+    let mut one = CreateModel::new();
+    one.set_level(Level::Advanced);
+    one.start_toggle_preset("2of3-heir").unwrap();
+    let mut tr = taproot::as_taproot(&one, "2of3-heir");
+    tr.set_level(Level::Guided);
+    assert_eq!(tr.refuges().len(), 1);
+    assert!(
+        String::from_utf8(tr.to_draft())
+            .unwrap()
+            .contains("\"2of3-heir-tr\"")
     );
     // Advanced with `classic` to Guided: `preset` becomes none, a step 1
     // change (FOLLOWUPS gui-plan-d23-r3 tests M-5).

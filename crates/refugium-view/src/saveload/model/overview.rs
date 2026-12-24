@@ -729,8 +729,14 @@ impl SaveSession {
         self.add.as_ref().map(|a| a.from)
     }
 
-    /// Pick a start at stage 2.
+    /// Pick a start at stage 2. A preset that cannot be chosen is not picked (a copy of one's
+    /// refuge is refused by the add itself, `CreateModel::add_refuge_as`).
     pub fn add_choose(&mut self, from: StartFrom) {
+        if let StartFrom::Preset(p) = from
+            && crate::create::preset_refusal(p).is_some()
+        {
+            return;
+        }
         if let Some(a) = self.add.as_mut() {
             a.from = from;
         }

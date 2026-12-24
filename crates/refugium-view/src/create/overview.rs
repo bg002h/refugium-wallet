@@ -277,6 +277,9 @@ impl CreateModel {
         from: StartFrom,
         band: Band,
     ) -> Result<RefugeId, String> {
+        if let Some(why) = self.start_from_refusal(from) {
+            return Err(why.to_owned());
+        }
         if let Some(why) = self.add_gate() {
             return Err(why.to_owned());
         }

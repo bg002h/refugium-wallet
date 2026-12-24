@@ -200,3 +200,7 @@ impl CreateModel {
         Some(m)
     }
 }
+
+#[cfg(test)]
+#[path = "taproot_tests.rs"]
+mod taproot_tests;

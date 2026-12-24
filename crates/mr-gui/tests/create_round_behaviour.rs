@@ -2220,3 +2220,82 @@ fn pqp_w6_far_date_note_on_screen() {
     assert_eq!(date_buttons(&app), Vec::<String>::new());
     assert_eq!(line(&app), None);
 }
+
+/// Brian 2026-12-24, "Grey out taproot presets for now": at the Advanced level the three
+/// `-tr` cards show in their places with the reason, and no click, key or action chooses one.
+#[test]
+fn taproot_preset_cards_greyed_on_screen() {
+    use slint::Model;
+    use slint::platform::{Key, PointerEventButton};
+    const REASON: &str =
+        "Not in this version: Send cannot make a payment from a taproot wallet yet.";
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    let cards = shape_cards(&app);
+    assert_eq!(cards.len(), 7, "{cards:?}");
+    let greyed: Vec<usize> = (0..7).filter(|&i| cards[i].6.ends_with(REASON)).collect();
+    assert_eq!(greyed, [1, 3, 5], "{cards:?}");
+    let shown = common::text_items(app.window())
+        .iter()
+        .filter(|t| t.text == REASON)
+        .count();
+    assert_eq!(shown, 3, "the reason is written on each greyed card");
+    for (i, card) in cards.iter().enumerate() {
+        let e = ElementHandle::find_by_element_type_name(&app, "ShapeCard")
+            .find(|e| e.accessible_label().as_deref() == Some(card.0.as_str()))
+            .unwrap();
+        assert_eq!(
+            e.accessible_enabled(),
+            Some(!greyed.contains(&i)),
+            "{}",
+            card.0
+        );
+        if !greyed.contains(&i) {
+            continue;
+        }
+        e.invoke_accessible_default_action();
+        let at = slint::LogicalPosition::new(card.1 + card.3 / 2.0, card.2 + 20.0);
+        let w = app.window();
+        w.dispatch_event(WindowEvent::PointerPressed {
+            position: at,
+            button: PointerEventButton::Left,
+        });
+        w.dispatch_event(WindowEvent::PointerReleased {
+            position: at,
+            button: PointerEventButton::Left,
+        });
+        for key in [Key::Return, Key::Space] {
+            let text: slint::SharedString = key.into();
+            w.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            w.dispatch_event(WindowEvent::KeyReleased { text });
+        }
+        settle(&app);
+        assert_eq!(b.get_start_refuges().row_count(), 0, "{}", card.0);
+    }
+    for name in ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"] {
+        b.invoke_start_preset(name.into());
+        b.invoke_toggle_extra_preset(name.into());
+        assert_eq!(b.get_start_refuges().row_count(), 0, "{name}");
+    }
+    // "Add another preset" lists them too, off, with the reason.
+    b.invoke_start_preset("owner-heir".into());
+    settle(&app);
+    press(&app, "Add another preset");
+    settle(&app);
+    let extra = b.get_extra_choices();
+    let off: Vec<String> = extra
+        .iter()
+        .filter(|c| !c.off.is_empty())
+        .map(|c| c.value.to_string())
+        .collect();
+    assert_eq!(off, ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"]);
+    for c in extra.iter().filter(|c| !c.off.is_empty()) {
+        let t = by_role(&app, AccessibleRole::Checkbox, &c.label).unwrap();
+        assert_eq!(t.accessible_enabled(), Some(false), "{}", c.value);
+        t.invoke_accessible_default_action();
+    }
+    settle(&app);
+    assert_eq!(b.get_start_refuges().row_count(), 1);
+}

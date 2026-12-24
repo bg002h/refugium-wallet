@@ -35,6 +35,16 @@ export struct CrPreset {
     selected: bool,
     // RF-S1 (SH-1): why this card cannot add a refuge now; empty when it can.
     disabled: string,
+    // A preset that cannot be chosen: the reason the greyed card shows; empty otherwise.
+    note: string,
+}
+
+// One "Add another preset" tick box: `off` is why it cannot be ticked, or empty.
+export struct CrExtra {
+    label: string,
+    value: string,
+    selected: bool,
+    off: string,
 }
 
 // One refuge of Start's list "Refuges in this Refugium" (SH-1).
@@ -46,6 +56,8 @@ export struct CrStartRefuge {
     remove-lock: string,
     // The heir's date, when it is not the card's.
     date-line: string,
+    // Why this refuge's preset cannot be minted (a saved draft's); empty otherwise.
+    note: string,
 }
 
 export struct CrDateNote {
@@ -1157,7 +1169,7 @@ export global CreateBridge {
 
     callback set-advanced(bool);
     in property <string> primary-preset;
-    in property <[CrChoice]> extra-choices;
+    in property <[CrExtra]> extra-choices;
     callback toggle-extra-preset(string);
     in property <bool> manual-preset;
     callback start-preset(string);
@@ -1327,10 +1339,13 @@ export component ShapeCard inherits Rectangle {
     accessible-checkable: true;
     accessible-checked: root.card.selected;
     accessible-label: root.card.title;
-    accessible-description: root.card.spoken;
+    accessible-description: root.card.note == "" ? root.card.spoken
+        : root.card.spoken + "\n" + root.card.note;
     accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { root.picked(); } }
-    opacity: root.enabled ? 1 : 0.5;
+    // A card with a note is greyed part by part, so that its reason stays readable.
+    property <float> ink: root.card.note == "" ? 1 : 0.5;
+    opacity: root.enabled || root.card.note != "" ? 1 : 0.5;
     forward-focus: focus;
     focus := FocusScope {
         x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
@@ -1358,6 +1373,7 @@ export component ShapeCard inherits Rectangle {
                 text: root.card.title;
                 vertical-alignment: center;
                 accessible-role: none;
+                opacity: root.ink;
             }
             if root.card.selected: VerticalLayout {
                 alignment: center;
@@ -1381,7 +1397,17 @@ export component ShapeCard inherits Rectangle {
                 }
             }
         }
+        if root.card.note != "": Text {
+            width: root.card-width - 2 * root.content-inset;
+            text: root.card.note;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
         Text {
+            opacity: root.ink;
             text: root.card.blurb;
             font-family: Theme.body;
             font-size: Theme.body-min;
@@ -1393,6 +1419,7 @@ export component ShapeCard inherits Rectangle {
         }
         VerticalLayout {
             spacing: Theme.sp-12;
+            opacity: root.ink;
             Rectangle { height: 1px; background: Theme.line-soft; }
             VerticalLayout {
                 spacing: Theme.sp-8;
@@ -1428,6 +1455,7 @@ export component ShapeCard inherits Rectangle {
             }
         }
         if root.card.heir-note != "": Text {
+            opacity: root.ink;
             text: root.card.heir-note;
             font-family: Theme.body;
             font-size: Theme.body-min;
@@ -1557,7 +1585,8 @@ component Step1 inherits VerticalLayout {
                     enabled: CreateBridge.inputs-enabled && r.remove-lock == "";
                     clicked => { CreateBridge.remove-refuge(r.id); }
                 }
-            } if r.date-line != "": Muted { text: r.date-line; } }
+            } if r.date-line != "": Muted { text: r.date-line; }
+            if r.note != "": Muted { text: r.note; } }
             if CreateBridge.start-date-note.shown: DateNote {
                 note: CreateBridge.start-date-note;
                 answer(take) => { CreateBridge.answer-start-date(take); }
@@ -1577,10 +1606,11 @@ component Step1 inherits VerticalLayout {
                 if preset-additions.expanded || p.selected: TickBox {
                     label: p.label;
                     checked: p.selected;
-                    enabled: CreateBridge.inputs-enabled && CreateBridge.cap-reason == "";
-                    reason: CreateBridge.cap-reason;
+                    enabled: CreateBridge.inputs-enabled && CreateBridge.cap-reason == "" && p.off == "";
+                    reason: p.off != "" ? p.off : CreateBridge.cap-reason;
                     toggled => { CreateBridge.start-preset(p.value); }
                 }
+                if preset-additions.expanded && p.off != "": Muted { text: p.off; }
             }
         }
         if CreateBridge.advanced: VerticalLayout {
