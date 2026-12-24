@@ -759,6 +759,10 @@ fn moh_p_w1s_line_and_w1g_more() {
         n.label
             .contains("grows from root 1, and root 1's plate is never loaded on a device")
     }));
+    // mr refuses an edge-space passphrase without the flag.
+    assert!(common::dump(app).iter().any(|n| n.label.contains(
+        "If root 1's passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
+    )));
 }
 
 const OTHER_GENESIS: &str = "00000000000000000000000000000000000000000000000000000000000000aa";

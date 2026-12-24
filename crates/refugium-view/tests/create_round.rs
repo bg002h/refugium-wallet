@@ -4718,6 +4718,7 @@ fn create_request_fields_exhaustive() {
             heir_card: _,
             seeds,
             passphrase,
+            refuse_edge_passphrase,
             accept_12_word,
             no_fingerprints,
             horizon,
@@ -4800,6 +4801,8 @@ fn create_request_fields_exhaustive() {
             "{case}"
         );
         assert_eq!(*passphrase, d.passphrase, "{case}");
+        // The wallet sends no root (above), so `create` asks it no passphrase to refuse.
+        assert_eq!(*refuse_edge_passphrase, d.refuse_edge_passphrase, "{case}");
         assert_eq!(*accept_12_word, d.accept_12_word, "{case}");
         assert_eq!(*no_fingerprints, d.no_fingerprints, "{case}");
         assert_eq!(*horizon, d.horizon, "{case}");
