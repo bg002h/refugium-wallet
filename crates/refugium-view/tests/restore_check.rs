@@ -38,10 +38,9 @@ use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::restore::{self, Call as Which, RestoreApi, RestoreModel, Step5State};
 use refugium_view::saveload::file::{OpenFile, OsRandom, SaveServices, StdOps};
 use refugium_view::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_PLATE,
-    KIND_SEAT_CHECK, KIND_STEP, KdfParams, Password, Record,
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_PLATE, KIND_SEAT_CHECK, KdfParams, Password, Record,
 };
-use refugium_view::saveload::model::{Closing, OpenDialog, SaveSession};
+use refugium_view::saveload::model::{OpenDialog, SaveSession};
 use refugium_view::send::SendModel;
 use serde_json::{Value, json};
 use support::{CARD, PLATE0, PLATE1, SC0, SC1, TIP_HEIGHT, TIP_TIME};
@@ -1482,12 +1481,10 @@ fn moh_r3_waits_for_seat_checks_and_refuses_substituted_plate() {
     assert!(!m.watch_gate(&node).enabled);
 }
 
-// ---- RS-04 and RS-05: private keys (kits slice 1 spec section 11) -------------
+// ---- RS-04: private keys (kits slice 1 spec section 11) -----------------------
 
 /// RS-04, word for word.
 const RS_04: &str = "This is a private key. Refugium Wallet never takes one, and nothing was kept. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
-/// RS-05, word for word.
-const RS_05: &str = "This saved item held a private key in one of its fields. Refugium Wallet never takes one: that field is now empty. The file still holds the key until you save it again, and so does every copy made before. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 
 /// UI 8.3's `owner-heir` with keys typed by hand: it has key fields.
 fn create_with_key_fields() -> CreateModel {
@@ -1643,13 +1640,6 @@ fn field_guard_public_texts() {
     assert!(refused.is_empty(), "{} refused: {refused:?}", refused.len());
 }
 
-/// Whether any record holds `key`'s bytes.
-fn holds(records: &[Record], key: &str) -> bool {
-    records
-        .iter()
-        .any(|r| r.data.windows(key.len()).any(|w| w == key.as_bytes()))
-}
-
 /// The saved records of the restore set, `key` in the first record of `kind`:
 /// what a version without the guard wrote.
 fn saved_with(kind: u16, key: &str) -> Vec<Record> {
@@ -1669,6 +1659,8 @@ fn saved_with(kind: u16, key: &str) -> Vec<Record> {
 fn restore_saved_private_key() {
     let key = private_keys::Account::new(bitcoin::NetworkKind::Test).private_key(0x0435_8394);
 
+    // Open refuses such a file before a model reads it (`save_file.rs`); a
+    // model given a key all the same loads nothing.
     for kind in [
         KIND_CARD_TEXT,
         KIND_CARD_DIGEST,
@@ -1676,38 +1668,9 @@ fn restore_saved_private_key() {
         KIND_SEAT_CHECK,
     ] {
         let records = saved_with(kind, &key);
-        for setup in [false, true] {
-            let at = format!("record kind {kind}, finished setup {setup}");
-            let mut m = RestoreModel::new();
-            let loaded = if setup {
-                m.from_setup(&records)
-            } else {
-                m.from_draft(&records)
-            };
-            assert!(loaded, "{at}: the item opens");
-            assert!(m.saved_key_notice() == Some(RS_05), "{at}: RS-05");
-            assert!(m.first_refusal().is_none(), "{at}: Check is not blocked");
-            assert!(!holds(&m.to_draft(), &key), "{at}: the key is gone");
-            let empty = match kind {
-                KIND_CARD_TEXT => m.card_field().text().is_empty(),
-                KIND_CARD_DIGEST => m.digest_field().text().is_empty(),
-                KIND_PLATE => m.plates()[0].text().is_empty(),
-                _ => m.seat_checks()[0].text().is_empty(),
-            };
-            assert!(empty, "{at}: the field");
-            if kind != KIND_CARD_TEXT {
-                assert!(!m.card_values().is_empty(), "{at}: the card is kept");
-            }
-            m.clear();
-            assert!(m.saved_key_notice().is_none(), "{at}: gone after clear");
-        }
+        assert!(!RestoreModel::new().from_draft(&records), "kind {kind}");
+        assert!(!RestoreModel::new().from_setup(&records), "kind {kind}");
     }
-
-    // A later load without a key drops the notice.
-    let mut m = RestoreModel::new();
-    assert!(m.from_draft(&saved_with(KIND_PLATE, &key)));
-    assert!(m.from_draft(&restore_set().to_draft()));
-    assert!(m.saved_key_notice().is_none());
     // Seed words still make the item unreadable, a key beside them too.
     let words = "bacon bacon bacon bacon bacon bacon";
     for text in [words.to_owned(), format!("{words} {key}")] {
@@ -1724,28 +1687,9 @@ fn restore_saved_private_key() {
     c.set_now(NOW);
     assert!(c.from_draft(&draft), "the Create draft opens");
     assert!(c.key_field(0).text().is_empty());
-    assert!(c.key_field(0).refusal().as_deref() == Some(RS_05));
+    assert!(c.key_field(0).refusal().as_deref() == Some(RS_04));
     assert!(c.key_field(0).record().is_none());
-    assert!(!holds_bytes(&c.to_draft(), &key));
-
-    // From a wallet file: the item counts as changed; saved and opened again,
-    // the file holds no key.
-    saved_item_is_rewritten(2, saved_with(KIND_PLATE, &key), &key);
-    saved_item_is_rewritten(3, saved_with(KIND_PLATE, &key), &key);
-    saved_item_is_rewritten(3, saved_with(KIND_SEAT_CHECK, &key), &key);
-    saved_create_draft_is_rewritten(draft, &key);
-
-    // The key in the card or the digest record: the same item is rewritten,
-    // not left behind a new one.
-    for kind in [KIND_CARD_TEXT, KIND_CARD_DIGEST] {
-        for item_kind in [2, 3] {
-            saved_card_is_rewritten(item_kind, kind, &key);
-        }
-    }
-}
-
-fn holds_bytes(data: &[u8], key: &str) -> bool {
-    data.windows(key.len()).any(|w| w == key.as_bytes())
+    assert!(!String::from_utf8_lossy(&c.to_draft()).contains(&key));
 }
 
 fn save_services() -> SaveServices {
@@ -1776,138 +1720,6 @@ fn wallet_file(name: &str, kind: u8, records: Vec<Record>) -> (SaveServices, Pat
     let svc = save_services();
     drop(OpenFile::create(&svc, &path, Password::new(PW), kind, records).unwrap());
     (svc, path)
-}
-
-/// The records of the file's items.
-fn file_records(svc: &SaveServices, path: &Path) -> Vec<Record> {
-    let file = OpenFile::open(svc, path, Password::new(PW)).unwrap();
-    file.body()
-        .items
-        .iter()
-        .flat_map(|i| i.records.clone())
-        .collect()
-}
-
-fn open_file(
-    svc: &SaveServices,
-    path: &Path,
-    create: &mut CreateModel,
-    restore: &mut RestoreModel,
-) -> SaveSession {
-    let mut session = SaveSession::new();
-    let mut dialog = OpenDialog::new(svc);
-    dialog.set_path(&path.display().to_string());
-    dialog.set_password(PW);
-    let job = dialog.press_open(svc).expect("the checks pass");
-    assert!(dialog.finish_with(job.run(), create, restore, &mut session));
-    session
-}
-
-/// Close, running the save that is due; `false` when none was due.
-fn close(session: &mut SaveSession, create: &mut CreateModel, restore: &mut RestoreModel) -> bool {
-    match session.press_close_with(create, restore) {
-        Closing::Save(job) => {
-            assert!(session.finish_close_with(job.run(), create, restore));
-            true
-        }
-        Closing::Ended => false,
-        Closing::Asks => panic!("the file cannot take the work"),
-    }
-}
-
-/// A Restore draft (kind 2) or finished setup (kind 3).
-fn saved_item_is_rewritten(kind: u8, records: Vec<Record>, key: &str) {
-    let at = format!("item kind {kind}");
-    let (svc, path) = wallet_file(&format!("item{kind}-{}", records.len()), kind, records);
-    let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
-    let mut session = open_file(&svc, &path, &mut create, &mut restore);
-    assert!(restore.saved_key_notice() == Some(RS_05), "{at}");
-    assert!(
-        session.autosave_due_with(&create, &restore),
-        "{at}: counts as changed"
-    );
-    assert!(
-        close(&mut session, &mut create, &mut restore),
-        "{at}: saved"
-    );
-    let after = file_records(&svc, &path);
-    assert!(!holds(&after, key), "{at}: the file holds the key");
-    assert!(holds(&after, CARD), "{at}: the card is kept");
-    let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
-    let session = open_file(&svc, &path, &mut create, &mut restore);
-    assert!(restore.saved_key_notice().is_none(), "{at}: opened again");
-    assert!(
-        !session.autosave_due_with(&create, &restore),
-        "{at}: nothing left to save"
-    );
-}
-
-fn saved_create_draft_is_rewritten(draft: Vec<u8>, key: &str) {
-    let records = vec![Record {
-        kind: KIND_CREATE_DRAFT,
-        tier: 2,
-        data: draft,
-    }];
-    let (svc, path) = wallet_file("create", 1, records);
-    let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
-    let mut session = open_file(&svc, &path, &mut create, &mut restore);
-    assert!(create.key_field(0).refusal().as_deref() == Some(RS_05));
-    assert!(
-        session.is_due(&create.to_draft()),
-        "the Create item counts as changed"
-    );
-    // It opens on the overview; an edit there is due as on any step.
-    assert!(session.edit_refugium(&mut create));
-    assert!(close(&mut session, &mut create, &mut restore), "saved");
-    assert!(!holds(&file_records(&svc, &path), key));
-}
-
-/// A Restore draft (kind 2) or finished setup (kind 3) with the key in its card
-/// or digest record (`kind`): saved and opened again, the file holds one item
-/// and no key.
-fn saved_card_is_rewritten(item_kind: u8, kind: u16, key: &str) {
-    let at = format!("item kind {item_kind}, record kind {kind}");
-    let mut records = saved_with(kind, key);
-    if item_kind == 3 {
-        records.retain(|r| r.kind != KIND_STEP);
-        records.push(Record {
-            kind: KIND_KIT_NOTES,
-            tier: 2,
-            data: b"kit notes".to_vec(),
-        });
-    }
-    let (svc, path) = wallet_file(&format!("card-{item_kind}-{kind}"), item_kind, records);
-    let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
-    let mut session = open_file(&svc, &path, &mut create, &mut restore);
-    assert!(restore.saved_key_notice() == Some(RS_05), "{at}");
-    assert!(
-        session.autosave_due_with(&create, &restore),
-        "{at}: counts as changed"
-    );
-    assert!(
-        close(&mut session, &mut create, &mut restore),
-        "{at}: saved"
-    );
-    let file = OpenFile::open(&svc, &path, Password::new(PW)).unwrap();
-    let items = &file.body().items;
-    for item in items {
-        assert!(!holds(&item.records, key), "{at}: an item holds the key");
-    }
-    assert_eq!(items.len(), 1, "{at}: items");
-    if item_kind == 3 {
-        assert!(
-            holds(&items[0].records, "kit notes"),
-            "{at}: the rest stays"
-        );
-    }
-    drop(file);
-    let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
-    let session = open_file(&svc, &path, &mut create, &mut restore);
-    assert!(restore.saved_key_notice().is_none(), "{at}: opened again");
-    assert!(
-        !session.autosave_due_with(&create, &restore),
-        "{at}: nothing left to save"
-    );
 }
 
 // ---- kits slice 1, chain C: a key from a signing device (spec section 11) ----

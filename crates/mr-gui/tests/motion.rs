@@ -318,6 +318,7 @@ fn card(selected: bool) -> CrPreset {
         spoken: "".into(),
         selected,
         disabled: "".into(),
+        note: "".into(),
     }
 }
 

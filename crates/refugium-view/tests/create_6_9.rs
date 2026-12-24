@@ -388,7 +388,7 @@ fn rv_open_load_and_register_texts() {
     assert_eq!(
         w.seed_more(SeedScreen::Load('C')).as_deref(),
         Some(
-            "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one."
+            "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one. If root 2's passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
         )
     );
     assert_eq!(

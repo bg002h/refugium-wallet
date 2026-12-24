@@ -17,11 +17,11 @@ use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
-    FH_SAVED, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15, T15_RESTORE, T16,
-    T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T28, T30,
-    T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, T38,
-    T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B,
-    T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
+    FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
+    T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
+    T24, T25, T26, T27, T28, T30, T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36,
+    T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44,
+    T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -535,6 +535,7 @@ impl SaveDialog {
             Err(CreateError::Full) => T21.to_owned(),
             Err(CreateError::Write(e)) => with_error(T17, &path, &e),
             Err(CreateError::TmpInTheWay(_)) => in_the_way(&path),
+            Err(CreateError::HoldsKey) => SAVE_HOLDS_KEY.to_owned(),
         };
         self.message = Some(text);
         false
@@ -842,6 +843,7 @@ impl OpenDialog {
             Err(OpenError::LockHeld) => T11.to_owned(),
             Err(OpenError::LockFailed(e)) => with_error(T19, &path, &e),
             Err(OpenError::Read(e)) => with_error(T18, &path, &e),
+            Err(OpenError::HoldsKey) => HOLDS_KEY.to_owned(),
             Err(OpenError::Unreadable) => {
                 self.password.zeroize();
                 T13.to_owned()
@@ -862,7 +864,8 @@ pub struct OpenJob {
 impl OpenJob {
     /// Run it.
     pub fn run(self) -> Result<OpenFile, OpenError> {
-        let opened = OpenFile::open(&self.svc, &self.path, self.password);
+        let opened = OpenFile::open(&self.svc, &self.path, self.password)
+            .and_then(OpenFile::refuse_private_key);
         // SL-8: the opened file is the last file; on this worker, not the event loop.
         if opened.is_ok() {
             last::write(&self.svc, &self.path);
@@ -1331,17 +1334,12 @@ impl SaveSession {
                     .as_deref()
                     .is_some_and(|held| card_part(held) == card_part(&plain));
                 if same_card {
-                    // RS-05: a private key may have been in the card or digest record too,
-                    // so those are written again with the rest.
-                    let key_taken = restore.saved_key_notice().is_some();
                     let inputs = records
                         .into_iter()
                         .filter(|r| {
                             r.kind == KIND_PLATE
                                 || r.kind == KIND_SEAT_CHECK
                                 || r.kind == super::format::KIND_WALLET_STATE
-                                || (key_taken
-                                    && (r.kind == KIND_CARD_TEXT || r.kind == KIND_CARD_DIGEST))
                         })
                         .collect();
                     Some((Action::SaveInputs(id), plain, inputs))
@@ -1587,6 +1585,7 @@ impl SaveSession {
             Err(SaveError::Read(ref e)) => with_error(T18, &path, e),
             Err(SaveError::Write(ref e)) => with_error(T17, &path, e),
             Err(SaveError::TmpInTheWay(_)) => in_the_way_as(T17B, &path),
+            Err(SaveError::HoldsKey) => SAVE_HOLDS_KEY.to_owned(),
         };
         self.running = false;
         self.file = Some(done.file);
@@ -1669,6 +1668,7 @@ impl SaveSession {
             Err(SaveError::TmpInTheWay(_)) => {
                 in_the_way_as(if deleting { T17C } else { T17B }, &path)
             }
+            Err(SaveError::HoldsKey) => SAVE_HOLDS_KEY.to_owned(),
         };
         if deleting {
             self.list_message = Some(failure);
@@ -2078,7 +2078,7 @@ impl SaveSession {
         self.question = None;
         self.item = Some(id);
         self.shape = Shape::SetupRestore;
-        self.last_written = Some(saved_state(restore, false));
+        self.last_written = Some(records_bytes(&restore.to_draft(), false));
         self.last_error = None;
         self.reset_focus();
         true
@@ -2401,7 +2401,7 @@ fn load_item(
             let restore = restore?;
             restore
                 .from_draft(&item.records)
-                .then(|| Loaded::Item(Shape::Restore, saved_state(restore, true)))
+                .then(|| Loaded::Item(Shape::Restore, records_bytes(&restore.to_draft(), true)))
         }
         ITEM_KIND_SETUP => {
             let restore = restore?;
@@ -2428,29 +2428,15 @@ fn load_item(
                     cont,
                 })));
             }
-            restore
-                .from_setup(&item.records)
-                .then(|| Loaded::Item(Shape::SetupRestore, saved_state(restore, false)))
+            restore.from_setup(&item.records).then(|| {
+                Loaded::Item(
+                    Shape::SetupRestore,
+                    records_bytes(&restore.to_draft(), false),
+                )
+            })
         }
         _ => None,
     }
-}
-
-/// What Restore's work is compared with after `restore` loaded an item: what
-/// it now holds. When a private key was taken out (RS-05) the file does not
-/// hold that yet, so one byte more marks it: the item counts as changed, and a
-/// save writes the file without the key. [`card_part`] passes over the byte, so
-/// the item stays the same Refugium.
-fn saved_state(restore: &RestoreModel, with_step: bool) -> Zeroizing<Vec<u8>> {
-    let state = records_bytes(&restore.to_draft(), with_step);
-    if restore.saved_key_notice().is_none() {
-        return state;
-    }
-    // Sized first, as `records_bytes` is: it never grows and frees a copy.
-    let mut marked = Zeroizing::new(Vec::with_capacity(state.len() + 1));
-    marked.extend_from_slice(&state);
-    marked.push(0);
-    marked
 }
 
 /// `records` as bytes, to compare what Restore holds with what the file does;

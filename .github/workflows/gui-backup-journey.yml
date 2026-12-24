@@ -11,12 +11,22 @@ concurrency:
 jobs:
   visible-wallet:
     name: Create, restore, Receive and heir payment
-    runs-on: [self-hosted, Linux, pool]
-    timeout-minutes: 120
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      # The Ubuntu image restricts user namespaces. Relax the restriction only
+      # if the drill's actual namespace probe fails; restore it on job exit.
+      - name: Prepare recovery namespaces
+        run: |
+          if ! unshare -rnm sh -c 'mount -t sysfs sysfs /sys' &&
+             [[ $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || true) == 1 ]]; then
+            echo "RECOVERY_PREVIOUS_USERNS=1" >> "$GITHUB_ENV"
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
       - name: Walk the GUI with fresh optical kits
         env:
           DRILL_FETCH_LOCKED: '1'
@@ -29,3 +39,6 @@ jobs:
           export DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$GITHUB_WORKSPACE"
           nix --extra-experimental-features 'nix-command flakes' develop .#fresh-recovery -c \
             ci/fresh-recovery/ci-fresh.sh nightly gui-journey
+      - name: Restore user namespace settings
+        if: ${{ always() && env.RECOVERY_PREVIOUS_USERNS != '' }}
+        run: sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$RECOVERY_PREVIOUS_USERNS"

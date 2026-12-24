@@ -3123,15 +3123,9 @@ display and an NFC reader [A5-I1].
   holds coins, plan a move (Recovery manual)." The field then drops further typing and a pasted
   clipboard is emptied, as after the seed rule. Fields for public records, the scan window,
   Paste and Import show RS-04 alone; for a seed they keep their texts.
-- **A saved file with a private key.** Refugium Wallet of before this rule keeps a private key
-  typed in Restore or in a key field of Create, and saves it. Such an item still opens: only
-  that field opens empty, and the text RS-05 shows (in Restore above the step on every step
-  until the item is closed; in Create as that field's refusal). Check is not blocked by it, and
-  the item counts as changed, so that saving writes the file without the key. RS-05: "This saved
-  item held a private key in one of its fields. Refugium Wallet never takes one: that field is
-  now empty. The file still holds the key until you save it again, and so does every copy made
-  before. If it comes from one of your seeds, treat that seed as exposed: before any deposit,
-  make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual)."
+- **A save file with a private key.** A file that holds a whole private key is not opened, and no
+  save writes one: `SPEC_gui_save_load_v0.md` SL-2 "A private key in a file". There is no text
+  RS-05.
 - **No field takes an over-long value.** Every field the seed rule guards also refuses and
   clears a text longer than its class takes, after the seed rule (which wins on a text both
   refuse), and leaves the clipboard alone. The classes: a participant's or a refuge's name,
@@ -4535,7 +4529,15 @@ between pills) holding Guided, Advanced and Manual, each a pill (14 px, weight 5
 9 px, 44 px high; the chosen one `frost` with `on-frost` text); Manual is disabled, at half
 opacity, with its reason (§8.3 "Step by step") under the group in the hint role. Then one
 card per offered preset, in mr's order (Guided: `owner-heir`, `2of3-heir`,
-`3of5-2heirs`; Advanced: each followed by its `-tr` form). Cards per row: the width they
+`3of5-2heirs`; Advanced: each followed by its `-tr` form). **Taproot presets are not yet
+offered** (Brian 2026-12-24, "Grey out taproot presets for now"): the three `-tr` cards show
+in their places, greyed, each with "Not in this version: Send cannot make a payment from a
+taproot wallet yet.", and none can be chosen, by card, "Add another preset", the add
+dialog, a copy of a refuge or a model call; a saved draft or setup that names one opens,
+says the same reason and cannot go on to a mint (the refuge can be removed and another
+preset chosen; a setup already minted still continues). "Build my own" and existing taproot
+wallets are unchanged. One constant, `TAPROOT_PRESETS_OFFERED`, turns them on again with
+`rw-gui-taproot-send`. Cards per row: the width they
 are given, plus 16 px, divided by 276 px and rounded down, at least 1 and at most 3; the
 cards of a row share that width equally with 16 px between them and are as tall as the
 tallest of that row; rows are 16 px apart. A card is a radio button (one of the offered

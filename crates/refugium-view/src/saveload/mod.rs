@@ -9,6 +9,7 @@
 //! - `last` (private): the last file the Open dialog starts with (SL-8).
 //! - [`texts`]: the spec's texts, as constants named `T<n>`.
 
+mod clean;
 pub mod file;
 pub mod format;
 pub mod items;

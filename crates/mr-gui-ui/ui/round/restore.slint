@@ -57,8 +57,6 @@ export global RestoreBridge {
     // note (a refusal, T-EN-05) says why it watches nothing; Create's screen shows both.
     in property <bool> finish-shown;
     in property <string> finish-note;
-    // RS-05: the item opened had a private key in a field.
-    in property <string> saved-key-notice;
     // The texts (refugium-view's `restore::texts`).
     in property <string> card-label;
     in property <string> digest-label;
@@ -797,8 +795,6 @@ export component RestoreScreen inherits Rectangle {
                     padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                     alignment: start;
                     @children
-                    // RS-05, above the step on every step until the item is closed.
-                    if !root.viewing-kit && RestoreBridge.saved-key-notice != "": restore-saved-key := SelectableNotice { text: RestoreBridge.saved-key-notice; }
                     if !root.viewing-kit && RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;
                         if RestoreBridge.r2-rows.length > 0: VerticalLayout {

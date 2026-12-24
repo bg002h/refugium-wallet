@@ -228,7 +228,7 @@ fn has_private_key_beginning(text: &str) -> bool {
 /// line ends and the like inside a key do not hide it), some characters in a
 /// row check as base58check and are a WIF key or an extended private key,
 /// under whatever version bytes.
-fn holds_checked_private_key(text: &str) -> bool {
+pub(crate) fn holds_checked_private_key(text: &str) -> bool {
     // Sized first, so it never grows into a new block and frees a copy.
     let mut joined = Zeroizing::new(String::with_capacity(text.len()));
     joined.extend(text.chars().filter(char::is_ascii_alphanumeric));
