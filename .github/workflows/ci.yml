@@ -411,14 +411,17 @@ jobs:
           # the first git command in the repo (scripts/ci-fetch.sh's
           # `git rev-parse`) fails the job if git ever calls it dubious.
           set-safe-directory: false
-      # A reused workspace keeps fixtures checked out before .gitattributes said
+      # A reused workspace keeps files checked out before .gitattributes said
       # eol=lf (core.autocrlf=true wrote CRLF); git never rewrites an unchanged
       # entry, so re-materialise them. Idempotent: a no-op on an LF tree.
-      - name: Re-checkout test fixtures with LF
+      # The paths are the ones .gitattributes marks eol=lf; keep them the same.
+      # Not grep -q: it exits at the match, git then dies of SIGPIPE, pipefail
+      # fails the pipeline and `!` turns that into success.
+      - name: Re-checkout test fixtures and goldens with LF
         run: |
-          git ls-files -z -- 'crates/*/tests/fixtures/*' | xargs -0 git rm -q --cached --
+          git ls-files -z -- 'crates/*/tests/fixtures/*' 'crates/*/tests/goldens/*.txt' | xargs -0 git rm -q --cached --
           git reset -q --hard
-          ! git ls-files --eol -- 'crates/*/tests/fixtures/*' | grep -q 'w/crlf'
+          ! git ls-files --eol -- 'crates/*/tests/fixtures/*' 'crates/*/tests/goldens/*.txt' | grep 'w/crlf'
       - name: Install Rust 1.92.0 (x86_64-pc-windows-gnu host)
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
