@@ -2318,6 +2318,45 @@ fn sl5_gui_reopen_question() {
     restore.invoke_view_saved_kit(0);
     assert!(app.global::<CreateBridge>().get_public_kit_open());
     assert!(!app.global::<mr_gui::ui::KitReadbackBridge>().get_active());
+    {
+        let has = |l: &str| ElementHandle::find_by_accessible_label(&app, l).next().is_some();
+        let hint = "Scan the paper or steel copy, not this screen.";
+        let read = app.global::<mr_gui::ui::KitReadbackBridge>();
+        let first = slint::Model::iter(&read.get_kit_records()).next().unwrap().label;
+        let (qr, image) = (format!("Show QR \u{b7} {first}"), format!("{first} QR code"));
+        press(&app, &qr);
+        settle(&app);
+        assert!(has(&image), "QR image shown before readback");
+        assert!(!has(hint), "hint shown before the readback");
+        press(&app, "Check physical copies");
+        settle(&app);
+        assert!(read.get_active());
+        assert!(has(hint), "hint missing during the readback");
+        assert!(!has(&image), "an open screen QR stays on screen during the readback");
+        assert!(!has(&qr) && !has(&format!("Hide QR \u{b7} {first}")), "a screen QR can be scanned");
+        // The scanner takes the keystrokes itself and counts only what matches a record.
+        assert!(read.get_summary().starts_with("0 of "), "{}", read.get_summary());
+        let row = slint::Model::iter(&read.get_kit_records()).find(|r| r.value.starts_with("mk1")).unwrap();
+        let send = |text: slint::SharedString| {
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+            app.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
+        };
+        let scan = |text: &str| {
+            for c in text.chars() {
+                send(c.to_string().into());
+            }
+            send(slint::platform::Key::Return.into());
+        };
+        scan("different-public-code");
+        assert!(!read.get_ok() && read.get_notice().contains("No match"), "{}", read.get_notice());
+        scan(&format!("{}\u{e9}", row.value));
+        assert!(!read.get_ok(), "a trailing non-ASCII character was ignored");
+        scan(row.value.as_str());
+        assert!(read.get_notice().contains(row.label.as_str()), "{}", read.get_notice());
+        assert!(read.get_summary().starts_with("1 of "), "{}", read.get_summary());
+        scan(row.value.as_str());
+        assert!(read.get_notice().starts_with("Already scanned"), "{}", read.get_notice());
+    }
     press(&app, "Close public kit");
     request_close(&app);
     assert!(!app.window().is_visible());
