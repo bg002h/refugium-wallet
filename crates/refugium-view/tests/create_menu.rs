@@ -8439,3 +8439,42 @@ fn pqp_w20_a_dated_path_note_only_when_far() {
     m.close_editor();
     assert!(m.path_date_note(p).is_some(), "a far date");
 }
+
+// ---- rw1-port: rows RW-1 deleted that guard something no other row guards ----------------------
+
+/// Step 4's explanation says, per refuge, whether the order of its keys changes its addresses:
+/// a holder rebuilds a refuge from these words.
+#[test]
+fn s5_order_explanation() {
+    let mut ex = example();
+    let a = ex.a;
+    let paragraphs = [
+        "Each seed has a letter, A to P. The letter is the block of 128 words in the English word list that the seed's first word falls in: B is the block from avoid to cable. You make each seed below so that its first word falls in its letter's block. The letter is engraved next to the seed's plate, so people can tell the plates apart.",
+        "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The Refugium plate records which seed fills each place (its seat map), so no one has to remember the order. Keep the Refugium plate: rebuilding a refuge needs the Refugium plate as well as the seeds.",
+        "Whether the order changes a refuge's addresses depends on the refuge:",
+    ];
+    let page = ex.m.step4_page().unwrap();
+    assert_eq!(page.explanation.paragraphs, paragraphs);
+    assert_eq!(
+        page.explanation.refuges,
+        [
+            "Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed"
+        ]
+    );
+    // Plane order: Vault, Middle (sorted), Everyday (one seat); a refuge with no path has no
+    // line.
+    let d = person(&mut ex.m, "Dan", &[Role::Cosigner]);
+    let mid = ex.m.add_refuge(Band::Middle).unwrap();
+    let day = ex.m.add_refuge(Band::Everyday).unwrap();
+    let _none = ex.m.add_refuge(Band::Middle).unwrap();
+    assert_eq!(ex.m.step4_page().unwrap().explanation.refuges.len(), 1);
+    add_path(&mut ex.m, mid, &[a, d], PathKind::Multisig);
+    add_path(&mut ex.m, day, &[a], PathKind::Multisig);
+    assert_eq!(
+        ex.m.step4_page().unwrap().explanation.refuges[1..],
+        [
+            "Middle: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the Refugium plate.",
+            "Everyday: one key, so there is no key order.",
+        ]
+    );
+}

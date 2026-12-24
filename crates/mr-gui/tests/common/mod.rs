@@ -524,10 +524,6 @@ pub fn last_control_errors<T: slint::ComponentHandle>(
     else {
         return vec![format!("{what}: no control on the page")];
     };
-    let nth = tall
-        .iter()
-        .filter(|n| n.label == last.label && n.role == last.role)
-        .count();
     let mut errs = Vec::new();
     for &h in heights {
         app.window().set_size(slint::LogicalSize::new(1440.0, h));
@@ -543,13 +539,18 @@ pub fn last_control_errors<T: slint::ComponentHandle>(
                 delta_y: -200.0,
             });
         }
-        let shown: Vec<Node> = dump(app)
-            .into_iter()
-            .filter(|n| n.role == last.role && n.label == last.label && mid(n, qx, qw))
-            .collect();
-        let inside = shown
-            .get(nth - 1)
-            .is_some_and(|n| n.y >= qy - 0.5 && n.y + n.h <= qy + qh + 0.5);
+        // The bottom-most control of that role and label, scrolled above the page's top or not:
+        // `dump` leaves out what the page clips, so counting its instances miscounts a label
+        // that repeats down a long page.
+        let inside = ElementHandle::find_by_accessible_label(app, &last.label)
+            .filter(|e| e.accessible_role() == Some(last.role))
+            .map(|e| (e.absolute_position(), e.size()))
+            .filter(|(p, s)| {
+                let x = p.x + s.width / 2.0;
+                x >= qx && x <= qx + qw
+            })
+            .max_by(|a, b| a.0.y.total_cmp(&b.0.y))
+            .is_some_and(|(p, s)| p.y >= qy - 0.5 && p.y + s.height <= qy + qh + 0.5);
         if !inside {
             errs.push(format!(
                 "{what} at 1440x{h}: the last control {:?} {:?} is not inside the page ({qy}..{})",

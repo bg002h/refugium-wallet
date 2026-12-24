@@ -7679,3 +7679,94 @@ fn g5_n2_restore_watching_current_numeral() {
     });
     assert!(seen, "the tour did not visit Restore step 6, Watching");
 }
+
+// ---- rw1-port: rows RW-1 deleted that guard something no other row guards ----------------------
+
+/// The open step's heading is `title`, at the top of the page: its one kicker is inside the
+/// content area, within 40 px of its top (the page's padding).
+fn opens_at_top(app: &AppWindow, title: &str) -> Result<(), String> {
+    // The window runs its change handlers (a step's `changed`) once per event loop turn; the
+    // testing backend's mock time runs them here.
+    i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+    pump_once();
+    let found: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "PageTitle").collect();
+    if found.len() != 1 {
+        return Err(format!(
+            "{title:?}: {} step headings in view (none: the page is scrolled past it)",
+            found.len()
+        ));
+    }
+    let label = found[0].accessible_label().unwrap_or_default().to_string();
+    if label != title {
+        return Err(format!("the step heading is {label:?}, not {title:?}"));
+    }
+    let kickers: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "StepKicker").collect();
+    if kickers.len() != 1 {
+        return Err(format!("{} step kickers in view", kickers.len()));
+    }
+    let (top, _) = content_area(app)?;
+    let y = kickers[0].absolute_position().y;
+    if y < top - 0.5 || y > top + 40.0 {
+        return Err(format!(
+            "{title:?} opens with its kicker at y {y}, the page's top at {top}"
+        ));
+    }
+    Ok(())
+}
+
+/// Tab to `label`, scrolling the page to it (the walk's way to the bottom of a long step).
+fn tab_to(app: &AppWindow, label: &str) -> Result<(), String> {
+    tab_until(app, label, 400).map(|_| ())
+}
+
+#[test]
+fn walk1_n1_steps_open_at_top() {
+    // walk1 N-1: a Create step opened at the step before's scroll position. Every step of Create
+    // and Restore opens with its first line at the page's top, whether opened by Continue
+    // (pressed with Space after Tab, as in the walk) or by the step rail (`open-step`, which the
+    // rail calls). The sizes: a short window, so a long step scrolls; a mid width; the
+    // AppWindow's minimum.
+    let mut failures = Vec::new();
+    for (w, h) in [(1512.0, 700.0), (1000.0, 700.0), (MIN_W, MIN_H)] {
+        let at = format!("{w}x{h}");
+        let app = minted_example();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        let c = app.global::<CreateBridge>();
+        let r = (|| {
+            assert!(c.invoke_open_step(4));
+            tab_to(&app, "Continue to Sitting")?;
+            common::press(app.window(), " ");
+            opens_at_top(&app, "Sitting").map_err(|e| format!("Continue to step 5: {e}"))?;
+            assert!(c.invoke_open_step(4));
+            tab_to(&app, "Continue to Sitting")?;
+            assert!(c.invoke_open_step(2));
+            opens_at_top(&app, "Who is in this Refugium?")
+                .map_err(|e| format!("rail to step 2: {e}"))
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Create at {at}: {e}"));
+        }
+
+        let app = checked_restore_set();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        // [W3a-E2] With mr's panels folded step 5 does not scroll here.
+        app.global::<RestoreBridge>().set_details_open(true);
+        pump_once();
+        let rb = app.global::<RestoreBridge>();
+        let r = (|| {
+            tab_to(&app, "Back")?;
+            assert!(rb.invoke_open_step(3));
+            opens_at_top(&app, "Key plates").map_err(|e| format!("rail to step 3: {e}"))?;
+            assert!(rb.invoke_open_step(4));
+            tab_to(&app, "Continue")?;
+            common::press(app.window(), " ");
+            opens_at_top(&app, "Check").map_err(|e| format!("Continue to step 5: {e}"))
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Restore at {at}: {e}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

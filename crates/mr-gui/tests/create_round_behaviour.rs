@@ -2220,3 +2220,118 @@ fn pqp_w6_far_date_note_on_screen() {
     assert_eq!(date_buttons(&app), Vec::<String>::new());
     assert_eq!(line(&app), None);
 }
+
+// ---- rw1-port: rows RW-1 deleted that guard something no other row guards ----------------------
+
+/// UI §8.3 Minted: the close question shows whatever screen is open when the window is closed,
+/// over that screen, which stays as it was.
+#[test]
+fn fold_r1_i2_close_question_on_every_route() {
+    let sc = script();
+    let app = minted(&sc);
+    let shell = app.global::<ShellBridge>();
+    for (case, to) in [("start screen", Route::Start), ("Node screen", Route::Node)] {
+        shell.invoke_navigate(to);
+        assert_eq!(route(&app), to, "{case}");
+        request_close(&app);
+        assert!(app.window().is_visible(), "{case}: closed without asking");
+        assert!(has_label(&app, texts::T16), "{case}: no close question");
+        press(&app, "Go back");
+        assert!(!has_label(&app, texts::T16), "{case}");
+        assert!(app.window().is_visible(), "{case}");
+        assert_eq!(route(&app), to, "{case}: the screen changed");
+        assert!(app.global::<CreateBridge>().get_minted(), "{case}");
+    }
+    // "Close without saving", from the Node screen: Refugium closes.
+    request_close(&app);
+    assert!(has_label(&app, texts::T16));
+    press(&app, "Close without saving");
+    assert!(!app.window().is_visible(), "Close did not close");
+}
+
+/// UI §8.3 Gating: the seat step's path line waits for a Synced node, and is worked out once one
+/// comes while the step is already open.
+#[test]
+fn fold_r1_i3_path_line_once_synced() {
+    for case in [
+        "Connect from the Node screen",
+        "Connect while Create is shown",
+    ] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc);
+        let nb = app.global::<NodeBridge>();
+        assert_eq!(nb.get_state_name(), "Not connected", "{case}");
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+        common::blank_start(&app);
+        assert_eq!(route(&app), Route::CreateSetup, "{case}");
+        fill_steps_1_and_2(&app);
+        let b = app.global::<CreateBridge>();
+        assert!(b.invoke_open_step(4), "{case}");
+        settle(&app);
+        assert_eq!(b.get_path_state(), 0, "{case}");
+        assert_eq!(
+            b.get_path_text(),
+            "The path for each seat's key shows once your node is synced (Node: Not connected).",
+            "{case}"
+        );
+        if case == "Connect from the Node screen" {
+            app.global::<ShellBridge>().invoke_navigate(Route::Node);
+            by_label(&app, "Connect").invoke_accessible_default_action();
+            settle(&app);
+            assert_eq!(nb.get_state_name(), "Synced", "{case}");
+            app.global::<ShellBridge>()
+                .invoke_navigate(Route::CreateSetup);
+        } else {
+            shell::start_up_connect(&app);
+            settle(&app);
+            assert_eq!(nb.get_state_name(), "Synced", "{case}");
+        }
+        settle(&app);
+        assert_eq!(b.get_step(), 4, "{case}");
+        assert_eq!(b.get_path_state(), 1, "{case}: {}", b.get_path_text());
+    }
+}
+
+/// Every step of the guided Create (UI §8.3's example), at 1440 x 900 and 1440 x 700: the wheel
+/// brings the step's last control inside the page.
+#[test]
+fn create_every_step_last_control_reachable() {
+    let hs = [900.0f32, 700.0];
+    let mut errs = Vec::new();
+    let sc = script();
+    let app = open_create(&sc);
+    errs.extend(common::last_control_errors(&app, "step 1", &hs));
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    for n in [2, 3, 4] {
+        assert!(b.invoke_open_step(n), "step {n}");
+        settle(&app);
+        errs.extend(common::last_control_errors(&app, &format!("step {n}"), &hs));
+    }
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 4 with keys", &hs));
+    b.invoke_toggle_details("step3".into());
+    settle(&app);
+    errs.extend(common::last_control_errors(
+        &app,
+        "step 4, Show details open",
+        &hs,
+    ));
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 5", &hs));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    if let Some(n) = by_role(&app, AccessibleRole::Button, "Not now") {
+        n.invoke_accessible_default_action();
+        settle(&app);
+    }
+    errs.extend(common::last_control_errors(&app, "step 5 Minted", &hs));
+    assert!(b.invoke_open_step(6), "step 6");
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 6", &hs));
+    assert!(errs.is_empty(), "{errs:#?}");
+}
