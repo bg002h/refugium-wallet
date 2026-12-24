@@ -8,9 +8,15 @@ the crates still take version 0.1.0-alpha.1.
 - Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.
-- The wallet links `mr-codec` at `e91bd425` (mnemonic-refugium
+- The wallet links `mr-codec` at `867c561b` (mnemonic-refugium
   `master`), pinned in `Cargo.lock`. The pin has moved several
   times since the release, first to `93643997` on 2026-11-05.
+- With `mr` 0.1.0-alpha.6, a setup made off mainnet and saved by an earlier
+  build of the wallet cannot be continued in Create, because the kit notes
+  changed. Nothing is written, and Restore still opens it.
+- The signing-device instructions that run `mr-sitting child` now say to add
+  `--passphrase-exact` when the root's passphrase begins or ends with a space
+  or a tab.
 - Restore step 5 no longer says "mr checked the Refugium plate, the key plates
   and every seat." when something you gave was compared with nothing (a key
   plate at a seat this Refugium does not use, a seat check of another Refugium)

@@ -231,7 +231,7 @@ impl DeviceSetup {
             .map(|s| {
                 let (l, net) = (s.letter, &self.network);
                 format!(
-                    "Seed {l} grows from root 1, and root 1's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network {net} --letters {l}. Type root 1's plate when it asks, and root 1's passphrase if it has one, and type the words it prints for seed {l} into the device, with seed {l}'s passphrase if it has one."
+                    "Seed {l} grows from root 1, and root 1's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network {net} --letters {l}. Type root 1's plate when it asks, and root 1's passphrase if it has one, and type the words it prints for seed {l} into the device, with seed {l}'s passphrase if it has one. If root 1's passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
                 )
             })
             .collect::<Vec<_>>()
