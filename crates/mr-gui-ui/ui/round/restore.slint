@@ -41,8 +41,10 @@ export global RestoreBridge {
     in property <string> kicker;
     in property <string> kicker-spoken;
     in property <int> step: 1;
-    // [W3a-E2] Above step 5's "Show details": verify's tie line (Checked,
-    // not every seat tied) and the panels' warning lines.
+    // [W3a-E2] Above step 5's "Show details": in the amber states, mr's lines
+    // that name what was not compared, then verify's "passed, but" line; and
+    // the panels' other warning lines.
+    in property <[string]> s5-lines;
     in property <string> s5-tie;
     in property <[string]> s5-warnings;
     // [W3a-E2] Step 5's "Show details", kept for the session.
@@ -484,6 +486,7 @@ component Step5 inherits VerticalLayout {
             font-size: Theme.body-size;
         }
         for l in RestoreBridge.s5-lead: restore-s5-lead := SelectableNotice { text: l; }
+        for l in RestoreBridge.s5-lines: restore-s5-line := SelectableNotice { text: l; }
         if RestoreBridge.s5-tie != "": restore-s5-tie := SelectableNotice { text: RestoreBridge.s5-tie; font-size: Theme.body-size; }
         for w in RestoreBridge.s5-warnings: restore-s5-warning := SelectableNotice { text: w; }
         if RestoreBridge.set-id != "": VerticalLayout {

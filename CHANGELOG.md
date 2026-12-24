@@ -5,9 +5,18 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
-- The wallet links `mr-codec` at `eaa4cd06` (mnemonic-refugium master),
-  pinned in `Cargo.lock`. The pin has moved several times since the
-  release, first to `93643997` on 2026-11-05.
+- The wallet links `mr-codec` at `e91bd425` (mnemonic-refugium
+  `master`), pinned in `Cargo.lock`. The pin has moved several
+  times since the release, first to `93643997` on 2026-11-05.
+- Restore step 5 no longer says "mr checked the Refugium plate, the key plates
+  and every seat." when something you gave was compared with nothing (a key
+  plate at a seat this Refugium does not use, a seat check of another Refugium)
+  or when only the Refugium plate was given. It says so in amber and shows mr's
+  lines that name what was not compared, as Receive and Create's finish do;
+  watching goes on as before. When seat checks are missing too, the same lines
+  show, and step 5 no longer says that mr checked the key plates when it did not
+  compare one of them. A warning that both of step 5's mr calls print is shown
+  once.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.

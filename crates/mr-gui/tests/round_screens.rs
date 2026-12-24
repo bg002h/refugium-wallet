@@ -2385,6 +2385,7 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     out.push((name, r.get_s5_text().to_string()));
                 }
                 each(r.get_s5_lead(), "restore-s5-lead", &mut out);
+                each(r.get_s5_lines(), "restore-s5-line", &mut out);
                 some("restore-s5-tie", r.get_s5_tie(), &mut out);
                 each(r.get_s5_warnings(), "restore-s5-warning", &mut out);
                 some("restore-set-id", r.get_set_id(), &mut out);
