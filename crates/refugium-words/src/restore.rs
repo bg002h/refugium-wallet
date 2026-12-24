@@ -310,6 +310,32 @@ pub const MR_REFUSED_2: &str = "mr refused";
 pub const MR_DID_NOT_FINISH_2: &str = "mr did not finish";
 pub const SHOW_THE_FIRST_ADDRESS_2: &str = "Show the first address";
 
+// Words of refugium-view `restore/policy.rs`.
+pub const POLICY_HEADING: &str = "The policy for a signing device";
+pub fn policy_intro(title_line: impl std::fmt::Display) -> String {
+    format!(
+        "A signing device must hold this wallet's policy before it signs a payment from it. Every wallet and every epoch has its own. This one is for {title_line}."
+    )
+}
+pub const POLICY_SHOW: &str = "Show the policy";
+pub const POLICY_HIDE: &str = "Hide the policy";
+pub const POLICY_SAVE: &str = "Save as a file…";
+pub const POLICY_COLDCARD: &str = "The file is for a Coldcard with EDGE firmware. On the Coldcard choose Settings, Multisig/Miniscript, Import. Compare the keys it shows with the policy here before you accept.";
+pub const POLICY_OTHER_DEVICES: &str =
+    "For another signing device, copy the policy. Refugium Wallet has not been tried with one.";
+pub const POLICY_PRIVACY: &str = "The policy holds public keys only: nobody can spend with it. Whoever has it can see every address and every sum of this wallet. Keep it as private as a bank statement.";
+pub fn policy_other_variant(slot: impl std::fmt::Display) -> String {
+    format!("This wallet also holds money in variant {slot}. This policy is not for that money.")
+}
+pub fn policy_not_saved(reason: impl std::fmt::Display) -> String {
+    format!("Not saved: {reason}.")
+}
+pub fn policy_saved(path: impl std::fmt::Display) -> String {
+    format!(
+        "Saved to {path}. When the device has the policy, delete this file, also from the memory card."
+    )
+}
+
 // Words of refugium-view `restore/lock_diag.rs` (Studio P0, B-18).
 pub const WINDOWS_NETWORK_DRIVE: &str = "Windows network drive";
 

@@ -23,6 +23,9 @@ use refugium_view::fixtures;
 use serde_json::json;
 use slint::{ComponentHandle, Timer, TimerMode};
 
+#[path = "restore_policy.rs"]
+mod restore_policy;
+
 fn app_with(sc: &ScriptedCore) -> AppWindow {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);

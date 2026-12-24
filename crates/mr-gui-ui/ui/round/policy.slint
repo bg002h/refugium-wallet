@@ -1,0 +1,129 @@
+// The policy a signing device needs, on every open wallet's page (`rw-restore-shows-device-policy`):
+// refugium-view's `restore::policy`; src/balance_round/policy.rs sets PolicyBridge.
+import { Theme } from "../theme.slint";
+import { WizButton } from "../wizard/parts.slint";
+import { IceButton } from "../widgets.slint";
+import { GuardedField, SelectableNotice, SelectableText } from "parts.slint";
+import { Modal } from "modal.slint";
+
+export global PolicyBridge {
+    in property <bool> open;
+    in property <string> heading;
+    in property <string> intro;
+    in property <string> toggle-label;
+    in property <string> copy-label;
+    in property <string> save-label;
+    // Each button and why it is off.
+    in property <bool> show-enabled;
+    in property <bool> copy-enabled;
+    in property <bool> save-enabled;
+    in property <string> reason;
+    // mr's text, or its line when it refused; empty while hidden.
+    in property <string> text;
+    // Under the buttons: devices, privacy, money in other variants.
+    in property <[string]> notes;
+    in property <string> saved;
+    callback toggle();
+    callback copy();
+    callback open-save();
+    // Rust-only: a worker's policy arrived.
+    callback made();
+    // The save dialog.
+    in property <bool> save-open;
+    in property <string> save-field-label;
+    in-out property <string> save-path;
+    in property <string> save-message;
+    in property <string> save-question;
+    in property <bool> save-ask-replace;
+    callback save();
+    callback replace();
+    callback cancel-save();
+}
+
+component Line inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-size;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+export component PolicyBody inherits VerticalLayout {
+    // The buttons under each other, where the window is too narrow for one row.
+    in property <bool> stacked;
+    spacing: Theme.sp-10;
+    Text {
+        text: PolicyBridge.heading;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Line { text: PolicyBridge.intro; }
+    HorizontalLayout {
+        alignment: start;
+        GridLayout {
+            spacing: Theme.sp-12;
+            WizButton {
+                row: 0;
+                col: 0;
+                label: PolicyBridge.toggle-label;
+                enabled: PolicyBridge.show-enabled;
+                reason: PolicyBridge.reason;
+                clicked => { PolicyBridge.toggle(); }
+            }
+            WizButton {
+                row: root.stacked ? 1 : 0;
+                col: root.stacked ? 0 : 1;
+                label: PolicyBridge.copy-label;
+                enabled: PolicyBridge.copy-enabled;
+                reason: PolicyBridge.reason;
+                clicked => { PolicyBridge.copy(); }
+            }
+            WizButton {
+                row: root.stacked ? 2 : 0;
+                col: root.stacked ? 0 : 2;
+                label: PolicyBridge.save-label;
+                enabled: PolicyBridge.save-enabled;
+                reason: PolicyBridge.reason;
+                clicked => { PolicyBridge.open-save(); }
+            }
+        }
+    }
+    if PolicyBridge.reason != "": Text {
+        text: PolicyBridge.reason;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+    }
+    if PolicyBridge.text != "": policy-text := SelectableText { text: PolicyBridge.text; }
+    if PolicyBridge.saved != "": Line { text: PolicyBridge.saved; }
+    for n in PolicyBridge.notes: Line { text: n; }
+}
+
+export component PolicySaveDialog inherits Rectangle {
+    Modal {
+        focus-first => { policy-path.focus(); }
+        focus-last => { policy-back.focus(); }
+        cancel => { PolicyBridge.cancel-save(); }
+        policy-path := GuardedField {
+            label: PolicyBridge.save-field-label;
+            in-page: false;
+            text <=> PolicyBridge.save-path;
+        }
+        if PolicyBridge.save-message != "": SelectableNotice { text: PolicyBridge.save-message; in-page: false; }
+        if PolicyBridge.save-ask-replace: Text {
+            text: PolicyBridge.save-question;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            if !PolicyBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { PolicyBridge.save(); } }
+            if PolicyBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { PolicyBridge.replace(); } }
+            policy-back := IceButton { label: "Go back"; clicked => { PolicyBridge.cancel-save(); } }
+        }
+    }
+}

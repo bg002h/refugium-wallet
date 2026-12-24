@@ -45,6 +45,8 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod policy;
+
 struct Ctl {
     model: BalanceModel,
     node: NodeHandle,
@@ -92,6 +94,8 @@ struct Ctl {
     recv_note: Option<refugium_view::create::walk::ReceiveNote>,
     /// The wallet whose opening with Receive pressed already started its hand-out (SP-9).
     auto_done: Option<(usize, u64)>,
+    /// The wallet page's policy card.
+    policy: policy::PolicyCtl,
 }
 
 #[cfg(debug_assertions)]
@@ -187,6 +191,7 @@ pub fn install(
         gate,
         recv_note: None,
         auto_done: None,
+        policy: policy::PolicyCtl::new(),
     }));
     let b = app.global::<BalanceBridge>();
     b.set_balance_title(balance::DASHBOARD_TITLE.into());
@@ -200,6 +205,7 @@ pub fn install(
     b.set_unconfirmed_label(balance::UNCONFIRMED_LABEL.into());
     install_send(app, &ctl);
     install_action(app, &ctl);
+    policy::install(app, &ctl);
 
     let read = |c: Shared, w: slint::Weak<AppWindow>| {
         move || {
@@ -1450,6 +1456,12 @@ fn refresh(app: &AppWindow, c: &Shared) {
     ab.set_save_question(create::replace_question(ab.get_save_path().as_str()).into());
     ab.set_save_message(ctl.act_save_message.as_str().into());
     let b = app.global::<BalanceBridge>();
+    let seen = shown.map(|at| {
+        ctl.restore
+            .with_model(|r| node.with_ref(|n: &Node| policy::see(model, r, n, at)))
+    });
+    let refuge = app.global::<crate::ui::ShellBridge>().get_wallet_title();
+    policy::draw(app, &mut ctl.policy, shown, refuge.as_str(), seen);
     ctl.restore.with_model(|r| {
         node.with_ref(|n: &Node| {
             let v = model.balance(r, n, now);

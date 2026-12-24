@@ -152,7 +152,7 @@ impl Page {
 }
 
 /// `f` on a thread with the stack `mr`'s calls need.
-pub(super) fn on_stack<T: Send>(f: impl FnOnce() -> Option<T> + Send) -> Option<T> {
+pub(crate) fn on_stack<T: Send>(f: impl FnOnce() -> Option<T> + Send) -> Option<T> {
     std::thread::scope(|scope| {
         std::thread::Builder::new()
             .stack_size(mr_codec::par::STACK_BYTES)
@@ -293,7 +293,7 @@ fn first_line(text: &str) -> String {
 }
 
 /// `mr`'s first line when a call did not answer 0.
-fn refusal<T>(o: &api::Outcome<T>) -> Option<String> {
+pub(crate) fn refusal<T>(o: &api::Outcome<T>) -> Option<String> {
     match &o.result {
         Ok((0, _)) => None,
         Ok((code, _)) => {
@@ -305,11 +305,12 @@ fn refusal<T>(o: &api::Outcome<T>) -> Option<String> {
     }
 }
 
-/// One `mr member` call.
-fn member(
+/// One `mr member` call for wallet `k`, epoch `e`, slot `s`; Restore's policies are made here too, so
+/// that they and the page's cannot differ.
+pub(crate) fn member(
     inputs: &Inputs,
     network: api::Network,
-    (k, e): (usize, u64),
+    (k, e, s): (usize, u64, usize),
     tip: Tip,
     form: MemberForm,
     for_spend: bool,
@@ -327,7 +328,7 @@ fn member(
         card: inputs.card.clone(),
         epoch: e,
         shape: (k > 0).then_some(k),
-        slot: 0,
+        slot: s,
         keys: inputs.keys(),
         seat_checks: inputs.seat_checks(),
         tip: TipRequest {
@@ -402,7 +403,7 @@ fn calls(kit: &Kit, network: api::Network, epochs: &[u64], tip: Tip) -> Vec<Ran>
                     refusal(&member(
                         i,
                         network,
-                        (wallet, e),
+                        (wallet, e, 0),
                         tip,
                         MemberForm::Descriptor,
                         false,
@@ -413,7 +414,7 @@ fn calls(kit: &Kit, network: api::Network, epochs: &[u64], tip: Tip) -> Vec<Ran>
                     refusal(&member(
                         i,
                         network,
-                        (wallet, e),
+                        (wallet, e, 0),
                         tip,
                         MemberForm::Descriptor,
                         true,
@@ -802,7 +803,7 @@ fn spend_parts(
             .unwrap_or_default()
     };
     let text = |k: usize, e: u64, form: MemberForm| {
-        let o = member(inputs, network, (k, e), tip, form, true);
+        let o = member(inputs, network, (k, e, 0), tip, form, true);
         match refusal(&o) {
             Some(line) => Err((k, line)),
             None => Ok(o),
