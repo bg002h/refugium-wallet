@@ -1237,6 +1237,43 @@ fn restore_not_everything_compared_line_above_the_fold() {
     );
 }
 
+/// The same wrong plate with no seat check given: step 5 does not say the key
+/// plates were checked, keeps the Receive warning and the seat-check advice,
+/// and names the plate above mr's last line and "Watch this Refugium".
+#[test]
+fn restore_not_tied_names_the_wrong_plate_above_the_fold() {
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(ADDENDUM.into());
+    for plate in ADDENDUM_PLATES {
+        let i = b.invoke_add_plate();
+        b.invoke_edit_plate(i, plate.into());
+    }
+    assert!(b.invoke_open_step(5));
+    check_unless_auto(&app);
+    settle(&app);
+    assert!(b.get_s5_amber());
+    assert!(
+        !b.get_s5_text()
+            .contains("mr checked the Refugium plate and the key plates"),
+        "{}",
+        b.get_s5_text()
+    );
+    let tie = b.get_s5_tie();
+    assert!(tie.contains("seats @0, @3 are only filled"), "{tie}");
+    blocks_then_watch(
+        &app,
+        &[
+            "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. mr's message below names what was not compared.",
+            "plate 1 → seat @1",
+            "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+            "seat @1 (letter C): sits in no shape of this card",
+            &tie,
+        ],
+    );
+}
+
 /// Verify and the export both warn of another Refugium's seat check: step 5
 /// shows the warning once, above mr's last line.
 #[test]

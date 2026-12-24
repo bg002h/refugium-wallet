@@ -10,12 +10,16 @@ use std::collections::BTreeSet;
 
 use mr_codec::chain_text::unused_parent_seat;
 
+use super::only_filled;
 use crate::mr_panel::WARNING_PREFIX;
 
 /// The lines of `lines` (verify's, in the panel's order, `last` its last
 /// stdout line) that say a given value was not compared or not checked, each
-/// once, then `last`.
+/// once, then `last`. Where `last` names seats that are only filled, their
+/// "filled by" lines and the warnings that name no value compared with nothing
+/// are left out: a run without such a value gives `last` alone.
 pub(super) fn with_last<'a>(lines: impl Iterator<Item = &'a str>, last: &str) -> Vec<String> {
+    let untied = only_filled(last);
     let lines: Vec<&str> = lines.filter(|l| *l != last && !l.is_empty()).collect();
     // The seats a given plate or record sits at, and those of them that no
     // shape of the card uses: nothing there was compared.
@@ -30,7 +34,8 @@ pub(super) fn with_last<'a>(lines: impl Iterator<Item = &'a str>, last: &str) ->
         let names_it = match placed_at(l) {
             // "plate 3 → seat @1": which plate it is.
             Some(i) => unused.contains(&i),
-            None => l.starts_with(WARNING_PREFIX) || !only_reports(l, &given),
+            None if l.starts_with(WARNING_PREFIX) => !untied || checks_nothing(l),
+            None => !(only_reports(l, &given) || untied && only_filled_seat(l)),
         };
         if names_it && !shown.iter().any(|s| s == l) {
             shown.push(l.to_owned());
@@ -38,6 +43,36 @@ pub(super) fn with_last<'a>(lines: impl Iterator<Item = &'a str>, last: &str) ->
     }
     shown.push(last.to_owned());
     shown
+}
+
+/// Whether `named`, the lines [`with_last`] puts before the last one, can name
+/// a key plate or key record: any line but a warning about a seat check. A line
+/// of no form known here counts as one, so no screen says of it that the key
+/// plates were checked.
+pub(super) fn names_a_key(named: &[String]) -> bool {
+    named
+        .iter()
+        .any(|l| !(l.starts_with(WARNING_PREFIX) && l.contains("`--seat-check` value ")))
+}
+
+/// Whether mr's warning `line` names a given value it compared with nothing:
+/// "…, so it checks nothing", "… value 1 checks nothing: …", or a seat check in
+/// a former form that "names no card given here".
+fn checks_nothing(line: &str) -> bool {
+    line.contains(" checks nothing") || line.contains(" names no card given here")
+}
+
+/// Whether `line` is mr's for a seat that is only filled, which its last line
+/// names again: "seat @0: filled by plate 1, sc:… (nothing on this card ties
+/// this key to this wallet: …)", or "(fingerprint-disputed: …)".
+fn only_filled_seat(line: &str) -> bool {
+    line.strip_prefix("seat @")
+        .and_then(|l| l.split_once(": filled by "))
+        .is_some_and(|(i, by)| {
+            i.parse::<u8>().is_ok()
+                && (by.contains(" (nothing on this card ties this key to this wallet: ")
+                    || by.contains(" (fingerprint-disputed: "))
+        })
 }
 
 /// The seat of mr's line for a plate or record that sits at one: "plate 3 →

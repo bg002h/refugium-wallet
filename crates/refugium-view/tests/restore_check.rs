@@ -1077,7 +1077,7 @@ fn check_plate_of_another_wallet() {
     let last = verify_last_line(&m, &node);
     assert!(last.starts_with("verify: passed, but "), "{last}");
     assert!(last.contains("@1"), "{last}");
-    assert_eq!(m.step5(&node).state, Step5State::NotEveryTied);
+    not_tied(&m, &node, NOT_TIED, &[], "another key at seat @1");
     // The same key under its own fingerprint: the card declares 5d388376 for
     // seat @1, so mr refuses it even without a seat check (STOP 1).
     let mut m = model(
@@ -3055,17 +3055,22 @@ fn check_lines_name_what_was_not_compared() {
 }
 
 /// The real check of the restore set, with `before` put before mr's last line,
-/// and that line "not everything you gave was compared".
+/// that line replaced by `last` where one is given, and `warning` added.
 struct LinesApi {
     before: Vec<String>,
+    warning: Option<&'static str>,
+    last: Option<&'static str>,
 }
 
 impl RestoreApi for LinesApi {
     fn verify(&self, req: VerifyRequest, network: MrNetwork, io: &mut dyn Io) -> Outcome<()> {
         let mut o = restore::RealApi.verify(req, network, io);
-        o.report.out.pop().expect("mr's last line");
+        let last = o.report.out.pop().expect("mr's last line");
         o.report.out.extend(self.before.iter().cloned());
-        o.report.out.push(NOT_EVERYTHING.to_owned());
+        o.report.out.push(self.last.map_or(last, str::to_owned));
+        if let Some(w) = self.warning {
+            o.report.warn(w);
+        }
         o
     }
 
@@ -3106,6 +3111,8 @@ fn check_unknown_line_is_shown() {
     let before = [&unknown[..], &known[..], &unknown[..1]].concat();
     let api = LinesApi {
         before: before.into_iter().map(str::to_owned).collect(),
+        warning: None,
+        last: Some(NOT_EVERYTHING),
     };
     let (mut node, sc) = connected(100);
     let mut m = restore_set();
@@ -3115,8 +3122,149 @@ fn check_unknown_line_is_shown() {
     assert_eq!(s.lines, [&unknown[..], &[NOT_EVERYTHING]].concat());
 }
 
+/// "Not every seat tied" beside a key plate mr did not compare.
+const NOT_TIED_NOT_EVERY_KEY: &str = "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. mr's message below names what was not compared.";
+/// The same beside a seat check only.
+const NOT_TIED_OTHER_VALUE: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. mr's message below names what was not compared.";
+
+/// Step 5 after a Check that ended "not every seat tied": amber, `text`, and
+/// `named` then verify's last line; "Watch this Refugium" on, step 4 not done.
+#[track_caller]
+fn not_tied(m: &RestoreModel, node: &Node, text: &str, named: &[&str], what: &str) {
+    use refugium_view::create::RailStatus;
+    let s = m.step5(node);
+    assert_eq!(s.state, Step5State::NotEveryTied, "{what}");
+    let last = verify_last_line(m, node);
+    assert_eq!(s.lines, [named, &[last.as_str()]].concat(), "{what}");
+    assert_eq!(s.text, Some(text), "{what}");
+    let w = m.watch_gate(node);
+    assert!(w.enabled, "{what}: {:?}", w.reason);
+    assert_eq!(m.rail_status(node, 4), RailStatus::None, "{what}");
+}
+
+/// On the real mr, seat checks missing too: a value mr compared with nothing
+/// is named as in `check_lines_name_what_was_not_compared`, and the sentence
+/// does not say the key plates were checked when one was not. Without such a
+/// value nothing changes.
+#[test]
+fn check_not_tied_names_what_was_not_compared() {
+    const LETTER_1: &str = "seat @1 (letter C): sits in no shape of this card";
+    let plate_at_1 = ["plate 3 → seat @1", UNUSED_SEAT_1, LETTER_1];
+    let foreign = FOREIGN_WARNING.replace("value 3", "value 1");
+    let foreign_2 = FOREIGN_WARNING.replace("value 3", "value 2");
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut run = |plates: &[&str], checks: &[&str], text: &str, named: &[&str], what: &str| {
+        let mut m = model(ADDENDUM, &[&ADDENDUM_KEYS[..], plates].concat(), checks);
+        check(&mut m, &mut node, &sc, &api);
+        not_tied(&m, &node, text, named, what);
+    };
+    run(&[], &[], NOT_TIED, &[], "no stray value");
+    run(
+        &[],
+        &ADDENDUM_CHECKS[..1],
+        NOT_TIED,
+        &[],
+        "one seat check of two",
+    );
+    for (what, plate) in [
+        ("a wrong plate", WRONG_PARENT_PLATE),
+        ("a right plate", PARENT_PLATE),
+    ] {
+        run(&[plate], &[], NOT_TIED_NOT_EVERY_KEY, &plate_at_1, what);
+    }
+    run(
+        &[WRONG_PARENT_PLATE, SECOND_PARENT_PLATE],
+        &[],
+        NOT_TIED_NOT_EVERY_KEY,
+        &[
+            "plate 3 → seat @1",
+            "plate 4 → seat @2",
+            UNUSED_SEAT_1,
+            UNUSED_SEAT_2,
+            LETTER_1,
+            "seat @2 (letter F): sits in no shape of this card",
+        ],
+        "two stray plates",
+    );
+    run(
+        &[NO_SEAT_PLATE],
+        &[],
+        NOT_TIED_NOT_EVERY_KEY,
+        &["plate at m/270028'/1'/7': no seat of this card"],
+        "a plate at no seat's path",
+    );
+    run(
+        &[],
+        &[FOREIGN_CHECK],
+        NOT_TIED_OTHER_VALUE,
+        &[&foreign],
+        "another Refugium's seat check",
+    );
+    run(
+        &[],
+        &["40ca06694f00706b:@1=sc:1535-1c29-55a4-1356-e4c9-f3ab-e9cb-9313"],
+        NOT_TIED_OTHER_VALUE,
+        &[
+            "warning: `--seat-check` value 1 names seat @1, which no shape of this card uses, so it checks nothing",
+        ],
+        "a seat check of a parent-only seat",
+    );
+    run(
+        &[WRONG_PARENT_PLATE],
+        &[ADDENDUM_CHECKS[0], FOREIGN_CHECK],
+        NOT_TIED_NOT_EVERY_KEY,
+        &[plate_at_1[0], plate_at_1[1], plate_at_1[2], &foreign_2],
+        "a stray plate and another Refugium's seat check",
+    );
+}
+
+/// "Not every seat tied" with lines put before mr's last one: a line this
+/// wallet does not know is shown, and as it can mean a plate the sentence does
+/// not say the key plates were checked. mr's "filled by" lines, which its last
+/// line repeats, are not shown; one that ends another way is. A warning that
+/// names no value compared with nothing changes nothing here: it stays with
+/// the panels' warnings.
+#[test]
+fn check_not_tied_unknown_line_is_shown() {
+    let filled = "seat @1: filled by plate 2, sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757 (fingerprint-disputed: compare this seat check with the seat holder's)";
+    let odd = "seat @1: filled by plate 2, for a reason this wallet does not know";
+    let unknown = "a line this wallet does not know";
+    for (before, warning, text, named) in [
+        (vec![filled], None, NOT_TIED, vec![]),
+        (
+            vec![unknown, filled],
+            None,
+            NOT_TIED_NOT_EVERY_KEY,
+            vec![unknown],
+        ),
+        (vec![odd], None, NOT_TIED_NOT_EVERY_KEY, vec![odd]),
+        (
+            vec![],
+            Some("another thing this wallet does not know"),
+            NOT_TIED,
+            vec![],
+        ),
+    ] {
+        let api = LinesApi {
+            before: before.iter().map(|l| (*l).to_owned()).collect(),
+            warning,
+            last: None,
+        };
+        let (mut node, sc) = connected(100);
+        let mut m = watch_support::restore_set_untied();
+        watch_support::check_at(&mut m, &mut node, &sc, &api, TIP_HEIGHT.into());
+        let what = format!("{before:?} {warning:?}");
+        not_tied(&m, &node, text, &named, &what);
+        if let Some(w) = warning {
+            let shown = panel_text(&m.step5(&node).panels[0]);
+            assert!(shown.contains(&format!("warning: {w}")), "{shown}");
+        }
+    }
+}
+
 /// Every ending of mr's `verify` that begins "verify: passed, but " has its
-/// state: only-filled seats keep "Checked, not every seat tied", every other
+/// state:only-filled seats keep "Checked, not every seat tied", every other
 /// one, an unknown one included, is "not everything compared"; none is Checked.
 /// `verify_endings_are_the_pinned_mr_sources` pins mr's list.
 #[test]

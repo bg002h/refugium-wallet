@@ -136,8 +136,8 @@ pub struct Step5 {
     /// §4.1.1's lines before the panels of a refusal or usage state.
     pub lead: Vec<String>,
     /// mr's lines an amber state repeats, verbatim, verify's last line last;
-    /// before it, in [`Step5State::NotEverythingCompared`], every line of
-    /// verify's that says a given value was not compared. Empty otherwise.
+    /// before it every line of verify's that says a given value was not
+    /// compared. Empty otherwise.
     pub lines: Vec<String>,
     /// "Set id": the first verify stdout line beginning `set id: `.
     pub set_id: Option<String>,
@@ -178,8 +178,7 @@ impl Results {
     /// [`Step5::lines`] of a Check that ended in `state`.
     fn lines(&self, state: Step5State) -> Vec<String> {
         match (state, self.verify.stdout.last()) {
-            (Step5State::NotEveryTied, Some(last)) => vec![last.clone()],
-            (Step5State::NotEverythingCompared, Some(last)) => {
+            (s, Some(last)) if s.amber() => {
                 let lines = self.verify.panel.lines().iter().map(|l| l.text.as_str());
                 not_compared::with_last(lines, last)
             }
@@ -1044,7 +1043,11 @@ impl RestoreModel {
         }
         s.text = match s.state {
             Step5State::Checked => Some(CHECKED_TEXT),
-            Step5State::NotEveryTied => Some(NOT_TIED_TEXT),
+            Step5State::NotEveryTied => Some(match s.lines.split_last() {
+                Some((_, named)) if not_compared::names_a_key(named) => NOT_TIED_NOT_EVERY_KEY_TEXT,
+                Some((_, named)) if !named.is_empty() => NOT_TIED_NOT_COMPARED_TEXT,
+                _ => NOT_TIED_TEXT,
+            }),
             Step5State::NotEverythingCompared => Some(NOT_COMPARED_TEXT),
             Step5State::NothingToWatch => Some(NOTHING_TEXT),
             _ => None,

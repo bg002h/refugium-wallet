@@ -717,9 +717,10 @@ const NOT_COMPARED_LINE: &str = "plate at m/270028'/1'/7': no seat of this card"
 const NOT_EVERYTHING: &str =
     "verify: passed, but not everything you gave was compared: the lines above name what was not";
 
-/// The real check, its last line replaced: mr passed without comparing everything.
+/// The real check, with a line before its last one that names a plate mr did not compare; the
+/// last line replaced by the given one, if any: mr passed without comparing everything.
 #[cfg(unix)]
-struct NotEverythingApi;
+struct NotEverythingApi(Option<&'static str>);
 
 #[cfg(unix)]
 impl refugium_view::restore::RestoreApi for NotEverythingApi {
@@ -730,10 +731,9 @@ impl refugium_view::restore::RestoreApi for NotEverythingApi {
         io: &mut dyn Io,
     ) -> Outcome<()> {
         let mut o = refugium_view::restore::RealApi.verify(req, network, io);
-        o.report.out.pop().expect("mr's last line");
-        o.report
-            .out
-            .extend([NOT_COMPARED_LINE, NOT_EVERYTHING].map(str::to_owned));
+        let last = o.report.out.pop().expect("mr's last line");
+        o.report.out.push(NOT_COMPARED_LINE.to_owned());
+        o.report.out.push(self.0.map_or(last, str::to_owned));
         o
     }
 
@@ -747,6 +747,49 @@ impl refugium_view::restore::RestoreApi for NotEverythingApi {
     }
 }
 
+/// As `scp_create_finish_not_tied_stays`, where mr also names a plate it did not compare: T-EN-05
+/// stays, then mr's line that names it, then mr's last line; nothing runs.
+#[cfg(unix)]
+#[test]
+fn scp_create_finish_not_tied_names_what_was_not_compared() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    mr_gui::restore_round::set_test_api(Some(Arc::new(NotEverythingApi(None))));
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    mr_gui::restore_round::set_test_api(None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    installed
+        .create
+        .with_model(&app, |m| m.knob_finish_source(true, false));
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    let tie = app.global::<RestoreBridge>().get_s5_tie();
+    assert!(tie.contains(" only filled: "), "{tie}");
+    let mut end = 0.0;
+    for line in [T_EN_05, NOT_COMPARED_LINE, tie.as_str()] {
+        let blocks: Vec<_> = ElementHandle::find_by_accessible_label(&app, line)
+            .filter(|e| e.accessible_read_only() == Some(true))
+            .collect();
+        assert_eq!(blocks.len(), 1, "{line:?} shows once");
+        let y = blocks[0].absolute_position().y;
+        assert!(y >= end, "{line:?} at {y}, after {end}");
+        end = y + blocks[0].size().height;
+    }
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no run: {calls:?}"
+    );
+}
+
 /// As `scp_create_finish_not_tied_stays`, where mr passed without comparing everything: Create's
 /// finish goes on from "Checked" only, and says Restore step 5's sentence with mr's lines, not
 /// T-EN-05 (no seat is untied).
@@ -755,7 +798,7 @@ impl refugium_view::restore::RestoreApi for NotEverythingApi {
 fn scp_create_finish_not_everything_compared_stays() {
     let sc = script();
     let spy = Arc::new(KeySpy::default());
-    mr_gui::restore_round::set_test_api(Some(Arc::new(NotEverythingApi)));
+    mr_gui::restore_round::set_test_api(Some(Arc::new(NotEverythingApi(Some(NOT_EVERYTHING)))));
     let (app, _installed) = app_with_api(&sc, None, spy.clone());
     mr_gui::restore_round::set_test_api(None);
     shell::start_up_connect(&app);

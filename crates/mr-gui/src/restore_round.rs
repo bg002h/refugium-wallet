@@ -862,8 +862,8 @@ fn check_ended(app: &AppWindow, c: &Shared) {
 
 /// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; in the amber states
 /// nothing runs: 'Checked, not every seat tied' shows T-EN-05, and not everything compared shows
-/// Restore step 5's sentence (mr's lines follow it); every other state watches nothing and shows
-/// Restore's text for it (D1b Q2).
+/// Restore step 5's sentence (mr's lines follow either); every other state watches nothing and
+/// shows Restore's text for it (D1b Q2).
 fn finish_checked(app: &AppWindow, c: &Shared) {
     let opening = c.borrow().finish == Some(Finish::OpeningCheck);
     if opening && app.global::<crate::ui::ShellBridge>().get_route() != crate::ui::Route::Restore {
