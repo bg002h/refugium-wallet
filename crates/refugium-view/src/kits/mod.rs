@@ -38,7 +38,7 @@ use files::PlanFile;
 use moves::{Move, PersonKit, Refusal};
 use paths::{Kind, Spend};
 use people::{KitCard, Names, NamesNeed, Person, Seed};
-use record::{Form, KitsRecord, PersonState, Role, SeedEntry, Where};
+use record::{Form, GoneHow, KitsRecord, PersonState, Role, SeedEntry, Where};
 use request::WriteError;
 use states::State;
 
@@ -236,6 +236,37 @@ fn text_of(records: &[Record], kind: u16) -> impl Iterator<Item = &str> {
         .filter_map(|r| std::str::from_utf8(&r.data).ok())
 }
 
+/// What an earlier card's list says of things in the world, for the new list: each person whose kit
+/// was lost or whose seal was found open, with that kit's marks and nothing of its checks. The
+/// person is found here by name; with the same seats (`same_set`), else by a seed they share.
+fn still_true(old: &KitsRecord, same_set: bool, people: &[Person]) -> Vec<PersonState> {
+    let form = |name: &str| people::same_form(name);
+    old.people
+        .iter()
+        .filter(|p| {
+            p.gone.as_ref().is_some_and(|g| g.how == GoneHow::Lost) || p.seals.iter().any(|s| !s.ok)
+        })
+        .map(|p| {
+            let here = people
+                .iter()
+                .find(|q| form(&q.name) == form(&p.name))
+                .or_else(|| {
+                    people
+                        .iter()
+                        .filter(|_| same_set)
+                        .find(|q| p.seats.iter().any(|s| q.seats().contains(s)))
+                });
+            let name = here.map_or(&p.name, |q| &q.name).clone();
+            let mut state = PersonState::new(name, p.role, p.seats.clone(), p.list.clone(), 0);
+            state.packed = p.packed.clone();
+            state.given = p.given.clone();
+            state.gone = p.gone.clone();
+            state.seals = p.seals.clone();
+            state
+        })
+        .collect()
+}
+
 impl KitsModel {
     /// Open the page on a saved item's records. `names`: what KP-04, KP-05 and KP-94 answered,
     /// used when neither the kit notes nor the record hold the names. `several`: the file holds
@@ -312,7 +343,11 @@ impl KitsModel {
         let other_card = stored
             .as_ref()
             .is_some_and(|r| r.set != read.set || r.card != read.digest);
-        let kept = stored.filter(|_| !other_card);
+        let (kept, earlier) = if other_card {
+            (None, stored)
+        } else {
+            (stored, None)
+        };
         let mut people = match named {
             Some(p) => p,
             None => match kept.as_ref().and_then(|r| people_of(r, &seeds)) {
@@ -327,8 +362,15 @@ impl KitsModel {
         people::sort(&mut people);
         let mut read = read;
         ask_over(&mut read, &paths::asked(&people));
+        let record = kept.unwrap_or_else(|| {
+            let mut new = KitsRecord::new(&read.set, &read.digest);
+            if let Some(old) = &earlier {
+                new.people = still_true(old, old.set == read.set, &people);
+            }
+            new
+        });
         let mut model = KitsModel {
-            record: kept.unwrap_or_else(|| KitsRecord::new(&read.set, &read.digest)),
+            record,
             read,
             people,
             other_card,

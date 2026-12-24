@@ -17,7 +17,7 @@ use refugium_view::kits::gone::{
 };
 use refugium_view::kits::moves::{Move, Refusal};
 use refugium_view::kits::record::{
-    Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, PersonState, Where,
+    Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, PersonState, Seal, Where,
 };
 use refugium_view::kits::states::{KitShape, State, state};
 use refugium_view::kits::{KitsModel, NodeView};
@@ -561,6 +561,91 @@ fn kits_danger_block_and_wait() {
         .unwrap()
         .join()
         .unwrap();
+}
+
+/// KP-06 [Start a new list] on another card of the Refugium: what the old list says of a thing in
+/// the world stays, a lost kit and an open seal, and so does its refusal of a new kit (KP-74).
+#[test]
+fn kits_new_list_keeps_lost_and_open_seals() {
+    const OTHER_CARD: &str = "1111111111111111";
+    // The family's records of an earlier card.
+    let earlier = |f: &dyn Fn(&mut Vec<PersonState>)| {
+        let mut stored = model_of(&family_setup()).record().clone();
+        stored.card = OTHER_CARD.to_owned();
+        f(&mut stored.people);
+        let mut v = family_setup();
+        v.push(record(KITS, stored.to_bytes()));
+        v
+    };
+    let refused = |m: &mut KitsModel, name: &str| {
+        let i = who(m, name);
+        assert_eq!(
+            try_move(m, &Move::NewKit { person: i }),
+            Err(Refusal::CoinsNotMoved),
+            "{name}"
+        );
+        assert_eq!(
+            refused_new_kit(m, i, false).as_deref(),
+            Some(
+                "A new kit for these wallets would hold a seed that someone else may have. Make new \
+                 wallets first."
+            ),
+            "{name}"
+        );
+    };
+    // The new list as the save writes it, opened again: it belongs to this card.
+    let reopened = |m: &KitsModel| {
+        let mut v = family_setup();
+        v.push(record(KITS, m.record().to_bytes()));
+        let m = model_of(&v);
+        assert!(!m.other_card() && m.notice().is_none());
+        m
+    };
+
+    let records = earlier(&|people| {
+        gone(person(people, "fay"), GoneHow::Lost);
+        let hal = person(people, "hal");
+        given(hal);
+        hal.seals.push(Seal {
+            day: "2026-12-21".to_owned(),
+            ok: false,
+        });
+        gone(person(people, "gus"), GoneHow::Destroyed);
+        given(person(people, "bob"));
+    });
+    let mut m = model_of(&records);
+    assert_eq!(m.notice(), Some(refugium_words::kits::KP_06));
+    do_move(&mut m, Move::NewList);
+    let mut m = reopened(&m);
+    // Lost: gone, and no new kit.
+    let fay = who(&m, "fay");
+    assert_eq!(m.state(fay), Some(State::Gone));
+    refused(&mut m, "fay");
+    // An open seal: the kit stays given out, and one marked destroyed later gets no new one.
+    let hal = who(&m, "hal");
+    assert_eq!(m.state(hal), Some(State::Given));
+    do_move(
+        &mut m,
+        Move::Gone {
+            person: hal,
+            how: GoneHow::Destroyed,
+        },
+    );
+    refused(&mut m, "hal");
+    // A destroyed kit and a kit of the old card say nothing against a new one.
+    for name in ["gus", "bob", "cara"] {
+        assert_eq!(m.state(who(&m, name)), Some(State::NotStarted), "{name}");
+    }
+
+    // The new card's page has another name for the person with those seeds.
+    let records = earlier(&|people| {
+        let fay = person(people, "fay");
+        gone(fay, GoneHow::Lost);
+        fay.name = "old fay".to_owned();
+    });
+    let mut m = model_of(&records);
+    do_move(&mut m, Move::NewList);
+    refused(&mut reopened(&m), "fay");
 }
 
 #[test]

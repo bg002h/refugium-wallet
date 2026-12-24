@@ -30,6 +30,8 @@ the crates still take version 0.1.0-alpha.1.
 - Create: a spending path's row says that the creator alone meets the threshold
   when their own drawn or brought key and the seeds grown from their root are
   enough. It counted only the grown seeds.
+- Kits: a new list for another card keeps a kit marked lost and a seal found
+  open, and so still refuses a new kit for those seeds.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.

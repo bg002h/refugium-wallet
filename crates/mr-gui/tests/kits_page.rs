@@ -737,7 +737,7 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     // Every constant of `words/kits.rs` has a row here: `kits_texts` reads the names.
     (
         words::KP_06,
-        "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed. [Start a new list] [Cancel]",
+        "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed, but a kit marked lost and a seal found open stay on the new one. [Start a new list] [Cancel]",
     ),
     (
         words::KP_07,
