@@ -211,6 +211,58 @@ fn twelve_word_refusal_is_the_pinned_mr_template_filled() {
     assert_eq!(*ours, theirs);
 }
 
+/// The ways a line of mr's `verify` can say it passed: each string literal of
+/// mr-codec that begins "verify: passed", up to its first `:` or `.` after that.
+/// A new or changed one fails here: decide its state at Restore step 5
+/// (`Step5State`, row `check_every_passed_but_ending_has_its_state`).
+#[test]
+fn verify_endings_are_the_pinned_mr_sources() {
+    const PASSED: &str = "\"verify: passed";
+    let mut files = vec![mr_checkout().join("crates/mr-codec/src")];
+    let mut found: Vec<String> = Vec::new();
+    while let Some(p) = files.pop() {
+        if p.is_dir() {
+            files.extend(std::fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()));
+            continue;
+        }
+        if p.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let src = std::fs::read_to_string(&p).unwrap();
+        for line in src.lines().filter(|l| !l.trim_start().starts_with("//")) {
+            for (at, _) in line.match_indices(PASSED) {
+                // `\"`: another text quotes the line (`create`'s advice).
+                if line[..at].ends_with('\\') {
+                    continue;
+                }
+                let rest = &line[at + PASSED.len()..];
+                let end = rest.find([':', '.', '"']).unwrap_or(rest.len());
+                found.push(rest[..end].to_owned());
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            "",
+            // `--hot-record`'s and `--seat-lines`', which the wallet never sends.
+            " for hot child {ct}'s parentage",
+            " for the seeds these lines name",
+            ", but not everything you gave was compared",
+            ", but only the card itself was read",
+            ", but only the card itself was read",
+            ", but only the cards themselves were read",
+            ", but only the cards themselves were read",
+            ", but seat @{i} is only filled",
+            ", but seats {} are only filled",
+            ", but the first card itself was compared with nothing",
+            // `--against`'s, which the wallet never sends.
+            ", but {q}",
+        ]
+    );
+}
+
 #[test]
 fn epoch_step_line_is_built_from_mrs_delta() {
     use mr_codec::eval::EpochAxis;

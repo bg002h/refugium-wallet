@@ -28,7 +28,7 @@ use super::check::Inputs;
 use super::lock_diag::LockWaiting;
 use super::run::{self, Outcome, Progress, Resume, RunCall, RunDone};
 use super::texts::*;
-use super::{Gate, RestoreModel, SET_ID_PREFIX, Step5State};
+use super::{Gate, RestoreModel, SET_ID_PREFIX};
 
 /// Step 6's kept results (§4.2.1): the set id that names N and the export's
 /// `WatchDescriptor`s the latest run used.
@@ -182,8 +182,8 @@ struct KeptAt {
     /// Steps 2 to 4's values the kept results were checked with (§12.2
     /// Receive item 3: "the card, keys and seat checks of §12.1").
     inputs: Inputs,
-    /// Verify's last line when the kept results' Check was "Checked, not
-    /// every seat tied" (§12.2 Address ready repeats it).
+    /// Verify's last line when the kept results' Check ended in an amber
+    /// state (§12.2 Address ready repeats it).
     untied: Option<String>,
     epoch: u64,
     generation: u64,
@@ -377,8 +377,8 @@ impl RestoreModel {
             .filter(|l| l.epoch == node.results_epoch() && l.generation == self.generation)
     }
 
-    /// Step 5's results as kept results: Checked or "Checked, not every seat
-    /// tied", with a set id and the export's descriptors.
+    /// Step 5's results as kept results: Checked or an amber state, with a
+    /// set id and the export's descriptors.
     fn step5_kept(&self, node: &Node) -> Option<Kept> {
         let r = self.results(node)?;
         if !Self::state_of(r).watchable() {
@@ -464,7 +464,8 @@ impl RestoreModel {
                 return Err(self.watch_gate(node));
             };
             let untied = self.results(node).and_then(|r| {
-                (Self::state_of(r) == Step5State::NotEveryTied)
+                Self::state_of(r)
+                    .amber()
                     .then(|| r.verify.stdout.last().cloned())
                     .flatten()
             });
@@ -942,8 +943,7 @@ impl RestoreModel {
     }
 
     /// The kept results' inputs (steps 2 to 4's values they were checked
-    /// with), and verify's last line when that Check was "Checked, not
-    /// every seat tied".
+    /// with), and verify's last line when that Check ended in an amber state.
     pub(crate) fn kept_inputs(&self, node: &Node) -> Option<(&Inputs, Option<&str>)> {
         self.kept_at(node).map(|k| (&k.inputs, k.untied.as_deref()))
     }

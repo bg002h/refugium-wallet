@@ -849,6 +849,7 @@ fn check_ended(app: &AppWindow, c: &Shared) {
             step5.state,
             Step5State::Checked
                 | Step5State::NotEveryTied
+                | Step5State::NotEverythingCompared
                 | Step5State::VerifyRefused(_)
                 | Step5State::ExportRefused(_)
                 | Step5State::NothingToWatch
@@ -859,9 +860,9 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     }
 }
 
-/// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; 'Checked, not
-/// every seat tied' shows T-EN-05 and nothing runs; every other state watches nothing and shows
-/// Restore's text for it (D1b Q2).
+/// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; the amber states
+/// ('Checked, not every seat tied' and not everything compared) show T-EN-05 and nothing runs;
+/// every other state watches nothing and shows Restore's text for it (D1b Q2).
 fn finish_checked(app: &AppWindow, c: &Shared) {
     let opening = c.borrow().finish == Some(Finish::OpeningCheck);
     if opening && app.global::<crate::ui::ShellBridge>().get_route() != crate::ui::Route::Restore {
@@ -888,7 +889,7 @@ fn finish_checked(app: &AppWindow, c: &Shared) {
                 c.borrow_mut().finish = None;
             }
         }
-        Step5State::NotEveryTied if !opening => {
+        s if s.amber() && !opening => {
             let mut ctl = c.borrow_mut();
             ctl.finish = None;
             ctl.model.set_finish_note(Some(restore::T_EN_05.to_owned()));
@@ -1140,7 +1141,10 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_s5_kind(match s.state {
             Step5State::WaitsForCheck => 0,
             Step5State::Working => 1,
-            Step5State::Checked | Step5State::NotEveryTied | Step5State::NothingToWatch => 2,
+            Step5State::Checked
+            | Step5State::NotEveryTied
+            | Step5State::NotEverythingCompared
+            | Step5State::NothingToWatch => 2,
             Step5State::ExportRefused(_) | Step5State::VerifyRefused(_) => 3,
         });
         b.set_s5_amber(s.state.amber());
@@ -1149,12 +1153,12 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_set_id(s.set_id.clone().unwrap_or_default().into());
         b.set_card_digest(s.card_digest.clone().unwrap_or_default().into());
         let panels: Vec<Panel> = s.panels.iter().map(|p| p.shown.panel().clone()).collect();
-        // [W3a-E2] Above "Show details": in "Checked, not every seat tied",
-        // verify's last `verify: passed, but ` line (mr's line, verbatim),
+        // [W3a-E2] Above "Show details": in the amber states, verify's last
+        // `verify: passed, but ` line (mr's line, verbatim),
         // and the warning lines of verify's, export's and an interrupted
         // Check's verify panel (UI §4.1.1; no tip note: the tip is the node's).
         b.set_s5_tie(
-            if s.state == Step5State::NotEveryTied {
+            if s.state.amber() {
                 panels.first().and_then(|p| {
                     p.lines()
                         .iter()

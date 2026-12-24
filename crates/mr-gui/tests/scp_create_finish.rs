@@ -673,7 +673,7 @@ fn scp_create_finish_not_restore_input() {
 
 /// D1b Q2 (review s2 I-4, ported onto the import fixture): a card whose seat checks the finish
 /// does not hold (`knob_finish_source`): Checked, not every seat tied: T-EN-05, no run, the route
-/// stays on Create. Plant S1 (`Step5State::NotEveryTied if !opening` -> `if false`) and S2 (the
+/// stays on Create. Plant S1 (`s if s.amber() && !opening` -> `s if false`) and S2 (the
 /// `_` arm starts `begin_watch`) fail it.
 #[cfg(unix)]
 #[test]
@@ -695,6 +695,64 @@ fn scp_create_finish_not_tied_stays() {
         refugium_view::create::finish::seat_checks(&held.stdout, &held.set_id).is_empty(),
         "the card holds no seat checks"
     );
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert!(common::shows_line(&app, T_EN_05), "T-EN-05 shows");
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no run: {calls:?}"
+    );
+}
+
+/// The real check, its last line replaced: mr passed without comparing everything.
+#[cfg(unix)]
+struct NotEverythingApi;
+
+#[cfg(unix)]
+impl refugium_view::restore::RestoreApi for NotEverythingApi {
+    fn verify(
+        &self,
+        req: mr_codec::api::VerifyRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<()> {
+        let mut o = refugium_view::restore::RealApi.verify(req, network, io);
+        *o.report.out.last_mut().expect("mr's last line") =
+            "verify: passed, but not everything you gave was compared: the lines above name what was not"
+                .to_owned();
+        o
+    }
+
+    fn export(
+        &self,
+        req: mr_codec::api::ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<mr_codec::api::WatchDescriptor>> {
+        refugium_view::restore::RealApi.export(req, network, io)
+    }
+}
+
+/// As `scp_create_finish_not_tied_stays`, where mr passed without comparing everything: Create's
+/// finish goes on from "Checked" only.
+#[cfg(unix)]
+#[test]
+fn scp_create_finish_not_everything_compared_stays() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    mr_gui::restore_round::set_test_api(Some(Arc::new(NotEverythingApi)));
+    let (app, _installed) = app_with_api(&sc, None, spy.clone());
+    mr_gui::restore_round::set_test_api(None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
     sc.reply(Method::GetBlockchainInfo, tip());
     let before = sc.calls().len();
     common::c69_tick_first_address(&app);

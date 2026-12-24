@@ -87,6 +87,9 @@ pub enum Step5State {
     Checked,
     /// S5-2 (amber).
     NotEveryTied,
+    /// mr passed, but some of what was given, or the card itself, was compared
+    /// with nothing (amber).
+    NotEverythingCompared,
     /// S5-3.
     NothingToWatch,
     /// S5-4: §4.1.1's refusal or usage state, for export.
@@ -96,14 +99,18 @@ pub enum Step5State {
 }
 
 impl Step5State {
-    /// Whether the state is shown in amber.
+    /// Whether the state is shown in amber: mr passed with a "but", whose line
+    /// ([`VERIFY_PASSED_BUT`]) the screen repeats.
     pub fn amber(self) -> bool {
-        self == Step5State::NotEveryTied
+        matches!(
+            self,
+            Step5State::NotEveryTied | Step5State::NotEverythingCompared
+        )
     }
 
     /// Whether "Watch this setup" may follow it (row E5).
     pub fn watchable(self) -> bool {
-        matches!(self, Step5State::Checked | Step5State::NotEveryTied)
+        self == Step5State::Checked || self.amber()
     }
 }
 
@@ -148,14 +155,17 @@ struct Results {
 }
 
 impl Results {
-    /// mr can verify the supplied plates while still asking for a missing seat check.
+    /// mr can verify the supplied plates while still asking for a missing seat
+    /// check, or pass with something compared with nothing. An ending this
+    /// wallet does not know is never [`Step5State::Checked`].
     fn verified_state(&self) -> Option<Step5State> {
         if self.verify.code != 0 {
             return None;
         }
         match self.verify.stdout.last()?.as_str() {
             VERIFY_PASSED => Some(Step5State::Checked),
-            line if line.starts_with(VERIFY_PASSED_BUT) => Some(Step5State::NotEveryTied),
+            line if only_filled(line) => Some(Step5State::NotEveryTied),
+            line if line.starts_with(VERIFY_PASSED_BUT) => Some(Step5State::NotEverythingCompared),
             _ => None,
         }
     }
@@ -1015,6 +1025,7 @@ impl RestoreModel {
         s.text = match s.state {
             Step5State::Checked => Some(CHECKED_TEXT),
             Step5State::NotEveryTied => Some(NOT_TIED_TEXT),
+            Step5State::NotEverythingCompared => Some(NOT_COMPARED_TEXT),
             Step5State::NothingToWatch => Some(NOTHING_TEXT),
             _ => None,
         };
@@ -1037,8 +1048,8 @@ impl RestoreModel {
     }
 
     /// "Watch this setup" (step 5's Continue and step 6's button, row E5):
-    /// while a job runs, that job's line; enabled on Checked and "Checked,
-    /// not every seat tied" while the node is Synced, unless the session
+    /// while a job runs, that job's line; enabled on Checked and the two amber
+    /// states ([`Step5State::amber`]) while the node is Synced, unless the session
     /// watches another setup (row E29, the one-setup text); after a refusal,
     /// disabled with §4.1.1's reason.
     pub fn watch_gate(&self, node: &Node) -> Gate {
@@ -1047,7 +1058,7 @@ impl RestoreModel {
             return Gate::off(line);
         }
         // Create's finish watches its held inputs only on Checked (SP-4 item 3, D1b Q2).
-        if self.parked.is_some() && s.state == Step5State::NotEveryTied {
+        if self.parked.is_some() && s.state.amber() {
             return Gate {
                 enabled: false,
                 reason: None,

@@ -415,6 +415,43 @@ fn receive_not_tied_repeats_line() {
     assert_eq!(view(&b, &m, &node).amber_block, [TRAILER, NO_SIGNER], "(c)");
 }
 
+/// As (b) of `receive_not_tied_repeats_line`, after a Check that passed
+/// without comparing everything (another Refugium's seat check): the address
+/// shows, and the amber block repeats verify's last line.
+#[test]
+fn receive_not_everything_compared_repeats_line() {
+    let foreign = SC1.replace(SET_ID, "0000000000000000");
+    let (mut node, sc) = connected();
+    let mut m = model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[SC0, SC1, &foreign],
+    );
+    check(&mut m, &mut node, &sc);
+    let s5 = m.step5(&node);
+    assert_eq!(
+        s5.state,
+        refugium_view::restore::Step5State::NotEverythingCompared
+    );
+    let last = s5.panels[0].stdout.last().unwrap().clone();
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    // The real mr gives the address: every seat is tied.
+    script_receive_at(&sc, 0);
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+    assert_eq!(
+        r.amber_block,
+        [TRAILER.to_owned(), NO_SIGNER.to_owned(), last]
+    );
+}
+
 // ---- RCV-7 ---------------------------------------------------------------------------
 
 #[test]

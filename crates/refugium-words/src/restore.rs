@@ -66,6 +66,11 @@ pub const CHECKED_TEXT: &str = "mr checked the Refugium plate, the key plates an
 /// Watch that Receive can refuse).
 pub const NOT_TIED_TEXT: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again.";
 
+/// Step 5's state where mr passed, but compared some of what was given, or the
+/// Refugium plate itself, with nothing (amber; PROPOSED wording).
+pub const NOT_COMPARED_TEXT: &str =
+    "Checked, but not everything was compared. The line below, from mr, names what is missing.";
+
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this Refugium and these keys.";
 

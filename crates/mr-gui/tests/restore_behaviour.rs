@@ -1141,6 +1141,58 @@ fn restore_not_tied_line_above_the_fold() {
     );
 }
 
+/// Test-network practice values of mr e4a122f1's own test fixtures: an
+/// addendum's card, its two keys and seat checks, and a wrong plate for seat
+/// @1, which only its parent uses.
+const ADDENDUM: &str =
+    "mr1prft47vdtdk4rngupqsyggyqpqrrzft027ejqpqggqpsgvzzshsjxce4v2j50ksey54lqj70usz4jz";
+const ADDENDUM_PLATES: [&str; 3] = [
+    "mk1qp8fwcpqqsq6yd0wwk63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ahmdvsnjp4u9jwq9zk2c4509y7xjzn77me6rtaud9q08dm532c mk1qp8fwcppwtwjud3m927cz5d0xw264zgrjf0st59e0sagu3zgp6dsyd2zlzw2yk4f6zd770e5nrx66tnfvjfr5hvzwgrdlu6hslmqnmy6v",
+    "[8d8cd58a/270028'/1'/0']tpubDCSyV8fcd1oNEcJw79V5UU7W7FfDM23aWhfGsthryftxeZ2A8eqwpNAAzqSHhNr83JRh68uHnK9tDyz478dHvFyznU8LLcqV7DfAWZAVws1",
+    "[2a3ed0c9/270028'/1'/3']tpubDDph5qffE6cweGfhTzhVbQiUtvgniirkXjEQcF1Yb2iEGnxhR1k4tguXpDxJj5mcC6AUHco8C1G6TGZ99hHoUVvycDGpDG8QJ11Mp8Kgpwu",
+];
+const ADDENDUM_CHECKS: [&str; 2] = [
+    "40ca06694f00706b:@0=sc:2c41-6409-109f-8dda-10e7-45b2-b4db-3088",
+    "40ca06694f00706b:@3=sc:6852-91fb-3b64-cec8-71d8-1bbc-e6de-7d02",
+];
+
+/// mr passed without comparing everything (here a wrong plate at a seat this
+/// Refugium does not use): the check that runs by itself opens step 5, which
+/// says so in amber, never "mr checked ... every seat.", with mr's line
+/// verbatim as a block above "Watch this Refugium", which stays on.
+#[test]
+fn restore_not_everything_compared_line_above_the_fold() {
+    const TEXT: &str =
+        "Checked, but not everything was compared. The line below, from mr, names what is missing.";
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(ADDENDUM.into());
+    for plate in ADDENDUM_PLATES {
+        let i = b.invoke_add_plate();
+        b.invoke_edit_plate(i, plate.into());
+    }
+    for value in ADDENDUM_CHECKS {
+        let i = b.invoke_add_seat_check();
+        b.invoke_edit_seat_check(i, value.into());
+    }
+    settle(&app);
+    assert_eq!(b.get_step(), 5, "that check shows its result at step 5");
+    assert!(common::shows_line(&app, TEXT), "{}", b.get_s5_text());
+    assert!(b.get_s5_amber());
+    assert!(!common::shows_line(
+        &app,
+        "mr checked the Refugium plate, the key plates and every seat."
+    ));
+    let line = "verify: passed, but not everything you gave was compared: the lines above name what was not";
+    assert_eq!(b.get_s5_tie(), line);
+    let blocks = blocks_of(&app, line);
+    assert_eq!(blocks.len(), 1, "mr's line is a block above the fold");
+    let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium").expect("Watch");
+    assert!(blocks[0].absolute_position().y < watch.absolute_position().y);
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+}
+
 /// R12: the warning lines of mr's panels each stand above "Show details" as
 /// a block of their own, after the state and lead lines and before Set id;
 /// Restore adds no tip note (the tip is the node's).

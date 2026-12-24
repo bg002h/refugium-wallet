@@ -263,7 +263,7 @@ pub struct ReceiveView {
     /// `api::address`'s panel and §4.1.1's lead lines.
     pub shown: Option<Shown>,
     /// Address ready's amber block: mr's trailer line, the no-signer line,
-    /// and after "Checked, not every seat tied" verify's last line.
+    /// and after a Check that ended in an amber state verify's last line.
     pub amber_block: Vec<String>,
     /// "Shown until a payment to it arrives. …" (Address ready).
     pub until: Option<&'static str>,
