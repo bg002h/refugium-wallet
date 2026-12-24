@@ -213,17 +213,6 @@ pub struct RestoreModel {
     device_epoch: Option<(refugium_node::node::Tip, Vec<String>, Option<u64>)>,
     /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
     catch_up_done: bool,
-    /// The item loaded last had a private key in a field (RS-05).
-    saved_key_taken: bool,
-}
-
-impl RestoreModel {
-    /// RS-05, when the item loaded last had a private key in a field; until
-    /// the item is closed or another is loaded.
-    pub fn saved_key_notice(&self) -> Option<&'static str> {
-        self.saved_key_taken
-            .then_some(refugium_words::variants::SAVED_PRIVATE_KEY_TEXT)
-    }
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.

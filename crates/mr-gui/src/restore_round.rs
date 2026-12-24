@@ -1091,7 +1091,6 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
         b.set_finish_shown(m.held() || m.finish_note().is_some());
         b.set_finish_note(m.finish_note().unwrap_or_default().into());
-        b.set_saved_key_notice(m.saved_key_notice().unwrap_or_default().into());
         b.set_own_key_help(m.own_key_help().unwrap_or_default().into());
 
         // Step 2.

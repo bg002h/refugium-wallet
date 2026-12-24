@@ -507,6 +507,13 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_key_notice_read(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.session.key_notice_read();
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_delete_cancel(move || {
         if let Some(app) = w.upgrade() {
             c.borrow_mut().save.delete_row = None;
@@ -685,6 +692,7 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
             .unwrap_or_default()
             .into(),
     );
+    b.set_key_notice(session.key_notice().unwrap_or_default().into());
     b.set_mint_warning(session.mint_warning().unwrap_or_default().into());
     b.set_mint_question(session.mint_question(&ctl.model).unwrap_or_default().into());
     b.set_reopen_question(session.reopen_question().unwrap_or_default().into());

@@ -520,15 +520,7 @@ impl CreateModel {
                     .enumerate()
                     .map(|(seat, t)| {
                         let mut k = KeyField::default();
-                        let t = t.as_str()?;
-                        let _ = k.edit(seat, t);
-                        // A draft of before RS-04: the field opens empty and says so (RS-05).
-                        if crate::field_guard::check(t)
-                            == Err(crate::field_guard::Refused::PrivateKey)
-                        {
-                            k.refusal =
-                                Some(refugium_words::variants::SAVED_PRIVATE_KEY_TEXT.to_owned());
-                        }
+                        let _ = k.edit(seat, t.as_str()?);
                         Some(k)
                     })
                     .collect::<Option<_>>()?;

@@ -6,7 +6,8 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use super::file::{
-    CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
+    CreateError, KeyTaken, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path,
+    tmp_path,
 };
 use super::format::{
     KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_KITS,
@@ -17,11 +18,12 @@ use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
-    FH_SAVED, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15, T15_RESTORE, T16,
-    T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T28, T30,
-    T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, T38,
-    T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B,
-    T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
+    FH_SAVED, RS_05, RS_05_IN_THE_WAY, RS_05B, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12,
+    T13, T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T20D, T21,
+    T22, T23, T24, T25, T26, T27, T28, T30, T31, T31_KEY_TAKEN, T32, T33, T33_RESTORE, T34,
+    T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42,
+    T43, T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E,
+    T48F, T48G, T51, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -771,6 +773,9 @@ impl OpenDialog {
         self.busy = false;
         let forced = std::mem::take(&mut self.restore_forced);
         let path = self.resolved.clone();
+        if let Ok(file) = &done {
+            session.note_key(file);
+        }
         let text = match done {
             Ok(file) => {
                 let rows = items::rows(file.body(), file.clock());
@@ -793,7 +798,7 @@ impl OpenDialog {
                             .items
                             .iter()
                             .find(|i| i.id == row.id)
-                            .and_then(|i| RestoreModel::unread_card(&i.records))
+                            .and_then(|i| unread_card_text(&file, &i.records))
                             .unwrap_or_else(|| super::texts::RF_G9B.to_owned())
                     }
                     // One item opens directly (SL-9).
@@ -842,6 +847,7 @@ impl OpenDialog {
             Err(OpenError::LockHeld) => T11.to_owned(),
             Err(OpenError::LockFailed(e)) => with_error(T19, &path, &e),
             Err(OpenError::Read(e)) => with_error(T18, &path, &e),
+            Err(OpenError::Changed) => fill(T20D, &[("path", &path.display().to_string())]),
             Err(OpenError::Unreadable) => {
                 self.password.zeroize();
                 T13.to_owned()
@@ -862,7 +868,8 @@ pub struct OpenJob {
 impl OpenJob {
     /// Run it.
     pub fn run(self) -> Result<OpenFile, OpenError> {
-        let opened = OpenFile::open(&self.svc, &self.path, self.password);
+        let opened = OpenFile::open(&self.svc, &self.path, self.password)
+            .and_then(|mut f| f.take_out_private_keys().map(|()| f));
         // SL-8: the opened file is the last file; on this worker, not the event loop.
         if opened.is_ok() {
             last::write(&self.svc, &self.path);
@@ -1017,6 +1024,8 @@ pub struct SaveSession {
     add: Option<overview::AddDialog>,
     /// FH-28 shows under the placeholder.
     addendum: bool,
+    /// RS-05 or RS-05b, until the holder has read it.
+    key_notice: Option<String>,
 }
 
 impl Default for SaveSession {
@@ -1055,6 +1064,7 @@ impl SaveSession {
             check: None,
             add: None,
             addendum: false,
+            key_notice: None,
         }
     }
 
@@ -1088,6 +1098,39 @@ impl SaveSession {
         self.mint_offer = false;
         self.question = None;
         self.reset_focus();
+    }
+
+    /// RS-05 (the file is written without the key) or RS-05b (it still holds it) for `file`, as
+    /// it was opened; kept whether or not an item of it opens.
+    fn note_key(&mut self, file: &OpenFile) {
+        let why = match file.key_taken() {
+            None => {
+                self.key_notice = None;
+                return;
+            }
+            Some(KeyTaken::Written) => None,
+            Some(KeyTaken::InFile(e)) => Some(match e {
+                SaveError::Read(e) => with_error(T18, file.path(), e),
+                SaveError::Write(e) => with_error(T17, file.path(), e),
+                SaveError::TmpInTheWay(_) => in_the_way_as(RS_05_IN_THE_WAY, file.path()),
+                SaveError::Full | SaveError::Changed => T21.to_owned(),
+            }),
+        };
+        let name = file_name_of(file.path());
+        self.key_notice = Some(match why {
+            None => fill(RS_05, &[("file name", &name)]),
+            Some(why) => fill(RS_05B, &[("file name", &name), ("why", &why)]),
+        });
+    }
+
+    /// RS-05 or RS-05b, while it shows.
+    pub fn key_notice(&self) -> Option<&str> {
+        self.key_notice.as_deref()
+    }
+
+    /// The notice's "OK".
+    pub fn key_notice_read(&mut self) {
+        self.key_notice = None;
     }
 
     /// W2-V-07 for a Receive read of `card` (its strings): the warnings of the saved minted
@@ -1331,17 +1374,12 @@ impl SaveSession {
                     .as_deref()
                     .is_some_and(|held| card_part(held) == card_part(&plain));
                 if same_card {
-                    // RS-05: a private key may have been in the card or digest record too,
-                    // so those are written again with the rest.
-                    let key_taken = restore.saved_key_notice().is_some();
                     let inputs = records
                         .into_iter()
                         .filter(|r| {
                             r.kind == KIND_PLATE
                                 || r.kind == KIND_SEAT_CHECK
                                 || r.kind == super::format::KIND_WALLET_STATE
-                                || (key_taken
-                                    && (r.kind == KIND_CARD_TEXT || r.kind == KIND_CARD_DIGEST))
                         })
                         .collect();
                     Some((Action::SaveInputs(id), plain, inputs))
@@ -1620,6 +1658,10 @@ impl SaveSession {
         let deleting = matches!(action, Action::Delete(_));
         let failure = match result {
             Ok(id) => {
+                // A notice that shows says what the file holds now (RS-05b to RS-05).
+                if self.key_notice.is_some() {
+                    self.note_key(&file);
+                }
                 if deleting {
                     self.list = Some(items::rows(file.body(), file.clock()));
                     self.list_message = None;
@@ -1972,7 +2014,11 @@ impl SaveSession {
         if q.busy {
             Some(T12)
         } else if q.failed {
-            Some(T31)
+            Some(if self.file.as_ref().is_some_and(written_without_key) {
+                T31_KEY_TAKEN
+            } else {
+                T31
+            })
         } else {
             None
         }
@@ -2078,7 +2124,7 @@ impl SaveSession {
         self.question = None;
         self.item = Some(id);
         self.shape = Shape::SetupRestore;
-        self.last_written = Some(saved_state(restore, false));
+        self.last_written = Some(records_bytes(&restore.to_draft(), false));
         self.last_error = None;
         self.reset_focus();
         true
@@ -2375,6 +2421,22 @@ enum Loaded {
     Unread(String),
 }
 
+/// Whether `file` was written without a private key it held (RS-05): no text may then say that
+/// nothing in it has changed.
+fn written_without_key(file: &OpenFile) -> bool {
+    matches!(file.key_taken(), Some(KeyTaken::Written))
+}
+
+/// R57: what Open says of an item whose card this release does not read; `None` for any other.
+fn unread_card_text(file: &OpenFile, records: &[Record]) -> Option<String> {
+    let sentence = RestoreModel::unread_card(records)?;
+    Some(if written_without_key(file) {
+        sentence
+    } else {
+        refugium_words::saveload::unread_saved_card(&sentence)
+    })
+}
+
 /// Load item `id` of `file` into the screen that owns its kind (a Restore kind
 /// needs `restore`): what it gives; `None` (T14) when it does not load.
 fn load_item(
@@ -2386,7 +2448,7 @@ fn load_item(
     let item = file.body().items.iter().find(|i| i.id == id)?;
     if matches!(item.kind, ITEM_KIND_RESTORE | ITEM_KIND_SETUP)
         && restore.is_some()
-        && let Some(text) = RestoreModel::unread_card(&item.records)
+        && let Some(text) = unread_card_text(file, &item.records)
     {
         return Some(Loaded::Unread(text));
     }
@@ -2401,7 +2463,7 @@ fn load_item(
             let restore = restore?;
             restore
                 .from_draft(&item.records)
-                .then(|| Loaded::Item(Shape::Restore, saved_state(restore, true)))
+                .then(|| Loaded::Item(Shape::Restore, records_bytes(&restore.to_draft(), true)))
         }
         ITEM_KIND_SETUP => {
             let restore = restore?;
@@ -2428,29 +2490,15 @@ fn load_item(
                     cont,
                 })));
             }
-            restore
-                .from_setup(&item.records)
-                .then(|| Loaded::Item(Shape::SetupRestore, saved_state(restore, false)))
+            restore.from_setup(&item.records).then(|| {
+                Loaded::Item(
+                    Shape::SetupRestore,
+                    records_bytes(&restore.to_draft(), false),
+                )
+            })
         }
         _ => None,
     }
-}
-
-/// What Restore's work is compared with after `restore` loaded an item: what
-/// it now holds. When a private key was taken out (RS-05) the file does not
-/// hold that yet, so one byte more marks it: the item counts as changed, and a
-/// save writes the file without the key. [`card_part`] passes over the byte, so
-/// the item stays the same Refugium.
-fn saved_state(restore: &RestoreModel, with_step: bool) -> Zeroizing<Vec<u8>> {
-    let state = records_bytes(&restore.to_draft(), with_step);
-    if restore.saved_key_notice().is_none() {
-        return state;
-    }
-    // Sized first, as `records_bytes` is: it never grows and frees a copy.
-    let mut marked = Zeroizing::new(Vec::with_capacity(state.len() + 1));
-    marked.extend_from_slice(&state);
-    marked.push(0);
-    marked
 }
 
 /// `records` as bytes, to compare what Restore holds with what the file does;

@@ -110,6 +110,9 @@ pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue 
 /// T31: the replay did not give the card the file holds (SL-11).
 pub const T31: &str = "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet.";
 
+/// T31 of a file that was written without a private key as it was opened (RS-05).
+pub const T31_KEY_TAKEN: &str = "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Open it in Restore to watch its wallet.";
+
 /// The list's kind word of a finished setup that can continue (SL-9).
 pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, engraving not recorded";
 
@@ -310,11 +313,23 @@ pub const RF_G10: &str = "Not approved: save the Refugium to a file to approve i
 
 /// RF-G9: an old Create draft (schema 1 to 4) is not loaded (SH-0, D15); the Open dialog shows
 /// this text and the file is not changed.
-pub const RF_G9: &str = "This Create draft was saved by an earlier version of Refugium Wallet, which made wallets another way. This version does not continue it, and nothing in the file has changed. Start a new Refugium in Create. If a sitting was already run for this draft, its wallet is never used: destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+pub const RF_G9: &str = "This Create draft was saved by an earlier version of Refugium Wallet, which made wallets another way. This version does not continue it. Start a new Refugium in Create. If a sitting was already run for this draft, its wallet is never used: destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
 
 /// RF-G9b: a finished setup made by the old Mint is not continued in Create (SH-0, DS-23,
 /// PARK-2); its question shows this text, the file is not changed, and it still opens in Restore.
-pub const RF_G9B: &str = "This Refugium was set up by an earlier version of Refugium Wallet. This version does not continue its setup, and nothing in the file has changed. Its wallet may already hold coins: keep every plate and paper made for it, and open it in Restore to watch it.";
+pub const RF_G9B: &str = "This Refugium was set up by an earlier version of Refugium Wallet. This version does not continue its setup. Its wallet may already hold coins: keep every plate and paper made for it, and open it in Restore to watch it.";
+
+/// RS-05: a file opened held a private key, and is written without it.
+pub const RS_05: &str = "<file name> held a private key. Refugium Wallet never takes one: it took the key out and saved the file again without it, and the field the key was in is now empty. Every copy of the file made before still holds the key, and the disk or stick may still hold the old file: whoever has one of them and its password can read the key. Treat the key as seen. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+
+/// RS-05b: a file opened holds a private key, and could not be written without it.
+pub const RS_05B: &str = "<file name> holds a private key. Refugium Wallet never takes one, but it could not save the file again without it, so the key is still in the file. <why> When that is put right, press \"Open saved work\" on the start screen and open <file name> again: the key is taken out then. Treat the key as seen. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+
+/// RS-05b's reason when the `.tmp` name is taken (SL-E22).
+pub const RS_05_IN_THE_WAY: &str = "Something is in the way at <path>: move or rename it.";
+
+/// T20d: the file changed while it was opened.
+pub const T20D: &str = "<path> changed while it was opened. Open it again.";
 
 /// FH-27: rename disabled on a preset draft.
 pub const FH_27: &str = "A preset refuge keeps the preset's name.";
