@@ -5171,7 +5171,10 @@ fn create_action_bar() {
     assert!(m.open_step(4));
     let bar = m.action_bar(&node);
     // MOH A4: a preset card's step 4 goes back to step 2.
-    assert_eq!(bar.back, Some(btn("Back to People and roles", Some(2), true)));
+    assert_eq!(
+        bar.back,
+        Some(btn("Back to People and roles", Some(2), true))
+    );
     assert_eq!(bar.primary, Some(btn("Continue to Sitting", Some(5), true)));
     assert_eq!(bar.reason, None);
     assert!(m.open_step(5));
@@ -5195,10 +5198,7 @@ fn create_action_bar() {
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to Sitting", Some(5), true)));
     // The last step's primary waits for the ready note.
-    assert_eq!(
-        bar.primary,
-        Some(btn("Open your Refugium", None, false))
-    );
+    assert_eq!(bar.primary, Some(btn("Open your Refugium", None, false)));
     assert_eq!(bar.save_secondary, None);
     assert_eq!(bar.mint_secondary, None);
 }
@@ -5213,7 +5213,11 @@ fn create_rail_statuses() {
     assert_eq!(st(&m).len(), 6);
     assert_eq!(st(&m), [Done, Done, No, No, No, No]);
     assert!(m.start_toggle_preset("owner-heir").is_ok());
-    assert_eq!(st(&m), [Done, Done, Done, No, No, No], "a preset refuge added");
+    assert_eq!(
+        st(&m),
+        [Done, Done, Done, No, No, No],
+        "a preset refuge added"
+    );
     let m = owner_heir();
     assert_eq!(st(&m)[..4], [Done, Done, Done, No]);
     let mut m = example();
@@ -5248,7 +5252,10 @@ fn create_rail_statuses() {
 fn finish_seat_checks_drop_a_foreign_set_id() {
     let value = "deadbeef:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
     let out = [format!("`--seat-check {value}`")];
-    assert_eq!(create::finish::seat_checks(&out, "deadbeef00112233"), [value]);
+    assert_eq!(
+        create::finish::seat_checks(&out, "deadbeef00112233"),
+        [value]
+    );
     assert!(create::finish::seat_checks(&out, "0a1b2c3d00112233").is_empty());
 }
 

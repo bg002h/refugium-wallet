@@ -8247,13 +8247,7 @@ fn create_action_bar_on_screen() {
     // "Open your Refugium" is in the page).
     let app = minted_example();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
-    if labels
-        != [
-            "Back to Seeds",
-            "Minted",
-            "Continue to Open",
-        ]
-    {
+    if labels != ["Back to Seeds", "Minted", "Continue to Open"] {
         failures.push(format!("step 5 Minted: the bar's buttons {labels:?}"));
     }
     assert!(app.global::<CreateBridge>().invoke_open_step(6));

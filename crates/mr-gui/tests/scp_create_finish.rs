@@ -1714,10 +1714,7 @@ fn g5_n2_create_step9_current_numeral() {
         .into_iter()
         .filter(|p| p.commands == "M5 12l5 5 9-10" && p.within("RailStep") && p.within("Disc"))
         .count();
-    assert_eq!(
-        ticks, 5,
-        "the discs of steps 1 to 5 hold the check"
-    );
+    assert_eq!(ticks, 5, "the discs of steps 1 to 5 hold the check");
 }
 
 /// D1b Q2 (review s1 I-1): after T-EN-05 the held inputs are watched by no button: Create's
