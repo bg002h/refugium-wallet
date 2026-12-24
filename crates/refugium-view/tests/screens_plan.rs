@@ -1125,6 +1125,42 @@ fn scpp_wallet_header_subtitle() {
     assert!(s.label.contains("row: x"));
 }
 
+/// rw-open-kind-claims-anchor-only: an epoch can read Open while no date on the label is
+/// reached (an anchor-only axis). Then no text says it opened or that heirs can spend.
+#[test]
+fn scpp_wallet_open_kind_claims_reached_date_only() {
+    let coins = [(50_000, 10)];
+    for (case, paths) in [
+        ("calendar date ahead", DATE_CAL),
+        ("height ahead", DATE_H),
+        ("both ahead", BOTH_DATES),
+    ] {
+        let s = Wal::new(paths)
+            .coins(&coins)
+            .target()
+            .at(1_000_000)
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+            .date_ahead()
+            .screen();
+        assert_eq!(s.note, None, "{case}");
+        let all = format!("{s:?}");
+        for claim in [
+            "opened to",
+            "heirs can spend these coins now",
+            "Since ",
+            "since ",
+            "open to your heirs at once",
+        ] {
+            assert!(!all.contains(claim), "{case}: {claim:?} in {all}");
+        }
+        assert!(
+            s.activity.iter().all(|a| a.opens != "open"),
+            "{case}: {:?}",
+            s.activity
+        );
+    }
+}
+
 /// SP-8 item 2: exactly one note by kind.
 #[test]
 fn scpp_wallet_notes_by_kind() {
@@ -3039,8 +3075,18 @@ fn scpp_fallback_texts_calendar() {
     let h = 1_260_000;
     let days = wallet::days_to_date(h, u64::from(support::TIP_HEIGHT)).unwrap();
 
-    // T-SD-16: open, calendar date.
-    let t = fb(cal, 0, Open);
+    // T-SD-16: open, calendar date, at a median time after it (2034-01-01).
+    let after = |paths: &str| {
+        fallback_text(
+            "Refuge",
+            0,
+            &fb_label(paths),
+            Open,
+            u64::from(support::TIP_HEIGHT),
+            2_019_686_400,
+        )
+    };
+    let t = after(cal);
     assert_eq!(t.heading, heading(0));
     assert_eq!(
         t.lines,
@@ -3095,7 +3141,7 @@ fn scpp_fallback_texts_calendar() {
             e(0)
         )
     );
-    let t = fb(&both_ahead, 0, Open);
+    let t = after(&both_ahead);
     assert_eq!(
         t.lines[1],
         format!(
@@ -3150,14 +3196,33 @@ fn scpp_fallback_texts_calendar() {
         ))
     );
     // T-SD-11 for a height date, open.
-    let t = fb(&hd, 0, Open);
+    let t = fb(
+        &format!("@0 any time; @1 from height 300,000 {BAND}"),
+        0,
+        Open,
+    );
     assert_eq!(
         t.lines[1],
         format!(
-            "{} opened to your heirs at block 1,260,000: your heirs can spend this payment's change at once.",
+            "{} opened to your heirs at block 300,000: your heirs can spend this payment's change at once.",
             e(0)
         )
     );
+}
+
+/// rw-open-kind-claims-anchor-only: kind Open with no date reached names no past opening; the
+/// block keeps T-SD-10 and asks for the typed sentence.
+#[test]
+fn scpp_fallback_open_kind_claims_reached_date_only() {
+    for paths in [
+        "@0 any time; @1 from 2033-05-18".to_owned(),
+        format!("@0 any time; @1 from height 1,260,000 {BAND}"),
+        format!("@0 any time; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"),
+    ] {
+        let t = fb(&paths, 0, FallbackKind::Open);
+        assert_eq!(t.lines, [FB_T_SD_10.to_owned()], "{paths}");
+        assert_eq!(t.ack, Ack::Sentence, "{paths}");
+    }
 }
 
 struct Fb {
@@ -3259,9 +3324,10 @@ fn scp_send_change_fallback() {
     let hd = format!("@0 any time; @1 from height 1,260,000 {BAND}");
     let e0 = fmt::epoch_title(0);
     let e1 = fmt::epoch_title(1);
-    // Open: wallet (0, 0), o = 1.
+    // Open: wallet (0, 0), o = 1; its height is reached.
+    let hd_past = format!("@0 any time; @1 from height 300,000 {BAND}");
     let mut f = fb_session(
-        &[(0, 0, &hd)],
+        &[(0, 0, &hd_past)],
         (0, 0),
         FirstEpoch::None,
         FirstEpoch::Epoch(1),
@@ -3291,7 +3357,7 @@ fn scp_send_change_fallback() {
     assert_eq!(
         block.lines[1],
         format!(
-            "{e0} opened to your heirs at block 1,260,000: your heirs can spend this payment's change at once."
+            "{e0} opened to your heirs at block 300,000: your heirs can spend this payment's change at once."
         )
     );
     assert!(block.tick.is_none());

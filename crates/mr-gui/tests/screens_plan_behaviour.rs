@@ -3712,7 +3712,8 @@ fn scpp_walk_start_to_finish() {
 fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
     use refugium_view::balance::FirstEpoch::Epoch;
     use slint::Model as _;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    // Past the label's height, so the epoch has opened to the heir.
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     let sb = app.global::<ShellBridge>();
     assert!(
         sb.get_wallet_total().ends_with("sBTC"),
@@ -4547,7 +4548,8 @@ fn c3f_g2_w8_date_card_narrow_and_who_lead() {
 /// Canvas C3f (G2-W10, board D3): the lanes' caption, and each lane's own line to the right of its bar.
 #[test]
 fn c3f_g2_w10_lane_note_right_of_bar_and_caption() {
-    let app = wait_wallet(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    // Past the label's height, so the epoch has opened to the heir.
+    let app = wait_wallet_at_height(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1), None, 1_260_001).0;
     let sb = app.global::<ShellBridge>();
     let cap = sb.get_wallet_lanes_caption().to_string();
     // Open to heir: no arc, so no lane and no caption is the ring's (architect rw169 Q2).

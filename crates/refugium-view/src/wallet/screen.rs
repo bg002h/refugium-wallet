@@ -261,6 +261,9 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
         )
         });
+    // Only a reached date says the wallet opened; the epoch's kind alone never does
+    // (rw-open-kind-claims-anchor-only).
+    let opened = height_reached || calendar_reached;
     let floor_ahead = matches!(&r.floor, Floor::Calendar(_)) && !calendar_reached;
     let confirmed: Vec<u64> = input
         .coins
@@ -291,16 +294,18 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     } else {
         match (input.kind, &c.dates) {
             (Some(Kind::Open), Dates::Epoch(h)) => {
-                Some(open_note(texts::open_epoch(&e, &h_block(*h), advise_move)))
+                height_reached.then(|| open_note(texts::open_epoch(&e, &h_block(*h), advise_move)))
             }
             (Some(Kind::Open), Dates::Calendar(d)) => {
-                Some(open_note(texts::open_calendar(&e, d, advise_move)))
+                calendar_reached.then(|| open_note(texts::open_calendar(&e, d, advise_move)))
             }
-            (Some(Kind::Open), Dates::Both(h, d)) => Some(open_note(if height_reached {
-                texts::open_both(&e, &h_block(*h), d, advise_move)
-            } else {
-                texts::open_calendar(&e, d, advise_move)
-            })),
+            (Some(Kind::Open), Dates::Both(h, d)) => opened.then(|| {
+                open_note(if height_reached {
+                    texts::open_both(&e, &h_block(*h), d, advise_move)
+                } else {
+                    texts::open_calendar(&e, d, advise_move)
+                })
+            }),
             (Some(Kind::InsideLead), Dates::Epoch(h)) => {
                 let days = u64::try_from(*h)
                     .ok()
@@ -463,7 +468,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             }
         };
         match &c.dates {
-            Dates::Epoch(h) => s.card.push(if input.kind == Some(Kind::Open) {
+            Dates::Epoch(h) => s.card.push(if height_reached {
                 texts::card_since(&at(*h))
             } else {
                 lead(texts::card_at(&at(*h)))
@@ -555,11 +560,6 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         }
     } else if let Some(plain) = s.plain.clone() {
         // The date wallet's table: "who: when" pairs of the plain line, in the board's words (G2-W8).
-        // A calendar or both-dates tile is opened only by a reached date (rw-open-kind-claims-anchor-only).
-        let opened = match &c.dates {
-            Dates::Calendar(_) | Dates::Both(..) => height_reached || calendar_reached,
-            _ => height_reached || input.kind == Some(Kind::Open),
-        };
         let about_text = |h: i64| match format::about_when(h, Dating::Live(tip)) {
             Some(a) => format!("{}, {a}", format::block(h)),
             None => format::block(h),
@@ -708,7 +708,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                         _ => at,
                     }
                 }
-            } else if input.kind == Some(Kind::Open) && !floor_ahead {
+            } else if input.kind == Some(Kind::Open) && opened && !floor_ahead {
                 texts::ACTIVITY_OPEN.to_owned()
             } else {
                 date_opens(w).unwrap_or_default()

@@ -156,6 +156,12 @@ pub struct Cell {
     pub floored: bool,
     /// Move forward has a target (GR-5.4): d(k) is an epoch and the read lists wallet (k, t).
     pub move_target: bool,
+    /// The epoch is open and its calendar date is reached: only then does a text say the date
+    /// is past.
+    pub calendar_reached: bool,
+    /// The epoch is open and a date its label names is reached (or it names none): the kind alone
+    /// never says the epoch opened (rw-open-kind-claims-anchor-only).
+    pub date_reached: bool,
 }
 
 /// The wait ring of a wait cell (GR-6).
@@ -636,8 +642,13 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     let floored = considered
         .iter()
         .any(|w| reading_of(w).is_some_and(|r| r.floor != crate::wallet::Floor::None));
+    let has_date = r0.as_ref().is_some_and(|r| r.calendar_date.is_some());
+    let calendar_reached = open && has_date;
+    let height_reached = epoch_date.is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
+    let date_reached = kind == Some(Kind::Open)
+        && (height_reached || calendar_reached || (epoch_date.is_none() && !has_date));
     let tag = tag_of(
-        kind,
+        kind.map(|kind| (kind, date_reached)),
         funded,
         calendar.is_some(),
         no_opening,
@@ -665,12 +676,15 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         first_n,
         floored,
         move_target: false,
+        calendar_reached,
+        date_reached,
     }
 }
 
-/// The tag of a cell (GR-5.4): the first coins' state, one at most.
+/// The tag of a cell (GR-5.4): the first coins' state, one at most. `epoch` is the kind with
+/// whether a date of its label is reached.
 fn tag_of(
-    kind: Option<Kind>,
+    epoch: Option<(Kind, bool)>,
     funded: bool,
     calendar: bool,
     no_opening: bool,
@@ -678,7 +692,7 @@ fn tag_of(
     path: Option<Path>,
     floored: bool,
 ) -> Option<Tag> {
-    let kind = kind?;
+    let (kind, date_reached) = epoch?;
     if no_opening {
         return None;
     }
@@ -687,10 +701,13 @@ fn tag_of(
     }
     let due = first.is_some_and(is_due);
     let soon = first.is_some_and(is_soon);
-    Some(if (kind == Kind::Open && !floored) || due {
+    Some(if (date_reached && !floored) || due {
         Tag::OpenToHeir
     } else if path == Some(Path::Date)
-        && (kind == Kind::InsideLead || (soon && first.is_some_and(|f| f.slot > 0)))
+        // An open epoch whose date is still ahead (an anchor-only axis) still asks for a move.
+        && (kind == Kind::InsideLead
+            || (kind == Kind::Open && !floored)
+            || (soon && first.is_some_and(|f| f.slot > 0)))
     {
         // A variant's heir date can be earlier than slot 0's, which d(k) is counted from.
         Tag::MoveSoon

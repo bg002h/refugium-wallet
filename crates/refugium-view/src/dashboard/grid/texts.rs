@@ -10,7 +10,6 @@ pub use refugium_words::grid::*;
 use super::{Axis, Cell, Grid, Path, Row, Tag};
 use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, block, epoch_a11y, epoch_title, wait_text, when};
-use crate::epoch::Kind;
 use crate::wallet::{Floor, texts as ws};
 
 /// The texts of GR-18 (and the parent's T-DB-04 to T-DB-06 the grid places), with their
@@ -402,7 +401,7 @@ fn cell_name(row: &Row, c: &Cell) -> String {
 fn reading_lines(row: &Row, c: &Cell, blocks: u64, dating: Dating) -> Vec<String> {
     let tip = i64::try_from(blocks).unwrap_or(i64::MAX);
     if let Some(cal) = &c.calendar {
-        let past = !row.refused && c.kind == Some(Kind::Open);
+        let past = !row.refused && c.calendar_reached;
         let id = if past { "T-GR-104" } else { "T-GR-100" };
         return vec![fill(id, &[("<DATE>", &cal.date)])];
     }
@@ -420,7 +419,7 @@ fn reading_lines(row: &Row, c: &Cell, blocks: u64, dating: Dating) -> Vec<String
     let Some(r) = c.reading.as_ref() else {
         return vec![t("T-GR-26").to_owned()];
     };
-    let open = c.kind == Some(Kind::Open);
+    let open = c.calendar_reached;
     let about_line = |id: &str, h: i64| -> String {
         match format::about_when(h, dating) {
             Some(a) => fill(id, &[("<ABOUT WHEN>", &a)]),
@@ -574,8 +573,8 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         return v;
     }
     if c.tag == Some(Tag::OpenToHeir) {
-        let epoch_open = (c.kind == Some(Kind::Open) && !c.floored)
-            || c.first.is_some_and(|f| f.path == Path::Date);
+        let epoch_open =
+            (c.date_reached && !c.floored) || c.first.is_some_and(|f| f.path == Path::Date);
         v.push(t("T-GR-39").to_owned());
         if epoch_open {
             v.push(t("T-GR-40").to_owned());

@@ -43,6 +43,9 @@ the crates still take version 0.1.0-alpha.1.
   characters by field); a password field takes at most 100 characters.
 - Send refuses, under Pay to, an address type this version does not know (witness
   version 2 and up, or a version 1 address that is not taproot's).
+- An epoch that reads open before any date on its label is reached no longer says
+  it opened to the heirs: the wallet screen, the dashboard grid and its banners,
+  and Send's change block name a date as past only once it is.
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 

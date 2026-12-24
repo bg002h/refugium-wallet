@@ -2753,6 +2753,37 @@ fn rw207_grid_open_epoch_before_its_date_keeps_the_wait() {
     );
 }
 
+/// rw-open-kind-claims-anchor-only: epoch 0 reads Open while no date on the label is reached
+/// (an anchor-only axis). No tag, text or banner says it opened.
+#[test]
+fn rw_grid_open_kind_claims_reached_date_only() {
+    for paths in [
+        "@0 any time; @1 from 2033-05-18",
+        "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)",
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18",
+    ] {
+        let mut fx = Fx::at(1_000_000);
+        fx.paths(0, 0, 0, paths);
+        fx.set_o(0, Epoch(1)).set_d(0, Epoch(2));
+        fx.coin(0, 0, 0, 999_990, 50);
+        // D_time(0) is far above the median time: the label's date is ahead.
+        fx.read.epochs.time_axis = vec![Some((4_000_000_000, 31_536_000))];
+        let g = fx.grid();
+        assert_ne!(tag(&g, 0, 0), Some(Tag::OpenToHeir), "{paths}");
+        let t = text_or_empty(&fx, 0, 0);
+        let all = format!("{:?} {:?}", t.reading, t.hover);
+        for claim in [
+            "opened",
+            "can spend these coins now",
+            "open to your heirs at once",
+        ] {
+            assert!(!all.contains(claim), "{paths}: {claim:?} in {all}");
+        }
+        fx.unconfirmed(0, 0, 0, 60);
+        assert_eq!(banners(&fx.read, &[]), Default::default(), "{paths}");
+    }
+}
+
 #[test]
 fn rw207_date_passed_is_the_time_deadline_below_the_mtp() {
     let mut v = refugium_view::epoch::EpochValues {
