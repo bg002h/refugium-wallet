@@ -8298,6 +8298,187 @@ fn pqp_w2_take_and_keep() {
     assert_eq!(n.start_date_note(live(324_700)), None);
 }
 
+/// Step 1's settings that a preset takes when its card is pressed give the same wallet pressed
+/// before the card and after it, and the screen shows what the shapes file holds.
+#[test]
+fn preset_settings_hold_in_either_order() {
+    use refugium_view::create::SlotTable;
+    type Press = fn(&mut CreateModel);
+    fn classic(m: &mut CreateModel) {
+        assert!(m.choose_slot_table(SlotTable::Classic));
+    }
+    fn none_again(m: &mut CreateModel) {
+        assert!(m.choose_slot_table(SlotTable::Classic));
+        assert!(m.choose_slot_table(SlotTable::None));
+    }
+    // The heir's date is asked for a preset on the list, so "before" is another preset's answer.
+    fn nearer_date(m: &mut CreateModel) {
+        let other = m.refuges().is_empty();
+        if other {
+            m.start_toggle_preset("2of3-heir").unwrap();
+        }
+        m.answer_start_date(live(324_700), true);
+        if other {
+            m.start_toggle_preset("2of3-heir").unwrap();
+        }
+    }
+    fn typed_name(m: &mut CreateModel) {
+        let first = m.people()[0];
+        m.set_person_name(first, "Carol");
+    }
+    fn guided_and_back(m: &mut CreateModel) {
+        m.set_level(Level::Guided);
+        m.set_level(Level::Advanced);
+    }
+    let settings: [(&str, Press); 5] = [
+        ("slot table classic", classic),
+        ("slot table none again", none_again),
+        ("the nearer heir date", nearer_date),
+        ("a typed name", typed_name),
+        ("Guided and back", guided_and_back),
+    ];
+    let mut wrong = Vec::new();
+    for preset in [
+        "owner-heir",
+        "2of3-heir",
+        "3of5-2heirs",
+        "owner-heir-tr",
+        "2of3-heir-tr",
+        "3of5-2heirs-tr",
+    ] {
+        for (what, press) in settings {
+            if what == "the nearer heir date" && preset == "2of3-heir" {
+                continue; // It is the other preset; `pqp_w2_take_and_keep` has its row.
+            }
+            let made = |before: bool| {
+                let mut m = CreateModel::new();
+                m.set_now(NOW);
+                m.set_level(Level::Advanced);
+                if before {
+                    press(&mut m);
+                }
+                m.start_toggle_preset(preset).unwrap();
+                if !before {
+                    press(&mut m);
+                }
+                let file = m.shapes_text(G4_TIP);
+                let line = format!("slots {}\n", m.slot_table().name());
+                if !file.contains(&line) {
+                    wrong_line(&mut m, preset, what, before, &file)
+                } else {
+                    (file, None)
+                }
+            };
+            let (first, a) = made(true);
+            let (after, b) = made(false);
+            wrong.extend(a);
+            wrong.extend(b);
+            if first != after {
+                wrong.push(format!(
+                    "{preset}, {what}: setting then card\n{first}card then setting\n{after}"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Every preset refuge has the slot table the pill shows, whenever each was added and whichever
+/// pill was pressed last; a refuge of the holder's own is never changed by it, and the screen
+/// says so by name.
+#[test]
+fn slot_table_pill_shows_what_the_preset_refuges_have() {
+    use refugium_view::create::SlotTable::{Classic, None as NoTable};
+    let slots = |m: &CreateModel| -> Vec<String> {
+        m.shapes_text(G4_TIP)
+            .lines()
+            .filter(|l| l.starts_with("slots "))
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.set_level(Level::Advanced);
+    // Classic, a card, then none: the refuge follows back.
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("owner-heir").unwrap();
+    assert!(m.choose_slot_table(NoTable));
+    assert_eq!(
+        (m.slot_table(), slots(&m)),
+        (NoTable, vec!["slots none".to_owned()])
+    );
+    // A second card added after the pill has the same table as the first.
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(slots(&m), ["slots classic", "slots classic"]);
+    assert_eq!(m.slot_table_note(), None);
+    // An own refuge is made without one, and the note names it.
+    let own = m.start_build_my_own().unwrap();
+    m.set_refuge_name(own, "Savings");
+    assert!(m.choose_slot_table(NoTable));
+    assert_eq!(m.slot_table_note(), None);
+    assert!(m.choose_slot_table(Classic));
+    assert!(!m.refuge_classic(own));
+    assert_eq!(
+        m.slot_table_note().as_deref(),
+        Some("The slot table is for the presets. Your own refuge Savings is made with none.")
+    );
+    // Guided takes it off every refuge.
+    m.set_level(Level::Guided);
+    m.set_level(Level::Advanced);
+    assert_eq!(m.slot_table(), NoTable);
+    assert_eq!(slots(&m), ["slots none", "slots none"]);
+}
+
+/// A draft saved by a program that let the pill and the refuge differ: the pill shows what the
+/// file will hold, a press makes them agree, and one more preset follows what is shown.
+#[test]
+fn slot_table_of_an_older_draft_shows_what_is_made() {
+    use refugium_view::create::SlotTable::{Classic, None as NoTable};
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("owner-heir").unwrap();
+    let r = m.refuges()[0];
+    m.set_refuge_classic(r, false);
+    let mut n = CreateModel::new();
+    n.set_now(NOW);
+    assert!(n.from_draft(&m.to_draft()));
+    assert_eq!(n.slot_table(), NoTable);
+    assert!(n.shapes_text(G4_TIP).contains("\nslots none\n"));
+    let mut two = CreateModel::new();
+    assert!(two.from_draft(&m.to_draft()));
+    two.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(two.shapes_text(G4_TIP).matches("slots none").count(), 2);
+    assert!(n.choose_slot_table(Classic));
+    assert_eq!(n.slot_table(), Classic);
+    assert!(n.shapes_text(G4_TIP).contains("\nslots classic\n"));
+}
+
+/// The screen's slot table against the file's, as one line.
+fn wrong_line(
+    m: &mut CreateModel,
+    preset: &str,
+    what: &str,
+    before: bool,
+    file: &str,
+) -> (String, Option<String>) {
+    let order = if before {
+        "setting then card"
+    } else {
+        "card then setting"
+    };
+    let line = format!(
+        "{preset}, {what}, {order}: the screen shows {}, the file holds {}",
+        m.slot_table().name(),
+        file.lines()
+            .find(|l| l.starts_with("slots "))
+            .unwrap_or("no slots line")
+    );
+    (file.to_owned(), Some(line))
+}
+
 #[test]
 fn pqp_w3_own_path_note() {
     let mut w = world();

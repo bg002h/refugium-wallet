@@ -21,6 +21,10 @@ the crates still take version 0.1.0-alpha.1.
   key record of every seat was compared. A Refugium plate that carries its keys
   passes mr's check without them; step 5 then says so in amber, names the seats
   whose plates were not checked, and steps 3 and 5 get no mark.
+- Create step 1: the slot table pressed after a preset card is the one the
+  Refugium is made with. Before, "classic" showed as chosen and the shapes file
+  still said `slots none`. A line under the pills names your own refuges, which
+  keep their own slot table.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.

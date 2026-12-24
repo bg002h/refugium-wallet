@@ -2648,10 +2648,11 @@ fn draw(app: &AppWindow, c: &Shared) {
             .map(|t| CrChoice {
                 label: t.name().into(),
                 value: t.name().into(),
-                selected: m.slot_table() == t,
+                selected: m.slot_table_chosen(t),
             })
             .collect();
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
+        b.set_slot_note(m.slot_table_note().unwrap_or_default().into());
         sync_rows(&ctl.rows, rows(m));
         b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
         b.set_a4_route(m.moh_route());

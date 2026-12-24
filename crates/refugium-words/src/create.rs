@@ -1410,6 +1410,17 @@ pub const DATES_ARE_ESTIMATES_A_BLOCK_HEIGHT: &str =
 pub const A_REFUGIUM_HOLDS_AT_MOST_8: &str = "A Refugium holds at most 8 refuges.";
 pub const CLASSIC_NEEDS_A_LOCK_GIVE_ONE: &str =
     "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
+/// Under step 1's slot table: the holder's own refuge `own` is made with the slot table `made`,
+/// not with the one shown (PROPOSED wording, with [`slot_table_not_own_several`]).
+pub fn slot_table_not_own(own: &str, made: &str) -> String {
+    format!("The slot table is for the presets. Your own refuge {own} is made with {made}.")
+}
+/// [`slot_table_not_own`] for `first` (one name or more) and `last`.
+pub fn slot_table_not_own_several(first: &str, last: &str, made: &str) -> String {
+    format!(
+        "The slot table is for the presets. Your own refuges {first} and {last} are made with {made}."
+    )
+}
 pub const ADD_REFUGE_HERE: &str = "Add a refuge here";
 pub const REFUGE_NAME_LABEL: &str = "Refuge name";
 pub const ADD_THE_FIRST_SPENDING_PATH: &str = "Add the first spending path";

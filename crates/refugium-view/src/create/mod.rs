@@ -100,6 +100,9 @@ pub enum SlotTable {
 }
 
 impl SlotTable {
+    /// Both, in the pills' order.
+    pub const ALL: [SlotTable; 2] = [SlotTable::None, SlotTable::Classic];
+
     /// mr's name.
     pub fn name(self) -> &'static str {
         match self {
@@ -2695,21 +2698,70 @@ impl CreateModel {
         }
     }
 
-    /// The slot table.
+    /// Step 1's slot table: what the preset refuges are made with, or, while there is none (or an
+    /// older draft gives them different ones), the choice for the next preset.
     pub fn slot_table(&self) -> SlotTable {
-        self.slot
+        SlotTable::ALL
+            .into_iter()
+            .find(|t| self.has_presets() && self.slot_table_chosen(*t))
+            .unwrap_or(self.slot)
     }
 
-    /// Pick a slot table this level offers.
+    /// Whether step 1's pill `t` is the chosen one: every preset refuge is made with it.
+    pub fn slot_table_chosen(&self, t: SlotTable) -> bool {
+        if !self.has_presets() {
+            return self.slot == t;
+        }
+        self.preset_refuges()
+            .all(|r| r.classic == (t == SlotTable::Classic))
+    }
+
+    fn preset_refuges(&self) -> impl Iterator<Item = &menu::plane::Refuge> {
+        self.plane.refuges.iter().filter(|r| r.catalog.is_some())
+    }
+
+    fn has_presets(&self) -> bool {
+        self.preset_refuges().next().is_some()
+    }
+
+    /// Pick a slot table this level offers: for every preset refuge there is and each added later.
     pub fn choose_slot_table(&mut self, t: SlotTable) -> bool {
         if !self.offered_slot_tables().contains(&t) {
             return false;
         }
-        if self.slot != t {
+        if self.slot != t || !self.slot_table_chosen(t) {
             self.slot = t;
+            let presets: Vec<menu::RefugeId> = self.preset_refuges().map(|r| r.id).collect();
+            for r in presets {
+                self.plane.set_classic(r, t == SlotTable::Classic);
+            }
             self.step1_changed();
         }
         true
+    }
+
+    /// Under the slot table's pills: the holder's own refuges made with another one than the pill
+    /// shows, by name.
+    pub fn slot_table_note(&self) -> Option<String> {
+        let shown = self.slot_table() == SlotTable::Classic;
+        let own: Vec<&str> = self
+            .plane
+            .refuges
+            .iter()
+            .filter(|r| r.catalog.is_none() && r.classic != shown)
+            .map(|r| r.name.as_str())
+            .collect();
+        let made = if shown {
+            SlotTable::None
+        } else {
+            SlotTable::Classic
+        };
+        let (last, first) = own.split_last()?;
+        Some(if first.is_empty() {
+            refugium_words::create::slot_table_not_own(last, made.name())
+        } else {
+            refugium_words::create::slot_table_not_own_several(&first.join(", "), last, made.name())
+        })
     }
 
     /// The seats the people and refuges of the Shape need.

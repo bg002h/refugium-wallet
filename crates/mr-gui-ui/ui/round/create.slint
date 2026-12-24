@@ -1007,6 +1007,8 @@ export global CreateBridge {
     in property <string> start-list-title;
     in property <[CrStartRefuge]> start-refuges;
     in property <[CrChoice]> slot-tables;
+    // The holder's own refuges made with another slot table than the pills show.
+    in property <string> slot-note;
     // Step 1's details (D24-E20, P-7b) and the disclosures' states (P-23).
     in property <[string]> step1-details;
     in property <bool> step1-details-open;
@@ -1596,6 +1598,7 @@ component Step1 inherits VerticalLayout {
                     picked => { CreateBridge.choose-slot(s.value); }
                 }
             }
+            if CreateBridge.slot-note != "": Muted { text: CreateBridge.slot-note; }
         }
         // Step 1's details (§8.3 "Step 1's details" [D24-E20], P-7b): last,
         // under the cards and the slot pills; not selectable blocks.
