@@ -1141,6 +1141,247 @@ fn restore_not_tied_line_above_the_fold() {
     );
 }
 
+/// Test-network practice values of mr e4a122f1's own test fixtures: an
+/// addendum's card, its two keys and seat checks, and a wrong plate for seat
+/// @1, which only its parent uses.
+const ADDENDUM: &str =
+    "mr1prft47vdtdk4rngupqsyggyqpqrrzft027ejqpqggqpsgvzzshsjxce4v2j50ksey54lqj70usz4jz";
+const ADDENDUM_PLATES: [&str; 3] = [
+    "mk1qp8fwcpqqsq6yd0wwk63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ahmdvsnjp4u9jwq9zk2c4509y7xjzn77me6rtaud9q08dm532c mk1qp8fwcppwtwjud3m927cz5d0xw264zgrjf0st59e0sagu3zgp6dsyd2zlzw2yk4f6zd770e5nrx66tnfvjfr5hvzwgrdlu6hslmqnmy6v",
+    "[8d8cd58a/270028'/1'/0']tpubDCSyV8fcd1oNEcJw79V5UU7W7FfDM23aWhfGsthryftxeZ2A8eqwpNAAzqSHhNr83JRh68uHnK9tDyz478dHvFyznU8LLcqV7DfAWZAVws1",
+    "[2a3ed0c9/270028'/1'/3']tpubDDph5qffE6cweGfhTzhVbQiUtvgniirkXjEQcF1Yb2iEGnxhR1k4tguXpDxJj5mcC6AUHco8C1G6TGZ99hHoUVvycDGpDG8QJ11Mp8Kgpwu",
+];
+const ADDENDUM_CHECKS: [&str; 2] = [
+    "40ca06694f00706b:@0=sc:2c41-6409-109f-8dda-10e7-45b2-b4db-3088",
+    "40ca06694f00706b:@3=sc:6852-91fb-3b64-cec8-71d8-1bbc-e6de-7d02",
+];
+
+const NOT_COMPARED: &str =
+    "Checked, but not everything was compared. mr's message below names what is missing.";
+const NOT_EVERYTHING: &str =
+    "verify: passed, but not everything you gave was compared: the lines above name what was not";
+const FOREIGN_CHECK: &str = "0000000000000000:@1=sc:1535-1c29-55a4-1356-e4c9-f3ab-e9cb-9313";
+
+/// Restore with the addendum, `plates`, and `checks` before its own two seat
+/// checks: the check that runs by itself opens step 5. With another
+/// Refugium's seat check none does, and the holder presses Check.
+fn addendum_checked(sc: &ScriptedCore, plates: &[&str], checks: &[&str]) -> AppWindow {
+    let app = open_restore(sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(ADDENDUM.into());
+    for plate in plates {
+        let i = b.invoke_add_plate();
+        b.invoke_edit_plate(i, (*plate).into());
+    }
+    for value in checks.iter().chain(&ADDENDUM_CHECKS) {
+        let i = b.invoke_add_seat_check();
+        b.invoke_edit_seat_check(i, (*value).into());
+    }
+    settle(&app);
+    if !checks.is_empty() {
+        assert!(b.invoke_open_step(5));
+        press(&app, "Check");
+        settle(&app);
+    }
+    assert_eq!(b.get_step(), 5, "that check shows its result at step 5");
+    app
+}
+
+/// Step 5 shows `lines`, each as one block of its own, whole and in this
+/// order, then "Watch this Refugium", which is on.
+#[track_caller]
+fn blocks_then_watch(app: &AppWindow, lines: &[&str]) {
+    let mut end = 0.0;
+    for line in lines {
+        let blocks = blocks_of(app, line);
+        assert_eq!(blocks.len(), 1, "{line:?} is one block above the fold");
+        let (y, h) = (blocks[0].absolute_position().y, blocks[0].size().height);
+        assert!(
+            y >= end && h > 0.0,
+            "{line:?} at {y}, {h} high, after {end}"
+        );
+        end = y + h;
+    }
+    let watch = by_role(app, AccessibleRole::Button, "Watch this Refugium").expect("Watch");
+    assert!(watch.absolute_position().y >= end);
+    let b = app.global::<RestoreBridge>();
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+}
+
+/// mr passed without comparing everything (here a wrong plate at a seat this
+/// Refugium does not use): the check that runs by itself opens step 5, which
+/// says so in amber, never "mr checked ... every seat.", with mr's lines that
+/// name that plate and then its last line, verbatim, as blocks above "Watch
+/// this Refugium", which stays on.
+#[test]
+fn restore_not_everything_compared_line_above_the_fold() {
+    let sc = script();
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES, &[]);
+    let b = app.global::<RestoreBridge>();
+    assert!(b.get_s5_amber());
+    assert!(!common::shows_line(
+        &app,
+        "mr checked the Refugium plate, the key plates and every seat."
+    ));
+    assert_eq!(b.get_s5_tie(), NOT_EVERYTHING);
+    // The wrong plate is this set's first entry.
+    blocks_then_watch(
+        &app,
+        &[
+            NOT_COMPARED,
+            "plate 1 → seat @1",
+            "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+            "seat @1 (letter C): sits in no shape of this card",
+            NOT_EVERYTHING,
+        ],
+    );
+}
+
+/// The same wrong plate with no seat check given: step 5 does not say the key
+/// plates were checked, keeps the Receive warning and the seat-check advice,
+/// and names the plate above mr's last line and "Watch this Refugium".
+#[test]
+fn restore_not_tied_names_the_wrong_plate_above_the_fold() {
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(ADDENDUM.into());
+    for plate in ADDENDUM_PLATES {
+        let i = b.invoke_add_plate();
+        b.invoke_edit_plate(i, plate.into());
+    }
+    assert!(b.invoke_open_step(5));
+    check_unless_auto(&app);
+    settle(&app);
+    assert!(b.get_s5_amber());
+    assert!(
+        !b.get_s5_text()
+            .contains("mr checked the Refugium plate and the key plates"),
+        "{}",
+        b.get_s5_text()
+    );
+    let tie = b.get_s5_tie();
+    assert!(tie.contains("seats @0, @3 are only filled"), "{tie}");
+    blocks_then_watch(
+        &app,
+        &[
+            "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. mr's message below names what was not compared.",
+            "plate 1 → seat @1",
+            "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+            "seat @1 (letter C): sits in no shape of this card",
+            &tie,
+        ],
+    );
+}
+
+/// The Plates page repeats step 5's result: its sentence, mr's lines that name
+/// what was not compared, and mr's last line.
+#[test]
+fn plates_page_repeats_the_lines_naming_what_was_not_compared() {
+    let sc = script();
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES, &[]);
+    let tie = app.global::<RestoreBridge>().get_s5_tie();
+    app.global::<mr_gui::ui::ShellBridge>()
+        .invoke_navigate(Route::RailPlates);
+    assert_eq!(route(&app), Route::RailPlates);
+    for line in [
+        "plate 1 → seat @1",
+        "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+        "seat @1 (letter C): sits in no shape of this card",
+        &tie,
+    ] {
+        assert!(common::shows_line(&app, line), "{line}");
+    }
+}
+
+/// Verify and the export both warn of another Refugium's seat check: step 5
+/// shows the warning once, above mr's last line.
+#[test]
+fn restore_warning_of_both_calls_shown_once() {
+    let sc = script();
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES[1..], &[FOREIGN_CHECK]);
+    let warning = "warning: `--seat-check` value 1 names no card given here, so it checks nothing";
+    let panels = app.global::<RestoreBridge>().get_panels();
+    assert_eq!(panels.row_count(), 2, "precondition: verify and the export");
+    blocks_then_watch(&app, &[NOT_COMPARED, warning, NOT_EVERYTHING]);
+}
+
+/// The real check, where verify and the export both print one more warning.
+struct WarnsTwiceApi;
+
+impl refugium_view::restore::RestoreApi for WarnsTwiceApi {
+    fn verify(
+        &self,
+        req: mr_codec::api::VerifyRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<()> {
+        let mut o = refugium_view::restore::RealApi.verify(req, network, io);
+        o.report.warn("a warning of both calls");
+        o
+    }
+
+    fn export(
+        &self,
+        req: mr_codec::api::ExportRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Vec<mr_codec::api::WatchDescriptor>> {
+        let mut o = refugium_view::restore::RealApi.export(req, network, io);
+        o.report.warn("a warning of both calls");
+        o
+    }
+}
+
+/// A warning verify and the export both print, which no line of step 5 above it
+/// repeats, shows once.
+#[test]
+fn restore_warning_of_both_calls_shown_once_when_checked() {
+    let sc = script();
+    mr_gui::restore_round::set_test_api(Some(std::sync::Arc::new(WarnsTwiceApi)));
+    let app = addendum_checked(&sc, &ADDENDUM_PLATES[1..], &[]);
+    mr_gui::restore_round::set_test_api(None);
+    assert_eq!(
+        app.global::<RestoreBridge>().get_panels().row_count(),
+        2,
+        "precondition: verify and the export"
+    );
+    assert_eq!(blocks_of(&app, "warning: a warning of both calls").len(), 1);
+}
+
+/// Three stray plates and two seat checks of another Refugium: every line of
+/// mr's stands whole on step 5, and the wheel reaches the page's end.
+#[test]
+fn restore_many_strays_all_reachable() {
+    let sc = script();
+    let strays = [
+        "mk1qpvw7spqqsq6yd0wwhqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2xd8x2w4j2fva8tl mk1qpvw7sppyheamfks3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x80gx8g5fl8xncqdmxfw6f",
+        "mk1qp3e4cpqqsq6yd0ww4tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatgne0z9847vsxpht8 mk1qp3e4cppe83pgyraz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hcu6u2gc43u6pdvkfu80uku",
+    ];
+    let second = FOREIGN_CHECK.replace("0000000000000000", "1111111111111111");
+    let app = addendum_checked(
+        &sc,
+        &[&ADDENDUM_PLATES[..], &strays].concat(),
+        &[FOREIGN_CHECK, &second],
+    );
+    let lines = [
+        NOT_COMPARED,
+        "plate at m/270028'/1'/7': no seat of this card",
+        "plate 1 → seat @1",
+        "plate 4 → seat @2",
+        "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+        "seat @2: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+        "seat @1 (letter C): sits in no shape of this card",
+        "seat @2 (letter F): sits in no shape of this card",
+        "warning: `--seat-check` value 1 names no card given here, so it checks nothing",
+        "warning: `--seat-check` value 2 names no card given here, so it checks nothing",
+        NOT_EVERYTHING,
+    ];
+    blocks_then_watch(&app, &lines);
+    let errs = common::last_control_errors(&app, "step 5, strays", &[900.0, 700.0, 500.0]);
+    assert!(errs.is_empty(), "{errs:#?}");
+}
+
 /// R12: the warning lines of mr's panels each stand above "Show details" as
 /// a block of their own, after the state and lead lines and before Set id;
 /// Restore adds no tip note (the tip is the node's).

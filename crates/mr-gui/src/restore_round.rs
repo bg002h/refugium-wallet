@@ -849,6 +849,7 @@ fn check_ended(app: &AppWindow, c: &Shared) {
             step5.state,
             Step5State::Checked
                 | Step5State::NotEveryTied
+                | Step5State::NotEverythingCompared
                 | Step5State::VerifyRefused(_)
                 | Step5State::ExportRefused(_)
                 | Step5State::NothingToWatch
@@ -859,9 +860,10 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     }
 }
 
-/// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; 'Checked, not
-/// every seat tied' shows T-EN-05 and nothing runs; every other state watches nothing and shows
-/// Restore's text for it (D1b Q2).
+/// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; in the amber states
+/// nothing runs: 'Checked, not every seat tied' shows T-EN-05, and not everything compared shows
+/// Restore step 5's sentence (mr's lines follow either); every other state watches nothing and
+/// shows Restore's text for it (D1b Q2).
 fn finish_checked(app: &AppWindow, c: &Shared) {
     let opening = c.borrow().finish == Some(Finish::OpeningCheck);
     if opening && app.global::<crate::ui::ShellBridge>().get_route() != crate::ui::Route::Restore {
@@ -888,10 +890,15 @@ fn finish_checked(app: &AppWindow, c: &Shared) {
                 c.borrow_mut().finish = None;
             }
         }
-        Step5State::NotEveryTied if !opening => {
+        s if s.amber() && !opening => {
             let mut ctl = c.borrow_mut();
             ctl.finish = None;
-            ctl.model.set_finish_note(Some(restore::T_EN_05.to_owned()));
+            let note = if s == Step5State::NotEverythingCompared {
+                restore::NOT_COMPARED_TEXT
+            } else {
+                restore::T_EN_05
+            };
+            ctl.model.set_finish_note(Some(note.to_owned()));
         }
         _ => c.borrow_mut().finish = None,
     }
@@ -1139,7 +1146,10 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_s5_kind(match s.state {
             Step5State::WaitsForCheck => 0,
             Step5State::Working => 1,
-            Step5State::Checked | Step5State::NotEveryTied | Step5State::NothingToWatch => 2,
+            Step5State::Checked
+            | Step5State::NotEveryTied
+            | Step5State::NotEverythingCompared
+            | Step5State::NothingToWatch => 2,
             Step5State::ExportRefused(_) | Step5State::VerifyRefused(_) => 3,
         });
         b.set_s5_amber(s.state.amber());
@@ -1148,33 +1158,32 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_set_id(s.set_id.clone().unwrap_or_default().into());
         b.set_card_digest(s.card_digest.clone().unwrap_or_default().into());
         let panels: Vec<Panel> = s.panels.iter().map(|p| p.shown.panel().clone()).collect();
-        // [W3a-E2] Above "Show details": in "Checked, not every seat tied",
-        // verify's last `verify: passed, but ` line (mr's line, verbatim),
-        // and the warning lines of verify's, export's and an interrupted
-        // Check's verify panel (UI §4.1.1; no tip note: the tip is the node's).
-        b.set_s5_tie(
-            if s.state == Step5State::NotEveryTied {
-                panels.first().and_then(|p| {
-                    p.lines()
-                        .iter()
-                        .rev()
-                        .find(|l| l.text.starts_with(restore::texts::VERIFY_PASSED_BUT))
-                        .map(|l| l.text.clone())
-                })
-            } else {
-                None
+        // [W3a-E2] Above "Show details": in the amber states, mr's lines that
+        // name what was not compared, then verify's last `verify: passed, but `
+        // line (all verbatim), and the warning lines of verify's, export's and
+        // an interrupted Check's verify panel (UI §4.1.1; no tip note: the tip
+        // is the node's).
+        let (tie, named) = s
+            .lines
+            .split_last()
+            .map_or(("", &[][..]), |(last, named)| (last.as_str(), named));
+        b.set_s5_lines(strings(named));
+        b.set_s5_tie(tie.into());
+        // A warning both verify and the export print, or one shown above, once.
+        let mut warnings: Vec<String> = Vec::new();
+        for w in panels.iter().flat_map(warning_lines) {
+            if !s.lines.contains(&w.text) && !warnings.contains(&w.text) {
+                warnings.push(w.text);
             }
-            .unwrap_or_default()
-            .into(),
-        );
-        let mut warnings: Vec<SharedString> = Vec::new();
-        for p in panels
-            .iter()
-            .chain(s.interrupted.as_ref().map(|i| i.verify.shown.panel()))
-        {
-            warnings.extend(warning_lines(p).into_iter().map(|w| w.text.into()));
         }
-        b.set_s5_warnings(ModelRc::new(VecModel::from(warnings)));
+        if let Some(i) = &s.interrupted {
+            warnings.extend(
+                warning_lines(i.verify.shown.panel())
+                    .into_iter()
+                    .map(|w| w.text),
+            );
+        }
+        b.set_s5_warnings(strings(&warnings));
         if drawn.as_ref() != Some(&panels) {
             let views: Vec<RsCall> = panels
                 .iter()
