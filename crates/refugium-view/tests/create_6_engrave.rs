@@ -194,6 +194,37 @@ fn c6e_payload_digest() {
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
+/// The kit payload plan file, line for line (E6-5 item 2): the Offline kits plan files and the
+/// sitting's inventory are built with this text. The model's part of the old screen row.
+#[test]
+fn c6e_plan_file() {
+    use mr_codec::sitting::sealed::{format_hash, public_data_hash};
+    let m = preset_minted();
+    let set_id = m.finish_source().unwrap().set_id;
+    let cards = card_rows(&m);
+    assert_eq!(cards.len(), 4);
+    let records: Vec<&str> = cards
+        .iter()
+        .flat_map(|c| c.strings.iter().map(String::as_str))
+        .collect();
+    let mut want = vec![
+        "refugium-kit-payload 1".to_owned(),
+        format!("set {}", set_id.to_ascii_lowercase()),
+        "payload 1 of 1".to_owned(),
+        format!("digest {}", format_hash(&public_data_hash(&records, false))),
+        "records 6".to_owned(),
+    ];
+    for (i, c) in cards.iter().enumerate() {
+        want.push(format!("card {} {}", i + 1, c.kind_word));
+        want.extend(c.strings.iter().map(|s| format!("record {s}")));
+    }
+    want.push("end".to_owned());
+    let text = m.payload_plan(1).expect("a payload").expect("public cards");
+    assert!(text.ends_with("end\n"), "each line ended by one LF");
+    assert!(text.is_ascii());
+    assert_eq!(text.lines().collect::<Vec<_>>(), want);
+}
+
 #[test]
 fn c6e_handshake_line() {
     let m = preset_minted();
