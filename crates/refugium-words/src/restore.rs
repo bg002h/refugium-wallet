@@ -75,10 +75,37 @@ pub const NOT_TIED_NOT_COMPARED_TEXT: &str = "mr checked the Refugium plate and 
 /// [`NOT_TIED_TEXT`]'s, word for word).
 pub const NOT_TIED_NOT_EVERY_KEY_TEXT: &str = "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. mr's message below names what was not compared.";
 
+/// [`NOT_TIED_NOT_EVERY_KEY_TEXT`] where this wallet's own line names seats
+/// without a compared key plate (PROPOSED wording: the last sentence).
+pub const NOT_TIED_SEATS_TEXT: &str = "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. The lines below name what was not compared.";
+
 /// Step 5's state where mr passed, but compared some of what was given, or the
 /// Refugium plate itself, with nothing (amber; PROPOSED wording).
 pub const NOT_COMPARED_TEXT: &str =
     "Checked, but not everything was compared. mr's message below names what is missing.";
+
+/// Step 5's text where mr passed, but compared no key plate or key record for some
+/// seat of the Refugium (amber; PROPOSED wording). [`seats_not_compared`] names them.
+pub const NOT_EVERY_KEY_TEXT: &str = "mr checked the Refugium plate, but not every key plate.";
+
+/// Step 5's line for the seats, each with its seed's letter, that no key plate or
+/// key record was compared for (PROPOSED wording).
+pub fn seats_not_compared(seats: &[(u8, char)]) -> String {
+    let named: Vec<String> = seats
+        .iter()
+        .map(|(seat, letter)| format!("seat @{seat} (SEED {letter})"))
+        .collect();
+    match named.as_slice() {
+        [one] => format!(
+            "Not checked: the key plate of {one}. No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 and check again."
+        ),
+        [first @ .., last] => format!(
+            "Not checked: the key plates of {} and {last}. No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 and check again.",
+            first.join(", ")
+        ),
+        [] => String::new(),
+    }
+}
 
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this Refugium and these keys.";

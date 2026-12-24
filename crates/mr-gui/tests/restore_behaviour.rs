@@ -1237,6 +1237,42 @@ fn restore_not_everything_compared_line_above_the_fold() {
     );
 }
 
+/// A practice card that carries its keys (refugium-view's `restore_check` has
+/// it too) given with its digest and no key plate: mr passes plainly, and step
+/// 5 says in amber which seats' plates it never compared, on both pages that
+/// show the result, with no mark at steps 3 and 5.
+#[test]
+fn restore_card_with_keys_names_the_seats_without_a_plate() {
+    const CARD_WITH_KEYS: &str = "mr1p7maa3gqy9qqsyzqppyh6hkvsqyzpqqxppsgsc97vgmrx43fk5fqxdaspzh993tc0qnp7g8qr5kcvgyeltt mr1p7maa3gxstu2g6s5k0utaksw7zlq8kkfgld0ltjkgga7j3h6g25xffsza9sstn7zcy4nase45nt98vuh0zy mr1p7maa3gfwk2u6mtzqhhmesjqe3fvs4lr2v2tf7gy38rz56xq6mdusjc5k3gy3wqshs7j495phsxjjujtgud mr1p7maa3gd7nqaq6lnn27tw3nrn59ss7z32jqdaylxnjyq644ks5yrsl7v8ajdjw6e3nmftxs9wzna8tnyxll mr1p7maa3gs7uplhnd74pkhkah8453e92lmvltrgry035euyg0py6jps5jl8hdx6zxqywwrvgy4648atvwdnep mr1p7maa3gk8h9f8gptkppt00qe58x82f2psz9ln2sm2vhdd99t82kfpg68e63zl9qttlqnw988fgt2v5np";
+    const SEATS: &str = "Not checked: the key plates of seat @0 (SEED B), seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 and check again.";
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_digest("5224367b3a733b98".into());
+    b.invoke_edit_card(CARD_WITH_KEYS.replace(' ', "\n").into());
+    assert!(b.invoke_open_step(5));
+    check_unless_auto(&app);
+    settle(&app);
+    assert!(b.get_s5_amber());
+    assert!(!common::shows_line(
+        &app,
+        "mr checked the Refugium plate, the key plates and every seat."
+    ));
+    assert_eq!(b.get_s5_tie(), "");
+    blocks_then_watch(
+        &app,
+        &[
+            "mr checked the Refugium plate, but not every key plate.",
+            SEATS,
+        ],
+    );
+    let marks: Vec<i32> = b.get_rail().iter().map(|r| r.status).collect();
+    assert_eq!((marks[2], marks[4]), (0, 0), "{marks:?}");
+    app.global::<mr_gui::ui::ShellBridge>()
+        .invoke_navigate(Route::RailPlates);
+    assert!(common::shows_line(&app, SEATS));
+}
+
 /// The same wrong plate with no seat check given: step 5 does not say the key
 /// plates were checked, keeps the Receive warning and the seat-check advice,
 /// and names the plate above mr's last line and "Watch this Refugium".
