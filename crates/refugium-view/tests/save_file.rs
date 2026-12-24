@@ -8319,6 +8319,27 @@ fn fh_add_from_preset() {
     );
 }
 
+/// Brian 2026-12-24: the add dialog shows the `-tr` presets and none can be picked.
+#[test]
+fn fh_add_from_taproot_preset_refused() {
+    let (mut session, mut create, _restore, _path) = fh_open("fh-add-taproot");
+    create.set_level(refugium_view::create::Level::Advanced);
+    session.add_start(&create).unwrap();
+    for p in ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"] {
+        if !session.add_choices(&create).contains(&StartFrom::Preset(p)) {
+            continue;
+        }
+        session.add_choose(StartFrom::Preset(p));
+        assert_eq!(session.add_chosen(), Some(StartFrom::BuildMyOwn), "{p}");
+    }
+    assert!(
+        session
+            .add_choices(&create)
+            .contains(&StartFrom::Preset("owner-heir-tr")),
+        "shown"
+    );
+}
+
 #[test]
 fn fh_add_from_bmo() {
     let (mut session, mut create, restore, path) = fh_open("fh-add-bmo");

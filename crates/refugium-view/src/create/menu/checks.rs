@@ -193,10 +193,14 @@ pub fn nobody_can_move(r: &Refuge, now: u64) -> Option<String> {
     first?.1.nb_phrase_of(now)
 }
 
+/// The number of the item `CreateModel::refuges_gate_items` puts first for a preset that
+/// cannot be chosen; it shows under its refuge.
+pub const PRESET_REFUSED: u8 = 15;
+
 /// One thing that stops step 3's Continue (S4-6 "Step 3's gate").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
-    /// The item's number, 1 to 14.
+    /// The item's number, 1 to 14, or [`PRESET_REFUSED`].
     pub n: u8,
     /// The text.
     pub text: String,

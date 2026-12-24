@@ -7,7 +7,7 @@ use crate::dashboard::format::Dating;
 impl CreateModel {
     /// A preset card on Start: add that preset's refuge (SH-1a) when the Shape has none of it,
     /// else remove that refuge only (its people stay). `Err` is the text of why not (RF-S1 at 8
-    /// refuges, with nothing changed).
+    /// refuges, or a preset that cannot be chosen, with nothing changed).
     pub fn start_toggle_preset(&mut self, name: &str) -> Result<(), String> {
         let preset = self
             .offered_presets()
@@ -52,7 +52,7 @@ impl CreateModel {
         if added {
             return None;
         }
-        self.add_gate()
+        super::preset_refusal(name).or_else(|| self.add_gate())
     }
 
     /// The title of the list of the refuges added so far.

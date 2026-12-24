@@ -205,6 +205,7 @@ pub(super) fn push(app: &AppWindow, ctl: &mut Ctl) {
                     label: label.into(),
                     sub: sub.into(),
                     chosen: chosen == Some(c),
+                    reason: ctl.model.start_from_refusal(c).unwrap_or_default().into(),
                 }
             })
             .collect();

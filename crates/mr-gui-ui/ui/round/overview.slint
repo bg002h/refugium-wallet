@@ -30,6 +30,8 @@ export struct OvChoice {
     label: string,
     sub: string,
     chosen: bool,
+    // Why this choice cannot be picked; empty when it can.
+    reason: string,
 }
 
 // One band of the add dialog's stage 3.
@@ -386,10 +388,15 @@ export component SlAddDialog inherits Modal {
     }
     if OverviewBridge.add-stage == 1: VerticalLayout {
         spacing: Theme.sp-8;
-        for c[i] in OverviewBridge.add-choices: IceButton {
-            label: c.label;
-            primary: c.chosen;
-            clicked => { OverviewBridge.add-pick(i); }
+        for c[i] in OverviewBridge.add-choices: VerticalLayout {
+            spacing: Theme.sp-2;
+            IceButton {
+                label: c.label;
+                primary: c.chosen;
+                enabled: c.reason == "";
+                clicked => { OverviewBridge.add-pick(i); }
+            }
+            if c.reason != "": Line { text: c.reason; }
         }
         for c[i] in OverviewBridge.add-choices: Line { text: c.chosen ? c.sub : ""; }
     }

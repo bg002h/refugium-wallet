@@ -5,6 +5,9 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
+  show greyed at the Advanced level and cannot be chosen, because Send cannot yet
+  pay from a taproot wallet. A saved draft that names one opens and says so.
 - The wallet links `mr-codec` at `e91bd425` (mnemonic-refugium
   `master`), pinned in `Cargo.lock`. The pin has moved several
   times since the release, first to `93643997` on 2026-11-05.

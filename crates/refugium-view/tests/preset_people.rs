@@ -4,6 +4,9 @@
 
 use refugium_view::create::{CreateModel, Role};
 
+#[path = "support/taproot.rs"]
+mod taproot;
+
 /// The roles of every row, in row order (one ticked role each).
 fn shape(m: &CreateModel) -> Vec<Vec<Role>> {
     m.participants().into_iter().map(|id| m.roles(id)).collect()
@@ -67,15 +70,16 @@ fn h11_3of5_2heirs_fills_five_owners_two_heirs() {
 
 #[test]
 fn h11_tr_presets_fill_like_their_wsh_forms() {
-    for (name, o, h) in [
-        ("owner-heir-tr", 1, 1),
-        ("2of3-heir-tr", 3, 1),
-        ("3of5-2heirs-tr", 5, 2),
+    for (wsh, o, h) in [
+        ("owner-heir", 1, 1),
+        ("2of3-heir", 3, 1),
+        ("3of5-2heirs", 5, 2),
     ] {
         let mut m = CreateModel::new();
         m.set_level(refugium_view::create::Level::Advanced);
-        assert!(m.start_toggle_preset(name).is_ok(), "{name}");
-        assert_eq!(plane_shape(&m), owners_and_heirs(o, h), "{name}");
+        assert!(m.start_toggle_preset(wsh).is_ok(), "{wsh}");
+        let m = taproot::as_taproot(&m, wsh);
+        assert_eq!(plane_shape(&m), owners_and_heirs(o, h), "{wsh}-tr");
     }
 }
 

@@ -9,6 +9,8 @@
 mod menu_records;
 #[allow(dead_code)]
 mod support;
+#[path = "support/taproot.rs"]
+mod taproot;
 
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -7669,8 +7671,11 @@ fn s4_override_preset_3of5_classic_offers_reorder_slot() {
 fn named_preset_set_keeps_taproot_heirs_and_key_assignments() {
     let mut m = CreateModel::new();
     m.set_level(Level::Advanced);
-    assert!(m.choose_preset("3of5-2heirs-tr"));
-    assert!(m.toggle_extra_preset("2of3-heir-tr"));
+    // Create offers no -tr preset (Brian 2026-12-24): a draft brings the two.
+    assert!(m.choose_preset("3of5-2heirs"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    let m = taproot::as_taproot(&m, "3of5-2heirs");
+    let mut m = taproot::as_taproot(&m, "2of3-heir");
     assert!(m.toggle_extra_preset("2of3-heir"));
     assert_eq!(m.seat_count(), 7);
     let mut guided = m.clone();
@@ -7679,22 +7684,8 @@ fn named_preset_set_keeps_taproot_heirs_and_key_assignments() {
     // "2of3-heir" (the Template swapped each taproot preset for its plain twin).
     assert_eq!(guided.preset(), Some("2of3-heir"));
     assert!(guided.includes_extra_preset("2of3-heir"));
-    ready(&mut m);
-    mint_now(&mut m, &RealApi);
-    let minted = m.minted().unwrap_or_else(|| {
-        panic!(
-            "mint refused: {:?}",
-            m.mint_shown().map(|s| s.panel().copy_all())
-        )
-    });
-    let blocks = refugium_view::create::menu::mint::mr_blocks(&minted.panel);
-    assert_eq!(blocks.len(), 3);
-    // The deadline heir is one seat across both taproot shapes and the plain one (SH-1a).
-    assert!(blocks[0].paths[2].contains("@6"), "{:?}", blocks[0].paths);
-    assert!(blocks[1].header.contains("2-of-3 and heir (taproot)"));
-    assert!(blocks[1].paths.iter().any(|p| p.contains("@6")));
-    assert!(blocks[2].header.contains("2-of-3 and heir"));
-    assert!(blocks[2].paths.iter().any(|p| p.contains("@6")));
+    // Create mints no card of this Shape now; the card of such a set is read in
+    // `create/taproot_tests.rs`.
 }
 
 // ---- rw#241 review fold (s2 I1 to I5): the rules of a combined preset set ----------------------
@@ -7919,7 +7910,12 @@ fn walkthrough_catalog_edits_preserve_wallet_terms_and_drafts() {
     for (name, original, _) in mr_codec::app::create::TEMPLATE_PRESETS {
         let mut model = CreateModel::new();
         model.set_level(Level::Advanced);
-        assert!(model.select_preset_for_sitting(name));
+        // Create offers no -tr preset (Brian 2026-12-24): a draft brings one.
+        let wsh = name.strip_suffix("-tr");
+        assert!(model.select_preset_for_sitting(wsh.unwrap_or(name)));
+        if let Some(wsh) = wsh {
+            model = taproot::as_taproot(&model, wsh);
+        }
         assert!(model.open_step(2));
         let refuge = model.refuges()[0];
         let paths = model.paths(refuge);
@@ -7986,7 +7982,8 @@ fn walkthrough_catalog_edits_preserve_wallet_terms_and_drafts() {
         invalid["plane"]["refuges"][0]["catalog_terms"][0] = json!(100_000);
         assert!(!saved.from_draft(&serde_json::to_vec(&invalid).unwrap()));
         assert_eq!(saved.template_text(refuge, G4_TIP), expected);
-        if name.starts_with("owner-heir") {
+        // A -tr card is not minted now (Brian 2026-12-24).
+        if name == "owner-heir" {
             let second = saved.seat_seeds()[1];
             assert!(saved.set_seed_letter(second, 'F'));
             ready(&mut saved);
@@ -7998,6 +7995,35 @@ fn walkthrough_catalog_edits_preserve_wallet_terms_and_drafts() {
             );
         }
     }
+}
+
+/// Brian 2026-12-24: an approval that names a taproot preset (one made before the presets
+/// were greyed) gives no sitting and no wallet.
+#[test]
+fn taproot_approval_refused_with_the_reason() {
+    use refugium_view::create::sitting::ExportOutcome;
+    let mut model = CreateModel::new();
+    model.set_now(NOW);
+    assert!(model.select_preset_for_sitting("owner-heir"));
+    assert!(model.open_step(2));
+    let directory = tempfile::tempdir().unwrap();
+    model.choose_sitting_folder(directory.path().to_path_buf());
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        model.export_plan(&node, &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let approval = model.preview_offline_sitting(G4_TIP).unwrap();
+    assert_eq!(
+        CreateModel::offline_request(&approval, None).unwrap(),
+        "ready"
+    );
+    let mut a = approval;
+    a["configuration"]["plane"]["refuges"][0]["catalog"] = "owner-heir-tr".into();
+    assert_eq!(
+        CreateModel::offline_request(&a, None).unwrap_err(),
+        "Not in this version: Send cannot make a payment from a taproot wallet yet."
+    );
 }
 
 #[test]
@@ -8136,8 +8162,9 @@ fn catalog_heir_deadline_at_the_tip_is_refused_at_the_offline_approval() {
 fn walkthrough_catalog_edit_keeps_remapped_seats_in_combined_wallet() {
     let mut model = CreateModel::new();
     model.set_level(Level::Advanced);
-    assert!(model.select_preset_for_sitting("2of3-heir-tr"));
+    assert!(model.select_preset_for_sitting("2of3-heir"));
     assert!(model.toggle_extra_preset("owner-heir"));
+    let mut model = taproot::as_taproot(&model, "2of3-heir");
     assert!(model.open_step(2));
     let refuges = model.refuges();
     assert_eq!(refuges.len(), 2);
@@ -8206,6 +8233,10 @@ fn live(height: i64) -> Dating {
 }
 
 fn preset_model(name: &str) -> CreateModel {
+    // Create offers no -tr preset (Brian 2026-12-24): a draft brings one.
+    if let Some(wsh) = name.strip_suffix("-tr") {
+        return taproot::as_taproot(&preset_model(wsh), wsh);
+    }
     let mut m = CreateModel::new();
     m.set_now(NOW);
     m.set_level(Level::Advanced);

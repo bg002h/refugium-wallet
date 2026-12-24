@@ -106,8 +106,12 @@ pub struct Step1Card {
     pub spoken: String,
     /// Chosen.
     pub selected: bool,
-    /// Why this card cannot add a refuge now (RF-S1 at 8 refuges); `None` when it can.
+    /// Why this card cannot add a refuge now (RF-S1 at 8 refuges, or a preset that cannot be
+    /// chosen); `None` when it can.
     pub disabled: Option<&'static str>,
+    /// The reason the card shows, greyed: its preset cannot be chosen. It shows also on a
+    /// card already added by a saved draft, which can still be removed.
+    pub note: Option<&'static str>,
 }
 
 /// The Build my own card (S4-1): its two lines, no blurb, no Details.
@@ -129,5 +133,6 @@ pub fn build_my_own_card(selected: bool) -> Step1Card {
         spoken,
         selected,
         disabled: None,
+        note: None,
     }
 }

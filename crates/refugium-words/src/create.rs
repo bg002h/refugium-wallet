@@ -1209,6 +1209,9 @@ pub fn is_on_no_spending_path_of(t: impl std::fmt::Display) -> String {
     )
 }
 pub const ADD_A_REFUGE_FIRST: &str = "Add a refuge first.";
+/// Why a taproot (`-tr`) preset cannot be chosen (Brian 2026-12-24; PROPOSED).
+pub const TAPROOT_PRESET_REASON: &str =
+    "Not in this version: Send cannot make a payment from a taproot wallet yet.";
 pub fn needs_a_signing_role_for_edit(
     p1: impl std::fmt::Display,
     p2: impl std::fmt::Display,

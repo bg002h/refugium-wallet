@@ -4535,7 +4535,15 @@ between pills) holding Guided, Advanced and Manual, each a pill (14 px, weight 5
 9 px, 44 px high; the chosen one `frost` with `on-frost` text); Manual is disabled, at half
 opacity, with its reason (§8.3 "Step by step") under the group in the hint role. Then one
 card per offered preset, in mr's order (Guided: `owner-heir`, `2of3-heir`,
-`3of5-2heirs`; Advanced: each followed by its `-tr` form). Cards per row: the width they
+`3of5-2heirs`; Advanced: each followed by its `-tr` form). **Taproot presets are not yet
+offered** (Brian 2026-12-24, "Grey out taproot presets for now"): the three `-tr` cards show
+in their places, greyed, each with "Not in this version: Send cannot make a payment from a
+taproot wallet yet.", and none can be chosen, by card, "Add another preset", the add
+dialog, a copy of a refuge or a model call; a saved draft or setup that names one opens,
+says the same reason and cannot go on to a mint (the refuge can be removed and another
+preset chosen; a setup already minted still continues). "Build my own" and existing taproot
+wallets are unchanged. One constant, `TAPROOT_PRESETS_OFFERED`, turns them on again with
+`rw-gui-taproot-send`. Cards per row: the width they
 are given, plus 16 px, divided by 276 px and rounded down, at least 1 and at most 3; the
 cards of a row share that width equally with 16 px between them and are as tall as the
 tallest of that row; rows are 16 px apart. A card is a radio button (one of the offered
