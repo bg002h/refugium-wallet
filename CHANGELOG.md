@@ -31,7 +31,8 @@ the crates still take version 0.1.0-alpha.1.
   when their own drawn or brought key and the seeds grown from their root are
   enough. It counted only the grown seeds.
 - Kits: a new list for another card keeps a kit marked lost and a seal found
-  open, and so still refuses a new kit for those seeds.
+  open for a person who still has the same seeds, and so still refuses that
+  person a new kit.
 - Kits: with two seeds of one letter, packing asks the backup box for a plate
   with the same words, for each seed. It asked by a seat number that is on no
   plate.

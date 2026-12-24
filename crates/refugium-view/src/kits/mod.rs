@@ -237,32 +237,49 @@ fn text_of(records: &[Record], kind: u16) -> impl Iterator<Item = &str> {
 }
 
 /// What an earlier card's list says of things in the world, for the new list: each person whose kit
-/// was lost or whose seal was found open, with that kit's marks and nothing of its checks. The
-/// person is found here by name; with the same seats (`same_set`), else by a seed they share.
+/// was lost or whose seal was found open, with those marks and nothing of its checks. With the
+/// same seats (`same_set`) an old person is the one who has all their seeds now, whatever the
+/// names; with other seats, the one of that name. Nobody such: the marks are dropped. That a kit
+/// was packed or given is said only of a person with the very same seeds.
 fn still_true(old: &KitsRecord, same_set: bool, people: &[Person]) -> Vec<PersonState> {
-    let form = |name: &str| people::same_form(name);
-    old.people
+    let lost = |p: &PersonState| p.gone.as_ref().is_some_and(|g| g.how == GoneHow::Lost);
+    people
         .iter()
-        .filter(|p| {
-            p.gone.as_ref().is_some_and(|g| g.how == GoneHow::Lost) || p.seals.iter().any(|s| !s.ok)
-        })
-        .map(|p| {
-            let here = people
+        .filter_map(|q| {
+            let seats = q.seats();
+            let marked: Vec<&PersonState> = old
+                .people
                 .iter()
-                .find(|q| form(&q.name) == form(&p.name))
-                .or_else(|| {
-                    people
-                        .iter()
-                        .filter(|_| same_set)
-                        .find(|q| p.seats.iter().any(|s| q.seats().contains(s)))
-                });
-            let name = here.map_or(&p.name, |q| &q.name).clone();
-            let mut state = PersonState::new(name, p.role, p.seats.clone(), p.list.clone(), 0);
-            state.packed = p.packed.clone();
-            state.given = p.given.clone();
-            state.gone = p.gone.clone();
-            state.seals = p.seals.clone();
-            state
+                .filter(|p| lost(p) || p.seals.iter().any(|s| !s.ok))
+                .filter(|p| {
+                    if same_set {
+                        !p.seats.is_empty() && p.seats.iter().all(|s| seats.contains(s))
+                    } else {
+                        people::same_form(&p.name) == people::same_form(&q.name)
+                    }
+                })
+                .collect();
+            let first = *marked.first()?;
+            let mut state = PersonState::new(
+                q.name.clone(),
+                q.role,
+                seats.iter().copied().collect(),
+                first.list.clone(),
+                0,
+            );
+            // Two old persons can be one now: a lost kit goes before a destroyed one.
+            state.gone = marked
+                .iter()
+                .find(|p| lost(p))
+                .unwrap_or(&first)
+                .gone
+                .clone();
+            state.seals = marked.iter().flat_map(|p| p.seals.clone()).collect();
+            if same_set && first.seats.len() == seats.len() {
+                state.packed = first.packed.clone();
+                state.given = first.given.clone();
+            }
+            Some(state)
         })
         .collect()
 }
