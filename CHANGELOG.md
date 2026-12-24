@@ -62,6 +62,8 @@ the crates still take version 0.1.0-alpha.1.
 - Where Create shows its result check without the approve page, the note under
   it now gives the whole `mr-sitting restore-sheet` command, with `--network` and
   `--photo`, and what to do with no sheet.
+- On Create's approve page, the result check now says what to do when it does
+  not match: "If it does not match, do not press it: copy the result again."
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 

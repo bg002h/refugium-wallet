@@ -842,6 +842,20 @@ fn moh_a8_compare_line() {
     );
 }
 
+/// R-17 (A8, ruled 2026-12-24): beside the check, the approve page says what to do when
+/// the result check does not match.
+#[cfg(unix)]
+#[test]
+fn moh_a8_mismatch_line() {
+    const MISMATCH: &str = "If it does not match, do not press it: copy the result again.";
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::preset_at_check();
+    let shown = common::text_items(app.window())
+        .iter()
+        .filter(|t| t.text == MISMATCH)
+        .count();
+    assert_eq!(shown, 1, "{MISMATCH}");
+}
+
 #[cfg(unix)]
 fn walk_row_texts(app: &AppWindow) -> Vec<(String, Vec<String>)> {
     let b = app.global::<CreateBridge>();
