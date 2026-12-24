@@ -5,6 +5,10 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- Kits: an heir's page prints where to get the program,
+  https://github.com/bg002h/refugium-wallet, as plain text on one line. A release
+  build therefore makes heirs' pages; before, it refused them all for want of an
+  address.
 - The wallet links `mr-codec` at `eaa4cd06` (mnemonic-refugium master),
   pinned in `Cargo.lock`. The pin has moved several times since the
   release, first to `93643997` on 2026-11-05.
