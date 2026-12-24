@@ -18,11 +18,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   recovery:
-    # Use the same private Linux VM pool as CI. Fork PRs never execute here.
+    # Fork PRs never execute here.
     # The pull_request terms serve workflow_call callers' PRs.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, pool]
-    timeout-minutes: 120
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -45,6 +45,16 @@ jobs:
           fi
           echo "DRILL_SUITE=$suite" >> "$GITHUB_ENV"
           echo "FRESH_REVISIONS_OUT=$RUNNER_TEMP/fresh-revisions-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.txt" >> "$GITHUB_ENV"
+      # The Ubuntu image restricts user namespaces. Relax the restriction only
+      # if the drill's actual namespace probe fails; restore it on job exit.
+      - name: Prepare recovery namespaces
+        run: |
+          if ! unshare -rnm sh -c 'mount -t sysfs sysfs /sys' &&
+             [[ $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || true) == 1 ]]; then
+            echo "RECOVERY_PREVIOUS_USERNS=1" >> "$GITHUB_ENV"
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
       - name: Build candidate and run recovery
         env:
           DRILL_FETCH_LOCKED: '1'
@@ -81,13 +91,16 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 90
+      - name: Restore user namespace settings
+        if: ${{ always() && env.RECOVERY_PREVIOUS_USERNS != '' }}
+        run: sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$RECOVERY_PREVIOUS_USERNS"
   alert:
     # A red nightly or dispatched run opens or updates the one fresh-recovery-red
-    # issue; the next green one closes it. Nothing is gated on it. GitHub-hosted,
-    # and it runs only the reviewed script from this repository's own checkout.
+    # issue; the next green one closes it. Nothing is gated on it.
+    # It runs only the reviewed script from this repository's own checkout.
     needs: recovery
     if: always() && github.repository == 'bg002h/refugium-wallet' && github.event_name != 'pull_request' && github.event_name != 'workflow_call' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
