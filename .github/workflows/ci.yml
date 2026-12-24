@@ -1,7 +1,7 @@
 name: CI
 
 # Modelled on bg002h/mnemonic-refugium's ci.yml (plan A0). Every job runs on a
-# GitHub-hosted image named exactly (ubuntu-24.04, windows-2025).
+# GitHub-hosted image named exactly (ubuntu-24.04, windows-2025-vs2026).
 #
 # No secrets. mr-codec is a git dependency on the public
 # bg002h/mnemonic-refugium. "Fetch dependencies" runs scripts/ci-fetch.sh;
@@ -139,6 +139,7 @@ jobs:
     # decides run=true while the pull request changes the script. If that
     # copy cannot be read, this job fails, so the jobs run and the run is red.
     name: run decision
+    timeout-minutes: 5
     runs-on: ubuntu-24.04
     permissions:
       contents: read # checkout
@@ -187,6 +188,7 @@ jobs:
     # real-window tests and the Linux no-write test (REVIEW R1 I9): the real
     # launcher, UI child and message-only child under Xvfb.
     name: linux (fmt, nextest, doctest, xvfb)
+    timeout-minutes: 65
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
@@ -224,6 +226,7 @@ jobs:
     # job, not after it). The windows-gnu cross clippy is the nightly job
     # clippy-windows-gnu (alpha mode, Brian 2026-11-24).
     name: clippy (native)
+    timeout-minutes: 30
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
@@ -244,6 +247,7 @@ jobs:
     # schedule and on a manual run with `full` set. A red nightly run gates
     # nothing.
     name: clippy (windows-gnu; nightly)
+    timeout-minutes: 25
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
     runs-on: ubuntu-24.04
@@ -261,12 +265,13 @@ jobs:
   windows:
     # The shipped target, natively: the 1.92.0 gnu host toolchain.
     name: windows (nextest; x86_64-pc-windows-gnu)
+    timeout-minutes: 100
     # Advisory. Nightly only (Brian 2026-11-24): runs on the schedule and on a
     # manual run with `full` set; every push and pull request shows this job
     # SKIPPED. A red nightly run gates nothing.
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     env:
       RUSTUP_TOOLCHAIN: '1.92.0-x86_64-pc-windows-gnu'
     defaults:
@@ -316,6 +321,7 @@ jobs:
     # release graph nor any Cargo.toml dependency enables `test-regtest`
     # (PMD-1). The regtest rows themselves run in the nightly `regtest` job.
     name: deny, codec check, unwrap deny
+    timeout-minutes: 20
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
@@ -361,6 +367,7 @@ jobs:
     # finds no count ("no rows run"), so its two steps set CARGO_TERM_COLOR
     # to never. A red nightly run gates nothing.
     name: regtest (nightly)
+    timeout-minutes: 15
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
     runs-on: ubuntu-24.04
@@ -388,6 +395,7 @@ jobs:
 
   recovery:
     name: wallet recovery drill (nightly)
+    timeout-minutes: 20
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
     runs-on: ubuntu-24.04
