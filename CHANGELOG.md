@@ -50,6 +50,9 @@ the crates still take version 0.1.0-alpha.1.
   arrived when the heirs' path opened by its calendar date; it names the date.
 - Restore's Check with a card and no key plate now says to type the key plates'
   mk1 strings at step 3, in place of a refusal naming command-line flags.
+- Where Create shows its result check without the approve page, the note under
+  it now gives the whole `mr-sitting restore-sheet` command, with `--network` and
+  `--photo`, and what to do with no sheet.
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 
