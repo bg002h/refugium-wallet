@@ -2335,3 +2335,168 @@ fn create_every_step_last_control_reachable() {
     errs.extend(common::last_control_errors(&app, "step 6", &hs));
     assert!(errs.is_empty(), "{errs:#?}");
 }
+
+#[test]
+fn create_step3_tick_keeps_card_on_screen() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_minted());
+    let id = b.get_set_id();
+    press(&app, "Back to Seeds");
+    settle(&app);
+    assert_eq!(b.get_step(), 4);
+    // What the tick's `toggled` calls; the box itself is drawn only with a Brought seed (DS-14).
+    b.invoke_set_sibling(!b.get_sibling());
+    settle(&app);
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_minted(), "the card cleared");
+    assert!(has_label(&app, &id));
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Save as text file…")
+            .and_then(|e| e.accessible_enabled()),
+        Some(true)
+    );
+    let label = |n: u32| {
+        let head = format!("Step {n}, ");
+        let mut found = None;
+        app.root_element().visit_descendants(|e| {
+            if found.is_none()
+                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
+                && matches!(
+                    e.accessible_role(),
+                    Some(AccessibleRole::Tab | AccessibleRole::Text)
+                )
+            {
+                found = e.accessible_label().map(|l| l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        found.unwrap_or_default()
+    };
+    assert_eq!(label(5), "Step 5, Sitting, current step, done");
+    assert_eq!(label(4), "Step 4, Seeds, reached");
+    let mint = by_role(&app, AccessibleRole::Button, "Minted").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(false));
+    assert_eq!(
+        mint.accessible_description().unwrap_or_default().as_str(),
+        // DS-14: with no Brought seed the question is not asked, so the tick is no wait.
+        "Minted. Change the setup to mint again."
+    );
+}
+
+#[test]
+fn h14_gui_minted_button_reads_minted_then_mint_again() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // Minted: disabled, with its reason; no button "Mint" any more.
+    let minted = by_role(&app, AccessibleRole::Button, "Minted").expect("Minted");
+    assert_eq!(minted.accessible_enabled(), Some(false));
+    assert_eq!(
+        minted.accessible_description().unwrap_or_default().as_str(),
+        "Minted. Change the setup to mint again."
+    );
+    assert!(by_role(&app, AccessibleRole::Button, "Mint").is_none());
+    // Show details keeps it.
+    press(&app, "Show details");
+    settle(&app);
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Minted")
+            .expect("Minted after details")
+            .accessible_enabled(),
+        Some(false)
+    );
+    // A change that clears the card: Mint again, enabled.
+    b.invoke_edit_key(1, "x".into());
+    b.invoke_edit_key(1, REC1.into());
+    settle(&app);
+    assert!(!b.get_minted());
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(true));
+    assert!(by_role(&app, AccessibleRole::Button, "Minted").is_none());
+}
+
+/// STOP 2 (Brian 2026-10-20, A′) on the screens: unticking `--same-seed` on
+/// a card minted under it keeps the card, and "Save as text file…" is
+/// disabled with "Tick the consent again to save this Refugium." beside and
+/// under it; the re-tick enables it again with no Core call.
+#[test]
+fn stop_2_save_waits_on_screen() {
+    const WAITS: &str = "Tick the consent again to save this Refugium.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    common::same_seed_ready(&app);
+    settle(&app);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(!b.get_minted(), "minted without the consent");
+    let tick = || {
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+            .unwrap_or_else(|| {
+                panic!(
+                    "no --same-seed tick: {:?}",
+                    common::text_items(app.window())
+                        .iter()
+                        .map(|t| t.text.clone())
+                        .filter(|t| t.contains("--") || t.contains("same") || t.contains("refus"))
+                        .collect::<Vec<_>>()
+                )
+            })
+            .invoke_accessible_default_action();
+    };
+    tick();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+    // The untick: the card stays, Save waits.
+    let core_calls = sc.calls().len();
+    tick();
+    assert!(b.get_minted(), "the card is cleared");
+    assert!(
+        !save().accessible_enabled().unwrap_or(true),
+        "Save enabled while the consent is unticked"
+    );
+    assert_eq!(save().accessible_description().unwrap(), WAITS);
+    assert!(has_label(&app, WAITS), "no gate text under Save");
+    // The re-tick: Save enabled, no job.
+    tick();
+    assert!(
+        !app.global::<NodeBridge>().get_job_running(),
+        "the re-tick started a job"
+    );
+    settle(&app);
+    assert_eq!(sc.calls().len(), core_calls, "the re-tick called Core");
+    assert!(b.get_minted());
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save still disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+}

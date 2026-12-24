@@ -7771,3 +7771,828 @@ fn walk1_n1_steps_open_at_top() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+#[test]
+fn create_minted_save_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    let c = app.global::<CreateBridge>();
+    press(&app, "Save as text file…");
+    pump_once();
+    let field = ElementHandle::find_by_accessible_label(&app, "Save to")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+        .expect("the path field");
+    let value = field.accessible_value().unwrap_or_default().to_string();
+    if !value.ends_with(&format!("kit-notes-{}.txt", c.get_set_id())) {
+        failures.push(format!("the dialog at {value:?}"));
+    }
+    if slint::Model::row_count(&c.get_todos()) != 4 || !c.get_saved_to().is_empty() {
+        failures.push("before the save: not four to-dos, or a Saved to".to_owned());
+    }
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("round_screens_save");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("kit.txt");
+    let _ = std::fs::remove_file(&path);
+    field.set_accessible_value(path.display().to_string());
+    // Two buttons are labelled Save (the header's and the dialog's): the
+    // dialog's by its element id (save/load r1-m10).
+    common::press_id(&app, "CreateScreen::kit-notes-save");
+    pump_once();
+    assert!(path.is_file(), "nothing saved");
+    let saved = format!("Saved to {}.", path.display());
+    let items = shown_items(&app);
+    match items.iter().find(|t| t.input && t.text == saved) {
+        Some(t) => {
+            if !look_is(t, SANS, 400, 15.0, 0.0, Some(C_TEXT)) {
+                failures.push(format!("Saved to: {}", describe(t)));
+            }
+            let mark = common::paths(app.window()).into_iter().find(|p| {
+                p.commands == CHECK_D && (p.rect.1 - t.rect.1).abs() < 8.0 && p.rect.0 < t.rect.0
+            });
+            if mark.as_ref().is_none_or(|p| p.stroke != C_ICE) {
+                failures.push(format!("Saved to's mark: {mark:?}"));
+            }
+            // After the save the button reads SAVED_AGAIN_WHOLE (Build my own, `save_label`).
+            let save_bottom = by_role(
+                &app,
+                AccessibleRole::Button,
+                refugium_view::create::menu::SAVED_AGAIN_WHOLE,
+            )
+            .map_or(f32::MAX, |e| e.absolute_position().y + e.size().height);
+            if t.rect.1 < save_bottom {
+                failures.push(format!(
+                    "Saved to above the buttons: {} < {save_bottom}",
+                    t.rect.1
+                ));
+            }
+        }
+        None => failures.push(format!("no block {saved:?}")),
+    }
+    let todos: Vec<String> = slint::Model::iter(&c.get_todos())
+        .map(|s| s.to_string())
+        .collect();
+    if todos.len() != 3 || todos.iter().any(|t| t.starts_with("Save the card")) {
+        failures.push(format!("after the save: {todos:?}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_minted_section_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    pump_once();
+    let c = app.global::<CreateBridge>();
+    let items = shown_items(&app);
+    let headline = items.iter().find(|t| t.text == "Refugium minted").cloned();
+    let check = common::paths(app.window())
+        .into_iter()
+        .find(|p| p.commands == CHECK_D && p.within("MintedSection"));
+    match (&headline, &check) {
+        (Some(h), Some(p)) => {
+            if !look_is(h, CINZEL, 600, 19.0, 0.57, Some(C_TEXT)) {
+                failures.push(format!("the headline: {}", describe(h)));
+            }
+            if p.stroke != C_ICE || (p.rect.2 - 16.0).abs() > 0.01 || p.rect.0 >= h.rect.0 {
+                failures.push(format!("the headline's mark: {p:?}"));
+            }
+        }
+        other => failures.push(format!("the headline and its mark: {other:?}")),
+    }
+    let todos: Vec<String> = slint::Model::iter(&c.get_todos())
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(todos.len(), 4, "{todos:?}");
+    let set_id = c.get_set_id().to_string();
+    let digest = c.get_digest().to_string();
+    assert_eq!((set_id.len(), digest.len()), (16, 16), "{set_id} {digest}");
+    let set_line = format!("Set {set_id}, minted at block 324,700.");
+    let set_line = set_line.as_str();
+    // The plane words the lines from the Refugium's own people (bmo_who_can_spend).
+    let who = c.get_who_can_spend().to_string();
+    assert!(!who.is_empty(), "the plane's who-can-spend lines");
+    let input = |text: &str| top_where(&items, |t| t.input && t.text == text);
+    let label = |text: &str| top_where(&items, |t| !t.input && t.text == text);
+    let mut tops = vec![
+        ("Refugium minted", label("Refugium minted")),
+        ("the set line", input(set_line)),
+        ("Set id", label("Set id")),
+        ("the set id", input(&set_id)),
+        ("Refugium digest", label("Refugium digest")),
+        ("the digest", input(&digest)),
+        ("Refugium plate", label("Refugium plate")),
+        ("the Refugium plate", input(&c.get_card_text())),
+        ("Who can spend, and when", label("Who can spend, and when")),
+        ("its lines", input(&who)),
+        (
+            "To do before the first deposit",
+            label("To do before the first deposit"),
+        ),
+    ];
+    for (i, t) in todos.iter().enumerate() {
+        tops.push((["to-do 1", "to-do 2", "to-do 3", "to-do 4"][i], input(t)));
+    }
+    tops.extend([
+        ("Keep a copy", label("Keep a copy")),
+        ("its text", label(refugium_view::create::KEEP_COPY_TEXT)),
+        (
+            "Save as text file…",
+            by_role(&app, AccessibleRole::Button, "Save as text file…")
+                .map(|e| e.absolute_position().y),
+        ),
+        (
+            "Show details",
+            by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y),
+        ),
+    ]);
+    in_order("Minted", &tops, &mut failures);
+    for (t, sans15) in [(set_line, true), (&who, true)] {
+        if let Some(i) = items.iter().find(|i| i.input && i.text == t)
+            && sans15
+            && !look_is(i, SANS, 400, 15.0, 0.0, Some(C_TEXT))
+        {
+            failures.push(format!("{t:?}: {}", describe(i)));
+        }
+    }
+    for title in [
+        "Who can spend, and when",
+        "To do before the first deposit",
+        "Keep a copy",
+    ] {
+        if let Some(i) = items.iter().find(|i| !i.input && i.text == title)
+            && !look_is(i, CINZEL, 600, 19.0, 0.57, Some(C_TEXT))
+        {
+            failures.push(format!("{title:?}: {}", describe(i)));
+        }
+    }
+    // Each to-do: its mark, its look, its spoken label.
+    let marks: Vec<common::PathItem> = common::paths(app.window())
+        .into_iter()
+        .filter(|p| p.commands == TODO_D)
+        .collect();
+    if marks.len() != 4
+        || marks
+            .iter()
+            .any(|p| p.stroke != C_CONTROL_EDGE || (p.rect.2 - 14.0).abs() > 0.01)
+    {
+        failures.push(format!("the to-do marks: {marks:?}"));
+    }
+    for t in &todos {
+        match items.iter().find(|i| i.input && &i.text == t) {
+            Some(i) if look_is(i, SANS, 400, 15.0, 0.0, Some(C_TEXT)) => {}
+            other => failures.push(format!("the to-do {t:?}: {other:?}")),
+        }
+        let spoken = format!("To do: {t}");
+        if !common::dump(&app)
+            .iter()
+            .any(|n| n.label == spoken && n.type_name == "TextInput")
+        {
+            failures.push(format!("no block spoken {spoken:?}"));
+        }
+    }
+    if slint::Model::row_count(&c.get_warnings()) != 0
+        || items
+            .iter()
+            .any(|t| t.text.contains("warning: slot 0 ends at epoch 7,610"))
+    {
+        failures.push("the set-end line shown outside the details".to_owned());
+    }
+    match items
+        .iter()
+        .find(|t| t.text == refugium_view::create::KEEP_COPY_TEXT)
+    {
+        Some(t) if !t.input && look_is(t, SANS, 400, 15.0, 0.0, Some(C_TEXT)) => {}
+        other => failures.push(format!("Keep a copy's text: {other:?}")),
+    }
+    match by_role(&app, AccessibleRole::Button, "Print…") {
+        Some(p) if p.accessible_enabled() == Some(false) => {}
+        other => failures.push(format!(
+            "Print…: {:?}",
+            other.map(|p| p.accessible_enabled())
+        )),
+    }
+    if !items
+        .iter()
+        .any(|t| t.text == "Printing is not part of this version: save the text file and print it.")
+    {
+        failures.push("no print reason".to_owned());
+    }
+    if items.iter().any(|t| t.text == "What mr printed") {
+        failures.push("\"What mr printed\" while closed".to_owned());
+    }
+    if items.iter().any(|t| {
+        t.text
+            .contains("This card and its kit notes exist only on this screen")
+    }) {
+        failures.push("the old Minted text".to_owned());
+    }
+    // A Mint that gives Minted shows the page from where the step opens
+    // (D24-E34 (9)): wide, the page's own top.
+    for (w, h, title) in [(1440.0, 560.0, "wide"), (565.0, 560.0, "narrow")] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        create_step4(&app);
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        pump_once();
+        let r = (|| -> Result<(), String> {
+            scroll_down(&app, (w, h), "Sitting")?;
+            sc.reply(Method::GetBlockchainInfo, tip());
+            press(&app, "Mint");
+            pump_until(&app, "the Mint", idle);
+            if !app.global::<CreateBridge>().get_minted() {
+                return Err("not Minted".to_owned());
+            }
+            opens_at_top(&app, "Sitting")?;
+            let (top, _) = content_area(&app)?;
+            let rail_in_view =
+                ElementHandle::find_by_element_type_name(&app, "RailStep").any(|e| {
+                    e.absolute_position().y + e.size().height > top + 0.5
+                        && e.absolute_position().x < 280.0
+                        && title == "narrow"
+                });
+            if rail_in_view {
+                return Err("the stacked rail in view".to_owned());
+            }
+            let off = kicker_offset(&app)?;
+            if title == "wide" && !(0.0..=40.0).contains(&off) {
+                return Err(format!("the kicker {off} px below the page's top"));
+            }
+            Ok(())
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Mint at {w}x{h} ({title}): {e}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_action_bar_keyboard() {
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    pump_once();
+    let (seen, _, _) = tab_until(&app, "Back to Seeds", 400).unwrap();
+    let last = seen
+        .iter()
+        .rev()
+        .nth(1)
+        .cloned()
+        .expect("a page stop before Back");
+    let mut order = Vec::new();
+    for _ in 0..2 {
+        common::tab(app.window());
+        pump_once();
+        order.push(focused(&app).map(|n| n.label).unwrap_or_default());
+    }
+    assert_eq!(order, ["Minted", "Continue to Open"]);
+    for _ in 0..2 {
+        common::press(app.window(), slint::platform::Key::Backtab);
+        pump_once();
+    }
+    assert_eq!(
+        focused(&app).map(|n| n.label).unwrap_or_default(),
+        "Back to Seeds"
+    );
+    common::press(app.window(), slint::platform::Key::Backtab);
+    pump_once();
+    let back_from = focused(&app).expect("Shift+Tab from Back focuses");
+    assert_eq!(back_from.label, last, "Shift+Tab from Back");
+    // That stop is the page's: inside the page's column (the page's
+    // controls come first, then the bar's).
+    let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+        .next()
+        .expect("the page");
+    let (px, pw) = (page.absolute_position().x, page.size().width);
+    assert!(
+        back_from.x >= px - 0.5 && back_from.x + back_from.w <= px + pw + 0.5,
+        "the stop before Back, {:?} at x {}, is not the page's ({px}..{})",
+        back_from.label,
+        back_from.x,
+        px + pw
+    );
+    // Step 2, the gate failing: the reason is Continue's description, and no
+    // Tab stop.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    let reason = plane_people_gate_failing(&app);
+    let reason = reason.as_str();
+    let cont =
+        by_role(&app, AccessibleRole::Button, "Continue to Seeds").expect("Continue to Seeds");
+    assert_eq!(
+        cont.accessible_description().unwrap_or_default().as_str(),
+        reason
+    );
+    let (seen, _, _) = tab_until(&app, "Continue to Seeds", 400).unwrap();
+    // The bar's reason is no Tab stop. (Step 2's gate notice with the same
+    // text, under the row's ticks, is a selectable block in the page, and
+    // so a stop: D24-E32 (7).)
+    let mut in_bar = Vec::new();
+    if let Some(bar) = ElementHandle::find_by_element_type_name(&app, "ActionBar").next() {
+        bar.visit_descendants(|e| {
+            if e.accessible_label().as_deref() == Some(reason)
+                && e.accessible_role().is_some_and(|r| {
+                    common::INTERACTIVE.contains(&r)
+                        || r == AccessibleRole::Text
+                            && e.type_name().as_deref() == Some("TextInput")
+                })
+            {
+                in_bar.push(e.clone());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    assert!(seen.iter().any(|l| l == "Continue to Seeds"), "{seen:?}");
+    assert!(
+        in_bar.is_empty(),
+        "the bar's reason is a Tab stop: {seen:?}"
+    );
+    assert_eq!(
+        seen.iter().filter(|l| *l == reason).count(),
+        1,
+        "the reason's Tab stops (the gate notice's alone): {seen:?}"
+    );
+}
+
+#[test]
+fn create_action_bar_on_screen() {
+    let mut failures = Vec::new();
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    to_start(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    let reason = plane_people_gate_failing(&app);
+    let reason = reason.as_str();
+    let r = (|| -> Result<f32, String> {
+        let (bx, by, bw, bh) = bar_rect(&app)?;
+        let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+            .next()
+            .ok_or("no page")?;
+        let over = slint::LogicalPosition::new(
+            page.absolute_position().x + 40.0,
+            page.absolute_position().y + page.size().height / 2.0,
+        );
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: over,
+            delta_x: 0.0,
+            delta_y: -400.0,
+        });
+        pump_once();
+        if (bar_rect(&app)?.1 - by).abs() > 0.5 {
+            return Err("the bar moved with the page".to_owned());
+        }
+        // No status bar (SPEC_screens_plan E21): the bar's bottom is the window's.
+        let win_h = app
+            .window()
+            .size()
+            .to_logical(app.window().scale_factor())
+            .height;
+        if (by + bh - win_h).abs() > 0.5 {
+            return Err(format!(
+                "the bar's bottom {} is not the window's bottom {win_h}",
+                by + bh
+            ));
+        }
+        if (bx - page.absolute_position().x).abs() > 0.5 || (bx + bw - 1440.0).abs() > 0.5 {
+            return Err(format!(
+                "the bar spans {bx} to {}, not the page's column {} to 1440",
+                bx + bw,
+                page.absolute_position().x
+            ));
+        }
+        if bh < 72.0 {
+            return Err(format!("the bar is {bh} px high"));
+        }
+        let ground = common::boxes(app.window())
+            .into_iter()
+            .find(|b| b.types.iter().any(|t| t == "ActionBar"))
+            .ok_or("no ground")?;
+        if ground.background != C_PANEL {
+            return Err(format!("the bar's ground {:?}", ground.background));
+        }
+        let buttons = bar_buttons(&app);
+        let labels: Vec<&str> = buttons.iter().map(|b| b.0.as_str()).collect();
+        if labels != ["Back to step 1: Start", "Continue to Seeds"] {
+            return Err(format!("the bar's buttons {labels:?}"));
+        }
+        let (back, cont) = (&buttons[0], &buttons[1]);
+        if (back.1 - bx - 20.0).abs() > 0.5 || (bx + bw - (cont.1 + cont.3) - 20.0).abs() > 0.5 {
+            return Err(format!("the buttons not 20 px in: {buttons:?}"));
+        }
+        let items = common::text_items(app.window());
+        let why = items
+            .iter()
+            .find(|t| t.within("ActionBar") && t.text == reason)
+            .ok_or("no reason in the bar")?;
+        if why.rect.0 < back.1 + back.3 || why.rect.0 + why.rect.2 > cont.1 {
+            return Err(format!(
+                "the reason not between the buttons: {:?}",
+                why.rect
+            ));
+        }
+        Ok(bh)
+    })();
+    let wide_h = match r {
+        Ok(h) => h,
+        Err(e) => {
+            failures.push(format!("1440 x 700: {e}"));
+            0.0
+        }
+    };
+    app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
+    pump_once();
+    match bar_rect(&app) {
+        Ok((x, _, w, _)) if x.abs() < 0.5 && (w - 959.0).abs() < 0.5 => {}
+        other => failures.push(format!(
+            "959 x 625: the bar {other:?}, not the window's width"
+        )),
+    }
+    app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
+    pump_once();
+    let r = (|| -> Result<(), String> {
+        let (_, _, _, h) = bar_rect(&app)?;
+        let items = common::text_items(app.window());
+        let why = items
+            .iter()
+            .find(|t| t.within("ActionBar") && t.text == reason)
+            .ok_or("no reason in the bar")?;
+        let top = bar_buttons(&app)
+            .iter()
+            .map(|b| b.2)
+            .fold(f32::MAX, f32::min);
+        if why.rect.1 + why.rect.3 > top + 0.5 {
+            return Err(format!(
+                "the reason not above the buttons: {:?}, buttons at {top}",
+                why.rect
+            ));
+        }
+        if h <= wide_h {
+            return Err(format!("the bar {h} px high, at 1440 {wide_h}"));
+        }
+        Ok(())
+    })();
+    if let Err(e) = r {
+        failures.push(format!("360 x 560: {e}"));
+    }
+    // Step 5 Minted: Mint left of "Continue to Open"; the last step draws no bar (its
+    // "Open your Refugium" is in the page).
+    let app = minted_example();
+    let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
+    if labels
+        != [
+            "Back to Seeds",
+            "Minted",
+            "Continue to Open",
+        ]
+    {
+        failures.push(format!("step 5 Minted: the bar's buttons {labels:?}"));
+    }
+    assert!(app.global::<CreateBridge>().invoke_open_step(6));
+    pump_once();
+    if ElementHandle::find_by_element_type_name(&app, "ActionBar")
+        .next()
+        .is_some()
+    {
+        failures.push("step 6: an action bar".to_owned());
+    }
+    // No in-page Continue or Mint; no bar on Restore.
+    tour(|name, app| {
+        let Some((flow, _)) = step_of(name) else {
+            return;
+        };
+        if flow == "Create" {
+            let inside = page_buttons(app);
+            if inside.iter().any(|l| l == "Continue" || l == "Mint") {
+                failures.push(format!("{name}: {inside:?} in the page"));
+            }
+        } else if ElementHandle::find_by_element_type_name(app, "ActionBar")
+            .next()
+            .is_some()
+        {
+            failures.push(format!("{name}: an action bar"));
+        }
+    });
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_rail_on_screen() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_steps_1_and_2(&app);
+    pump_once();
+    let mut failures = Vec::new();
+    let row = |app: &AppWindow, n: u32| -> Option<ElementHandle> {
+        let head = format!("Step {n}, ");
+        let mut found = None;
+        app.root_element().visit_descendants(|e| {
+            if found.is_none()
+                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
+                && matches!(
+                    e.accessible_role(),
+                    Some(AccessibleRole::Tab | AccessibleRole::Text)
+                )
+            {
+                found = Some(e.clone());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        found
+    };
+    let icon_in = |app: &AppWindow, n: u32| -> Option<common::PathItem> {
+        let r = row(app, n)?;
+        let (p, s) = (r.absolute_position(), r.size());
+        common::paths(app.window()).into_iter().find(|i| {
+            i.within("RailStep")
+                && i.rect.1 >= p.y
+                && i.rect.1 + i.rect.3 <= p.y + s.height
+                && i.rect.0 >= p.x
+                && i.rect.0 < p.x + s.width
+        })
+    };
+    let check = "M5 12l5 5 9-10";
+    let warning = "M12 3l10 18H2z M12 10v5 M12 18v.5";
+    let want_icon = |failures: &mut Vec<String>,
+                     app: &AppWindow,
+                     n: u32,
+                     label: &str,
+                     d: &str,
+                     color: Color| {
+        let l = row(app, n).and_then(|r| r.accessible_label());
+        if l.as_deref() != Some(label) {
+            failures.push(format!("step {n} spoken {l:?}, not {label:?}"));
+        }
+        match icon_in(app, n) {
+            Some(i)
+                if i.commands == d
+                    && i.stroke == color
+                    && (i.rect.2 - 16.0).abs() < 0.5
+                    && (i.rect.3 - 16.0).abs() < 0.5 => {}
+            other => failures.push(format!("step {n}: the icon {other:?}")),
+        }
+    };
+    want_icon(
+        &mut failures,
+        &app,
+        1,
+        "Step 1, Start, reached, done",
+        check,
+        C_ICE,
+    );
+    // G5-N2: step 2 is current and done: its disc keeps the numeral, so no check path in its row.
+    let l2 = row(&app, 2).and_then(|r| r.accessible_label());
+    if l2.as_deref() != Some("Step 2, People and roles, current step, done") {
+        failures.push(format!("step 2 spoken {l2:?}"));
+    }
+    if let Some(i) = icon_in(&app, 2) {
+        failures.push(format!("step 2 (current) draws a path: {i:?}"));
+    }
+    // G5-N4 (board D7 frame 3, ruling 2026-11-24): the rail draws no note under the steps.
+    let items = common::text_items(app.window());
+    if let Some(n) = items
+        .iter()
+        .find(|t| t.text.starts_with("Go back to any step"))
+    {
+        failures.push(format!("the rail still draws its note: {}", describe(n)));
+    }
+    // A cleared key record: step 4 needs attention.
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(4));
+    pump_until(&app, "step 3's path call", idle);
+    c.invoke_edit_key(0, REC0.into());
+    c.invoke_edit_key(1, REC1.into());
+    assert!(c.invoke_open_step(2));
+    // Plane: a seed that takes another letter loses its key field (the seat step needs attention).
+    common::kept_create().with_model(&app, |m| {
+        let ben = refugium_view::create::menu::seeds::SeedId {
+            person: m.people()[1],
+            kind: refugium_view::create::menu::seeds::SeedKind::Heir,
+        };
+        assert!(m.set_seed_letter(ben, 'O'));
+        assert!(m.set_seed_letter(ben, 'P'));
+    });
+    pump_once();
+    want_icon(
+        &mut failures,
+        &app,
+        4,
+        "Step 4, Seeds, reached, needs attention",
+        warning,
+        C_AMBER,
+    );
+    let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+    discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+    let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+    // Q21 and G5-N2: step 1 is done: a tick; step 2 is current: its numeral.
+    if got != ["2", "4", "5", "6"] {
+        failures.push(format!("the discs read {got:?}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn round_rail_roman_discs() {
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        let (titles, n): (&[&str], usize) = match name {
+            "Create step 2" => (&refugium_view::create::menu::BMO_STEP_TITLES, 6),
+            "Restore step 2" => (&refugium_view::restore::texts::STEP_TITLES, 6),
+            _ => return,
+        };
+        let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+        discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+        let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+        // Q21: a done step's disc draws a tick, not its numeral, except the current step (G5-N2):
+        // step 1 is done on both, and step 2 (current) keeps its numeral, on Create too.
+        // Six steps: steps 3 and 4 are done by the example, so they draw ticks.
+        let want: &[&str] = if name == "Create step 2" {
+            &["2", "5", "6"]
+        } else {
+            &ROMAN[1..n]
+        };
+        if got != want {
+            failures.push(format!("{name}: the discs read {got:?}"));
+        }
+        let mut labels = Vec::new();
+        app.root_element().visit_descendants(|e| {
+            if let Some(l) = e.accessible_label()
+                && l.starts_with("Step ")
+                && l.contains(", ")
+            {
+                labels.push(l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        for (i, title) in titles.iter().enumerate().take(n) {
+            let head = format!("Step {}, {title}, ", i + 1);
+            if !labels.iter().any(|l| l.starts_with(&head)) {
+                failures.push(format!(
+                    "{name}: no rail step spoken {head:?}… in {labels:?}"
+                ));
+            }
+        }
+        let current = format!("Step 2, {}, current step", titles[1]);
+        if !labels.iter().any(|l| l.starts_with(&current)) {
+            failures.push(format!("{name}: no {current:?} in {labels:?}"));
+        }
+    });
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Q21 (architect-canvas-q12-27.md): a done step draws the board's tick in its disc in place of the
+/// numeral, and no 16 px check after its title. Steps 1 and 2 are done on this screen; step 2 is
+/// current, so (G5-N2) only step 1 draws the tick.
+#[test]
+fn canvas_q21_done_disc_tick() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_steps_1_and_2(&app);
+    pump_once();
+    let ticks: Vec<_> = common::paths(app.window())
+        .into_iter()
+        .filter(|p| p.commands == CHECK_D && p.within("RailStep"))
+        .collect();
+    assert_eq!(
+        ticks.len(),
+        3,
+        "one tick per done step not current: {ticks:?}"
+    );
+    for t in &ticks {
+        assert!(t.within("Disc"), "the tick is in the disc: {t:?}");
+    }
+    let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+    discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+    let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(got, PLANE_DISCS, "numerals on every step but the done ones");
+}
+
+/// W-38, Brian's hypothesis 1 and 2 (refuted): on Create step 5 Minted plain
+/// Tab from a fresh page walks forward through every stop to the bar, and
+/// Shift+Tab (Backtab) walks the same stops in reverse.
+#[test]
+fn w38_minted_tab_order_forward_and_mirrors_backtab() {
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    pump_once();
+    let (fwd, _, _) = tab_until(&app, "Continue to Open", 400).unwrap();
+    eprintln!("W-38 forward walk ({} stops): {fwd:#?}", fwd.len());
+    let mut back = Vec::new();
+    for _ in 1..fwd.len() {
+        common::press(app.window(), slint::platform::Key::Backtab);
+        pump_once();
+        pump_once();
+        back.push(focused(&app).map(|n| n.label).unwrap_or_default());
+    }
+    let mut expect: Vec<String> = fwd[..fwd.len() - 1].to_vec();
+    expect.reverse();
+    assert_eq!(back, expect, "Backtab is not the forward walk reversed");
+}
+
+const C_PANEL: Color = Color::from_rgb_u8(0x0B, 0x16, 0x28);
+const C_CONTROL_EDGE: Color = Color::from_rgb_u8(0x5F, 0x80, 0xAE);
+const TODO_D: &str = "M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14z";
+const ROMAN: [&str; 6] = ["1", "2", "3", "4", "5", "6"];
+
+/// The buttons inside the one action bar: (label, x, y, width, height).
+fn bar_buttons(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32)> {
+    let Some(bar) = ElementHandle::find_by_element_type_name(app, "ActionBar").next() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    bar.visit_descendants(|e| {
+        if e.accessible_role() == Some(AccessibleRole::Button) {
+            let (p, s) = (e.absolute_position(), e.size());
+            out.push((
+                e.accessible_label().unwrap_or_default().to_string(),
+                p.x,
+                p.y,
+                s.width,
+                s.height,
+            ));
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out.sort_by(|a, b| a.1.total_cmp(&b.1));
+    out
+}
+
+/// The buttons inside the page's `RoundPage`.
+fn page_buttons(app: &AppWindow) -> Vec<String> {
+    let mut out = Vec::new();
+    for page in ElementHandle::find_by_element_type_name(app, "RoundPage") {
+        page.visit_descendants(|e| {
+            if e.accessible_role() == Some(AccessibleRole::Button) {
+                out.push(e.accessible_label().unwrap_or_default().to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    out
+}
+
+fn bar_rect(app: &AppWindow) -> Result<(f32, f32, f32, f32), String> {
+    let v: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "ActionBar").collect();
+    if v.len() != 1 {
+        return Err(format!("{} action bars", v.len()));
+    }
+    let (p, s) = (v[0].absolute_position(), v[0].size());
+    Ok((p.x, p.y, s.width, s.height))
+}
+
+/// Scroll the page at `size` down; an error while it still stands at its top.
+fn scroll_down(app: &AppWindow, size: (f32, f32), title: &str) -> Result<(), String> {
+    let at = slint::LogicalPosition::new(size.0 - 40.0, size.1 / 2.0);
+    for _ in 0..10 {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: at,
+            delta_x: 0.0,
+            delta_y: -600.0,
+        });
+    }
+    match opens_at_top(app, title) {
+        Ok(()) => Err(format!(
+            "{title:?} still at the page's top after scrolling down"
+        )),
+        Err(_) => Ok(()),
+    }
+}
+
+/// The plane's People and roles step (step 2) with the gate failing: the 2-of-3 card's refuge
+/// is added on Start, then one person with no role is added. Returns the bar's reason as the
+/// model words it (the bridge's `bar-reason`; no text is chosen here).
+fn plane_people_gate_failing(app: &AppWindow) -> String {
+    common::blank_start(app);
+    let c = app.global::<CreateBridge>();
+    c.invoke_start_preset("owner-heir".into());
+    assert!(c.invoke_open_step(2));
+    let _ = c.invoke_add_person();
+    pump_once();
+    let reason = c.get_bar_reason().to_string();
+    assert!(!reason.is_empty(), "the step 2 gate gives a bar reason");
+    reason
+}
+
+/// The page's scroll: how far the step's kicker sits below the content
+/// area's top (0 to 40 px when the step's first line is at the top).
+fn kicker_offset(app: &AppWindow) -> Result<f32, String> {
+    let (top, _) = content_area(app)?;
+    let k = ElementHandle::find_by_element_type_name(app, "StepKicker")
+        .next()
+        .ok_or("no kicker")?;
+    Ok(k.absolute_position().y - top)
+}
+
+const PLANE_DISCS: [&str; 3] = ["2", "5", "6"];
