@@ -48,6 +48,8 @@ the crates still take version 0.1.0-alpha.1.
   and Send's change block name a date as past only once it is.
 - Refresh's Details row no longer says the epoch opened at a block that has not
   arrived when the heirs' path opened by its calendar date; it names the date.
+- Restore's Check with a card and no key plate now says to type the key plates'
+  mk1 strings at step 3, in place of a refusal naming command-line flags.
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 

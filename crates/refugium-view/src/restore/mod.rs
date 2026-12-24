@@ -978,6 +978,11 @@ impl RestoreModel {
         }
     }
 
+    /// The export was refused and the Check had no key plate to give it.
+    fn needs_plates(r: &Results) -> bool {
+        r.inputs.keys.is_empty() && matches!(Self::state_of(r), Step5State::ExportRefused(_))
+    }
+
     /// What step 5 shows.
     pub fn step5(&self, node: &Node) -> Step5 {
         let interrupted = self
@@ -1009,6 +1014,12 @@ impl RestoreModel {
         s.set_id = first_with(&r.verify.stdout, SET_ID_PREFIX);
         s.card_digest = first_with(&r.verify.stdout, CARD_DIGEST_PREFIX);
         s.panels.push(call_panel(Call::Verify, &r.verify));
+        // With no key plate mr's export refuses and names command-line flags: say what to
+        // type instead (rw-walkd-open-in-restore-no-plates).
+        if Self::needs_plates(r) {
+            s.lead = vec![refugium_words::restore::EXPORT_WAITS_KEYS.to_owned()];
+            return s;
+        }
         if let Some(e) = &r.export {
             s.panels.push(call_panel(Call::Export, e));
         }
@@ -1066,6 +1077,13 @@ impl RestoreModel {
             };
         }
         match s.state {
+            // No mr text is shown to correct; step 5 says to type the key plates.
+            Step5State::ExportRefused(_) if self.results(node).is_some_and(Self::needs_plates) => {
+                Gate {
+                    enabled: false,
+                    reason: None,
+                }
+            }
             Step5State::VerifyRefused(CallState::Refused)
             | Step5State::ExportRefused(CallState::Refused) => Gate::off(mr_panel::REFUSED_REASON),
             _ => Gate {

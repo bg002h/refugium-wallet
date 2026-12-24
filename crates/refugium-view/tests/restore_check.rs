@@ -526,6 +526,31 @@ fn restore_digest_empty_allowed() {
     assert_eq!(m.step5(&node).state, Step5State::Checked);
 }
 
+/// rw-walkd-open-in-restore-no-plates: with the card and no key plate, Check still checks
+/// the card, and in place of mr's export refusal (command-line flags) says what to type.
+#[test]
+fn check_with_no_key_plate_says_what_to_type() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = model(CARD, &[], &[]);
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    let shown = format!("{:?}{:?}", s.lead, s.panels);
+    assert!(!shown.contains("--keys"), "{shown}");
+    assert_eq!(
+        s.lead,
+        [
+            "To watch this wallet, type or paste the key plates' mk1 strings at step 3, then run Check again."
+        ]
+    );
+    assert_eq!(s.panels.len(), 1, "verify's panel stays");
+    assert_eq!(s.panels[0].call, Which::Verify);
+    assert!(s.card_digest.is_some(), "the card is still checked");
+    let watch = m.watch_gate(&node);
+    assert!(!watch.enabled);
+    assert_eq!(watch.reason, None);
+}
+
 #[test]
 fn restore_set_id_in_digest() {
     let (mut node, sc) = connected(100);
