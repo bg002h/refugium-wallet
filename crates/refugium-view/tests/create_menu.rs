@@ -3447,6 +3447,58 @@ fn path_row_counts_the_root_holders_own_key() {
     );
 }
 
+/// The root's own warning stays when the grown seeds alone are enough, at first and after the
+/// decay wait; the holder is named only when it takes the holder's own key too.
+#[test]
+fn path_row_says_the_root_alone_when_the_grown_seeds_are_enough() {
+    use refugium_view::create::menu::seeds::Make;
+    const BOTH: &str = "root 1 (Alice) can sign for Bob, Carol, and Alice also holds Alice's own key. Once this path opens, ";
+    // Alice's key is drawn, Bob's and Carol's grow from her root.
+    let row = |kind: PathKind, keys: u32, after: Option<u32>| {
+        let (mut m, a) = alice_only();
+        let b = person(&mut m, "Bob", &[Role::Cosigner]);
+        let c = person(&mut m, "Carol", &[Role::Cosigner]);
+        let r = m.add_refuge(Band::Vault).unwrap();
+        let p = add_path(&mut m, r, &[a, b, c], kind);
+        m.set_path_keys(p, keys);
+        if let Some(k) = after {
+            m.set_path_keys_after(p, k);
+        }
+        for s in m.build_seeds() {
+            let make = if s.person == a {
+                Make::Draws
+            } else {
+                Make::Grown
+            };
+            m.set_seed_make(s, make);
+        }
+        m.path_row(p)
+    };
+    for (kind, keys, after, end) in [
+        (
+            PathKind::Multisig,
+            2,
+            None,
+            "the root alone meets the threshold.",
+        ),
+        (
+            PathKind::Multisig,
+            3,
+            None,
+            "Alice alone meets the threshold.",
+        ),
+        (
+            PathKind::Decaying,
+            3,
+            Some(2),
+            "Alice alone meets the threshold. After the decay wait, the root alone meets the threshold.",
+        ),
+    ] {
+        let row = row(kind, keys, after);
+        assert!(row.ends_with(&format!("{BOTH}{end}")), "{keys}: {row}");
+    }
+}
+
 #[test]
 fn s2_second_refuge_rows_numbers_and_templates() {
     let ex = example();
@@ -8399,14 +8451,17 @@ fn preset_settings_hold_in_either_order() {
         ("Guided and back", guided_and_back),
     ];
     let mut wrong = Vec::new();
-    for preset in [
-        "owner-heir",
-        "2of3-heir",
-        "3of5-2heirs",
-        "owner-heir-tr",
-        "2of3-heir-tr",
-        "3of5-2heirs-tr",
-    ] {
+    // Every card that can be pressed; the taproot ones only while Create offers them.
+    let pressable = |p: &&str| {
+        let mut m = CreateModel::new();
+        m.set_now(NOW);
+        m.set_level(Level::Advanced);
+        m.start_toggle_preset(p).is_ok()
+    };
+    let wsh = ["owner-heir", "2of3-heir", "3of5-2heirs"];
+    let tr = ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"];
+    assert!(wsh.iter().all(pressable));
+    for preset in wsh.into_iter().chain(tr.into_iter().filter(pressable)) {
         for (what, press) in settings {
             if what == "the nearer heir date" && preset == "2of3-heir" {
                 continue; // It is the other preset; `pqp_w2_take_and_keep` has its row.

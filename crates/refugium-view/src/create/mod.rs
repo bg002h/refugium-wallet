@@ -1673,12 +1673,16 @@ impl CreateModel {
             .find(|p| self.people.has(*p, Role::Creator));
         // The root's holder has their own key on this path too when it is drawn or brought.
         let own = creator.is_some_and(|c| path.people().contains(&c) && !grown.contains(&c));
-        let count = u32::try_from(grown.len() + usize::from(own)).ok()?;
+        let from_root = u32::try_from(grown.len()).ok()?;
+        let count = from_root + u32::from(own);
         let holder = creator
             .map(|p| self.people.title(p))
             .unwrap_or_else(|| refugium_words::create::THE_CREATOR.to_owned());
         let extra = |threshold: u32| match threshold.saturating_sub(count) {
-            0 if own => refugium_words::create::alone_meets_the_threshold(&holder),
+            // Only when it takes the holder's own key too: else the root alone is enough.
+            0 if threshold > from_root => {
+                refugium_words::create::alone_meets_the_threshold(&holder)
+            }
             0 => refugium_words::create::THE_ROOT_ALONE_MEETS_THE_THRESHOLD.to_owned(),
             1 => refugium_words::create::ONE_ADDITIONAL_SIGNATURE_IS_NEEDED.to_owned(),
             n => refugium_words::create::additional_signatures_are_needed(n),
