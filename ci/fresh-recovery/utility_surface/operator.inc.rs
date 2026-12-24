@@ -122,6 +122,8 @@ mod fresh_operator {
         let profile = dir.path().join("state.json");
         let mut h = profile_window(&profile);
         dropdown(&mut h, "--network", "regtest");
+        // The GUI presets no scheme: choose it, as a holder does.
+        dropdown(&mut h, "--scheme", "bip84");
         slot_row_widget(&h, "@", 0, Role::ComboBox).click();
         h.run();
         h.get_by_label("entropy").click();

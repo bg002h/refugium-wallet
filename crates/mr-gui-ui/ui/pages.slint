@@ -29,6 +29,7 @@ component PlatesOverview inherits VerticalLayout {
                 font-family: Theme.body;
                 color: RestoreBridge.s5-amber ? Theme.amber : Theme.text;
             }
+            for line in RestoreBridge.s5-lines: SelectableText { text: line; font-family: Theme.body; color: Theme.amber; }
             if RestoreBridge.s5-tie != "": SelectableText { text: RestoreBridge.s5-tie; font-family: Theme.body; color: Theme.amber; }
             for warning in RestoreBridge.s5-warnings: SelectableText { text: warning; font-family: Theme.body; color: Theme.amber; }
             if RestoreBridge.key-entry-count > 0 || RestoreBridge.seat-entry-count > 0: PageIntro {
