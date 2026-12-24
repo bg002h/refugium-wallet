@@ -13,14 +13,16 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use balance_support::*;
-use mr_codec::api::{Network as MrNetwork, WatchDescriptor};
+use mr_codec::api::{
+    ExportRequest, Io, Network as MrNetwork, Outcome, VerifyRequest, WatchDescriptor,
+};
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::job::JobKind;
 use refugium_node::node::{Node, Tip};
 use refugium_view::balance::{BalanceModel, FirstEpoch, ReceiveState, ReceiveView};
 use refugium_view::mr_panel::{self, CallState, Mark};
-use refugium_view::restore::{RestoreModel, Step6State};
+use refugium_view::restore::{RealApi, RestoreApi, RestoreModel, Step6State};
 use serde_json::json;
 use watch_support::*;
 
@@ -413,6 +415,118 @@ fn receive_not_tied_repeats_line() {
     // (c) Tied (S5-1): no repeated line.
     let (b, m, node, _, _) = address_ready();
     assert_eq!(view(&b, &m, &node).amber_block, [TRAILER, NO_SIGNER], "(c)");
+}
+
+/// The real check, with mr's lines for a plate at a seat no shape of the card
+/// uses put before its last line.
+struct StrayPlateApi;
+
+const STRAY_PLATE: [&str; 3] = [
+    "plate 3 → seat @2",
+    "seat @2: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it",
+    "seat @2 (letter C): sits in no shape of this card",
+];
+
+impl RestoreApi for StrayPlateApi {
+    fn verify(&self, req: VerifyRequest, network: MrNetwork, io: &mut dyn Io) -> Outcome<()> {
+        let mut o = RealApi.verify(req, network, io);
+        let last = o.report.out.pop().expect("mr's last line");
+        o.report.out.extend(STRAY_PLATE.map(str::to_owned));
+        o.report.out.push(last);
+        o
+    }
+
+    fn export(
+        &self,
+        req: ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>> {
+        RealApi.export(req, network, io)
+    }
+}
+
+/// As (b) of `receive_not_tied_repeats_line`, where mr also compared a given
+/// value with nothing: the amber block names it before verify's last line, a
+/// stray plate and, on the real mr, another Refugium's seat check.
+#[test]
+fn receive_not_tied_names_what_was_not_compared() {
+    let foreign = SC1.replace(SET_ID, "0000000000000000");
+    let plates = [format!("@0={PLATE0}"), format!("@1={PLATE1}")];
+    let rows: [(&dyn RestoreApi, &[&str], &[&str]); 2] = [
+        (&StrayPlateApi, &[], &STRAY_PLATE),
+        (
+            &RealApi,
+            &[&foreign],
+            &["warning: `--seat-check` value 1 names no card given here, so it checks nothing"],
+        ),
+    ];
+    for (api, checks, named) in rows {
+        let (mut node, sc) = connected();
+        let mut m = model(CARD, &[&plates[0], &plates[1]], checks);
+        check_at(&mut m, &mut node, &sc, api, TIP_HEIGHT);
+        let s5 = m.step5(&node);
+        assert_eq!(s5.state, refugium_view::restore::Step5State::NotEveryTied);
+        let last = s5.panels[0].stdout.last().unwrap().clone();
+        script_import_run(&sc);
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        let mut b = BalanceModel::new();
+        script_read_a(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        script_receive_at(&sc, 0);
+        let address = Constructed::address(&addr(0, 0));
+        receive_read(&mut b, &m, &mut node, &sc, &address).unwrap();
+        let r = view(&b, &m, &node);
+        assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+        assert_eq!(
+            r.amber_block,
+            [&[TRAILER, NO_SIGNER], named, &[last.as_str()]].concat()
+        );
+    }
+}
+
+/// As (b) of `receive_not_tied_repeats_line`, after a Check that passed
+/// without comparing everything (another Refugium's seat check): the address
+/// shows, and the amber block repeats verify's last line after the line that
+/// names the value, so "the lines above" is true there too.
+#[test]
+fn receive_not_everything_compared_repeats_line() {
+    let foreign = SC1.replace(SET_ID, "0000000000000000");
+    let (mut node, sc) = connected();
+    let mut m = model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[SC0, SC1, &foreign],
+    );
+    check(&mut m, &mut node, &sc);
+    let s5 = m.step5(&node);
+    assert_eq!(
+        s5.state,
+        refugium_view::restore::Step5State::NotEverythingCompared
+    );
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    // The real mr gives the address: every seat is tied.
+    script_receive_at(&sc, 0);
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+    assert_eq!(
+        r.amber_block,
+        [
+            TRAILER,
+            NO_SIGNER,
+            "warning: `--seat-check` value 3 names no card given here, so it checks nothing",
+            "verify: passed, but not everything you gave was compared: the lines above name what was not",
+        ]
+    );
 }
 
 // ---- RCV-7 ---------------------------------------------------------------------------
