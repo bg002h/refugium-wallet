@@ -499,6 +499,11 @@ impl KitsModel {
         };
         let second = if entry.is_some_and(|e| e.from == "root") {
             words::KP_60A
+        } else if twin {
+            words::KP_60C
+        } else if self.same_letter(seed, None).is_some() {
+            // The title is on another seed's plate too: only the words tell them apart.
+            words::KP_60B
         } else {
             words::KP_60
         };
@@ -519,19 +524,25 @@ impl KitsModel {
                     .replace("<L>", &seed.letter.to_string()),
             );
         }
-        // Two seeds of one letter: the box's two plates are told apart by their seats.
-        let same = self
-            .kit_seeds(i)
-            .iter()
-            .filter(|s| s.letter == seed.letter)
-            .count();
-        let label = super::seed_label(seed.letter, seed.seat(), same);
+        // Two seeds of one letter that grow from a root (KP-60a) are told apart by their seats.
+        let label = if second == words::KP_60A {
+            let same = self
+                .kit_seeds(i)
+                .iter()
+                .filter(|s| s.letter == seed.letter)
+                .count();
+            super::seed_label(seed.letter, seed.seat(), same)
+        } else {
+            format!("SEED {}", seed.letter)
+        };
         Ask {
             seat: seed.seat(),
             letter: seed.letter,
             title: title.replace("<name>", &person.name),
             envelope,
-            second: second.replace("SEED <L>", &label),
+            second: second
+                .replace("SEED <L>", &label)
+                .replace("<name>", &person.name),
         }
     }
 

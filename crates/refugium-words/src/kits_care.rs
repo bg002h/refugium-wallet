@@ -35,6 +35,10 @@ pub const KP_59: &str = "That is not <name>'s seed plate. It should say SEED <L>
 pub const KP_58C: &str = "<name> has two different seeds with the title SEED <L>. Are both plates in front of you, and are their words different? [Yes] [No, or not sure]";
 /// Pack: the holder's own plate.
 pub const KP_60: &str = "Look in your backup box. Is a SEED <L> plate still there too? [Yes, two plates exist] [No, this is the only one]";
+/// KP-60 when another seed of the Refugium has the same title (PROPOSED wording, with KP_60C).
+pub const KP_60B: &str = "Look in your backup box. More than one seed has the title SEED <L>, so compare the words. Is a plate with the same words as the plate you just read still there too? [Yes, two plates exist] [No, this is the only one]";
+/// KP-60B at the next seed of the same person with that title.
+pub const KP_60C: &str = "Take the next SEED <L> plate of <name>, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]";
 /// KP-60 for a seed that grows from a root plate.
 pub const KP_60A: &str = "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]";
 /// The holder's own plate is not in the box.

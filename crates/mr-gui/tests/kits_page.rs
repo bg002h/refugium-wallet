@@ -528,6 +528,14 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         "Look in your backup box. Is a SEED <L> plate still there too? [Yes, two plates exist] [No, this is the only one]",
     ),
     (
+        care::KP_60B,
+        "Look in your backup box. More than one seed has the title SEED <L>, so compare the words. Is a plate with the same words as the plate you just read still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
+        care::KP_60C,
+        "Take the next SEED <L> plate of <name>, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
         care::KP_60A,
         "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]",
     ),
@@ -4048,7 +4056,7 @@ fn kits_pack_double_click_answers_one_question() {
             .replace("<other>", "dan")
             .replace("<NAME>", "BOB"),
     );
-    let second = body(&care::KP_60.replace("<L>", "A"));
+    let second = body(&care::KP_60B.replace("<L>", "A"));
     for held in [false, true] {
         let w = kits_page(&format!("pack-double-{held}"), records.clone());
         open_person(&w, "bob");

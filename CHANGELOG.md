@@ -32,6 +32,9 @@ the crates still take version 0.1.0-alpha.1.
   enough. It counted only the grown seeds.
 - Kits: a new list for another card keeps a kit marked lost and a seal found
   open, and so still refuses a new kit for those seeds.
+- Kits: with two seeds of one letter, packing asks the backup box for a plate
+  with the same words, for each seed. It asked by a seat number that is on no
+  plate.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.
