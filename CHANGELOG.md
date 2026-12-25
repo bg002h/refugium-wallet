@@ -8,12 +8,17 @@ the crates still take version 0.1.0-alpha.1.
 - Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.
-- The wallet links `mr-codec` at `867c561b` (mnemonic-refugium
-  `master`), pinned in `Cargo.lock`. The pin has moved several
-  times since the release, first to `93643997` on 2026-11-05.
-- With `mr` 0.1.0-alpha.6, a setup made off mainnet and saved by an earlier
-  build of the wallet cannot be continued in Create, because the kit notes
-  changed. Nothing is written, and Restore still opens it.
+- The wallet links `mr-codec` at `540dbf5d` (mnemonic-refugium
+  `master`, `mr` 0.1.0-alpha.7), pinned in `Cargo.lock`. The pin has moved
+  several times since the release, first to `93643997` on 2026-11-05.
+- A setup that an earlier build of the wallet saved after making its card
+  cannot be continued in Create, on any network, because the kit notes name
+  the `mr` version and have changed. Nothing is written, and Restore still
+  opens it.
+- The kit notes' lines for making a lost card again are corrected by `mr`
+  0.1.0-alpha.7. For a setup with a phone wallet, a kit that does not hold the
+  seed the phone's key comes from now says that only a person with that seed
+  can make the same card again.
 - The signing-device instructions that run `mr-sitting child` now say to add
   `--passphrase-exact` when the root's passphrase begins or ends with a space
   or a tab.

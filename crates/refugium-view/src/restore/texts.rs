@@ -28,6 +28,14 @@ pub const VERIFY_PASSED: &str = "verify: passed";
 /// not everything was compared (`crates/mr-codec/src/app/verify.rs`).
 pub const VERIFY_PASSED_BUT: &str = "verify: passed, but ";
 
+/// Whether `line`, verify's last, is mr's ending for a run in which every value
+/// given was compared, but no plate, record or seed at some seat: the ending mr
+/// gives where it gave the bare [`VERIFY_PASSED`] before 0.1.0-alpha.7.
+pub fn no_plate_at_some_seat(line: &str) -> bool {
+    line.strip_prefix(VERIFY_PASSED_BUT)
+        .is_some_and(|l| l.starts_with("no plate, record or seed was compared at "))
+}
+
 /// Whether `line`, verify's last, is mr's ending for seats that are only
 /// filled: [`VERIFY_PASSED_BUT`], then "seat @1 is only filled: …" or "seats
 /// @0, @1 are only filled: …". mr exports no constant or type for its endings;

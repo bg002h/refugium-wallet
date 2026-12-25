@@ -233,6 +233,15 @@ impl Results {
         match (state, self.verify.stdout.last()) {
             // mr's plain pass names nothing: the seats' line says what is missing.
             (_, Some(last)) if last == VERIFY_PASSED => Vec::new(),
+            // So does mr's ending for seats with no plate, whose advice names
+            // command-line flags: the seats' line stands for it. Where this
+            // wallet has no seat to name, mr's line is shown.
+            (_, Some(last))
+                if no_plate_at_some_seat(last)
+                    && self.seats_without_a_key().is_some_and(|s| !s.is_empty()) =>
+            {
+                Vec::new()
+            }
             (s, Some(last)) if s.amber() => {
                 let lines = self.verify.panel.lines().iter().map(|l| l.text.as_str());
                 not_compared::with_last(lines, last)

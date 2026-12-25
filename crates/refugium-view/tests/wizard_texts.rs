@@ -249,6 +249,7 @@ fn verify_endings_are_the_pinned_mr_sources() {
             // `--hot-record`'s and `--seat-lines`', which the wallet never sends.
             " for hot child {ct}'s parentage",
             " for the seeds these lines name",
+            ", but no plate, record or seed was compared at {}",
             ", but not everything you gave was compared",
             ", but only the card itself was read",
             ", but only the card itself was read",
