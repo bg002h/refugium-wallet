@@ -6303,6 +6303,12 @@ fn rv_refuges_gate_refuses_17_paths() {
         !m.refuges_gate().enabled,
         "Next waits while the item is listed"
     );
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        m.export_plan(&node, &RealApi),
+        refugium_view::create::sitting::ExportOutcome::Refused(lines)
+            if lines.contains(&rf_s3("Vault", 17))
+    ));
     // The count follows the paths: 18 says 18; back to 16 the item goes.
     add_path(&mut m, v, &[alice], PathKind::Multisig);
     assert!(texts(&m).contains(&rf_s3("Vault", 18)), "{:?}", texts(&m));
