@@ -307,7 +307,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
 4. **Keyboard and focus.** Focus moves to Close (the × button) when it opens (`crates/mr-gui-ui/ui/help.slint:420`), and Tab cycles
    inside the modal: Close, Finding your way, Recovery manual, Glossary. Close or Esc closes it. Focus then returns to the
    button it opened from (the dashboard's or Start's "How Refugium works"); after the automatic showing it goes to
-   Start's first action, "Create a Refugium". Each panel has the accessible name of its title, "<title>" (a group; `ui/intro.slint`
+   Start's first action, "Create a Refugium". Each panel has the accessible name of its title, "<title>" (a group; `crates/mr-gui-ui/ui/intro.slint`
    `IntroPanel`), and each drawing an accessible name of its own.
 5. **Its buttons.** "Finding your way" closes the modal and opens the built page. That page's Close and Esc return to
    the dashboard with the modal open again (SP-13: "return to where it was opened from"). "Recovery manual" and
