@@ -3951,9 +3951,10 @@ fn retained_offline_approval_keeps_its_tip_and_locks() {
         blocks: 200_150,
         mediantime: NOW + 90_000,
     };
-    if let Ok(v2) = ex.m.preview_offline_sitting(later) {
-        let _ = ex.m.accept_offline_preview(&v2);
-    }
+    assert!(
+        ex.m.preview_offline_sitting(later).is_err(),
+        "a different reference must be refused before accepting a new preview"
+    );
     assert_eq!(
         ex.m.retained_offline_approval(),
         Some(&a1),
@@ -5600,6 +5601,16 @@ fn rv_import_not_a_result_file() {
         "the approval file picked as the result"
     );
     let good = v2_result(&a, &h);
+    for other in [
+        "other-refugium-offline-result-2",
+        "REFUGIUM-OFFLINE-RESULT-2",
+        "refugium-offline-result",
+        "",
+    ] {
+        let mut packet = good.clone();
+        packet["format"] = serde_json::json!(other);
+        refused_with(&mut ex, &packet, NOT_A_RESULT);
+    }
     let mut numeric = good.clone();
     numeric["format"] = serde_json::json!(2);
     let mut unformatted = good.clone();
@@ -5858,6 +5869,21 @@ fn rv_import_check_order() {
         none.m.import_offline_result(&file["core"]),
         Err(RF_G1.to_owned())
     );
+    let mut no_core = file.clone();
+    no_core.as_object_mut().unwrap().remove("core");
+    assert_eq!(ex.m.import_offline_result(&no_core), Err(RF_G2.to_owned()));
+    for bad in [
+        serde_json::json!(null),
+        serde_json::json!([]),
+        serde_json::json!(2),
+    ] {
+        let mut malformed = file.clone();
+        malformed["core"] = bad;
+        assert_eq!(
+            ex.m.import_offline_result(&malformed),
+            Err(RF_G2.to_owned())
+        );
+    }
     // RF-G2 before RF-G3: a v1 packet of another approval.
     let (_o, _d2, other) = import_rig(200001);
     assert_eq!(
