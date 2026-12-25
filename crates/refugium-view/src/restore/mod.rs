@@ -29,6 +29,7 @@ pub mod device;
 mod draft;
 pub mod lock_diag;
 mod not_compared;
+pub mod policy;
 pub mod r2;
 pub mod run;
 mod scan;
