@@ -3539,3 +3539,26 @@ fn w2_result_check_note_is_compare_note() {
         .collect();
     assert_eq!(notes, vec![want]);
 }
+
+#[test]
+fn desktop_watch_reports_a_new_unreadable_closing_result() {
+    use slint::Model;
+    let (r, _dir, _p) = phone_exported(true);
+    read_it(&r);
+    mint_lines(&r, hot_lines());
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(5));
+    let output = r
+        .create
+        .with_model(&r.app, |m| m.sit_command().unwrap().closing.unwrap().1);
+    let refused = |a: &AppWindow| {
+        a.global::<CreateBridge>()
+            .get_closing_lines()
+            .iter()
+            .any(|s| s.contains("could not be read"))
+    };
+    assert!(!refused(&r.app));
+    std::fs::write(output, b"not a closing result").unwrap();
+    assert!(run_until(&r.app, 8, refused));
+    assert!(!r.app.global::<CreateBridge>().get_closing_pass());
+}
