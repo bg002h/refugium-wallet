@@ -1,6 +1,6 @@
 //! The fee rate a built PSBT really pays (architect send-actual-fee-rate, Brian 2026-11-20:
 //! "show actual fee rate too", show only): the fee divided by the virtual size of the
-//! transaction signed by its cheapest path that spends at any time. Core sizes a fund for the
+//! transaction signed by its cheapest eligible path, including an heir path when unlocked. Core sizes a fund for the
 //! largest satisfaction, so the paid rate can differ from the typed one. `analyzepsbt` is not
 //! used: it also sizes timelocked paths.
 
@@ -62,7 +62,7 @@ fn input_weight_of(
 
 /// The virtual size of the signed transaction: `tx_weight` (the unsigned weight) + 2 (marker and
 /// flag) + every input's witness, divided by 4 and rounded up. `None` when an input has no
-/// readable `desc` or no any-time path.
+/// readable `desc` or no eligible path.
 pub(crate) fn vsize(
     tx_weight: u64,
     descs: &[Option<&str>],

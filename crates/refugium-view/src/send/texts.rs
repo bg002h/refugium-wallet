@@ -42,8 +42,8 @@ pub fn not_signed(parts: &[String]) -> String {
     refugium_words::send::not_signed_this_psbt_can_be(parts.join(" or "))
 }
 
-/// Review's last line when the PSBT's `locktime` is the reached lock height `h` of an owner-heir
-/// From member (H1): the any-time parts as in [`not_signed`], then the heir's path.
+/// Review's last line when the PSBT's `locktime` is the reached lock height `h` of a
+/// From member with an heir path: the any-time parts as in [`not_signed`], then the heir's path.
 pub fn not_signed_at(parts: &[String], h: u32) -> String {
     refugium_words::send::not_signed_this_psbt_can_be_2(
         parts.join(" or "),
@@ -91,13 +91,13 @@ pub fn fee_line(sats: u64, rate: Option<FeeRateShown>) -> String {
 /// in thousandths of a sat/vB.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FeeRateShown {
-    /// One value: the rate the transaction pays when signed by its cheapest any-time path.
+    /// One value: the rate the transaction pays when signed by its cheapest eligible path.
     One(u64),
-    /// The typed rate to the cheapest path's, when the label has several any-time paths.
+    /// The typed rate to the cheapest path's, when more than one path can sign.
     Range {
         /// The typed Fee rate.
         typed: u64,
-        /// The rate paid when signed by the cheapest any-time path.
+        /// The rate paid when signed by the cheapest eligible path.
         paid: u64,
     },
 }
