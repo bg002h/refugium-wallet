@@ -279,6 +279,9 @@ fn system_processes() -> Vec<Proc> {
                         // Buffer points inside the same buffer, `Length` bytes long.
                         let us = unsafe { &*buf.as_ptr().cast::<UNICODE_STRING>() };
                         let units = usize::from(us.Length) / 2;
+                        if units == 0 || us.Buffer.is_null() {
+                            return Vec::new();
+                        }
                         let wide = unsafe { std::slice::from_raw_parts(us.Buffer, units) };
                         split_windows(&String::from_utf16_lossy(wide))
                     })
