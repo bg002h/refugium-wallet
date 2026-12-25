@@ -1129,3 +1129,12 @@ fn day_of(today: &str) -> String {
         .map(|d| d.format("%-d %B %Y").to_string())
         .unwrap_or_else(|_| today.to_owned())
 }
+
+#[test]
+fn refusal_with_no_diagnostic_reports_the_exit_code() {
+    let outcome = api::Outcome {
+        report: Default::default(),
+        result: Ok((7, ())),
+    };
+    assert_eq!(refusal(&outcome).as_deref(), Some("exit code 7"));
+}
