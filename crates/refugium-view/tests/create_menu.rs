@@ -8478,8 +8478,13 @@ fn named_preset_set_round_trips_and_mints_both_policies() {
         "the loaded set mints the saved shapes"
     );
     assert!(shapes.contains("thresh(2,pk(@2),s:pk(@3),s:pk(@4)),and_v(v:pkh(@1),after(1260000))"));
-    // A loaded draft holds no key fields until the next change (a finding, filed): rename a person
-    // to make the model size them.
+    // A fresh load must accept all five test records before any other edit.
+    let mut pristine = CreateModel::new();
+    assert!(pristine.from_draft(&m.to_draft()));
+    assert_eq!(pristine.seat_count(), 5);
+    fill_keys(&mut pristine);
+    assert_eq!(pristine.keys_values().len(), 5);
+    // Keep the rename-before-Mint path as a separate control.
     let first = loaded.people()[0];
     loaded.set_person_name(first, "Loaded");
     ready(&mut loaded);
