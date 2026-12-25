@@ -594,8 +594,8 @@ pub(super) struct Holder<'a> {
     pub(super) day: String,
     /// The download address as the page prints it.
     pub(super) address: String,
-    /// The saved notes hold nothing for this page.
-    pub(super) no_notes: bool,
+    /// The original notes for this holder and set, if saved.
+    pub(super) notes: Option<String>,
 }
 
 /// One paragraph of a date or rest block: the parts every cover with them shares.
@@ -750,7 +750,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     let look = words::TO_LOOK
         .replace("<open>", open)
         .replace("<plate>", plate);
-    let to_spend = if holder.no_notes {
+    let to_spend = if holder.notes.is_none() {
         words::TO_SPEND_BARE
     } else {
         words::TO_SPEND
@@ -983,8 +983,13 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         out.extend(money);
         out.push(check);
     }
-    if holder.no_notes {
+    if holder.notes.is_none() {
         out.push(words::CV_20.to_owned());
+    } else if holder.notes.as_deref().is_some_and(|notes| {
+        // Match the executor wording in the original mr kit notes.
+        notes.contains("with executor ")
+    }) {
+        out.push(words::EXECUTOR_CARD.to_owned());
     }
     out
 }

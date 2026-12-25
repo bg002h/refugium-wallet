@@ -91,6 +91,9 @@ pub const CV_11: &str = "<owner> arranged to give it to you separately.";
 pub const THE_CARDS: &str = "THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES. Keep them as private as a bank statement.";
 /// What "plate 1" reads with several.
 pub const ANY_PLATE: &str = "any of your seed plates";
+/// A copy of the card now accompanies the original executor instructions.
+pub const EXECUTOR_CARD: &str =
+    "This page includes the card even if the original notes say it is with an executor.";
 /// Looking.
 pub const TO_LOOK: &str = "TO LOOK. Install Refugium Wallet, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
 /// The first sentence of TO SPEND with one seed.

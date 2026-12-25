@@ -1247,3 +1247,16 @@ fn kits_box_one_plate() {
         can(&a)
     );
 }
+
+#[test]
+fn cover_distinguishes_original_executor_notes_from_the_current_card() {
+    let notes = CREATE.replace(
+        "kit Hal (heir):",
+        "kit Hal (heir):\n    without the card and the mk1 plates, which are with executor Pat",
+    );
+    let records = with_notes(setup(), &notes);
+    let model = model_of(&records);
+    let hal = page(&records, &model, "Hal", 331_300);
+    assert!(text(&hal).contains("This page includes the card"));
+    assert!(!text(&page(&records, &model, "Fay", 331_300)).contains("This page includes the card"));
+}

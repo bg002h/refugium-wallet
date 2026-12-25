@@ -953,7 +953,7 @@ pub fn page_of(
         arranged: states.iter().any(|s| s.arranged.is_some()),
         day,
         address: press.address.unwrap_or(ADDRESS_PLACE).to_owned(),
-        no_notes: kit_block(records, &person.name, &model.read.set).is_none(),
+        notes: kit_block(records, &person.name, &model.read.set),
     };
     let refused = |wallet: &str, line: &str| does_not_open(&person.name, wallet, line);
     let people = model.people();
