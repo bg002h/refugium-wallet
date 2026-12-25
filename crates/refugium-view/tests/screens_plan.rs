@@ -7507,3 +7507,18 @@ fn open_date_note_counts_unconfirmed_coins_but_does_not_recommend_moving_them() 
         assert!(!note.body.contains("Move them forward"));
     }
 }
+
+#[test]
+fn move_warns_about_seconds_without_claiming_an_exact_height() {
+    let f = act(
+        &[(0, 0, "@0 any time; @1 each UTXO's confirmation + 172,800 seconds")],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    let lead = f.view().lead;
+    assert!(lead.contains("Your heirs may already"), "{lead}");
+    assert!(!lead.contains("can spend these coins now"));
+}

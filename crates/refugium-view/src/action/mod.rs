@@ -851,6 +851,8 @@ impl ActionModel {
                         .sum();
                     if confirmed > 0 && spendable == confirmed {
                         l.push_str(refugium_words::variants::YOUR_HEIRS_CAN_SPEND_THESE_COINS_2);
+                    } else if confirmed > 0 && r.seconds_wait && f.kind == Some(Kind::Open) {
+                        l.push_str(refugium_words::variants::SECONDS_WAIT_UNCERTAIN);
                     } else if spendable > 0 {
                         l.push_str(&refugium_words::variants::your_heirs_can_already_spend_of(
                             sbtc(spendable),

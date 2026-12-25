@@ -194,6 +194,9 @@ pub fn all_of_confirmed_coins_in_this_3(
     )
 }
 pub const YOUR_HEIRS_CAN_SPEND_THESE_COINS_2: &str = " Your heirs can spend these coins now.";
+
+/// A seconds wait cannot be resolved from confirmation counts.
+pub const SECONDS_WAIT_UNCERTAIN: &str = " Your heirs may already be able to spend some of these coins. Their wait is measured in seconds.";
 pub fn your_heirs_can_already_spend_of(p1: impl std::fmt::Display) -> String {
     format!(" Your heirs can already spend {} of these coins.", p1)
 }
