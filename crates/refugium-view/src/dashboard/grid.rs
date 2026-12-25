@@ -56,6 +56,8 @@ pub struct GridRead {
     /// Every coin the node counts is in `wallets`: Core's total agrees with the members' total
     /// and every funded member has a place. `false` for a default read.
     pub complete: bool,
+    /// Whether the card's roles are known (the plain line's words).
+    pub roles_known: bool,
 }
 
 /// The opening path of a cell.
@@ -162,6 +164,26 @@ pub struct Cell {
     /// The epoch is open and a date its label names is reached (or it names none): the kind alone
     /// never says the epoch opened (rw-open-kind-claims-anchor-only).
     pub date_reached: bool,
+    /// Who the cell's sentences name, when somebody else can spend its wait wallet now.
+    pub who: Option<CellWho>,
+}
+
+/// The names in the sentences of a wait cell that somebody else can spend from now
+/// ([`crate::wallet::others`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CellWho {
+    /// One line per path open now: "Heir 1: any time".
+    pub open: Vec<String>,
+    /// Who the first coins open to.
+    pub first: String,
+    /// Who a coin confirmed in the next block opens to first.
+    pub next: String,
+    /// Who the wait is for.
+    pub wait: String,
+    /// Who the epoch's calendar date is for.
+    pub calendar: String,
+    /// Everyone who has to wait.
+    pub later: String,
 }
 
 /// The wait ring of a wait cell (GR-6).
@@ -542,6 +564,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     });
     // The first coins: the smallest opening over every coin of every wallet of the cell.
     let mut first: Option<First> = None;
+    let mut first_who: Option<String> = None;
     let mut cands: Vec<(u64, Option<u64>)> = vec![];
     if calendar.is_none() {
         for w in wallets.iter().filter(|w| !w.coins.is_empty()) {
@@ -575,6 +598,8 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                     }
                 };
                 if better {
+                    first_who = crate::wallet::others(&w.label, read.roles_known)
+                        .map(|o| o.first(h.unwrap_or(blocks + 1), open));
                     first = Some(First {
                         f,
                         l: i64::try_from(f).unwrap_or(i64::MAX)
@@ -658,6 +683,16 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         path,
         floored,
     );
+    let who = slot0
+        .and_then(|w| crate::wallet::others(&w.label, read.roles_known))
+        .map(|o| CellWho {
+            open: o.open_lines(),
+            first: first_who.unwrap_or_default(),
+            next: o.first(blocks + 1, open),
+            wait: o.wait(),
+            calendar: o.calendar(),
+            later: o.later(),
+        });
     Cell {
         k,
         e,
@@ -680,6 +715,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         move_target: false,
         calendar_reached,
         date_reached,
+        who,
     }
 }
 

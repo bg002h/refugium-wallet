@@ -448,12 +448,12 @@ component RingCard inherits Card {
         }
 }
 
-// The deposit lanes or the who-can-spend table (D3, D4).
+// The who-can-spend table and the deposit lanes (D3, D4).
 component LanesCard inherits Card {
     in property <bool> medium;
     in property <bool> narrow;
-        if ShellBridge.wallet-is-wait: CardHeading { text: "Each deposit's wait"; }
-        if !ShellBridge.wallet-is-wait: CardHeading { text: "Who can spend, and from when"; }
+        // A wait wallet that somebody else can spend from now lists who can spend, before its wait.
+        if !ShellBridge.wallet-is-wait || ShellBridge.wallet-who.length > 0: CardHeading { text: "Who can spend, and from when"; }
         // G2-W8 (board D4): the lead of the table.
         if !ShellBridge.wallet-is-wait && ShellBridge.wallet-who-lead != "": Text {
             text: ShellBridge.wallet-who-lead;
@@ -462,6 +462,35 @@ component LanesCard inherits Card {
             color: Theme.text;
             wrap: word-wrap;
         }
+        if ShellBridge.wallet-who.length > 0: VerticalLayout {
+            spacing: Theme.sp-6;
+            for w in ShellBridge.wallet-who: VerticalLayout {
+              spacing: Theme.sp-6;
+              // Board D4: a rule above each row.
+              Rectangle { height: 1px; background: Theme.line-soft; }
+              HorizontalLayout {
+                spacing: Theme.sp-12;
+                Text {
+                    text: w.who;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: w.when;
+                    horizontal-alignment: right;
+                    font-family: Theme.mono;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 2;
+                }
+              }
+            }
+        }
+        if ShellBridge.wallet-is-wait: CardHeading { text: "Each deposit's wait"; }
         for line in ShellBridge.wallet-deposits: Text {
             text: line;
             font-family: Theme.body;
@@ -543,34 +572,6 @@ component LanesCard inherits Card {
                 x0: l.x0;
                 x1: l.x1;
                 near: l.near;
-            }
-        }
-        if !ShellBridge.wallet-is-wait: VerticalLayout {
-            spacing: Theme.sp-6;
-            for w in ShellBridge.wallet-who: VerticalLayout {
-              spacing: Theme.sp-6;
-              // Board D4: a rule above each row.
-              Rectangle { height: 1px; background: Theme.line-soft; }
-              HorizontalLayout {
-                spacing: Theme.sp-12;
-                Text {
-                    text: w.who;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    color: Theme.text;
-                    wrap: word-wrap;
-                    horizontal-stretch: 1;
-                }
-                Text {
-                    text: w.when;
-                    horizontal-alignment: right;
-                    font-family: Theme.mono;
-                    font-size: Theme.body-min;
-                    color: Theme.text;
-                    wrap: word-wrap;
-                    horizontal-stretch: 2;
-                }
-              }
             }
         }
 }

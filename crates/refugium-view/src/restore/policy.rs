@@ -1,5 +1,5 @@
 //! The policy a signing device needs, on every open wallet's page (`rw-restore-shows-device-policy`;
-//! the card of `SPEC_heir_send_restore.md` section 4): `mr`'s own text for that wallet and epoch
+//! the card of `SPEC_heir_send_restore` section 4): `mr`'s own text for that wallet and epoch
 //! (`mr member --for-spend --as policy`, its standard output, byte for byte) and the file a Coldcard
 //! imports. Each epoch is a wallet of its own to a device, so each wallet's page has its own policy.
 //! Nothing here writes a policy: the text, and every value of the file but its name, is `mr`'s.
@@ -15,7 +15,7 @@ use crate::balance::BalanceModel;
 use crate::create::SaveResult;
 use crate::kits::page::{member, on_stack, refusal};
 use crate::mr_panel::WARNING_PREFIX;
-use crate::wallet::label::{PartKind, read_label};
+use crate::wallet::read_label;
 pub use refugium_words::restore::{
     POLICY_COLDCARD, POLICY_HEADING, POLICY_HIDE, POLICY_OTHER_DEVICES, POLICY_PRIVACY,
     POLICY_SAVE, POLICY_SHOW, policy_intro, policy_not_saved, policy_other_variant, policy_saved,
@@ -63,7 +63,7 @@ pub fn policy_call(
         .wallets
         .iter()
         .find(|w| (w.k, w.e, w.s) == (k, e, 0))
-        .is_none_or(|w| others_spend_now(&w.label));
+        .is_none_or(|w| others_hidden(&w.label));
     Some(PolicyCall {
         inputs: inputs.clone(),
         amber: amber.to_vec(),
@@ -78,13 +78,10 @@ pub fn policy_call(
     })
 }
 
-/// Whether a second path of this wallet is open at any time and its page does not say so: the page
-/// of a wallet with a wait has no "Who can spend, and from when". A label no one can read counts.
-fn others_spend_now(label: &str) -> bool {
-    read_label(label).is_none_or(|r| {
-        let open = r.parts.iter().filter(|p| p.kind == PartKind::Open).count();
-        r.is_wait && open > 1
-    })
+/// Whether somebody else may be able to spend now and the wallet's page does not list who can: it
+/// lists every path of a label it can read.
+fn others_hidden(label: &str) -> bool {
+    read_label(label).is_none()
 }
 
 /// The variants of wallet (`k`, `e`) that hold money, which its policy is not for.
@@ -304,8 +301,8 @@ mod tests {
         }
     }
 
-    /// A second path open at any time in a wallet with a wait: its page tells only of the wait, so
-    /// the card shows mr's line. Card: 2-of-2 now, or key @2 alone now, or key @3 after 26280 blocks.
+    /// A second path open at any time in a wallet with a wait: where its page has no list of who can
+    /// spend, the card shows mr's line. Card: 2-of-2 now, or key @2 alone now, or key @3 after 26280 blocks.
     #[test]
     fn policy_says_who_else_spends_now_when_the_page_does_not() {
         let checks = [
@@ -330,14 +327,19 @@ mod tests {
             )
         };
         let wait = "each UTXO's confirmation + 26,280 blocks (164 to 201 days)";
-        let others = |paths: &str| others_spend_now(&label(paths));
-        assert!(others(&format!("@0, @1 any time; @2 any time; @3 {wait}")));
-        // The owner's own key, and a page that lists who can spend.
-        assert!(!others(&format!("@0 any time; @1 {wait}")));
-        assert!(!others(
+        let hidden = |paths: &str| others_hidden(&label(paths));
+        // The page lists who can spend: the card does not say it again.
+        assert!(!hidden(&format!("@0, @1 any time; @2 any time; @3 {wait}")));
+        // Its list has mr's key names where the plain rule cannot read the label.
+        assert!(!hidden(&format!(
+            "@0 any time; @1 + 1 of @2, @3 any time; @4 {wait}"
+        )));
+        // The owner's own key, and a wallet without a wait.
+        assert!(!hidden(&format!("@0 any time; @1 {wait}")));
+        assert!(!hidden(
             "@0, @1 any time; @2 any time; @3 from height 400,000"
         ));
-        assert!(others_spend_now("a label no one can read"));
+        assert!(others_hidden("a label no one can read"));
     }
 
     /// A policy mr gives to look at only makes no file: a device would hold a wallet it cannot sign for.

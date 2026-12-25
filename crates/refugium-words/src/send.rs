@@ -261,3 +261,119 @@ pub fn fee_to_sat_vb_by_the(
 pub fn inputs_2(p1: impl std::fmt::Display, count: impl std::fmt::Display) -> String {
     format!("Inputs: {count}, {}", p1)
 }
+
+/// T-RP-01: the question under From, in a wallet with an heir whose money must rest.
+pub const WHO_WILL_SIGN: &str = "Who will sign?";
+
+/// T-RP-02: today's payment.
+pub fn those_who_can_spend_at_any_time(parts: impl std::fmt::Display) -> String {
+    format!("Those who can spend at any time: {parts}")
+}
+
+/// T-RP-03: today's payment once an heir's date is reached.
+pub fn those_who_can_spend_or_the_heir(
+    parts: impl std::fmt::Display,
+    block: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Those who can spend at any time: {parts}, or the heir whose lock at {block} is reached"
+    )
+}
+
+/// T-RP-04: the heir whose money must rest `wait`.
+pub fn an_heir_whose_money_must_rest(wait: impl std::fmt::Display) -> String {
+    format!("An heir whose money must rest {wait}, alone")
+}
+
+/// T-RP-05.
+pub fn rested_long_enough(
+    count: impl std::fmt::Display,
+    all: impl std::fmt::Display,
+    sum: impl std::fmt::Display,
+) -> String {
+    format!("Rested long enough: {count} of {all} sums, {sum}.")
+}
+
+/// T-RP-06.
+pub fn no_sum_has_rested(when: impl std::fmt::Display) -> String {
+    format!("No sum has rested long enough yet. The first one can be paid from {when}.")
+}
+
+/// T-RP-07.
+pub fn rests_until(sum: impl std::fmt::Display, when: impl std::fmt::Display) -> String {
+    format!("{sum} rests until {when}.")
+}
+
+/// T-RP-08.
+pub fn more_sums_rest_longer(
+    count: impl std::fmt::Display,
+    sum: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+) -> String {
+    format!("{count} more sums, {sum} together, rest longer. The last one rests until {when}.")
+}
+
+/// T-RP-09: the tick box in place of [`EVERYTHING_LABEL`].
+pub const EVERYTHING_RESTED_LABEL: &str = "Send everything that has rested";
+
+/// T-RP-10: one heir of its list.
+pub fn by_an_heir_whose_money_must_rest(wait: impl std::fmt::Display) -> String {
+    format!("by an heir whose money must rest {wait}, alone")
+}
+
+/// T-RP-10b: one group of its list, after the heirs.
+pub fn by_several_together_after_the_money(wait: impl std::fmt::Display) -> String {
+    format!("by several together, after the money has rested {wait}")
+}
+
+/// T-RP-10.
+pub fn not_signed_this_psbt_can_be_3(
+    rests: impl std::fmt::Display,
+    parts: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Not signed. This PSBT can be signed {rests}, or by a path that spends at any time: {parts}. Refugium Wallet cannot sign or broadcast in this version."
+    )
+}
+
+/// T-RP-11: the change of an heir whose money must rest `wait`.
+pub fn if_you_sign_as_the_heir_whose_money(
+    wait: impl std::fmt::Display,
+    change: impl std::fmt::Display,
+) -> String {
+    format!(
+        "If you sign as the heir whose money must rest {wait}: the change, {change}, starts to rest again when this payment confirms. You cannot spend it alone for {wait} from then. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"{EVERYTHING_RESTED_LABEL}\" and build again."
+    )
+}
+
+/// T-RP-11b: [`if_you_sign_as_the_heir_whose_money`] when more than one waiting time can sign.
+pub fn if_you_sign_as_an_heir_whose_money(
+    waits: impl std::fmt::Display,
+    change: impl std::fmt::Display,
+) -> String {
+    format!(
+        "If you sign as an heir whose money must rest {waits}: the change, {change}, starts to rest again when this payment confirms. You cannot spend it alone until it has rested that long again. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"{EVERYTHING_RESTED_LABEL}\" and build again."
+    )
+}
+
+/// T-RP-12: under today's payment, in a wallet with an heir whose money must rest.
+pub const RESTING_HEIR_CANNOT_SIGN: &str = "An heir whose money must rest cannot sign this PSBT alone. If you are that heir, do not save it: find the line with your waiting time under \"Who will sign?\". If you can choose it, choose it and build again. If it is off, no sum has rested long enough yet, and the line says from when you can pay.";
+
+/// T-RP-13.
+pub const NO_CONFIRMED_MONEY_NOW: &str =
+    "This wallet holds no confirmed money now. Nothing was built.";
+
+/// T-RP-14.
+pub fn bitcoin_core_undid_blocks(when: impl std::fmt::Display) -> String {
+    format!(
+        "Bitcoin Core undid blocks after this PSBT was built: not every sum it spends has rested long enough now. Bitcoin Core refuses this payment before {when}. After that the same PSBT works."
+    )
+}
+
+/// T-RP-15: in place of [`ISMINE_TEXT`] for an heir whose money must rest.
+pub const ISMINE_RESTED_TEXT: &str = "This address belongs to this Refugium. Money you pay there follows the rules of the wallet it goes to: a waiting time there starts from the beginning, and a date there that has not come still holds. To have the money for yourself, pay an address of a new wallet that is only yours.";
+
+/// T-RP-16: the save dialog's default file name.
+pub fn unsigned_rested_blocks_psbt(blocks: impl std::fmt::Display) -> String {
+    format!("unsigned-rested-{blocks}-blocks.psbt")
+}

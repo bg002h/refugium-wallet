@@ -2664,7 +2664,7 @@ fn view_page(records: &[Record], name: &str, blocks: u64, mediantime: u64) -> St
     let m = KitsModel::open(records, seams, None, false).unwrap();
     let press = refugium_view::kits::page::Press {
         node: &node,
-        address: None,
+        address: refugium_view::kits::DOWNLOAD_ADDRESS,
         release: false,
     };
     let p =
@@ -4337,7 +4337,7 @@ fn page_by_hand(coins: Option<Vec<std::collections::BTreeSet<u64>>>, dir: &str) 
     let m = KitsModel::open(&records, seams, None, false).unwrap();
     let press = refugium_view::kits::page::Press {
         node: &node,
-        address: None,
+        address: refugium_view::kits::DOWNLOAD_ADDRESS,
         release: false,
     };
     let who = support::who(&m, "fay");
@@ -5212,3 +5212,6 @@ fn kits_gone_page_says_the_amount() {
         );
     }
 }
+
+#[path = "heir_send_screen.rs"]
+mod heir_send_screen;

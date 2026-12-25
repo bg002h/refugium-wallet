@@ -5,15 +5,26 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- A wallet with a wait that somebody else can spend from now (a second path of its
+  policy is open at any time) no longer says "Plenty of time". Its page lists "Who
+  can spend, and from when", as the page of a wallet without a wait does, and the
+  sentences on the wait name whose wait it is instead of "your heirs". So do the
+  dashboard's cells, the Receive picker, a variant's notice, Send's change block
+  and the review of Refresh the wait and Move forward.
 - Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.
-- The wallet links `mr-codec` at `867c561b` (mnemonic-refugium
-  `master`), pinned in `Cargo.lock`. The pin has moved several
-  times since the release, first to `93643997` on 2026-11-05.
-- With `mr` 0.1.0-alpha.6, a setup made off mainnet and saved by an earlier
-  build of the wallet cannot be continued in Create, because the kit notes
-  changed. Nothing is written, and Restore still opens it.
+- The wallet links `mr-codec` at `540dbf5d` (mnemonic-refugium
+  `master`, `mr` 0.1.0-alpha.7), pinned in `Cargo.lock`. The pin has moved
+  several times since the release, first to `93643997` on 2026-11-05.
+- A setup that an earlier build of the wallet saved after making its card
+  cannot be continued in Create, on any network, because the kit notes name
+  the `mr` version and have changed. Nothing is written, and Restore still
+  opens it.
+- The kit notes' lines for making a lost card again are corrected by `mr`
+  0.1.0-alpha.7. For a setup with a phone wallet, a kit that does not hold the
+  seed the phone's key comes from now says that only a person with that seed
+  can make the same card again.
 - The signing-device instructions that run `mr-sitting child` now say to add
   `--passphrase-exact` when the root's passphrase begins or ends with a space
   or a tab.
@@ -47,9 +58,21 @@ the crates still take version 0.1.0-alpha.1.
 - Kits: with two seeds of one letter, packing asks the backup box for a plate
   with the same words, for each seed. It asked by a seat number that is on no
   plate.
+- Send asks "Who will sign?" in a wallet with an heir whose money must rest. Under
+  her answer Send takes only the sums that have rested long enough, says from which
+  block the others can be paid, and builds a payment she can sign alone. Today's
+  payment is chosen from the start and is unchanged.
+- The page printed for an heir no longer sends her to commands typed into Bitcoin
+  Core. Its steps use the words on the screens, and name how the signed payment is
+  finished and sent. An heir of a taproot wallet gets no page, because Send does not
+  work for that wallet.
 - Every open wallet's page, also after Restore, has the card "The policy for a signing
   device": mr's text for that wallet and epoch, to show, to copy, or to save as the file
   a Coldcard with EDGE firmware imports. Before, an heir had to type it from paper.
+- Kits: an heir's page prints where to get the program,
+  https://github.com/bg002h/refugium-wallet, as plain text on one line. A release
+  build therefore makes heirs' pages; before, it refused them all for want of an
+  address.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.

@@ -2000,7 +2000,7 @@ printed" panel. The Core 26.0 floor, the cookie locations, the chain names and t
 node states 4 to 9 are A1's.
 **Where it differs from plan A4** ("A4. PSBTs"): A4 covers the spending wallet, cold
 spends per member and path, fee bumps, `sendall` and the pending-broadcast record;
-this round builds one unsigned PSBT per member for the quorum path only and never
+this round builds one unsigned PSBT per member for the paths §12.3 names and never
 signs or broadcasts, so it writes no pending-broadcast record (§12.3).
 
 ### 4.3 Signers [A-I10, B-I5, A2-M5, A2-M6, A2-M11]
@@ -6200,6 +6200,8 @@ amounts and addresses can miss payments. Restore, step 6, offers a rescan." It m
 no call and changes no read, gate or field. Wording ratified (Brian 2026-10-21 ratification batch;
 FOLLOWUPS `rescan-offer-provisional`).
 
+**The policy card.** `SPEC_heir_send_restore.md` section 4.
+
 **Reads.** A Balance read is a job (§4.2.1): `getblockchaininfo`, whose reply must
 pass checks 5 to 7 (§4.2.1 row R14), then `getwalletinfo` on N (its `scanning`), then,
 only when that is `false`, `listunspent` and `getbalances`. It runs when the
@@ -6298,8 +6300,9 @@ MD24-10).
 | Field | Accepts | Refusal text |
 |---|---|---|
 | From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its title line (D24-E38), under it, as its own selectable block (§5.5), "Confirmed: <sum> sBTC" [W4a] (the tick box's label is the title line alone), then the plain line (§12.2 "Plain words" [W3e]) and "Show details" holding its label, or the label itself when the rule reads none; members of one refuge and epoch are listed apart, their labels telling them apart | (none listed) "No refuge has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot refuge: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No spending path of these coins spends at any time; this version builds PSBTs for that path only." |
+| Who will sign? | shown when the wallet has a rest path (`SPEC_heir_send_restore.md` 3.1); the choices and lines of 3.2 there | (none) |
 | Pay to | an address `validateaddress` calls valid (checked by Build, below) | "Bitcoin Core does not accept this as a signet address." |
-| Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum; or "Send everything from this epoch" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
+| Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum, or under a rest choice its rested sum; or "Send everything from this epoch" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
 | Fee rate | sat/vB, the text (spaces removed at both ends) matching `^[0-9]+(\.[0-9]{1,3})?$`, from 1 to 1000 (*pending* MD23-12) | "Fee rate: from 1 to 1000 sat/vB, digits with "." as the decimal point, at most 3 decimals." |
 
 **Amounts.** Refugium holds every amount as whole satoshis (an unsigned 64-bit
@@ -6322,7 +6325,8 @@ Every field takes §4.6.1's seed rule. A Pay to address that `getaddressinfo` ca
 
 **Build.** A button "Build PSBT", enabled when From is chosen, Pay to is not empty,
 Amount (or "Send everything") and Fee rate are each accepted, and no job runs
-(otherwise disabled with the running job's line, §4.2.1). Build is a job (§4.2.1),
+(otherwise disabled with the running job's line, §4.2.1; under a rest choice with no rested coin it is off with
+T-RP-06 as its reason). Build is a job (§4.2.1),
 the only time Send calls Bitcoin Core (ruling S1): Pay to is not checked when the
 field loses focus. Build runs, in this order, stopping at the first refusal or error:
 `getblockchaininfo` (the tip; its reply must pass checks 5 to 7, §4.2.1 row R14);
@@ -6338,9 +6342,11 @@ a mainnet `bc1q…` address gives `validateaddress` `isvalid` false and
 When the From member's outputs with 1 or more confirmations in Build's `listunspent`
 sum to less than Amount (the member's funds changed since Balance's latest read),
 Build ends before `walletcreatefundedpsbt` and Amount shows its refusal text with
-that sum. The screen shows "Building…" and the fields are read-only meanwhile. On
+that sum. Under a rest choice W only the outputs with W or more confirmations count. When
+there is none, Build ends before `walletcreatefundedpsbt` with T-RP-06, or with T-RP-13 when
+`listunspent` holds no output of the From member with 1 or more confirmations. The screen shows "Building…" and the fields are read-only meanwhile. On
 success the Review block and "Save unsigned PSBT…" appear under the fields. Any later
-change to From, Pay to, Amount, "Send everything" or Fee rate removes the Review block
+change to From, Who will sign?, Pay to, Amount, "Send everything" or Fee rate removes the Review block
 and the PSBT (a PSBT not yet saved is dropped) and enables Build again; Save is never
 shown without the Review of the PSBT it writes.
 A Balance Refresh drops nothing: while Send is disabled the Review and Save are not shown,
@@ -6349,6 +6355,7 @@ Build does not list, with 1 or more confirmations, every output the PSBT spends;
 a good Refresh lists them all again, the Review, Save and "Saved to" lines are not shown and
 Build's result reads "Balance's latest read no longer shows every coin this PSBT spends as
 confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one."
+Under a rest choice, a later read that lists an input with fewer than W confirmations: T-RP-14, the Review stays.
 A Core reply to any of these calls is
 classified by §4.2.1's table "Replies after Connect" (rows R9 to R11 and R14, and R1
 to R4, R12 and R13; §12.1 rows E18, E24, E26, E33 and E34); after a refusal or error the fields are
@@ -6370,12 +6377,13 @@ gives them), on wallet N:
 
 - `inputs`: every output of the From member with 1 or more confirmations
   (`listunspent` with `minconf` 1, matched by `parent_descs`), each as `{"txid",
-  "vout"}` (*pending* MD23-11), with no `weight`: From lists only `wsh(` members
+  "vout"}` (*pending* MD23-11); under a rest choice W only those with W or more confirmations, each with
+  `"sequence": W`; with no `weight`: From lists only `wsh(` members
   (MD23-17), whose input size Core takes from the descriptor's maximum satisfaction;
 - `outputs`: `[{<Pay to>: <Amount>}]`; with "Send everything", Amount is the inputs'
   sum;
 - `locktime`: the height <h> of the heir's path, when every From member's descriptor has an heir's path with the same
-  <h> and <h> is at most the tip's height; otherwise 0 (MD23-14, amended 2026-12-14 by D9 and 2026-12-21 by
+  <h> and <h> is at most the tip's height; otherwise, and under every rest choice, 0 (MD23-14, amended 2026-12-14 by D9 and 2026-12-21 by
   FIX_heir_payment_1221). A descriptor has an **heir's path** when all of this holds: it has a path that spends at any
   time; every absolute lock it holds is the same one height, below 500000000; and one key alone spends once that height is
   reached, a key that signs in no path that spends at any time. The wallets of the presets owner-heir, 2of3-heir and
@@ -6394,7 +6402,8 @@ include more coins manually").
 **The bytes check.** Before the Review shows, the result's `psbt` bytes (what is kept, saved and handed to the
 signer) must be the transaction Build asked for and `decodepsbt` described; Refugium does not read them only through
 the node's account. The bytes parse as a BIP 174 PSBT whose unsigned transaction has the `locktime` above and spends
-`decodepsbt`'s `tx.vin` in order; every input's sequence is 0xfffffffd (`replaceable` true); every
+`decodepsbt`'s `tx.vin` in order; every input's sequence is exactly the one asked for: W under a
+rest choice W, else 0xfffffffd (`replaceable` true); under a rest choice the transaction's version is 2; every
 input carries a `witness_utxo` whose amount is `decodepsbt`'s and `listunspent`'s for that output and whose script is
 `listunspent`'s `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the transaction it
 spends, whose output at the input's `vout` is exactly the `witness_utxo`; an input's sighash type, when given, is
@@ -6408,11 +6417,11 @@ listunspent with an error: HTTP 200."). (Codex audit 2026-12-05 rwb-2.)
 change output (at `changepos`; none when it is -1) marked "Change, back to this
 setup", the fee (the result's `fee`) and the fee rate it pays: the fee divided by the virtual size of the transaction signed
 by its smallest path that can sign at the `locktime`: one that spends at any time or, when the `locktime` is a lock height, the heir's path (each input's `listunspent` `desc`, planned by the miniscript library
-with every key and, when the `locktime` is a lock height, that height, no other timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
+with every key and, when the `locktime` is a lock height, that height, under a rest choice the age W, no other timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
 up, the weight being the unsigned transaction's weight read from the result's `psbt` bytes (not `decodepsbt`'s
 `tx.weight`) + 2 + each input's witness), in thousandths of a sat/vB rounded
 down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`,
-or the `locktime` is a lock height, and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
+or the `locktime` is a lock height, or a rest choice is made, and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
 When an input has no `desc`, an input's `desc` is not a native `wsh(` descriptor or does not produce that input's
 script, the From member's label has no part that ends ` any time`, or no such path can be planned: "Fee: <fee> sBTC".
 (Brian 2026-11-20, "show actual fee
@@ -6434,7 +6443,10 @@ Wallet cannot know who will sign, so the line begins "If you are the heir whose 
 address. When <H> is reached (the change goes back to the From wallet), when there is no change, and at `locktime` 0
 there is no line. "Send everything" covers the From wallet only: coins in other wallets and epochs are not moved.
 
-**Save.** "Save unsigned PSBT…" opens a save dialog, default name `unsigned.psbt`,
+Under a rest choice, and under choice 1 in a wallet with a rest path: `SPEC_heir_send_restore.md` 3.5 and 3.6.
+
+**Save.** "Save unsigned PSBT…" opens a save dialog, default name `unsigned.psbt`, under a rest
+choice `unsigned-rested-<W>-blocks.psbt`,
 asks before replacing a file, and writes the PSBT's bytes (the result's base64
 `psbt`, decoded: the BIP 174 binary form) (*pending* MD23-13). Then: "Saved to <path>." Refugium keeps no
 copy and locks no coin (`lockUnspents` is not set), so the screen also says "Building
@@ -6648,7 +6660,8 @@ since `mr` reads its secret lines from stdin.**
   this round. Amended 2026-12-14 (D9, Brian 2026-12-13: heir restore is GUI and signing device only): (b) for the owner-heir template
   once its lock is reached; other `after()` and `older()` paths stay (a). Amended 2026-12-21
   (FIX_heir_payment_1221): (b) for every heir's path as §12.3's `locktime` defines it; every `older()` path stays (a)
-  (`rw-send-rest-path`).
+  (`rw-send-rest-path`). Amended 2026-12-24: (b) for a rest path as `SPEC_heir_send_restore.md` 3.1 defines it;
+  every other `older()` path stays (a).
 - **MD23-15 Where change goes.** (a) Member (0, 0)'s change chain at its first unused
   index, checked by mr and Core [§12.3]; (b) the spent member's own change chain.
   **Recommend (a)**: mr's closing checklist asks that change go to the current epoch

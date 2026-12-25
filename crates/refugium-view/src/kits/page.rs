@@ -552,6 +552,7 @@ pub(super) fn see(
         wallets.push(WalletFacts {
             name: titles.get(k).cloned().unwrap_or_default(),
             ways,
+            taproot: wallet.taproot,
         });
         epochs.push(count);
     }
@@ -773,7 +774,7 @@ fn squares(kit: &Kit) -> Vec<String> {
     out
 }
 
-/// What items 5 and 6 of the page hold: a heading and `mr`'s text under it.
+/// What item 5 of the page holds: a heading and the policy under it.
 fn spend_parts(
     seen: &Seen,
     facts: &Facts<'_>,
@@ -781,7 +782,6 @@ fn spend_parts(
     inputs: &Inputs,
     tip: Tip,
     day: &str,
-    no_notes: bool,
 ) -> Result<Vec<(String, String)>, (usize, String)> {
     let own = person.seats();
     let network = seen.read.network;
@@ -802,30 +802,15 @@ fn spend_parts(
             .map(|w| w.name.clone())
             .unwrap_or_default()
     };
-    let text = |k: usize, e: u64, form: MemberForm| {
-        let o = member(inputs, network, (k, e, 0), tip, form, true);
+    let policy = |k: usize, e: u64| {
+        let o = member(inputs, network, (k, e, 0), tip, MemberForm::Policy, true);
         match refusal(&o) {
             Some(line) => Err((k, line)),
-            None => Ok(o),
+            None => Ok(o.stdout().to_string()),
         }
     };
     let mut out = Vec::new();
     for &k in &with {
-        let here: BTreeSet<u8> = facts
-            .wallets
-            .get(k)
-            .into_iter()
-            .flat_map(|w| &w.ways)
-            .flat_map(|w| w.spend.seats.clone())
-            .collect();
-        let ask: Vec<String> = {
-            let here = facts.names(&here);
-            facts
-                .co_signers(&person.name)
-                .into_iter()
-                .filter(|n| here.contains(n))
-                .collect()
-        };
         for e in epochs(k) {
             let title = seen
                 .titles
@@ -833,50 +818,11 @@ fn spend_parts(
                 .map(|t| crate::balance::title::title_line(t, e))
                 .unwrap_or_default();
             let head = pages::CV_21
-                .replace("<behind>", if no_notes { "" } else { pages::AS_NOTES_SAY })
-                .replace(
-                    "<ask>",
-                    &if ask.is_empty() {
-                        String::new()
-                    } else {
-                        pages::OR_ASK.replace("<names>", &cover::or_list(&ask))
-                    },
-                )
                 .replace("<e>", &e.to_string())
                 .replace("<shown>", &title)
                 .replace("<day>", day)
                 .replace("<w>", &name(k));
-            out.push((head, text(k, e, MemberForm::Policy)?.stdout().to_string()));
-        }
-    }
-    for &k in &rest {
-        let Some(wallet) = facts.wallets.get(k) else {
-            continue;
-        };
-        let kinds = facts.kinds(&own);
-        let Some(way) = kinds
-            .get(k)
-            .into_iter()
-            .flatten()
-            .find(|(_, kind)| *kind == Kind::Rest)
-            .and_then(|(i, _)| wallet.ways.get(*i))
-        else {
-            continue;
-        };
-        let seat = way.spend.seats.intersection(&own).next().copied();
-        let wait = way.wait.map_or(0, |(_, w)| w);
-        for e in epochs(k) {
-            let head = pages::CV_22
-                .replace("<e>", &e.to_string())
-                .replace("<path>", &format!("@{}", seat.unwrap_or(0)))
-                .replace("<n>", &wait.to_string())
-                .replace("<import file>", super::IMPORT_FILE)
-                .replace("<w>", &name(k));
-            let o = text(k, e, MemberForm::Descriptor)?;
-            out.push((
-                head,
-                format!("{}{}", o.stderr().as_str(), o.stdout().as_str()),
-            ));
+            out.push((head, policy(k, e)?));
         }
     }
     Ok(out)
@@ -959,15 +905,7 @@ fn parts(
         Ok(i) => i,
         Err(line) => return refused(0, &first_line(&line)),
     };
-    let spend = match spend_parts(
-        &seen,
-        &facts,
-        person,
-        &inputs,
-        tip,
-        &holder.day,
-        holder.no_notes,
-    ) {
+    let spend = match spend_parts(&seen, &facts, person, &inputs, tip, &holder.day) {
         Ok(s) => s,
         Err((k, line)) => return refused(k, &line),
     };
@@ -1025,6 +963,13 @@ pub fn page_of(
     let squares = squares(kit);
     let mut html = String::from(HEAD);
     paragraphs(&mut html, &parts.cover);
+    // The address is typed off the paper, so it is never broken across two lines. So far the
+    // page holds the cover only.
+    if let Some(address) = press.address {
+        let address = escape(address);
+        let whole = format!("<span style=\"white-space:nowrap\">{address}</span>");
+        html = html.replace(&address, &whole);
+    }
     html.push_str("<table>\n");
     for row in &parts.table {
         html.push_str("<tr>");

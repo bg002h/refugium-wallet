@@ -21,19 +21,23 @@ fn varint(n: usize) -> u64 {
 }
 
 /// The witness weight one input adds, signed by its cheapest path that can sign at `lock_height`
-/// (0: an any-time path): the plan's stack
+/// and at age `rest` in blocks (0 and `None`: an any-time path): the plan's stack
 /// (72-byte signatures, the stack's item count included) plus the witness script's length prefix
 /// and bytes. This counts only native WSH. Other forms can have a scriptSig
 /// or a different witness layout.
-pub(crate) fn input_weight(desc: &str, lock_height: u32) -> Option<u64> {
+pub(crate) fn input_weight(desc: &str, lock_height: u32, rest: Option<u32>) -> Option<u64> {
     let d = Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?;
     if !matches!(d, Descriptor::Wsh(_)) {
         return None;
     }
-    input_weight_of(d, lock_height)
+    input_weight_of(d, lock_height, rest)
 }
 
-fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>, lock_height: u32) -> Option<u64> {
+fn input_weight_of(
+    d: Descriptor<DefiniteDescriptorKey>,
+    lock_height: u32,
+    rest: Option<u32>,
+) -> Option<u64> {
     let ws = d.explicit_script().ok()?;
     let keys: Vec<_> = d
         .iter_pk()
@@ -43,6 +47,10 @@ fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>, lock_height: u32) -> Op
     if lock_height > 0 {
         assets =
             assets.after(miniscript::bitcoin::absolute::LockTime::from_height(lock_height).ok()?);
+    }
+    if let Some(w) = rest {
+        let age = miniscript::bitcoin::relative::LockTime::from_height(u16::try_from(w).ok()?);
+        assets = assets.older(age);
     }
     let plan = d.into_plan(&assets).ok()?;
     let ws_len = ws.len();
@@ -55,10 +63,15 @@ fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>, lock_height: u32) -> Op
 /// The virtual size of the signed transaction: `tx_weight` (the unsigned weight) + 2 (marker and
 /// flag) + every input's witness, divided by 4 and rounded up. `None` when an input has no
 /// readable `desc` or no any-time path.
-pub(crate) fn vsize(tx_weight: u64, descs: &[Option<&str>], lock_height: u32) -> Option<u64> {
+pub(crate) fn vsize(
+    tx_weight: u64,
+    descs: &[Option<&str>],
+    lock_height: u32,
+    rest: Option<u32>,
+) -> Option<u64> {
     let mut weight = tx_weight.checked_add(2)?;
     for d in descs {
-        weight = weight.checked_add(input_weight((*d)?, lock_height)?)?;
+        weight = weight.checked_add(input_weight((*d)?, lock_height, rest)?)?;
     }
     Some(weight.div_ceil(4)).filter(|v| *v > 0)
 }
@@ -70,7 +83,8 @@ pub(crate) fn rate_milli(fee_sats: u64, vsize: u64) -> Option<u64> {
 }
 
 /// What the fee line shows: the range when the label has two or more any-time parts, or the
-/// PSBT's `locktime` is a lock height (`lock_set`: the heir's path can sign too), and the
+/// PSBT's `locktime` is a lock height or its sequence a waiting time (`lock_set`: an heir's path can
+/// sign too), and the
 /// rate is above the typed one (which part signs decides the paid rate; no path pays less than
 /// typed), one value for a known single path or equal rates. Without a readable
 /// any-time path the fee remains visible, but the rate could require a range.
@@ -107,7 +121,7 @@ pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
     };
     let spk = u64::try_from(d.script_pubkey().len()).ok()?;
     let n = u64::try_from(inputs).ok().filter(|n| *n > 0)?;
-    input_weight_of(d.clone(), 0)?;
+    input_weight_of(d.clone(), 0, None)?;
     let per = d
         .max_weight_to_satisfy()
         .ok()?
@@ -142,7 +156,7 @@ mod tests {
     #[test]
     fn paid_rate_needs_native_wsh_on_every_input() {
         let wsh = desc();
-        assert!(vsize(500, &[Some(&wsh)], 0).is_some());
+        assert!(vsize(500, &[Some(&wsh)], 0, None).is_some());
         for other in [
             format!("sh({wsh})"),
             format!("sh(pk({G}))"),
@@ -150,7 +164,11 @@ mod tests {
             format!("wpkh({G})"),
         ] {
             assert!(Descriptor::<DefiniteDescriptorKey>::from_str(&other).is_ok());
-            assert_eq!(vsize(500, &[Some(&wsh), Some(&other)], 0), None, "{other}");
+            assert_eq!(
+                vsize(500, &[Some(&wsh), Some(&other)], 0, None),
+                None,
+                "{other}"
+            );
         }
     }
 
@@ -158,9 +176,18 @@ mod tests {
     #[test]
     fn paid_rate_counts_the_heirs_path_at_its_height() {
         let d = format!("wsh(or_d(multi(2,{G},{G2}),and_v(v:pkh({G3}),after(101))))");
-        let any_time = vsize(500, &[Some(&d)], 0).unwrap();
-        assert_eq!(vsize(500, &[Some(&d)], 100), Some(any_time));
-        assert!(vsize(500, &[Some(&d)], 101).unwrap() < any_time);
+        let any_time = vsize(500, &[Some(&d)], 0, None).unwrap();
+        assert_eq!(vsize(500, &[Some(&d)], 100, None), Some(any_time));
+        assert!(vsize(500, &[Some(&d)], 101, None).unwrap() < any_time);
+    }
+
+    /// Once the money has rested, the waiting heir's one signature can be the cheapest path.
+    #[test]
+    fn paid_rate_counts_the_waiting_heirs_path_at_its_age() {
+        let d = format!("wsh(or_d(multi(2,{G},{G2}),and_v(v:pkh({G3}),older(144))))");
+        let any_time = vsize(500, &[Some(&d)], 0, None).unwrap();
+        assert_eq!(vsize(500, &[Some(&d)], 0, Some(143)), Some(any_time));
+        assert!(vsize(500, &[Some(&d)], 0, Some(144)).unwrap() < any_time);
     }
 
     #[test]

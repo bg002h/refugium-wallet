@@ -23,6 +23,7 @@ mod amounts;
 pub(crate) mod build;
 pub mod fallback;
 pub(crate) mod rate;
+pub(crate) mod rest;
 pub mod texts;
 
 use std::path::{Path, PathBuf};
@@ -87,6 +88,29 @@ pub struct FromCard {
     pub stays: Vec<String>,
 }
 
+/// "Who will sign?" under the From card, in a wallet with an heir whose money must rest
+/// (`SPEC_heir_send_restore` 3.2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signers {
+    /// T-RP-01.
+    pub heading: &'static str,
+    /// Today's payment, then one choice for each waiting time, smallest first.
+    pub choices: Vec<SignerChoice>,
+}
+
+/// One answer to "Who will sign?".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignerChoice {
+    /// T-RP-02, T-RP-03 or T-RP-04.
+    pub label: String,
+    /// It is the answer chosen now.
+    pub chosen: bool,
+    /// Why it cannot be chosen (T-RP-06), spoken with it.
+    pub off: Option<String>,
+    /// The lines under it: T-RP-05 or T-RP-06, then T-RP-07 and T-RP-08.
+    pub lines: Vec<String>,
+}
+
 /// A text field as Send shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FieldView {
@@ -112,6 +136,9 @@ pub struct Review {
     pub inputs_sum: u64,
     /// The fee warning, when the fee is more than a tenth of the amount paid.
     pub fee_warning: Option<&'static str>,
+    /// Above the block (T-RP-14): blocks were undone, and a coin the PSBT spends has not rested
+    /// long enough now.
+    pub above: Option<String>,
     /// "Not signed. …".
     pub not_signed: String,
     /// The block's lines, in order (D23-7 STOP 2's forms, board R1 f2): the inputs, the outputs,
@@ -176,12 +203,16 @@ pub struct SendView {
     pub chosen: Option<usize>,
     /// SP-10's fixed From card, while Send was opened from a wallet ([`SendModel::open_wallet`]).
     pub from_card: Option<FromCard>,
+    /// "Who will sign?"; `None` in a wallet with no heir whose money must rest.
+    pub signers: Option<Signers>,
     /// Pay to.
     pub pay_to: FieldView,
     /// Amount.
     pub amount: FieldView,
     /// "Send everything from this member".
     pub everything: bool,
+    /// The tick box's label: today's, or T-RP-09 under a rest choice.
+    pub everything_label: &'static str,
     /// Fee rate.
     pub fee: FieldView,
     /// The own-address warning.
@@ -211,7 +242,7 @@ pub struct SendView {
 #[derive(Clone, Debug)]
 enum Shows {
     Built {
-        built: build::Built,
+        built: Box<build::Built>,
         saved: Option<PathBuf>,
         /// A later Build's row R10 or R14 text (or an unreadable result's),
         /// shown beside the kept Review until the next Build starts (D23-7
@@ -246,6 +277,9 @@ pub struct SendModel {
     pay_to: GuardedText,
     amount: GuardedText,
     everything: bool,
+    /// The answer to "Who will sign?": the heir whose money must rest this many blocks, or today's
+    /// payment. Only the holder changes it, and another From wallet takes it back (heir spec 3.3).
+    rest: Option<u32>,
     fee: GuardedText,
     /// `validateaddress` called Pay to invalid, until Pay to changes.
     pay_to_invalid: bool,
@@ -317,6 +351,18 @@ fn is_wallet_member(label: &str, k: usize, e: u64) -> bool {
     crate::balance::title::member_of(label) == Some((e, 0)) && shape_of(label) == Some(k)
 }
 
+/// The descriptors (receive and change chains) of the member labelled `label`.
+fn from_descriptors(all: &[mr_codec::api::WatchDescriptor], label: &str) -> Vec<String> {
+    let (labels, of) = members(all);
+    let Some(at) = labels.iter().position(|l| l == label) else {
+        return Vec::new();
+    };
+    all.iter()
+        .filter(|w| of.get(&w.descriptor) == Some(&at))
+        .map(|w| w.descriptor.clone())
+        .collect()
+}
+
 /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
 fn pay_to_trimmed(text: &str) -> &str {
     text.trim_matches([' ', '\n', '\r'])
@@ -329,7 +375,7 @@ pub(crate) fn built_rate(built: &build::Built, any_time_parts: usize) -> Option<
         built.vsize,
         built.typed,
         any_time_parts,
-        built.lock_height > 0,
+        built.lock_height > 0 || built.rest.is_some(),
     )
 }
 
@@ -340,7 +386,9 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
         .filter(|o| !o.change)
         .fold(0u64, |s, o| s.saturating_add(o.sats));
     let fee_warning = (u128::from(built.fee) * 10 > u128::from(paid)).then_some(FEE_WARNING_TEXT);
-    let not_signed = if built.lock_height > 0 {
+    let not_signed = if let Some(w) = built.rest {
+        rest::not_signed(&built.waits, &built.groups, w, any_time)
+    } else if built.lock_height > 0 {
         not_signed_at(any_time, built.lock_height)
     } else {
         not_signed(any_time)
@@ -361,6 +409,21 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
         let change = built.outputs.iter().filter(|o| o.change).map(|o| o.sats);
         lines.push(heir_change_line(built.lock_height, change.sum(), block));
     }
+    match built.rest {
+        Some(w) => {
+            let change: Vec<u64> = built
+                .outputs
+                .iter()
+                .filter(|o| o.change)
+                .map(|o| o.sats)
+                .collect();
+            if !change.is_empty() {
+                lines.push(rest::change_line(&built.waits, w, change.iter().sum()));
+            }
+        }
+        None if !built.waits.is_empty() => lines.push(RESTING_HEIR_CANNOT_SIGN.to_owned()),
+        None => {}
+    }
     lines.push(not_signed.clone());
     Review {
         outputs: built.outputs.clone(),
@@ -368,6 +431,7 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
         inputs: built.inputs,
         inputs_sum: built.inputs_sum,
         fee_warning,
+        above: None,
         not_signed,
         lines,
     }
@@ -445,6 +509,104 @@ impl SendModel {
             .find(|(_, f)| f.label == label && f.selectable)
     }
 
+    /// The waiting times of the chosen From member for one key alone, and what each has at
+    /// Balance's latest read; today's payment is the first answer. `None` with no such time.
+    fn signers(
+        &self,
+        item: &FromItem,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<(Signers, Vec<(u32, rest::Rested)>)> {
+        let (counted, kept) = (balance.latest_counted(restore, node)?, restore.kept(node)?);
+        let from = from_descriptors(&kept.descriptors, &item.label);
+        let waits = rest::rest_waits(&from);
+        if waits.is_empty() {
+            return None;
+        }
+        let at = counted.members.iter().position(|m| m.label == item.label)?;
+        let coins: Vec<rest::Coin> = counted
+            .coins
+            .get(at)?
+            .iter()
+            .filter(|c| c.confirmations >= 1)
+            .map(|c| (c.sats, c.confirmations))
+            .collect();
+        let parts = any_time_words(&item.label, counted.roles_known).join(" or ");
+        let first = match build::reached_height(&from, counted.blocks) {
+            0 => those_who_can_spend_at_any_time(parts),
+            h => those_who_can_spend_or_the_heir(
+                parts,
+                crate::dashboard::format::block(i64::from(h)),
+            ),
+        };
+        let mut choices = vec![SignerChoice {
+            label: first,
+            chosen: self.rest.is_none(),
+            off: None,
+            lines: Vec::new(),
+        }];
+        let mut rests = Vec::new();
+        for w in waits {
+            let r = rest::Rested::of(&coins, w, counted.blocks, counted.epochs.mediantime);
+            choices.push(SignerChoice {
+                label: an_heir_whose_money_must_rest(crate::dashboard::format::wait_text(w)),
+                chosen: self.rest == Some(w),
+                off: r.none.clone(),
+                lines: r.lines.clone(),
+            });
+            rests.push((w, r));
+        }
+        let heading = WHO_WILL_SIGN;
+        Some((Signers { heading, choices }, rests))
+    }
+
+    /// What the chosen From member can pay under the answer chosen: its confirmed sum, or under a
+    /// rest choice its rested sum, with T-RP-06 when nothing has rested. `None`: the wallet has no such choice.
+    fn payable(
+        &self,
+        item: &FromItem,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<(u64, Option<String>)> {
+        let Some(wait) = self.rest else {
+            return Some((item.confirmed, None));
+        };
+        self.signers(item, balance, restore, node)
+            .and_then(|(_, rests)| rests.into_iter().find(|(w, _)| *w == wait))
+            .map(|(_, r)| (r.sum, r.none))
+    }
+
+    /// T-RP-14: a Balance read that ended after its Build counts fewer confirmations than the rest
+    /// choice for a coin the PSBT spends. `read` is the count the Build started at.
+    fn undone(
+        &self,
+        built: &build::Built,
+        read: u64,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<String> {
+        let wait = built.rest.filter(|_| balance.reads() != read)?;
+        let counted = balance.latest_counted(restore, node)?;
+        let coins = counted.coins.iter().flatten();
+        let last = counted
+            .coin_outpoints
+            .iter()
+            .flatten()
+            .zip(coins)
+            .filter(|(at, _)| at.as_ref().is_some_and(|at| built.spent.contains(at)))
+            .filter(|(_, c)| !rest::rested(c.confirmations, wait))
+            .map(|(_, c)| rest::opening(counted.blocks, c.confirmations, wait))
+            .max()?;
+        Some(bitcoin_core_undid_blocks(rest::when_at(
+            last,
+            counted.blocks,
+            counted.epochs.mediantime,
+        )))
+    }
+
     fn amount_value(&self, sum: Option<u64>) -> Option<u64> {
         let v = parse_amount(self.amount.text())?;
         (v > 0 && v <= sum?).then_some(v)
@@ -498,7 +660,13 @@ impl SendModel {
             return send;
         }
         let items = self.listed(balance, restore, node);
-        let sum = self.chosen(&items).map(|(_, f)| f.confirmed);
+        let payable = self
+            .chosen(&items)
+            .and_then(|(_, f)| self.payable(f, balance, restore, node));
+        if let Some((_, Some(none))) = &payable {
+            return Gate::off(none.clone());
+        }
+        let sum = payable.map(|(sum, _)| sum);
         let ready = sum.is_some()
             && !pay_to_trimmed(self.pay_to.text()).is_empty()
             && (self.everything || self.amount_value(sum).is_some())
@@ -536,7 +704,13 @@ impl SendModel {
             Vec::new()
         };
         let chosen = self.chosen(&from);
-        let sum = chosen.map(|(_, f)| f.confirmed);
+        let payable = chosen.and_then(|(_, f)| self.payable(f, balance, restore, node));
+        // With nothing rested the Build gate says so, and there is no sum to name.
+        let none_rested = matches!(payable, Some((_, Some(_))));
+        let sum = payable.map(|(sum, _)| sum);
+        let signers = chosen
+            .and_then(|(_, f)| self.signers(f, balance, restore, node))
+            .map(|(s, _)| s);
         let amount_value = self.amount_value(sum);
         let amount_refusal = if let Some(r) = self.amount.refusal() {
             Some(r.to_owned())
@@ -545,6 +719,7 @@ impl SendModel {
         } else if let Some(s) = self.sum_short {
             Some(amount_refused(s))
         } else if let Some(s) = sum
+            && !none_rested
             && !self.amount.text().is_empty()
             && amount_value.is_none()
         {
@@ -622,6 +797,7 @@ impl SendModel {
                 None
             },
             from: from.clone(),
+            signers,
             pay_to: FieldView {
                 text: self.pay_to.text().to_owned(),
                 refusal: pay_refusal,
@@ -633,12 +809,21 @@ impl SendModel {
                 value: amount_value,
             },
             everything: self.everything,
+            everything_label: if self.rest.is_some() {
+                EVERYTHING_RESTED_LABEL
+            } else {
+                EVERYTHING_LABEL
+            },
             fee: FieldView {
                 text: self.fee.text().to_owned(),
                 refusal: fee_refusal,
                 value: fee_value,
             },
-            ismine: self.ismine.then_some(ISMINE_TEXT),
+            ismine: self.ismine.then_some(if self.rest.is_some() {
+                ISMINE_RESTED_TEXT
+            } else {
+                ISMINE_TEXT
+            }),
             read_only: self.building,
             building: self.building.then_some(BUILDING_TEXT),
             build: self.build_gate(balance, restore, node),
@@ -670,10 +855,13 @@ impl SendModel {
                     built,
                     saved,
                     failed,
-                    ..
+                    read,
                 } => {
                     v.result = failed.clone();
-                    v.review = Some(review_of(built, &r.any_time));
+                    v.review = Some(Review {
+                        above: self.undone(built, *read, balance, restore, node),
+                        ..review_of(built, &r.any_time)
+                    });
                     v.save_label = Some(SAVE_LABEL);
                     if let Some(p) = saved {
                         v.saved = vec![
@@ -693,7 +881,7 @@ impl SendModel {
         v
     }
 
-    /// Any change to From, Pay to, Amount, "Send everything" or Fee rate
+    /// Any change to From, "Who will sign?", Pay to, Amount, "Send everything" or Fee rate
     /// removes the Review and the PSBT (a PSBT not yet saved is dropped),
     /// and the latest Build's text with them.
     fn changed(&mut self) {
@@ -716,6 +904,7 @@ impl SendModel {
         self.amount = GuardedText::default();
         self.fee = GuardedText::default();
         self.everything = false;
+        self.rest = None;
         self.pay_to_invalid = false;
         self.pay_to_unknown = false;
         self.ismine = false;
@@ -828,7 +1017,40 @@ impl SendModel {
             .is_some_and(|c| c.roles_known);
         if self.from.as_deref() != Some(item.label.as_str()) {
             self.from = Some(item.label.clone());
+            self.rest = None;
             self.fallback = None;
+            self.sum_short = None;
+            self.changed();
+        }
+        true
+    }
+
+    /// Answer "Who will sign?" with the choice at `i` (its place in [`Signers::choices`]).
+    /// Returns whether it is chosen; a choice with nothing rested is not.
+    pub fn choose_signer(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        i: usize,
+    ) -> bool {
+        if self.building {
+            return false;
+        }
+        let items = self.listed(balance, restore, node);
+        let Some((_, rests)) = self
+            .chosen(&items)
+            .and_then(|(_, f)| self.signers(f, balance, restore, node))
+        else {
+            return false;
+        };
+        let rest = match i.checked_sub(1).map(|i| rests.get(i)) {
+            None => None,
+            Some(Some((w, r))) if r.none.is_none() => Some(*w),
+            Some(_) => return false,
+        };
+        if self.rest != rest {
+            self.rest = rest;
             self.sum_short = None;
             self.changed();
         }
@@ -914,20 +1136,18 @@ impl SendModel {
             None
         } else {
             Some(
-                self.amount_value(Some(item.confirmed))
-                    .ok_or(gate.clone())?,
+                self.amount_value(
+                    self.payable(item, balance, restore, node)
+                        .map(|(sum, _)| sum),
+                )
+                .ok_or(gate.clone())?,
             )
         };
-        let (labels, of) = members(&kept.descriptors);
-        let Some(mi) = labels.iter().position(|l| *l == item.label) else {
+        let from = from_descriptors(&kept.descriptors, &item.label);
+        if from.is_empty() {
             return Err(gate);
-        };
-        let from: Vec<String> = kept
-            .descriptors
-            .iter()
-            .filter(|w| of.get(&w.descriptor) == Some(&mi))
-            .map(|w| w.descriptor.clone())
-            .collect();
+        }
+        let (waits, groups) = (rest::rest_waits(&from), rest::group_waits(&from));
         // Change goes to wallet (k, c) of the From member's own refuge k (SP-10): its shape is the
         // label's last part, `shape k (id ...)`, its epoch e the label's `member (e, s)`.
         let at = crate::balance::title::member_of(&item.label)
@@ -968,6 +1188,9 @@ impl SendModel {
             pay_to,
             amount,
             fee,
+            rest: self.rest,
+            waits,
+            groups,
             stamp,
             read: balance.reads(),
             opened: self.opened,
@@ -1029,7 +1252,7 @@ impl SendModel {
             }
             (_, Some(r)) => Shows::Text(r.text().into_iter().collect()),
             (build::Outcome::Built(built), None) => Shows::Built {
-                built: *built,
+                built,
                 saved: None,
                 failed: Vec::new(),
                 read,
@@ -1049,6 +1272,7 @@ impl SendModel {
                 self.result = None;
                 return;
             }
+            (build::Outcome::NothingRested(line), None) => Shows::Text(vec![line]),
             (build::Outcome::NoMember { name }, None) => {
                 Shows::Text(vec![crate::balance::texts::no_member_for(&name)])
             }
@@ -1060,7 +1284,10 @@ impl SendModel {
                 shown,
             },
             (build::Outcome::DepositRefused(line), None) => Shows::Text(vec![line]),
-            (build::Outcome::Fallback { kind, text }, None) => {
+            (build::Outcome::Fallback { kind, mut text }, None) => {
+                if let Some(label) = &self.from {
+                    fallback::name_the_wait(&mut text, label, self.roles_known);
+                }
                 // Drawn unacknowledged; the Build stopped before any hand-out.
                 self.fallback = Some(Fallback {
                     kind,
@@ -1153,9 +1380,14 @@ impl SendModel {
         }
     }
 
-    /// The save dialog's starting path: `unsigned.psbt` in `home` (PMD-4).
+    /// The save dialog's starting path in `home`: `unsigned.psbt` (PMD-4), or T-RP-16 for a PSBT
+    /// built under a rest choice.
     pub fn save_dialog_path(&self, home: &Path) -> PathBuf {
-        home.join(SAVE_DEFAULT_NAME)
+        let rest = match self.result.as_ref().map(|r| &r.shows) {
+            Some(Shows::Built { built, .. }) => built.rest,
+            _ => None,
+        };
+        home.join(rest.map_or_else(|| SAVE_DEFAULT_NAME.to_owned(), unsigned_rested_blocks_psbt))
     }
 
     /// "Save" in the save dialog (and, with `replace`, the replace

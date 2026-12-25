@@ -1,4 +1,4 @@
-//! The pages of a kit (spec 8): the cover lines CV-01 to CV-22, the covers of 8.3 and 8.4, the
+//! The pages of a kit (spec 8): the cover lines CV-01 to CV-21, the covers of 8.3 and 8.4, the
 //! plate table and the box's own page (8.6). `<...>` are places the builder fills.
 
 /// The only locked or open path needs this person alone.
@@ -92,7 +92,7 @@ pub const THE_CARDS: &str = "THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES
 /// What "plate 1" reads with several.
 pub const ANY_PLATE: &str = "any of your seed plates";
 /// Looking.
-pub const TO_LOOK: &str = "TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+pub const TO_LOOK: &str = "TO LOOK. Install Refugium Wallet, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
 /// The first sentence of TO SPEND with one seed.
 pub const PUT_SEED: &str = "Put plate 1's seed into a signing device.";
 /// The first sentence of TO SPEND with several.
@@ -153,32 +153,32 @@ pub const BEFORE_MOVE: &str = "BEFORE YOU MOVE THE MONEY. These coins use the ad
 pub const DATE_HEAD: &str = "WHEN THE DATE HAS COME.";
 /// Its first words when the cover also has other parts.
 pub const DATE_HEAD_IN: &str = "WHEN THE DATE HAS COME, in <w>.";
-/// The date block after its first words, up to step 7.
-pub const DATE_STEPS: &str = " 1. Get a signing device and a new wallet that is only yours. 2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose Restore and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"Send everything from this wallet\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. 6. Refugium Wallet saves the payment as a file. It does not sign it or send it. Give your signing device the wallet's policy from this page (if there is more than one for that wallet, give it every one), sign the file on the device, then send it with the device's own program or with Bitcoin Core. ";
-/// Step 7 alone.
-pub const STEP_SEVEN_ALL: &str = "7. Do the same for every wallet named on this page";
-/// Step 7 when the cover has other parts.
-pub const STEP_SEVEN_DATES: &str = "7. Do the same for every wallet of your date lines (<w>)";
-/// The end of step 7.
-pub const STEP_SEVEN_END: &str =
+/// The date block after its first words, up to step 5. `<open>` is the label of Start's button,
+/// `<everything>` Send's tick box.
+pub const DATE_STEPS: &str = " 1. Get a signing device and a new wallet that is only yours. 2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
+/// Steps 6 and 7 of both blocks: the policy, the signature and the sending. `<card>` is the heading
+/// of the policy card, `<fee>`, `<build>` and `<save>` are Send's field and buttons. The names on a Coldcard and in Bitcoin Core's window are theirs.
+pub const SIGN_AND_SEND: &str = "6. Under \"<fee>\" type how many satoshis you pay for each vB: websites about Bitcoin show the number for today. Press \"<build>\" and read what it shows, then press \"<save>\". Refugium Wallet saves the payment as a file. It does not sign it or send it. On the page of the same wallet, under \"<card>\", save the policy as a file and import it on your signing device. If that device is a Coldcard, it needs EDGE firmware. Then sign the payment there: on a Coldcard, choose Settings, Multisig/Miniscript, the name of that policy, Sign PSBT. 7. Send the signed payment with the program Bitcoin Core: in its File menu choose \"Load PSBT from file…\", then press \"Broadcast Tx\". ";
+/// The date block's step 8 alone.
+pub const STEP_EIGHT_ALL: &str = "8. Do the same for every wallet named on this page";
+/// Step 8 when the cover has other parts.
+pub const STEP_EIGHT_DATES: &str = "8. Do the same for every wallet of your date lines (<w>)";
+/// The end of step 8.
+pub const STEP_EIGHT_END: &str =
     ", and for every line of it that shows money. A line with a later date waits for its own date.";
 /// The rest block's first words alone.
 pub const REST_HEAD: &str = "WHEN THE MONEY HAS RESTED LONG ENOUGH.";
 /// Its first words when the cover also has other parts.
 pub const REST_HEAD_IN: &str = "FOR MONEY THAT MUST REST, in <w>.";
 /// Steps 1 to 4 of the rest block.
-pub const REST_STEPS: &str = " Each sum counts its own blocks from the day it came in. If anyone moves it, its count starts again. 1. Get a signing device and a new wallet that is only yours. 2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose Restore and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
-/// Step 5 alone.
-pub const STEP_FIVE: &str = "5. Do not use Send";
-/// Step 5 when the cover has other parts.
-pub const STEP_FIVE_FOR: &str = "5. For <w> do not use Send";
-/// The end of step 5.
-pub const STEP_FIVE_END: &str = " in Refugium Wallet: this version makes a payment there that you cannot sign alone. Use the program Bitcoin Core, with the steps for Bitcoin Core on this page. They are commands to type. If you do not know such commands, ask a second person you trust to sit with you, and never show that person <plate>. ";
-/// Step 6, once for each waiting time.
-pub const STEP_SIX: &str = "6. Follow the steps for your own path, the one with \"sequence\" <n>, and pay an address of your own new wallet. Take only sums that have rested for <w> blocks: Bitcoin Core shows this number as confirmations. ";
-/// Step 7 of the rest block.
-pub const STEP_SEVEN_REST: &str =
-    "7. Sums that have not rested long enough stay where they are. Come back for them.";
+pub const REST_STEPS: &str = " Each sum counts its own blocks from the day it came in. If anyone moves it, its count starts again. 1. Get a signing device and a new wallet that is only yours. 2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
+/// Step 5 of the rest block. `<who>` is the question in Send, `<choice>` the answers of
+/// [`crate::send::an_heir_whose_money_must_rest`] in quotes, `<everything>` the tick box.
+pub const REST_STEP_FIVE: &str = "5. In Refugium Wallet open the wallet and choose Send. Under \"<who>\" choose <choice>. Tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind starts to rest again. ";
+/// After the answers of [`REST_STEP_FIVE`] when there is more than one waiting time.
+pub const AS_YOUR_LINE_SAYS: &str = ", as your line for that wallet above says";
+/// Step 8 of the rest block.
+pub const REST_STEP_EIGHT: &str = "8. Do the same for every wallet and every line that shows money which has rested. Sums that have not rested long enough stay where they are. Come back for them.";
 /// Every wallet.
 pub const CHECK_EVERY: &str = "CHECK EVERY WALLET, EVEN IF ONE IS EMPTY. If all are empty, <owner> may have made you a newer kit. Look for a <thing> with a later date<ask>.";
 /// Added to [`CHECK_EVERY`] when names are left.
@@ -186,14 +186,8 @@ pub const AND_ASK: &str = ", and ask <names>";
 /// CV-20.
 pub const CV_20: &str = "This Refugium was opened without its notes, so this page has none behind it. Recover with Refugium Wallet.";
 
-/// CV-21's start.
-pub const CV_21: &str = "Before your signing device can sign for <w>, it must know that wallet. This policy is for money of epoch <e> (Refugium Wallet shows it as <shown>), printed on <day>. Money that came in after that day may need a newer policy: if the device refuses to sign, get the policy for that money with the program mr<behind><ask>. Put this policy into the device:";
-/// CV-21's part about the notes, left out with CV-20.
-pub const AS_NOTES_SAY: &str = ", as the notes behind this page say";
-/// CV-21's last part, left out with no other co-signer.
-pub const OR_ASK: &str = ", or ask <names>";
-/// CV-22.
-pub const CV_22: &str = "The steps for Bitcoin Core, for money of epoch <e> of <w>. They are from the program mr. Your path is the <path> path, with \"sequence\" <n>. You do not need the program mr. In step (1) do not run the mr command: the text for importdescriptors is printed below these steps, so type it into the file <import file>. In step (4) do not run mr: use the policy on this page for the same wallet and epoch.";
+/// CV-21, over the policy.
+pub const CV_21: &str = "The policy of <w> for a signing device, for money of epoch <e> (Refugium Wallet shows it as <shown>), printed on <day>. Refugium Wallet saves the same policy as a file, so that nobody has to type it. Money that came in after that day can be in a later epoch: Refugium Wallet has the policy for that too. This is it in print:";
 
 /// Over the squares, under the first.
 pub const SQUARES: &str = "Restore scans these. They cannot spend, but they show your balances.";

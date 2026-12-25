@@ -133,7 +133,7 @@ fn para<'a>(page: &'a Page, head: &str) -> &'a str {
 }
 
 const BEFORE_MOVE: &str = "BEFORE YOU MOVE THE MONEY";
-const CV_21_HEAD: &str = "Before your signing device can sign for ";
+const CV_21_HEAD: &str = "The policy of ";
 const CV_22_HEAD: &str = "The steps for Bitcoin Core, for money of epoch ";
 const TEMPLATE: &str = "policy template:";
 const DIED: &str = "IF ALICE HAS DIED";
@@ -182,20 +182,29 @@ fn kits_covers_golden() {
     let fay = page(&records, &model, "fay", 331_300);
     let hal = page(&records, &model, "hal", 331_300);
     assert!(text(&hal).contains("65,535 blocks"));
-    assert!(!text(&hal).contains("choose Send"), "{}", text(&hal));
-    assert!(hal.html.contains(CV_22_HEAD));
-    assert!(hal.html.contains("&quot;sequence&quot;:65535"));
-    assert!(hal.html.contains("import.json"));
-    assert!(!hal.html.contains("<import file>"));
-    assert!(!fay.html.contains(CV_22_HEAD));
-    assert!(!fay.html.contains("&quot;sequence&quot;:65535"));
+    assert!(text(&hal).contains("choose Send"), "{}", text(&hal));
+    for p in [&bob, &fay, &hal] {
+        // No page asks for typed commands; mr's own notes are their own part.
+        assert!(!p.html.contains(CV_22_HEAD), "{}", p.file);
+        assert!(!p.html.contains("sequence&quot;:65535"), "{}", p.file);
+        assert!(!p.html.contains("import.json"), "{}", p.file);
+    }
+    let head = "The policy of Estate 3of5 for a signing device, for money of epoch 0 (Refugium Wallet shows it as ";
+    let end = "). Refugium Wallet saves the same policy as a file, so that nobody has to type it. Money that came in after that day can be in a later epoch: Refugium Wallet has the policy for that too. This is it in print:</p>";
+    let at = hal.html.split(head).nth(1).expect("CV-21");
+    assert!(
+        at.split("<pre>")
+            .next()
+            .unwrap()
+            .contains(end.trim_start_matches(')')),
+        "{at}"
+    );
     for (p, wallets) in [(&fay, 3), (&hal, 1)] {
         assert_eq!(count(&p.html, CV_21_HEAD), wallets, "{}", p.file);
         assert_eq!(count(&p.html, TEMPLATE), wallets, "{}", p.file);
     }
     assert_eq!(count(&bob.html, CV_21_HEAD), 0);
     assert_eq!(count(&bob.html, TEMPLATE), 0);
-    assert!(!bob.html.contains(CV_22_HEAD));
 
     // Without saved notes: the names are typed, and the policies are still there.
     let bare = setup();
@@ -253,6 +262,74 @@ fn kits_covers_golden() {
     owners_own_wait();
     heir_seed_unlocked();
     box_pages();
+}
+
+/// What stands in quotes on a page is on a screen, letter for letter: the program's own words, and
+/// the words of Bitcoin Core's window (31.1), which are not ours.
+#[test]
+fn kits_page_quotes_the_screens() {
+    use refugium_view::restore::policy::{POLICY_HEADING, POLICY_SAVE};
+    use refugium_view::send;
+    const START: &str = include_str!("../../mr-gui-ui/ui/start.slint");
+    const OPEN: &str = "Open a Refugium from its plates";
+    assert!(START.contains(&format!("\"{OPEN}\"")));
+    let wait = refugium_view::dashboard::format::wait_text(65_535);
+    let choice = send::an_heir_whose_money_must_rest(&wait);
+    let ours = [
+        OPEN,
+        send::EVERYTHING_LABEL,
+        send::EVERYTHING_RESTED_LABEL,
+        send::WHO_WILL_SIGN,
+        send::FEE_LABEL,
+        send::BUILD_LABEL,
+        send::SAVE_LABEL,
+        POLICY_HEADING,
+        &choice,
+    ];
+    let outside = ["Load PSBT from file…", "Broadcast Tx"];
+    let records = real_family();
+    let model = model_of(&records);
+    let quoted = |name: &str| -> BTreeSet<String> {
+        let p = page(&records, &model, name, 331_300);
+        let mut all = BTreeSet::new();
+        for part in &p.cover {
+            assert_eq!(part.matches('"').count() % 2, 0, "{part}");
+            // The notes behind the page have a heading of mr's that TO SPEND names.
+            if !part.starts_with("TO SPEND.") {
+                all.extend(part.split('"').skip(1).step_by(2).map(str::to_owned));
+            }
+        }
+        for q in &all {
+            assert!(
+                ours.contains(&q.as_str()) || outside.contains(&q.as_str()),
+                "{name}: \"{q}\" is on no screen"
+            );
+        }
+        all
+    };
+    let set = |v: &[&str]| -> BTreeSet<String> { v.iter().map(|q| (*q).to_owned()).collect() };
+    assert_eq!(quoted("bob"), set(&[OPEN]));
+    let both = [
+        OPEN,
+        send::FEE_LABEL,
+        send::BUILD_LABEL,
+        send::SAVE_LABEL,
+        POLICY_HEADING,
+        outside[0],
+        outside[1],
+    ];
+    let mut fay = set(&both);
+    fay.insert(send::EVERYTHING_LABEL.to_owned());
+    assert_eq!(quoted("fay"), fay);
+    let mut hal = set(&both);
+    hal.extend(set(&[
+        send::WHO_WILL_SIGN,
+        &choice,
+        send::EVERYTHING_RESTED_LABEL,
+    ]));
+    assert_eq!(quoted("hal"), hal);
+    // "save the policy as a file": the card's button.
+    assert_eq!(POLICY_SAVE, "Save as a file…");
 }
 
 /// A person who is heir in one wallet and co-signer in another, with either role.
