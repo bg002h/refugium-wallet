@@ -285,7 +285,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     let has_coins = !input.coins.is_empty();
     let advise_move = has_confirmed && input.move_target && matches!(input.d, FirstEpoch::Epoch(_));
     let open_note = |body| Note {
-        heading: has_coins.then(|| texts::OPEN_HEADING.to_owned()),
+        heading: has_confirmed.then(|| texts::OPEN_HEADING.to_owned()),
         body,
         solid: has_coins,
     };

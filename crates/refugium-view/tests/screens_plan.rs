@@ -7503,7 +7503,8 @@ fn open_date_note_counts_unconfirmed_coins_but_does_not_recommend_moving_them() 
             .note
             .unwrap();
         assert_eq!(note.solid, !inputs.is_empty());
-        assert_eq!(note.heading.is_some(), !inputs.is_empty());
+        assert!(note.heading.is_none(), "no claim of immediate spendability");
+        assert!(note.body.contains("opened to your heirs"));
         assert!(!note.body.contains("Move them forward"));
     }
 }
