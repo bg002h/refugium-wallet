@@ -1963,3 +1963,106 @@ fn plates_page_shows_the_kit_cards_and_the_emergency_line() {
         "the emergency key's line is not drawn"
     );
 }
+
+/// The finish run lost its node: Check on Create's page starts it again, and it goes on to
+/// Watching with no other press.
+#[cfg(unix)]
+#[test]
+fn scp_create_finish_check_after_a_lost_node_goes_on_to_watching() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    sc.fail(
+        Method::GetBlockchainInfo,
+        refugium_node::core::Failure::NoReply,
+    );
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check loses its node", |a| {
+        idle(a)
+            && a.global::<RestoreBridge>()
+                .get_finish_check_reason()
+                .contains("Node not reachable")
+    });
+    assert!(
+        installed.restore.with_model(|m| m.held()),
+        "the finish keeps the card"
+    );
+    sc.clear();
+    let _ = sc.clone().synced(now());
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    assert!(!has_label(&app, "Your Refugium is ready"));
+    script_check_and_run(&sc, &rn, &descs);
+    press(&app, "Check");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert!(has_label(&app, "Your Refugium is ready"), "it goes on");
+}
+
+/// The holder went Back at the wallet-file question: "Watch this Refugium" on Create's page goes on
+/// to Watching there.
+#[cfg(unix)]
+#[test]
+fn scp_create_finish_watch_after_back_goes_on_to_watching() {
+    let (app, installed, sc) = finish_at_wallet_question();
+    let descs = descriptors_of(card_lines(&app), &KeySpy::default());
+    let rn = wallet_of(&app);
+    press(&app, "Back");
+    settle(&app);
+    assert!(
+        installed.restore.with_model(|m| m.held()),
+        "the finish keeps the card"
+    );
+    sc.reply(Method::ListWallets, json!([rn]));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": rn, "descriptors": descs }),
+    );
+    press(&app, "Watch this Refugium");
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    assert_eq!(route(&app), Route::CreateSetup);
+}
+
+/// A Mint of the same card: its own finish runs, and the page is not left with neither a run nor
+/// a way to start one.
+#[cfg(unix)]
+#[test]
+fn scp_create_finish_runs_again_after_a_mint_of_the_same_card() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    // The Mint's own tip, then the finish's calls.
+    sc.reply(Method::GetBlockchainInfo, tip());
+    script_check_and_run(&sc, &rn, &descs);
+    app.global::<CreateBridge>().invoke_mint();
+    pump_until(&app, "the second Mint and its finish", |a| {
+        idle(a)
+            && installed.create.with_model(a, |m| m.mints_minted()) == 2
+            && a.global::<RestoreBridge>().get_s5_kind() != 0
+    });
+    assert!(
+        installed.restore.with_model(|m| m.held()),
+        "the finish holds the card"
+    );
+    assert!(has_label(&app, "Your Refugium is ready"), "and ran again");
+}

@@ -73,7 +73,7 @@ impl RestoreModel {
         records.push(Record {
             kind: KIND_STEP,
             tier: 1,
-            data: vec![self.current],
+            data: vec![self.parked.as_ref().map_or(self.current, |p| p.current)],
         });
         // MOH: the wallet's state (birth, scan start, the missing-payments line, seats).
         if let Some(data) = self.wallet_state_record() {

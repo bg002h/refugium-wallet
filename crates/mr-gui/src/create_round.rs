@@ -1200,12 +1200,13 @@ fn mint_ended(app: &AppWindow, c: &Shared) {
         }
         (ctl.node.clone(), ctl.save.restore_handle(), landed)
     };
-    node.changed();
-    refresh(app, c);
-    // A new Mint replaces what Create's finish gave Restore (SP-4 item 3).
+    // A new Mint replaces what Create's finish gave Restore (SP-4 item 3). First: the calls
+    // below may start this Mint's own finish, which must stay.
     if let (true, Some(r)) = (landed, restore) {
         r.release_finish(app);
     }
+    node.changed();
+    refresh(app, c);
 }
 
 /// T-EN-01 (C9-8 item 4), enabled exactly while the ready note shows: the dashboard opens and

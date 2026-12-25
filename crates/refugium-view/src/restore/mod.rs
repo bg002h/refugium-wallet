@@ -1261,3 +1261,24 @@ fn release_restores_the_original_step_notes_and_roles_after_two_holds() {
     assert_eq!(model.kit_notes.as_deref(), Some("previous kit"));
     assert!(model.roles_known);
 }
+
+#[test]
+fn a_draft_saved_while_a_finish_holds_keeps_the_holders_step() {
+    let step = |m: &RestoreModel| {
+        m.to_draft()
+            .iter()
+            .find(|r| r.kind == crate::saveload::format::KIND_STEP)
+            .map(|r| r.data.clone())
+    };
+    let mut model = RestoreModel::new();
+    model.current = 3;
+    model.hold(HeldInputs {
+        card: vec!["created".to_owned()],
+        digest: String::new(),
+        plates: vec![],
+        seat_checks: vec![],
+        born: None,
+    });
+    assert_eq!(model.current_step(), 5);
+    assert_eq!(step(&model), Some(vec![3]));
+}
