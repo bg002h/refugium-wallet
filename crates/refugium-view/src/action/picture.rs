@@ -169,7 +169,8 @@ fn date_clause(r: &Reading, h: u64, e: &str) -> Option<String> {
 
 /// The time line under Refresh's picture (board SynthConfirm): "now ends <DATE>" the oldest coins'
 /// opening while a wait runs, "ended <DATE>" (coordinator wording 2026-11-25) when they are open
-/// already, and "will end <DATE>" the new wait's. The dates are the ones the Details rows give;
+/// already, and "will end <DATE>" the new wait. An ended wait can have a date here even
+/// when Details has no corresponding date outside an Open epoch;
 /// `None` when the new wait has no height to give or a date cannot be told.
 fn time_line(
     r: &Reading,
