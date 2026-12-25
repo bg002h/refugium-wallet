@@ -404,6 +404,11 @@ fn scpp_open_saved_work_refuses_failed_revalidation() {
     assert_eq!(route(&app), Route::Restore, "a failed Check holds Restore");
     let rb = app.global::<RestoreBridge>();
     assert_eq!(rb.get_step(), 5, "Restore stands at the Check step");
+    assert!(!has_label(&app, refugium_view::restore::T_EN_05));
+    assert_ne!(
+        rb.get_finish_note().as_str(),
+        refugium_view::restore::T_EN_05
+    );
     assert!(!has_label(&app, "Confirmed"), "no dashboard on screen");
     assert!(!has_label(&app, CHECK_AGAIN_TEXT), "not a dashboard note");
     drop(rb);
@@ -3672,7 +3677,7 @@ fn scpp_header_receive_later_epoch() {
     assert_eq!(app.global::<ShellBridge>().get_wallet_e(), 2);
 }
 
-/// Plan G1, rw143-s2-m1: from the restored wallet's cell to Receive, Send and Refresh the wait
+/// Plan G1, rw143-s2-m1: from the open wallet to Receive, Send and Refresh the wait
 /// without reopening the wallet. Use Origin's real address and change derivations.
 #[test]
 fn scpp_walk_start_to_finish() {

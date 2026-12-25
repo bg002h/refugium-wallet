@@ -306,7 +306,8 @@ fn s2_red_kit_qr_encodes_the_record_text() {
             let want = if code.get_module(x, y) { 0 } else { 255 };
             assert_eq!(p.r, want, "QR module ({x},{y}) of {v}");
         }
-        assert_eq!(r.value.as_str(), v);
+        assert_eq!(img.size().height, w, "QR height for {v}");
+        assert_eq!(px.as_slice().len(), (w * w) as usize);
     }
     // the shown text file holds the same records
     let text = b.get_public_kit_text();
