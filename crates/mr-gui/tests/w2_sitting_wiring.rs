@@ -3575,3 +3575,16 @@ fn desktop_watch_reports_a_new_unreadable_closing_result() {
     assert!(run_until(&r.app, 8, refused));
     assert!(!r.app.global::<CreateBridge>().get_closing_pass());
 }
+
+#[test]
+fn handback_picker_uses_the_default_folder_on_first_pick() {
+    let r = rig_with_example(Platform::Other);
+    let home = TempDir::new();
+    std::fs::create_dir_all(home.0.join("sitting")).unwrap();
+    r.create.set_home(home.0.clone());
+    r.app.global::<CreateBridge>().invoke_read_handback_other();
+    assert_eq!(
+        *r.picker.file_starts.borrow(),
+        [Some(home.0.join("sitting"))]
+    );
+}
