@@ -6256,6 +6256,27 @@ fn s5_seed_file_owner_only() {
         .mode()
         & 0o777;
     assert_eq!(mode, 0o600, "`{make}` made seed-B.txt {mode:o}");
+    let path = dir.join("seed-B.txt");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let status = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("umask 022; {make} </dev/null && : > after"))
+        .current_dir(&dir)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        std::fs::metadata(dir.join("after"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o644
+    );
 }
 
 // ---- RW-0 (backup workflow, SH-1a, SH-3, RF-S3) -----------------------------------------------

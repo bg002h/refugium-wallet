@@ -180,7 +180,7 @@ pub const SIGNER: &str = refugium_words::create::SIGNER;
 pub const RLEAD: &str = refugium_words::create::MAKE_THIS_SEATS_KEY_RECORD_FROM;
 
 /// S5 text `RREM`.
-pub const RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `umask 077; cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
+pub const RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `(umask 077; f=$(mktemp ./seed-<L>.XXXXXXXX) || exit 1; trap 'rm -f \"$f\"' EXIT; cat > \"$f\" && mv -fT \"$f\" seed-<L>.txt)`, type the 24 words, press Enter, then Ctrl-D.";
 
 /// The words of letter `letter`'s block, each as "<7-bit number> <word>"
 /// (S5-5): the number is the word's index in the block, in binary.
@@ -220,7 +220,7 @@ pub fn seed_pieces(l: char) -> Vec<Piece> {
     vec![
         t(S1),
         command(
-            "umask 077; cat > seed-<L>.txt",
+            "(umask 077; f=$(mktemp ./seed-<L>.XXXXXXXX) || exit 1; trap 'rm -f \"$f\"' EXIT; cat > \"$f\" && mv -fT \"$f\" seed-<L>.txt)",
             "Copy the command that makes seed-<L>.txt",
             l,
         ),
