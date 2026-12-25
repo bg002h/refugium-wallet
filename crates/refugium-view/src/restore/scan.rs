@@ -221,6 +221,24 @@ impl Kit {
         if seat.is_none() {
             self.unnamed = Some(key.xpub);
         }
+        // A corrected origin can carry an explicit zero fingerprint. Keep
+        // any previous seat mark and recheck the replacement against the
+        // card in verify_and_describe before committing the scan.
+        for (marked, text) in &mut self.records {
+            if let Some(old) = record(text)
+                && old.xpub == key.xpub
+                && old.path == key.path
+                && old.fingerprint != key.fingerprint
+                && !matches!((*marked, seat), (Some(a), Some(b)) if a != b)
+            {
+                *marked = marked.or(seat);
+                *text = match *marked {
+                    Some(i) => format!("@{i}={}", joined_record(body)),
+                    None => joined_record(body),
+                };
+                return Ok(true);
+            }
+        }
         // One key, one entry: already there as a record, a `seat key:` line or
         // a whole `mk1` plate.
         let is_record = self

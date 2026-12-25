@@ -3446,3 +3446,18 @@ fn restore_device_key_separates_a_second_key_from_a_broken_line() {
         assert!(m.plate_values().is_empty());
     }
 }
+
+#[test]
+fn restore_corrected_origin() {
+    let (node, _sc) = connected(TIP.blocks);
+    let zero = format!("[00000000/{}", bob().split_once('/').unwrap().1);
+    let mut m = scanned(&node, &[bob()]);
+    accepted(m.scan_public_records(&node, &zero));
+    assert_eq!(record_values(&m), [zero.as_str()]);
+    accepted(m.scan_public_records(&node, bob()));
+    assert_eq!(record_values(&m), [bob()]);
+    let mut m = family_scanned(&node, family_checks());
+    accepted(m.scan_public_records(&node, bob()));
+    assert!(m.scan_public_records(&node, &zero).is_err());
+    assert_eq!(record_values(&m), [bob()]);
+}
