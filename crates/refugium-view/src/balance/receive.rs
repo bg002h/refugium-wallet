@@ -5,8 +5,8 @@
 //! when that epoch differs from the held one, the same call at `min_lead` 0
 //! (o) is also asked at that tip, and the model holds d, o and the tip),
 //! `deriveaddresses` and `getreceivedbyaddress` for each index from 0, then
-//! `api::address` at that tip. This round hands out member (0, 0) only:
-//! epoch 0, slot 0 (MD23-7). It runs on a thread the caller gives
+//! `api::address` at that tip. The caller chooses the refuge and epoch;
+//! the receive member uses slot zero. It runs on a thread the caller gives
 //! `mr_codec::par::STACK_BYTES` of stack (§4.1.1 "Calling convention"); the
 //! model takes the result back ([`super::BalanceModel::finish_receive`]).
 

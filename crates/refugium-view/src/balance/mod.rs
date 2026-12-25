@@ -995,7 +995,7 @@ impl BalanceModel {
         }
     }
 
-    /// Start a Receive read for wallet (0, 0), as a Recheck balance press does.
+    /// Start a Recheck read for the default wallet (0, 0). For a selected wallet use `begin_receive_wallet`.
     pub fn begin_receive(
         &mut self,
         restore: &RestoreModel,
