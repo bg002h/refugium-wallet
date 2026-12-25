@@ -66,6 +66,7 @@ fn moh_r2_candidates_from_processes_and_conf() {
     );
     let host = FakeHost {
         procs: vec![
+            own(&["bitcoind", "-signet", "-datadir=/zero", "-rpcport=0"]),
             own(&["bitcoind", "-signet", "-datadir=/d"]),
             own(&["/usr/bin/bitcoind", "-signet", "-conf=/c/a.conf"]),
             own(&["bitcoin-qt", "-signet", "-conf=/c/b.conf", "-datadir=/f"]),
@@ -104,6 +105,7 @@ fn moh_r2_candidates_from_processes_and_conf() {
     assert_eq!(
         got,
         vec![
+            cand("/zero/signet/.cookie", 38332, "/zero"),
             cand("/d/signet/.cookie", 38332, "/d"),
             cand("/e/signet/.cookie", 38339, "/e"),
             cand("/f/signet/.cookie", 38340, "/f"),
@@ -114,7 +116,7 @@ fn moh_r2_candidates_from_processes_and_conf() {
             cand("/t/testnet4/.cookie", 48332, "/t"),
         ]
     );
-    assert_eq!(got[0].label(), "/d (port 38332)");
+    assert_eq!(got[1].label(), "/d (port 38332)");
 }
 
 /// Spec R2: "Same cookie and port twice count once", across the three sources.
