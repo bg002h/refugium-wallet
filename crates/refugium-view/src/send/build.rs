@@ -1059,6 +1059,11 @@ mod reached_tests {
         let heir = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
         let path = |l: &str| format!("wsh(or_d(pk({owner}),and_v(v:pkh({heir}),{l})))");
         let h = || path("after(101)");
+        let first = || format!("wsh(or_i(and_v(v:pk({heir}),after(101)),pk({owner})))");
+        assert_eq!(reached_height(&[first()], 100), 0);
+        assert_eq!(reached_height(&[first(), h()], 101), 101);
+        assert_eq!(reached_height(&[first()], 800_000), 101);
+        assert_eq!(reached_height(&[format!("wsh(pk({owner}))")], 800_000), 0);
         assert_eq!(reached_height(&[h()], 100), 0);
         assert_eq!(reached_height(&[h()], 101), 101);
         assert_eq!(reached_height(&[h(), h()], 102), 101);
