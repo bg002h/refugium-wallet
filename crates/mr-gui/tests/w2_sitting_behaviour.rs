@@ -30,9 +30,9 @@ const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
 const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
-const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the same release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(/usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} /usr/bin/timeout -k 1 10 mr-sitting --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 const PROMPT: &str = "Press Enter to close this window.";
-const W2_SI_09: &str = "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the same release and try again. ";
+const W2_SI_09: &str = "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. ";
 
 struct TempDir(PathBuf);
 
@@ -1065,6 +1065,41 @@ fn w2_hot_mint_real() {
     assert_eq!(&i8.args[hk + 1..hk + 5], printed);
     assert_eq!(i8.cards, card.strings);
     drop(dir);
+}
+
+#[test]
+fn w2_spawn_slow_format_probe_never_passes_the_plan() {
+    let d = stubs();
+    script(
+        &d.0,
+        "mr-sitting",
+        r#"if [ "$1" = --sitting-format ]; then
+    echo refugium-offline-sitting-3
+    sleep 14
+    exit 0
+fi
+touch "$(dirname "$0")/plan-passed""#,
+    );
+    let output = std::process::Command::new("/bin/sh")
+        .args([
+            "-c",
+            sitting_spawn::SCRIPT,
+            "sh",
+            &search(&d),
+            "",
+            "",
+            "sit",
+        ])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(64));
+    assert!(!d.0.join("plan-passed").exists());
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .ends_with(&format!("{W2_SI_09}{PROMPT}"))
+    );
 }
 
 #[test]
