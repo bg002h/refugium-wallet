@@ -610,11 +610,6 @@ impl CreateModel {
                 }
             }
         }
-        // Empty key fields are omitted on disk. Recreate their seat identities
-        // before the first edit, leaving any handback records untouched.
-        if !top.contains_key("keys") && !top.contains_key("key_ids") {
-            m.sync_menu_seats();
-        }
         m.fall_back();
         m.load_sitting(top.get("sitting")?)?;
         Some(m)

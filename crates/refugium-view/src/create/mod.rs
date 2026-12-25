@@ -3459,6 +3459,11 @@ impl CreateModel {
         if self.seat_is_sitting(seat) {
             return false;
         }
+        // A draft omits untouched fields. Materialize them on the first editable
+        // input, not while deciding which step and refusal to show on reopen.
+        if self.keys.is_empty() && self.key_ids.is_empty() && seat < self.seat_count() {
+            self.sync_menu_seats();
+        }
         let Some(k) = self.keys.get_mut(seat) else {
             return false;
         };
