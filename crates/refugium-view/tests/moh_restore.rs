@@ -1712,3 +1712,50 @@ fn pre_unix_wallet_birth_scans_from_genesis() {
         assert_eq!(scans, 1);
     }
 }
+
+/// A search that ends after the holder connected a node by hand keeps the holder's node, whatever
+/// it found: at any step the node would change with no word, and a node still syncing would take
+/// the place of a synced one.
+#[test]
+fn moh_r2_late_search_keeps_the_holders_own_node() {
+    let net = Network::signet();
+    let (own, a, b) = (cand("/own", 38400), cand("/a", 38332), cand("/b", 38333));
+    let syncing = || Fake {
+        synced: false,
+        ..good()
+    };
+    let make = |x: Fake, y: Fake| fleet(&[(&own, good()), (&a, x), (&b, y)]);
+    let find =
+        |cs: &[Candidate], x: Fake| discover::discover(net, cs, &*make(x, good()), &FixedClock);
+    for (what, late) in [
+        ("one", find(std::slice::from_ref(&a), good())),
+        (
+            "one still syncing",
+            find(std::slice::from_ref(&a), syncing()),
+        ),
+        ("two", find(&[a.clone(), b.clone()], good())),
+        ("none", find(&[], good())),
+    ] {
+        for step in [1, 2, 3, 5] {
+            let mut node = Node::new(net, resolve());
+            let mut m = RestoreModel::new();
+            node.edit_port("38400");
+            node.edit_cookie_file("/own/signet/.cookie");
+            node.connect_with(&*make(good(), good()), &FixedClock, &resolve)
+                .unwrap();
+            assert_eq!(node.state(), &NodeState::Synced);
+            assert!(m.open_step(step));
+            let epoch = node.results_epoch();
+            m.apply_discovery(&mut node, net, late.clone());
+            assert_eq!(node.state(), &NodeState::Synced, "{what} at step {step}");
+            assert_eq!(
+                node.connected_to().unwrap().0,
+                38400,
+                "{what} at step {step}"
+            );
+            assert_eq!(node.results_epoch(), epoch, "{what} at step {step}");
+            assert_eq!(m.current_step(), step, "{what} at step {step}");
+            assert_eq!(m.r2_page(&node), R2Page::Connected, "{what} at step {step}");
+        }
+    }
+}

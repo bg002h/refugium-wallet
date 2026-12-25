@@ -51,6 +51,10 @@ impl RestoreModel {
     /// are listed; none shows the form with its two lines.
     pub fn apply_discovery(&mut self, node: &mut Node, network: Network, discovery: Discovery) {
         self.r2 = R2State::default();
+        // The holder connected a node while the search ran: it stays, as no search starts then.
+        if node.state() == &NodeState::Synced && !node.connected_by_start_up() {
+            return;
+        }
         match discovery {
             Discovery::None => {
                 self.r2.none_for = Some(network.chain().to_owned());
