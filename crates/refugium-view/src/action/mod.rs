@@ -1079,6 +1079,8 @@ impl ActionModel {
         };
         let cont = if let Some(line) = node.job_line() {
             Gate::off(line)
+        } else if let Some(reason) = vm::source_refusal(&f.v_descriptor, &f.v_label) {
+            Gate::off(reason)
         } else if !sentence_ok {
             Gate::off(REASON_SENTENCE)
         } else if !tick_ok {

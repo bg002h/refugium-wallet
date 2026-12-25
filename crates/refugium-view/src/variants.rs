@@ -105,6 +105,17 @@ pub struct ButtonInput<'a> {
     pub target_listed: bool,
 }
 
+/// VM-5 orders 5 and 6 apply both at entry and on Continue.
+pub(crate) fn source_refusal(descriptor: &str, label: &str) -> Option<&'static str> {
+    if descriptor.starts_with("tr(") {
+        Some(crate::send::texts::TAPROOT_TEXT)
+    } else if !descriptor.starts_with("wsh(") || crate::send::any_time_parts(label).is_empty() {
+        Some(crate::send::texts::NO_ANYTIME_TEXT)
+    } else {
+        None
+    }
+}
+
 /// The button: on, or off with the reason of the first row of VM-5 that applies.
 pub fn button(input: &ButtonInput<'_>) -> VariantButton {
     let off = |reason: Option<String>, panel: bool| VariantButton {
@@ -130,12 +141,8 @@ pub fn button(input: &ButtonInput<'_>) -> VariantButton {
             false,
         );
     }
-    if input.descriptor.starts_with("tr(") {
-        return off(Some(crate::send::texts::TAPROOT_TEXT.to_owned()), false);
-    }
-    let any_time = !crate::send::any_time_parts(input.label).is_empty();
-    if !input.descriptor.starts_with("wsh(") || !any_time {
-        return off(Some(crate::send::texts::NO_ANYTIME_TEXT.to_owned()), false);
+    if let Some(reason) = source_refusal(input.descriptor, input.label) {
+        return off(Some(reason.to_owned()), false);
     }
     if !input.target_listed {
         let name = crate::balance::wallet_name(input.refuge, input.e);

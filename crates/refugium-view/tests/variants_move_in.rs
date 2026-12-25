@@ -2380,3 +2380,15 @@ fn deep_review_funded_variant_has_both_locks() {
         "the 52,560-block wait and the 2033 calendar floor are both still unmet"
     );
 }
+
+#[test]
+fn move_in_continue_rechecks_the_variant_source() {
+    let f = open_fx(
+        Spec::kind(1, "deposits", MAIN_52)
+            .with_main(&[("0.35000000", 10)])
+            .with_variant(1, "@1 each UTXO's confirmation + 26,280 blocks", &[("0.02000000", 2)]),
+        1,
+        "1.5",
+    );
+    assert_eq!(gate(&f), (false, Some(refugium_view::send::NO_ANYTIME_TEXT.to_owned())));
+}
