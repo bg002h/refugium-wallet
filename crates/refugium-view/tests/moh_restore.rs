@@ -614,6 +614,29 @@ fn run_first_obs(
     ws::watch(m, node, sc);
 }
 
+/// A record of an earlier build can hold a name as it was typed. Restore's code 1 is then the
+/// line the wallet restore page printed: one line that code 1's reader takes, with that name.
+#[test]
+fn moh_state_code1_is_the_pages_line_for_a_name_as_typed() {
+    let approval = json!({
+        "network": "signet", "height": 301_234, "tip_source": "node",
+        "median_time": utc(2026, 12, 14) + 3_600,
+    });
+    for name in [
+        " Owner and Heir ",
+        "Owner\nand Heir",
+        "\tOwner and Heir\r\n",
+    ] {
+        let record =
+            refugium_view::create::a8::wallet_state_record(&approval, name, ws::NOW).unwrap();
+        let state = WalletState::from_record(&record).unwrap();
+        assert_eq!(state.code1().as_deref(), Some(BIRTH), "{name:?}");
+    }
+    let record = refugium_view::create::a8::wallet_state_record(&approval, " \n ", ws::NOW);
+    let state = WalletState::from_record(&record.unwrap()).unwrap();
+    assert_eq!(state.code1(), None, "a name with no letter makes no code 1");
+}
+
 #[test]
 fn moh_birth_code_written_and_scan_start() {
     // A created wallet's 0x0012 record writes code 1: the tip, the UTC date of its median

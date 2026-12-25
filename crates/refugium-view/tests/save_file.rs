@@ -10297,15 +10297,16 @@ fn slp1_open_saves_to_opened_item() {
 fn slp1_highest_step_below() {
     let dir = scratch("p1b-step");
     let svc = std_p1b(&dir);
-    // A preset chosen and nothing else: steps 1 to 5 open (Backup kits, step 6, needs a Minted
-    // card). A draft that says step 6 reopens on step 5.
+    // A preset chosen and nothing else: steps 1 to 4 open, for step 5 waits for the sitting that
+    // makes the seeds. A draft that says step 6 reopens on step 4, where the sitting starts.
     let mut m = CreateModel::new();
     assert!(m.start_toggle_preset("owner-heir").is_ok());
+    assert!(m.step_open(4) && !m.step_open(5));
     let mut v = json_of(&m.to_draft());
     v["step"] = json!(6);
     let mut loaded = CreateModel::new();
     assert!(loaded.from_draft(v.to_string().as_bytes()));
-    assert_eq!(loaded.current_step(), 5);
+    assert_eq!(loaded.current_step(), 4);
     // The same through a file.
     let path = dir.join("s.dat");
     let rec = Record {
@@ -10318,7 +10319,7 @@ fn slp1_highest_step_below() {
     let mut create = CreateModel::new();
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(ok, "{:?}", d.message());
-    assert_eq!(create.current_step(), 5);
+    assert_eq!(create.current_step(), 4);
     // A Build my own draft whose step 5 is not open (no refuge).
     let mut b = CreateModel::new();
     assert!(b.start_build_my_own().is_ok());
@@ -10328,6 +10329,48 @@ fn slp1_highest_step_below() {
     assert!(loaded.from_draft(v.to_string().as_bytes()));
     assert!(loaded.current_step() < 5 && loaded.step_open(loaded.current_step()));
     assert_eq!(loaded.entry(), Entry::BuildMyOwn);
+}
+
+/// A draft saved before the sitting made its seeds holds no key record. Reopened, it waits for the
+/// sitting as it did before the save: no Mint, no step 5, and step 4 offers the sitting.
+#[test]
+fn a_reopened_draft_with_planned_seeds_still_waits_for_the_sitting() {
+    let node = Node::new(
+        NodeNetwork::signet(),
+        PathBuf::from("/nonexistent/signet/.cookie"),
+    );
+    let seen = |m: &mut CreateModel| {
+        let gate = m.mint_gate(&node);
+        let opens5 = m.step_open(5);
+        assert!(m.open_step(4));
+        let bar = m.action_bar(&node).primary.map(|b| b.label);
+        (
+            m.needs_wallet_sitting(),
+            gate.enabled,
+            gate.reason,
+            opens5,
+            bar,
+        )
+    };
+    for preset in ["owner-heir", "2of3-heir"] {
+        let mut m = CreateModel::new();
+        m.start_toggle_preset(preset).unwrap();
+        let before = seen(&mut m);
+        assert_eq!(
+            before,
+            (
+                true,
+                false,
+                Some("Mint waits for the sitting's hand-back (step 4).".to_owned()),
+                false,
+                Some("Export the plan and start the sitting".to_owned())
+            ),
+            "{preset}"
+        );
+        let mut back = CreateModel::new();
+        assert!(back.from_draft(&m.to_draft()), "{preset}");
+        assert_eq!(seen(&mut back), before, "{preset} reopened");
+    }
 }
 
 /// Every input the draft writes, through the model's own accessors (s2 I-2).

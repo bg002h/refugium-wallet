@@ -243,16 +243,12 @@ impl CreateModel {
         let chain = b["chain"].as_str()?;
         // Older records can contain the original, untrimmed participant names.
         // Keep the page title and scanned Code 1 identical on a single line.
-        let single_line = b["name"].as_str()?.replace(char::is_control, " ");
-        let name = single_line.trim();
-        if name.is_empty() {
-            return None;
-        }
+        let name = crate::restore::state::code1_name(b["name"].as_str()?)?;
         let text = match (b["height"].as_u64(), b["date"].as_str()) {
             (Some(h), Some(d)) => format!("wallet birth: {chain} {h} {d} {name}"),
             _ => format!("wallet birth: {chain} unknown yet {name}"),
         };
-        Some((text, name.to_owned()))
+        Some((text, name))
     }
 
     /// The letters of the seats whose passphrase switch is on in the accepted approval; `None`

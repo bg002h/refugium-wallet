@@ -75,14 +75,23 @@ impl WalletState {
         .unwrap_or_default()
     }
 
-    /// Code 1 as the page prints it, when the birth is known.
+    /// Code 1 as the page prints it, when the birth is known and its name holds a letter.
     pub fn code1(&self) -> Option<String> {
         let b = self.birth.as_ref()?;
+        let name = code1_name(&b.name)?;
         Some(format!(
-            "wallet birth: {} {} {} {}",
-            b.chain, b.height, b.date, b.name
+            "wallet birth: {} {} {} {name}",
+            b.chain, b.height, b.date
         ))
     }
+}
+
+/// A record's wallet name as code 1 and the page's title hold it: one line, no space at either
+/// end; `None` when nothing is left. An older record can hold the name as it was typed.
+pub(crate) fn code1_name(name: &str) -> Option<String> {
+    let line = name.replace(char::is_control, " ");
+    let name = line.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 /// The scan floor of `chain` (spec 5.1 R4: main 1,000,000, signet 300,000, testnet4 120,000,

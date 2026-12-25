@@ -739,6 +739,49 @@ fn slp1_gui_reopen_runs_calls() {
     );
 }
 
+/// A saved draft whose seeds the sitting still has to make reopens as it was: step 4 offers the
+/// sitting, step 5 stays closed and Mint is off.
+#[test]
+fn sl_gui_reopened_draft_still_offers_the_sitting() {
+    let dir = root("reopen_planned_sitting");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    // A new Create opens with the owner-heir preset picked, every seed made in the sitting.
+    common::kept_create().with_model(&app, |m| assert!(m.owner_heir_picked()));
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    let seen = |app: &AppWindow| {
+        let b = app.global::<CreateBridge>();
+        (
+            b.get_step(),
+            b.get_wallet_sitting(),
+            by_role(
+                app,
+                AccessibleRole::Button,
+                "Export the plan and start the sitting",
+            )
+            .is_some(),
+            b.get_mint_enabled(),
+        )
+    };
+    assert_eq!(seen(&app), (4, true, true, false), "before the save");
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    request_close(&app);
+    settle(&app);
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert_eq!(seen(&app), (4, true, true, false), "after the reopen");
+    assert!(!app.global::<CreateBridge>().invoke_open_step(5));
+}
+
 // SL-8: the Open dialog's field starts with the last file this computer
 // opened or created, after the window is closed and a new one started.
 #[test]

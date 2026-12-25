@@ -850,7 +850,12 @@ def run_ab(drill, cleanup):
     (runtime / "terminal-pty").write_text("pty\n")  # the launcher drops REFUGIUM_TERMINAL
     proc = sp.Popen(case, cwd=REPO, env=env)
     cleanup.callback(lambda: proc.poll() is None and proc.kill())
-    pane = Pane(runtime / "tmux")
+    socket = runtime / "tmux"
+    cleanup.callback(
+        lambda: sp.run(["tmux", "-S", str(socket), "kill-server"], check=False,
+                       stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+    )
+    pane = Pane(socket)
 
     note_best_effort()
     # First sitting: interrupted at the first secret show; it leaves no hand-back.

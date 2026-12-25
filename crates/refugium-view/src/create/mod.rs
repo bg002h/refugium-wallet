@@ -3513,8 +3513,12 @@ impl CreateModel {
         self.keys.iter().filter_map(KeyField::record).collect()
     }
 
+    /// Whether every seat's key field holds a record. A reopened draft written before any record
+    /// was in has no key field at all: that is a record for no seat, never for all of them.
     fn all_records(&self) -> bool {
-        self.seat_count() > 0 && self.keys.iter().all(|k| k.record().is_some())
+        self.seat_count() > 0
+            && self.keys.len() == self.seat_count()
+            && self.keys.iter().all(|k| k.record().is_some())
     }
 
     // ---- the request -----------------------------------------------------------
@@ -4122,8 +4126,8 @@ impl CreateModel {
     /// a node not Synced ("Mint waits for …").
     pub fn mint_gate(&self, node: &Node) -> Gate {
         // W2-9: a sitting seed with no hand-back read (or a stale one) waits, before
-        // today's reasons.
-        if self.waits_for_handback() {
+        // today's reasons; but no hand-back helps a card this version does not make.
+        if self.waits_for_handback() && self.preset_in_shape_refusal().is_none() {
             return Gate::off(W2_M_01);
         }
         // Step 4 shows no wallet-file buttons: the node's own line, which names Restore's step 6.
