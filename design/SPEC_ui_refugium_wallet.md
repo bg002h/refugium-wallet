@@ -5918,7 +5918,7 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
 6. If any is missing: `importdescriptors` with one object per missing descriptor, in
    the export's order, exactly mr's import object
    `{"desc": <descriptor>, "range": [0, 999], "active": false, "timestamp": 0}`
-   (`crates/mr-codec/src/export.rs:93-100`, the range `CORE_RANGE`, `crates/mr-codec/src/export.rs:31`), except Create's finish for a card whose every seed was born in its sitting: `"timestamp"` is the approval's node median time less 86,400 (walk-create F10). With no node value in the approval, or a reference past the node's tip: 0. At most 1,000
+   (`crates/mr-codec/src/export.rs:93-100`, the range `CORE_RANGE`, `crates/mr-codec/src/export.rs:31`), except Create's finish for a card whose every seed was born in its sitting: `"timestamp"` is the approval's node median time less 86,400 (walk-create F10). With no node value in the approval, no session tip, or a reference past the session tip, use 0. At most 1,000
    objects per call. Before its first call, Refugium writes N's pending line ("The
    scan record", below; row E39 when it cannot), then clears "scanned". Before the
    first call the screen shows mr's line "a node with `-blockfilterindex=1` (Core v25
