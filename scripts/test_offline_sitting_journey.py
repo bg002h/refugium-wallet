@@ -9,6 +9,7 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
@@ -71,6 +72,18 @@ class ScannedTests(unittest.TestCase):
                 return fn
         raise AssertionError("no type-or-scan trigger")
 
+    def test_check_timeout_never_retries_a_paste(self):
+        for seed in (False, True):
+            pane = SlowPane(delay=10**6)
+            walk = journey.Walk(pane, tempfile.mkdtemp())
+            walk.items = {LABEL: VALUE}
+            walk.plates = {"seed C": WORDS}
+            walk.shown = LABEL
+            with patch.object(journey.time, "monotonic", side_effect=[0, 21]):
+                with self.assertRaisesRegex(RuntimeError, "not checked within 20"):
+                    walk.answer(SEED_FORM if seed else PROMPT)
+            self.assertEqual(len(pane.pastes), 1)
+
     def test_rw_nightly_scanned_waits_for_the_check(self):
         """One prompt, one answer: the handler returns only once the typed line was checked."""
         pane = SlowPane(delay=5)
@@ -124,6 +137,10 @@ class SeedFormTests(unittest.TestCase):
         walk.last_plate = last
         self.assertTrue(walk.answer(lines), "the seed read-back screen has no known prompt")
         return pane
+
+    def test_steel_readback(self):
+        lines = [line.replace("paper or steel", "steel") for line in SEED_FORM]
+        self.assertEqual(self.answer(lines, {"seed C": WORDS}).pastes, [WORDS + "\n"])
 
     def test_rw_nightly_1213_seed_form_is_a_known_prompt(self):
         """Nightly 2026-12-13: mr-sitting's r2 seed form (W6) was 'no known prompt for 30 seconds'."""
@@ -181,6 +198,12 @@ class PaymentLockTests(unittest.TestCase):
 
 
 class KitBackupViewerTests(unittest.TestCase):
+    def test_creator_sheet_is_not_a_kit_viewer(self):
+        pane = KeyPane(["Creator recovery sheet", *VIEWER])
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        walk.answer(pane.lines())
+        self.assertEqual(pane.sent, [])
+
     def test_rw_fresh_1214_kit_backup_viewer_gets_one_esc(self):
         """Fresh-recovery 49226687688: mr#314's KIT BACKUP viewer was 'no known prompt for 30 seconds'."""
         pane = KeyPane(VIEWER)
@@ -519,12 +542,27 @@ class ResultCheckTests(unittest.TestCase):
             return [n for n in names if t in n.name.lower()]
 
         def scroll(button="5", clicks=12):
-            desk.scrolls += 1
+            if (button, clicks) == ("5", 4):
+                desk.scrolls += 1
 
         desk.find = find
         desk.scroll = scroll
         desk.press = lambda text: [n for n in find(text) if n.do_action(0)]
         return desk
+
+    def test_accept_checks_the_entire_value_before_kits(self):
+        for index in (0, -1):
+            changed = list(self.CHECK)
+            changed[index] = "0" if changed[index] != "0" else "1"
+            desk = self.desktop("".join(changed))
+            with patch.object(desk, "wait", side_effect=AssertionError("premature Kits")):
+                with self.assertRaisesRegex(AssertionError, "differs from"):
+                    desk.accept(self.CHECK)
+            self.assertEqual(desk.pressed, [])
+        desk = self.desktop(self.CHECK)
+        desk.accept(self.CHECK)
+        self.assertEqual(desk.pressed, ["The result check matches"])
+        self.assertEqual(desk.page, "a10")
 
     def test_rw_journey_1215_a8_matching_result_check_is_pressed_then_kits_opens(self):
         desk = self.desktop(self.CHECK)
@@ -540,7 +578,8 @@ class ResultCheckTests(unittest.TestCase):
 
     def test_rw_journey_1215_a8_result_check_below_the_fold_is_scrolled_to(self):
         desk = self.desktop(self.CHECK, scrolls_before_shown=3)
-        desk.confirm_result_check(self.CHECK)
+        with patch.object(gui.time, "sleep"):
+            desk.confirm_result_check(self.CHECK, timeout=1)
         self.assertEqual(desk.pressed, ["The result check matches"])
         self.assertGreaterEqual(desk.scrolls, 3)
 
@@ -595,6 +634,28 @@ class RepaintPane(journey.Pane):
 
 
 class RepaintTests(unittest.TestCase):
+    def test_paste_echo_is_not_a_second_prompt(self):
+        for prompt in ("Type sealed when the bag is sealed", "To go on, type KEEP APPROVED LOCKS"):
+            pane = KeyPane([prompt])
+            pane.exited = lambda: False
+            pane.lines = lambda: [prompt, *pane.pastes]
+            walk = journey.Walk(pane, tempfile.mkdtemp())
+            with patch.object(journey.time, "monotonic", side_effect=iter(range(500))), patch.object(journey.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "did not advance"):
+                    walk.go(limit=100)
+            self.assertEqual(pane.sent, ["Enter"])
+            self.assertEqual(len(pane.pastes), 1)
+
+    def test_no_second_enter_when_the_first_is_lost(self):
+        pane = RepaintPane(repaints=0)
+        pane.lines = lambda: list(pane.PROMPT)
+        pane.exited = lambda: False
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        with patch.object(journey.time, "monotonic", side_effect=iter(range(500))), patch.object(journey.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "did not advance"):
+                walk.go(limit=100)
+        self.assertEqual(pane.enters, 1)
+
     def test_rw_nightly_1222_a_repaint_is_not_a_new_screen(self):
         """One prompt, one answer: a half-drawn frame of the answered screen is not a new screen."""
         pane = RepaintPane(repaints=8)

@@ -326,10 +326,13 @@ class Walk:
             # One prompt, one answer: the typed words keep the prompt on screen until the check
             # answers, and a second paste would land in the passphrase prompt.
             end = time.monotonic() + 20
-            while time.monotonic() < end and not re.search(
-                r"MATCHED|its passphrase, as|DID NOT|COULD NOT", "\n".join(p.lines())
-            ):
+            while time.monotonic() < end:
+                if re.search(
+                    r"MATCHED|its passphrase, as|DID NOT|COULD NOT", "\n".join(p.lines())
+                ):
+                    return
                 time.sleep(0.1)
+            self.fail(f"{named} was not checked within 20 s")
 
         def scanned(t):
             # The prompt names the item: type that one, not the last one an Enter screen showed.
@@ -340,11 +343,14 @@ class Walk:
             # One prompt, one answer: the typed line keeps the prompt on screen until the check
             # answers, and a second answer would skip the next backup's screen (rw nightly 12-11).
             end = time.monotonic() + 20
-            while time.monotonic() < end and not re.search(
-                re.escape(f"{label} is checked: it matches") + r"|DID NOT|COULD NOT",
-                "\n".join(p.lines()),
-            ):
+            while time.monotonic() < end:
+                if re.search(
+                    re.escape(f"{label} is checked: it matches") + r"|DID NOT|COULD NOT",
+                    "\n".join(p.lines()),
+                ):
+                    return
                 time.sleep(0.1)
+            self.fail(f"{label} was not checked within 20 s")
 
         def sealed(_t):
             p.paste("sealed")
@@ -386,7 +392,7 @@ class Walk:
             (r"Paper or steel\? Press Enter for paper", enter),
             (r"Press Enter when the backup is done", shown),
             (r"written correctly\? y = yes", yes),
-            (r"type (?:it|its \d+ words)\s+from\s+the\s+paper(?:\s+or\s+steel)?,\s+not\s+from\s+memory", typed),
+            (r"type (?:it|its \d+ words)\s+from\s+the\s+(?:paper(?:\s+or\s+steel)?|steel),\s+not\s+from\s+memory", typed),
             (r"its passphrase, as .{0,40} types it to sign", enter),
             (r"Type seed [A-Z]'s passphrase again", enter),
             (r"type or scan the strings of", scanned),
@@ -403,6 +409,14 @@ class Walk:
             (r"[Pp]ress Enter to go on|Press Enter to (check the wallet|continue)", enter),
         ]
 
+    def latest_prompt(self, text):
+        best = None
+        for rx, fn in self.triggers():
+            ends = [(m.end(), m.group()) for m in re.finditer(rx, text)]
+            if ends and (best is None or ends[-1][0] > best[0]):
+                best = (ends[-1][0], fn, ends[-1][1])
+        return best
+
     def answer(self, lines):
         """Answer the newest prompt on screen; False when none is shown."""
         text = "\n".join(lines)
@@ -411,7 +425,7 @@ class Walk:
         # footer line of the record viewer or, when only the QR shows, its finder pattern.
         # B8's backup page and B10's and B11's QR screens draw QR codes on purpose: never that viewer.
         on_page = any(PAGE_TITLE.match(l) for l in lines) or bool(re.search(r"^Seed [A-Z] fingerprint: ", text, re.M))
-        if not on_page and (
+        if not on_page and "creator recovery sheet" not in text.lower() and (
             re.search(r"^\[ previous record\s+\] next\s+Up/Down scroll", text, re.M) or "█▀▀▀▀▀█" in text
         ):
             if not self.viewer_esc_sent:
@@ -424,11 +438,7 @@ class Walk:
         # newest prompt: read it whenever it is shown.
         if not self.kits and any(l.startswith("This wallet needs") for l in lines):
             self.read_inventory(lines)
-        best = None
-        for rx, fn in self.triggers():
-            ends = [m.end() for m in re.finditer(rx, text)]
-            if ends and (best is None or ends[-1] > best[0]):
-                best = (ends[-1], fn)
+        best = self.latest_prompt(text)
         if best is None:
             return False
         if os.environ.get("REFUGIUM_JOURNEY_TRACE"):
@@ -589,9 +599,23 @@ class Walk:
                 idle = time.monotonic()
                 # Wait for the screen to move on before the next decision (one prompt, one answer).
                 previous = key
-                gone = time.monotonic() + 6
-                while time.monotonic() < gone and "\n".join(self.pane.lines()) == key:
+                prompt = self.latest_prompt(key)
+                # A pasted answer echoed under a live prompt is not a transition.
+                pasted = prompt and prompt[1].__name__ in ("keep", "sealed", "sheet_add_missing")
+                gone = time.monotonic() + (20 if pasted else 6)
+                while time.monotonic() < gone:
+                    current = "\n".join(self.pane.lines())
+                    if current != key:
+                        if not pasted:
+                            break
+                        following = self.latest_prompt(current)
+                        if following and following[2] != prompt[2]:
+                            break
+                        if any(bad in current for bad in ("DID NOT MATCH", "COULD NOT READ", "could not be prepared")):
+                            self.fail("a backup did not read back")
                     time.sleep(0.12)
+                else:
+                    self.fail("the screen did not advance after one answer")
                 previous = None
             else:
                 if time.monotonic() - idle > 30:
