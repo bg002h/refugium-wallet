@@ -1143,3 +1143,48 @@ fn kits_danger_lowest_block_and_date() {
         assert!(said.contains("before 28 December 2027."), "{said}");
     });
 }
+
+/// The line for a mark that fits nobody names the answer that stops a new kit: followed on the
+/// person who has that seed now, no new kit is made. The other answer would allow one.
+#[test]
+fn kits_mark_of_nobody_line_names_the_answer_that_stops_a_new_kit() {
+    const ANSWER: &str = "It was lost or stolen, or I am not sure";
+    let mut stored = model_of(&family_setup()).record().clone();
+    stored.card = "1111111111111111".to_owned();
+    stored.set = "another set".to_owned();
+    let cara = person(&mut stored.people, "cara");
+    cara.name = "zoe".to_owned();
+    cara.seals.push(Seal {
+        day: "2026-12-21".to_owned(),
+        ok: false,
+    });
+    let bob = person(&mut stored.people, "bob");
+    bob.name = "yan".to_owned();
+    gone(bob, GoneHow::Lost);
+    let mut records = family_setup();
+    records.push(record(KITS, stored.to_bytes()));
+    let mut m = model_of(&records);
+    do_move(&mut m, Move::NewList);
+    let lines = m.marks_of_nobody();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for line in &lines {
+        assert!(
+            line.contains(&format!("choose This kit is gone and answer {ANSWER}.")),
+            "{line}"
+        );
+    }
+    // The dialog has that answer in those words.
+    assert!(refugium_words::kits_care::KP_70.contains(&format!("[{ANSWER}]")));
+    let cara = who(&m, "cara");
+    do_move(
+        &mut m,
+        Move::Gone {
+            person: cara,
+            how: GoneHow::Lost,
+        },
+    );
+    assert_eq!(
+        try_move(&mut m, &Move::NewKit { person: cara }),
+        Err(Refusal::CoinsNotMoved)
+    );
+}

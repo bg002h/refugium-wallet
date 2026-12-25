@@ -206,6 +206,27 @@ impl Results {
         }
     }
 
+    /// [`Step5::seats`] of a Check that ended in `state`.
+    fn seats_line(&self, state: Step5State) -> Option<String> {
+        let seats = self.seats_without_a_key().filter(|_| state.amber())?;
+        let named: Vec<String> = seats.iter().map(|(n, l)| seat_and_seed(n, l)).collect();
+        let (last, first) = named.split_last()?;
+        Some(if first.is_empty() {
+            seat_not_compared(last)
+        } else {
+            seats_not_compared(&first.join(", "), last)
+        })
+    }
+
+    /// Everything step 5 says in amber, in its order: the seats' line, then
+    /// [`Self::lines`]. What the screens after Watch repeat.
+    fn amber_lines(&self, state: Step5State) -> Vec<String> {
+        self.seats_line(state)
+            .into_iter()
+            .chain(self.lines(state))
+            .collect()
+    }
+
     /// [`Step5::lines`] of a Check that ended in `state`.
     fn lines(&self, state: Step5State) -> Vec<String> {
         match (state, self.verify.stdout.last()) {
@@ -1068,18 +1089,7 @@ impl RestoreModel {
         };
         s.state = Self::state_of(r);
         s.lines = r.lines(s.state);
-        s.seats = r
-            .seats_without_a_key()
-            .filter(|_| s.state.amber())
-            .and_then(|seats| {
-                let named: Vec<String> = seats.iter().map(|(n, l)| seat_and_seed(n, l)).collect();
-                let (last, first) = named.split_last()?;
-                Some(if first.is_empty() {
-                    seat_not_compared(last)
-                } else {
-                    seats_not_compared(&first.join(", "), last)
-                })
-            });
+        s.seats = r.seats_line(s.state);
         s.set_id = first_with(&r.verify.stdout, SET_ID_PREFIX);
         s.card_digest = first_with(&r.verify.stdout, CARD_DIGEST_PREFIX);
         s.panels.push(call_panel(Call::Verify, &r.verify));

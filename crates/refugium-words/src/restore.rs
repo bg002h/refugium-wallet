@@ -92,13 +92,13 @@ pub const NOT_EVERY_KEY_TEXT: &str = "mr checked the Refugium plate, but not eve
 /// key record was compared for (PROPOSED wording).
 pub fn seat_not_compared(seat: &str) -> String {
     format!(
-        "Not checked: the key plate of {seat}. No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 and check again."
+        "Not checked: the key plate of {seat}. No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again."
     )
 }
 /// [`seat_not_compared`] for several: `first` (one seat or more) and `last`.
 pub fn seats_not_compared(first: &str, last: &str) -> String {
     format!(
-        "Not checked: the key plates of {first} and {last}. No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 and check again."
+        "Not checked: the key plates of {first} and {last}. No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 of Restore and check again."
     )
 }
 /// One seat of these lines.

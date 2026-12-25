@@ -2794,9 +2794,9 @@ const KEYED_CHECK_0: &str = "8f0fe3ff156aca05:@0=sc:ff01-fce7-8902-2529-b537-962
 #[test]
 fn check_names_the_seats_no_plate_was_compared_for() {
     use refugium_view::create::RailStatus::{Done, None as NoMark};
-    const ALL: &str = "Not checked: the key plates of seat @0 (SEED B), seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 and check again.";
-    const TWO: &str = "Not checked: the key plates of seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 and check again.";
-    const LAST: &str = "Not checked: the key plate of seat @2 (SEED F). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 and check again.";
+    const ALL: &str = "Not checked: the key plates of seat @0 (SEED B), seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 of Restore and check again.";
+    const TWO: &str = "Not checked: the key plates of seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 of Restore and check again.";
+    const LAST: &str = "Not checked: the key plate of seat @2 (SEED F). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again.";
     /// What is given beside the card: the digest, the key records, the seat checks; and the line.
     type Row = (
         &'static str,

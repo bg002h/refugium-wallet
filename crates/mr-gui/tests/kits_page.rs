@@ -749,11 +749,11 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     ),
     (
         words::KP_06A,
-        "The list of the earlier card says that <name>'s kit was lost, and nobody here fits that. If someone here has that seed now, open their kit and choose This kit is gone. Until then nothing here stops a new kit with it.",
+        "The list of the earlier card says that <name>'s kit was lost, and nobody here fits that. If someone here has that seed now, open their kit, choose This kit is gone and answer It was lost or stolen, or I am not sure. Until then nothing here stops a new kit with it.",
     ),
     (
         words::KP_06B,
-        "The list of the earlier card says that the seal of <name>'s kit was found open, and nobody here fits that. If someone here has that seed now, open their kit and choose This kit is gone. Until then nothing here stops a new kit with it.",
+        "The list of the earlier card says that the seal of <name>'s kit was found open, and nobody here fits that. If someone here has that seed now, open their kit, choose This kit is gone and answer It was lost or stolen, or I am not sure. Until then nothing here stops a new kit with it.",
     ),
     (
         words::KP_07,

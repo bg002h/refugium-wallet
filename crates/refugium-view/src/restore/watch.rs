@@ -182,8 +182,9 @@ struct KeptAt {
     /// Steps 2 to 4's values the kept results were checked with (§12.2
     /// Receive item 3: "the card, keys and seat checks of §12.1").
     inputs: Inputs,
-    /// Step 5's [`super::Step5::lines`] when the kept results' Check ended in
-    /// an amber state (§12.2 Address ready repeats them), else none.
+    /// Step 5's [`super::Step5::seats`] and [`super::Step5::lines`] when the
+    /// kept results' Check ended in an amber state (§12.2 Address ready
+    /// repeats them), else none.
     amber_lines: Vec<String>,
     epoch: u64,
     generation: u64,
@@ -465,7 +466,7 @@ impl RestoreModel {
             };
             let amber_lines = self
                 .results(node)
-                .map(|r| r.lines(Self::state_of(r)))
+                .map(|r| r.amber_lines(Self::state_of(r)))
                 .unwrap_or_default();
             self.watch.kept = Some(KeptAt {
                 kept: kept.clone(),
@@ -941,7 +942,7 @@ impl RestoreModel {
     }
 
     /// The kept results' inputs (steps 2 to 4's values they were checked
-    /// with), and mr's lines that Check's amber state repeated, if it was one.
+    /// with), and the lines that Check's amber state showed, if it was one.
     pub(crate) fn kept_inputs(&self, node: &Node) -> Option<(&Inputs, &[String])> {
         self.kept_at(node)
             .map(|k| (&k.inputs, k.amber_lines.as_slice()))
