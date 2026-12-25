@@ -1007,6 +1007,9 @@ impl ActionModel {
                 ticked: self.ticked,
             }),
         });
+        // A required acknowledgement cannot be collected without its block.
+        let missing_block =
+            mblock.is_none() && !matches!(ack, vm::AckKind::None | vm::AckKind::Same);
         let sentence_ok = mblock.as_ref().is_none_or(|b| !b.sentence || matches);
         let tick_ok = mblock
             .as_ref()
@@ -1089,7 +1092,11 @@ impl ActionModel {
             Gate::off(vm::REASON_FEE)
         } else if let Some(r) = fee_refusal.clone() {
             Gate::off(r)
-        } else if self.fee_value().is_none() || kind.is_none() || all.confirmed == 0 {
+        } else if missing_block
+            || self.fee_value().is_none()
+            || kind.is_none()
+            || all.confirmed == 0
+        {
             Gate {
                 enabled: false,
                 reason: None,
