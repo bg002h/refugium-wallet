@@ -461,6 +461,22 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
     }
     // The seat number only goes into the two beginnings cut off here.
     let refused = mr_codec::plates::parse_record(1, body).err()?.to_string();
+    // Explain only refused records. Never join fragments or guess a key.
+    if let Some((first, rest)) = key.split_once(char::is_whitespace)
+        && first.starts_with("tpub")
+    {
+        let rest = rest.trim_start();
+        if device_shape(after_seat_label(rest).unwrap_or(rest)) {
+            return Some(words::DEVICE_KEY_MULTIPLE.into());
+        }
+        if !rest.is_empty()
+            && rest
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c.is_whitespace())
+        {
+            return Some(words::DEVICE_KEY_SPACE.into());
+        }
+    }
     let refused = refused.strip_prefix("key 1: ").unwrap_or(&refused);
     let refused = refused
         .strip_prefix("not a `[fingerprint/path]xpub` record: ")

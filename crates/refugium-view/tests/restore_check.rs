@@ -3400,3 +3400,28 @@ fn check_every_passed_but_ending_has_its_state() {
         assert!(!m.watch_gate(&node).enabled, "{ending:?}, held");
     }
 }
+
+#[test]
+fn restore_device_key_separates_a_second_key_from_a_broken_line() {
+    let key = bob();
+    let (origin, body) = key.split_once(']').unwrap();
+    let (left, right) = body.split_at(25);
+    for (input, why) in [
+        (
+            format!("{key} {key}"),
+            "this entry holds more than one key: put each key in its own entry",
+        ),
+        (
+            format!("{origin}]{left} {right}"),
+            "there is a space inside the key: copy it again without spaces or line breaks",
+        ),
+        (
+            format!("{origin}]{left}\n{right}"),
+            "there is a space inside the key: copy it again without spaces or line breaks",
+        ),
+    ] {
+        let m = model(&family_card(), &[&input], &[]);
+        assert_eq!(m.plate_refusal(0), Some(device_refusal("Entry 1", why)));
+        assert!(m.plate_values().is_empty());
+    }
+}
