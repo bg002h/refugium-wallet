@@ -519,6 +519,28 @@ fn mr_panel_mono_substitutes() {
 
 #[test]
 fn seed_rule_numbered_lists_and_pipe_delimiters() {
+    let words = ["bacon", "flag", "gas", "slice", "summer", "they"];
+    for sep in [" – ", " -- ", ". - ", " . ", " : ", " ) ", "/ "] {
+        let layout = words
+            .iter()
+            .enumerate()
+            .map(|(i, w)| format!("{}{sep}{w}", i + 1))
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(refused(&layout), "separator {sep:?}");
+    }
+    for layout in [
+        "#1 - bacon #2 - flag #3 - gas #4 - slice #5 - summer #6 - they",
+        "(1) - bacon (2) - flag (3) - gas (4) - slice (5) - summer (6) - they",
+        "(1)bacon(2)flag(3)gas(4)slice(5)summer(6)they",
+        "#1bacon #2flag #3gas #4slice #5summer #6they",
+    ] {
+        assert!(refused(layout));
+    }
+    for sep in [" | ", " / ", "/", ".", "+", "_", "｜"] {
+        assert!(refused(&words.join(sep)), "{sep:?}");
+        assert!(!refused(&words[..5].join(sep)), "{sep:?}");
+    }
     for layout in [
         "(1) bacon (2) flag (3) gas (4) slice (5) summer (6) they",
         "[1] bacon [2] flag [3] gas [4] slice [5] summer [6] they",

@@ -155,6 +155,9 @@ pub fn check(text: &str) -> Result<(), Refused> {
 /// The seed rule: `Err` when the text holds a run of [`SEED_RUN`] or more
 /// English list words, or a token beginning `ms1`.
 fn check_seed(text: &str) -> Result<(), Refused> {
+    if formatted_seed(text) {
+        return Err(Refused::Seed);
+    }
     let mut run = 0;
     let mut after_number = false;
     for piece in text.split_whitespace() {
@@ -187,6 +190,53 @@ fn check_seed(text: &str) -> Result<(), Refused> {
         }
     }
     Ok(())
+}
+
+// An additional pass for numbered printouts and separator-delimited scans.
+// Keep the original token and ms1 checks as well. Do not split a bare digit
+// from a word or treat a seat such as @3 as a list number.
+fn formatted_seed(text: &str) -> bool {
+    if !text.contains(['–', '—', '-', '.', ':', ')', '#', '/', '|', '｜', '+', '_']) {
+        return false;
+    }
+    let mut run = 0;
+    let mut marker = false;
+    for piece in text.split_whitespace() {
+        if marker && matches!(piece, "-" | "--" | "–" | "—" | "." | ":" | ")") {
+            marker = false;
+            continue;
+        }
+        let number = piece
+            .trim_start_matches(['(', '#'])
+            .trim_end_matches(['.', ')', '/', ':']);
+        marker = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+        if marker || matches!(piece, "|" | "/" | "｜") {
+            continue;
+        }
+        if !piece.chars().any(char::is_alphanumeric) {
+            run = 0;
+            continue;
+        }
+        for part in piece.split(['|', '｜', '/', '.', '+', '_', '(', ')', ',', ';', ':', '=']) {
+            let word = match part.strip_prefix('#') {
+                Some(rest) => rest.trim_start_matches(|c: char| c.is_ascii_digit()),
+                None => after_list_number(part),
+            }
+            .trim_matches(|c: char| !c.is_alphanumeric());
+            if word.is_empty() {
+                continue;
+            }
+            if is_list_word(word) {
+                run += 1;
+                if run >= SEED_RUN {
+                    return true;
+                }
+            } else {
+                run = 0;
+            }
+        }
+    }
+    false
 }
 
 /// How an extended private key begins (SLIP-132), in either case.
