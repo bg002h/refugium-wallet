@@ -1212,6 +1212,10 @@ W2-S-16), §W2-7, §W2-9, §W2-15; W1 unchanged (`key ?` stays; ST-BR-07 is the 
 
 ## W2-28 The offline approval: chain reference, retained approval, creator photo, edits (Brian 2026-12-06; rw#257 review s1 C1, I1-I4)
 
+The desktop Mint warns about catalog deadlines less than 144 blocks ahead.
+On the offline route the sitting gives the deadline warning. The approval screen
+does not promise that the deadline is far enough away.
+
 This section covers the offline-sitting approval (`refugium-offline-sitting-1`), which no earlier
 section of this spec describes. Where it differs from W2-10 or W2-9, this section rules.
 

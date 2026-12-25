@@ -1632,8 +1632,8 @@ impl CreateModel {
         !self.plane.refuges.is_empty() && self.plane.refuges.iter().all(|r| r.catalog.is_some())
     }
 
-    /// Whether this Refugium runs the owner-heir journey (SPEC section 1: only an approval whose
-    /// policy is `preset owner-heir`; every other preset keeps today's steps 4 and 5).
+    /// One owner-heir catalog refuge uses this journey
+    /// when every enabled wait comes from a catalog deadline.
     pub fn moh_route(&self) -> bool {
         self.plane.refuges.len() == 1
             && self.owner_heir_picked()
