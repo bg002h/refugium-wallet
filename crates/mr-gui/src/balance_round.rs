@@ -1567,8 +1567,15 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
             let card = r.card_values();
-            app.global::<crate::ui::Theme>()
-                .set_owner_heir(r.is_owner_heir());
+            let theme = app.global::<crate::ui::Theme>();
+            let owner_heir = r.is_owner_heir();
+            if owner_heir && theme.get_dashboard_view() != "Map" {
+                // No view switcher on this route. Keep the saved choice for other wallets.
+                theme.set_dashboard_view("Map".into());
+            } else if !owner_heir && theme.get_owner_heir() {
+                theme.set_dashboard_view(crate::app_settings::appearance().0.into());
+            }
+            theme.set_owner_heir(owner_heir);
             // The grid (design/SPEC_grid.md): drawn only with a read with amounts (GR-3.1).
             crate::grid_round::show(app, model.grid_read(r, n).as_ref());
             wallet_body(app, model, r, n);

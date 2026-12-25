@@ -1890,6 +1890,10 @@ fn moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided() {
     let app = crate::balance_behaviour::balance_with_status(status);
     pump_hard(&app);
     assert!(app.global::<mr_gui::ui::Theme>().get_owner_heir());
+    assert_eq!(
+        app.global::<mr_gui::ui::Theme>().get_dashboard_view(),
+        "Map"
+    );
     let shown = |app: &AppWindow| {
         ["Map", "Cards", "Register", "Guided"]
             .iter()

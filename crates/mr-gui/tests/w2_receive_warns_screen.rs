@@ -389,6 +389,9 @@ pub fn receive_with_status(
         Box::new(sc.factory()),
         Rc::new(TestClock::default()),
     );
+    // Exercise a saved non-Map preference before opening an owner-heir wallet.
+    app.global::<mr_gui::ui::Theme>()
+        .set_dashboard_view("Register".into());
     installed.create.set_services(svc);
     std::mem::forget(installed);
     app.show().unwrap();
