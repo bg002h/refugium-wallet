@@ -4428,6 +4428,14 @@ main content, unreadable as an answer (W-6, W-21, W-26, W-41).
 
 ### 8.3 Create this round (draft 23, signet; node rules as draft 24)
 
+**Current refuge setup wording.** The seed page is titled "How each seed is made".
+The first page introduces the choice with "Pick a ready-made refuge, or build your own. One Refugium can hold several, mixed: each refuge has its own addresses and its own rules for who can spend. Up to 8 refuges in one Refugium."
+
+The other-card question explains "Every Refugium card puts each seat's key at the same path in its seed, so mr asks whether you already have another mr1 or md1 card on these paths, from any seeds. A second card on keys that are already backed up can be lost: whoever holds the plates may recover one card's funds and never learn of the other. This version cannot take a list of your other cards, so it can make this card only when you have none."
+
+While the answer is outstanding, show "The sitting waits for your answer about other cards (step 4)."
+
+
 The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_s4_create.md.
 
 Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md.
@@ -6383,7 +6391,7 @@ gives them), on wallet N:
   <h> and <h> is at most the tip's height; otherwise, and under every rest choice, 0 (MD23-14, amended 2026-12-14 by D9 and 2026-12-21 by
   FIX_heir_payment_1221). A descriptor has an **heir's path** when all of this holds: it has a path that spends at any
   time; every absolute lock it holds is the same one height, below 500000000; and one key alone spends once that height is
-  reached, a key that signs in no path that spends at any time. The wallets of the presets owner-heir, 2of3-heir and
+  reached, a key that signs in no path that spends at any time. In particular, repeating the owner key for the heir does not qualify. The wallets of the presets owner-heir, 2of3-heir and
   3of5-2heirs have one. A card with two dates, with a group of heirs, with a wait on the heir's path, or with a
   co-signer's own key after the date has none;
 - `options`: `{"add_inputs": false, "changeAddress": <change address>, "fee_rate":

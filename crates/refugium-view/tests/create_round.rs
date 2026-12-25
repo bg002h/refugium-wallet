@@ -3472,24 +3472,6 @@ fn create_texts_are_the_specs() {
             missing.push(format!("{at}: {t:?}"));
         }
     }
-    // RW-1: the plane changed these four texts and SPEC_ui still has the Template's wording.
-    // Each must still be absent (a stale entry fails), until the spec catches up.
-    const PLANE_TEXTS_NOT_YET_IN_SPEC: [&str; 4] = [
-        "§8.3 PAGE_TITLES[2]",
-        "§8.3 PAGE_INTROS[0]",
-        "§8.3 OTHER_CARDS_TEXT",
-        "§8.3 RF_S4_OTHER_CARDS",
-    ];
-    let (owed, missing): (Vec<String>, Vec<String>) = missing.into_iter().partition(|m| {
-        PLANE_TEXTS_NOT_YET_IN_SPEC
-            .iter()
-            .any(|p| m.starts_with(&format!("{p}:")))
-    });
-    assert_eq!(
-        owed.len(),
-        PLANE_TEXTS_NOT_YET_IN_SPEC.len(),
-        "a plane text reached the spec: drop it from the list: {owed:?}"
-    );
     assert!(
         missing.is_empty(),
         "not in the spec:\n{}",
