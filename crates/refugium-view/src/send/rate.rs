@@ -157,6 +157,7 @@ mod tests {
     fn paid_rate_needs_native_wsh_on_every_input() {
         let wsh = desc();
         assert!(vsize(500, &[Some(&wsh)], 0, None).is_some());
+        assert!(vsize(500, &[Some(&wsh), Some(&wsh)], 0, None).is_some());
         for other in [
             format!("sh({wsh})"),
             format!("sh(pk({G}))"),
