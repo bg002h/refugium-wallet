@@ -179,7 +179,7 @@ pub fn any_time_who(label: &str, roles_known: bool) -> Option<Vec<String>> {
 }
 
 /// Each path as (who, when, whether the path is an any-time one).
-fn plain_paths(label: &str, roles_known: bool) -> Option<Vec<(String, String, bool)>> {
+pub(crate) fn plain_paths(label: &str, roles_known: bool) -> Option<Vec<(String, String, bool)>> {
     let parts: Vec<&str> = label.split("; ").collect();
     let (head, rest) = parts.split_first()?;
     let (shape, paths) = rest.split_last()?;

@@ -390,3 +390,146 @@ fn restored_wallets_policy_waits_for_the_amounts() {
     assert!(b.get_copy_enabled() && b.get_save_enabled());
     assert_eq!(b.get_reason(), "");
 }
+
+/// 2 of 2 now, or key @2 alone now, or key @3 after 26,280 blocks (signet, public test keys).
+const OPEN_KEY_CARD: &str =
+    "mr1pp2pqppc86hkvspqcgqpsfjcrqs39exd9acqqqv65qc3qcazfyut32rq0gcxem0ucmdfg9c7djm4wqduargq5";
+const OPEN_KEY_CHECKS: [&str; 4] = [
+    "be5581c0f2229f11:@0=sc:f95c-cb45-65cc-86b7-d945-36b9-2d2f-545b",
+    "be5581c0f2229f11:@1=sc:2091-db03-518f-d755-3e20-7cbc-4a6f-158b",
+    "be5581c0f2229f11:@2=sc:c5de-47e6-fb5d-dc7f-34d2-4d28-91b9-9413",
+    "be5581c0f2229f11:@3=sc:f5be-f06b-c62c-5544-ec21-2080-2856-299a",
+];
+
+/// The export of [`OPEN_KEY_CARD`] at the late tip: how many descriptors, and wallet (0, 0)'s.
+fn open_key_export() -> (usize, String) {
+    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let network = mr_codec::network::Network::Signet;
+            let card = vec![OPEN_KEY_CARD.to_owned()];
+            let plates = (0..4)
+                .map(|i| crate::family::LINES[21 + i].to_owned())
+                .collect();
+            let req = ExportRequest {
+                card: card.clone(),
+                keys: KeyRequest {
+                    keys: mr_codec::api::record_plates(card, plates, network).unwrap(),
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: OPEN_KEY_CHECKS
+                        .iter()
+                        .map(|c| mr_codec::seatcheck::parse(c).unwrap())
+                        .collect(),
+                },
+                height: Some(u32::try_from(LATE).unwrap()),
+                time: Some(u32::try_from(LATE_TIME).unwrap()),
+                ..Default::default()
+            };
+            let all = mr_codec::api::export(req, network, &mut ScriptedIo::new(""))
+                .result
+                .unwrap()
+                .1;
+            let first = all
+                .iter()
+                .find(|w| !w.change && w.label.starts_with("member (0, 0) "))
+                .unwrap()
+                .descriptor
+                .clone();
+            (all.len(), first)
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// `rw-wait-page-hides-open-key`: the page of a restored wallet with a wait and a second path open
+/// now says who can spend now, once.
+#[test]
+fn restored_wallets_wait_page_names_a_key_that_can_spend_now() {
+    let name = "watch-be5581c0";
+    let named = |tx: u64| {
+        let mut v = usable_at(tx, LATE);
+        v["walletname"] = json!(name);
+        v
+    };
+    let (n, first) = open_key_export();
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(Method::GetBlockchainInfo, late_tip());
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    sc.reply(Method::CreateWallet, json!({ "name": name, "warning": "" }));
+    sc.reply(Method::GetWalletInfo, named(0));
+    sc.reply(Method::GetWalletInfo, named(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": name, "descriptors": [] }),
+    );
+    sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 300_000)));
+    sc.reply(
+        Method::GetBlockHeader,
+        json!({ "height": 300_000, "mediantime": TIP_TIME - 24_700 * 600 }),
+    );
+    sc.reply(Method::GetWalletInfo, named(0));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array((0..n).map(|_| json!({ "success": true })).collect()),
+    );
+    sc.reply(Method::GetWalletInfo, named(0));
+    common::observe_empty(&sc);
+    let r = rig_in("wait-open-key", sc);
+    let app = &r.app;
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(OPEN_KEY_CARD.into());
+    for (i, check) in OPEN_KEY_CHECKS.into_iter().enumerate() {
+        let at = b.invoke_add_plate();
+        b.invoke_edit_plate(at, crate::family::LINES[21 + i].into());
+        let at = b.invoke_add_seat_check();
+        b.invoke_edit_seat_check(at, check.into());
+    }
+    settle(app);
+    if !b.get_watch_enabled() {
+        b.invoke_check();
+        settle(app);
+    }
+    let r = watch(r);
+    let app = &r.app;
+    r.sc.reply(Method::GetBlockchainInfo, late_tip());
+    r.sc.reply(Method::GetWalletInfo, named(1));
+    r.sc.reply_text(
+        Method::ListUnspent,
+        &format!(
+            "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00150000, \"confirmations\": 10, \"parent_descs\": [{}]}}]",
+            1,
+            json!(first)
+        ),
+    );
+    r.sc.reply_text(
+        Method::GetBalances,
+        "{\"mine\": {\"trusted\": 0.00150000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+    );
+    r.sc.reply(Method::GetTransaction, json!({ "blocktime": LATE_TIME }));
+    press_button(app, "Open your Refugium");
+    settle(app);
+    page(app, 0);
+    let all: Vec<String> = common::dump(app)
+        .into_iter()
+        .map(|n| if n.value.is_empty() { n.label } else { n.value })
+        .collect();
+    let count = |t: &str| all.iter().filter(|l| l.as_str() == t).count();
+    assert_eq!(count("Plenty of time"), 0);
+    assert_eq!(count("Who can spend, and from when"), 1);
+    assert_eq!(count("Each deposit's wait"), 1);
+    assert_eq!(count("2-of-2"), 1);
+    assert_eq!(count("Heir or emergency key 1"), 1);
+    assert_eq!(count("any time"), 2);
+    assert_eq!(count("Heir or emergency key 2"), 1);
+    assert!(
+        !all.iter().any(|l| l.contains("your heirs at block")),
+        "{all:#?}"
+    );
+    // The list names key @2: the policy card does not say it again.
+    assert!(!all.iter().any(|l| l.contains("alone spends")), "{all:#?}");
+}

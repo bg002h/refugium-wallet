@@ -493,6 +493,38 @@ fn row(label: &str, value: String) -> DetailRow {
     }
 }
 
+/// The Details row of the coins' opening.
+const OPENS_ROW: &str = "Opens to your heirs";
+
+/// Where somebody else can spend the coins' wallet now, the After caption and the opening's row
+/// name who the wait is for ([`crate::wallet::others`]).
+pub(crate) fn name_the_wait(
+    f: &Facts,
+    roles_known: bool,
+    picture: Option<&mut PictureView>,
+    details: &mut [DetailRow],
+) {
+    use crate::wallet::who::named;
+    let label = match f.kind {
+        ActionKind::Refresh => Some(f.src_label),
+        ActionKind::Move | ActionKind::MoveIn { .. } => f.tgt_label,
+    };
+    let Some(label) = label else { return };
+    let (Some(o), Some(r)) = (crate::wallet::others(label, roles_known), read_label(label)) else {
+        return;
+    };
+    let reached = r
+        .earliest_date()
+        .is_some_and(|d| d <= crate::wallet::texts::block_date(f.mediantime).as_str());
+    let who = o.first(f.blocks.saturating_add(1), reached);
+    if let Some(p) = picture {
+        p.after_caption = named(&p.after_caption, &who);
+    }
+    for row in details.iter_mut().filter(|r| r.label == OPENS_ROW) {
+        row.label = named(&row.label, &who);
+    }
+}
+
 /// The Details table.
 pub fn details(f: &Facts) -> Vec<DetailRow> {
     let deposits = if f.deposits == 1 {
@@ -558,7 +590,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                     } else if let Some(l) = lines.last_mut() {
                         *l = l.trim_end_matches(',').to_owned();
                     }
-                    rows.push(row("Opens to your heirs", lines.join("\n")));
+                    rows.push(row(OPENS_ROW, lines.join("\n")));
                 }
             }
             if f.deposits >= 2 {
@@ -596,7 +628,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                     let label = if rt.wait_blocks.is_some() {
                         crate::variants::NEW_WAIT_LABEL
                     } else {
-                        "Opens to your heirs"
+                        OPENS_ROW
                     };
                     rows.push(row(label, value));
                 }
@@ -621,7 +653,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                     if let Some(c) = open.and_then(|_| date_clause(&rt, h, &epoch_title(f.t))) {
                         value.push_str(&format!(",\n{c}"));
                     }
-                    rows.push(row("Opens to your heirs", value));
+                    rows.push(row(OPENS_ROW, value));
                 }
             }
             if f.unconfirmed == 0 {

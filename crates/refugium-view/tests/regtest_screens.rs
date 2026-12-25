@@ -190,6 +190,7 @@ impl Fx {
             refuge: REFUGE,
             d: &v.d[0],
             label: Some(&label),
+            roles_known: true,
             blocks: v.blocks,
             mediantime: v.mediantime,
         })

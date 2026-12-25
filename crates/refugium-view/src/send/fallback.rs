@@ -225,3 +225,18 @@ pub fn fallback_text(
         Dates::None => sentence(lines),
     }
 }
+
+/// Where somebody else can spend the change's wallet now, the line on the change's own wait names
+/// who that wait is for ([`crate::wallet::others`]).
+pub fn name_the_wait(text: &mut FallbackText, label: &str, roles_known: bool) {
+    // The block asks for nothing only when a wait with a floor holds the change (T-SD-20, T-SD-21).
+    if text.ack != Ack::Nothing {
+        return;
+    }
+    if let (Some(o), Some(line)) = (
+        crate::wallet::others(label, roles_known),
+        text.lines.last_mut(),
+    ) {
+        *line = crate::wallet::who::named(line, &o.wait());
+    }
+}

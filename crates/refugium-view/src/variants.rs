@@ -351,6 +351,7 @@ impl BalanceModel {
             };
             let v_reading = read_label(&label);
             let hv = open_of(v_reading.as_ref(), blocks, t.oldest);
+            let t_oldest = t.oldest;
             let name = vname(slot, v_reading.as_ref());
             let heading =
                 refugium_words::variants::this_epoch_also_holds_in_which(sbtc(t.all), &name);
@@ -358,16 +359,27 @@ impl BalanceModel {
             let nm = m_reading.as_ref().and_then(|r| r.wait_blocks);
             let open_now = v_reading.as_ref().is_some_and(no_wait);
             let mut details = None;
+            // Somebody else can spend the variant now: the sentences on its wait name whose it is.
+            let whose = |t: String| match crate::wallet::others(&label, kept.roles_known) {
+                Some(o) => crate::wallet::who::named(
+                    &t,
+                    &o.first(
+                        (blocks + 1).saturating_sub(t_oldest.unwrap_or_default()),
+                        false,
+                    ),
+                ),
+                None => t,
+            };
             let body = if open_now {
                 refugium_words::variants::this_one_has_no_wait_your(
                     counts(&e_title, &sum),
                     PRE_WAIT,
                 )
             } else if hv.is_some_and(|h| h <= blocks) {
-                refugium_words::variants::this_ones_wait_has_ended_your(
+                whose(refugium_words::variants::this_ones_wait_has_ended_your(
                     counts(&e_title, &sum),
                     PRE_WAIT,
-                )
+                ))
             } else if t.confirmed == 0 {
                 refugium_words::variants::its_coins_are_not_confirmed_yet(
                     counts(&e_title, &sum),
@@ -387,7 +399,7 @@ impl BalanceModel {
                 } else {
                     ""
                 };
-                refugium_words::variants::this_one_waits_not_its_coins(
+                whose(refugium_words::variants::this_one_waits_not_its_coins(
                     wait_words(nv),
                     wait_words(nm),
                     wait_words(hv - blocks),
@@ -395,7 +407,7 @@ impl BalanceModel {
                     counts(&e_title, &sum),
                     PRE_WAIT,
                     clause,
-                )
+                ))
             } else {
                 details = Some(label.clone());
                 refugium_words::variants::a_variant_is_a_copy_of(counts(&e_title, &sum))

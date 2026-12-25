@@ -5,6 +5,12 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- A wallet with a wait that somebody else can spend from now (a second path of its
+  policy is open at any time) no longer says "Plenty of time". Its page lists "Who
+  can spend, and from when", as the page of a wallet without a wait does, and the
+  sentences on the wait name whose wait it is instead of "your heirs". So do the
+  dashboard's cells, the Receive picker, a variant's notice, Send's change block
+  and the review of Refresh the wait and Move forward.
 - Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.

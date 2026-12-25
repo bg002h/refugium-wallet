@@ -3,6 +3,7 @@
 
 use super::label::{Dates, Floor, classes, read_label, wallet_open_height};
 use super::texts;
+use super::who::{Others, named, others};
 use crate::balance::FirstEpoch;
 use crate::dashboard::format::{self, Dating, Tip, epoch_title};
 
@@ -17,6 +18,8 @@ pub struct PickerRowInput<'a> {
     pub d: &'a FirstEpoch,
     /// The receive label of wallet (k, d(k)); `None` when the kept export lacks it.
     pub label: Option<&'a str>,
+    /// Whether the card's roles are known (the plain line's words).
+    pub roles_known: bool,
     /// The latest read's tip.
     pub blocks: u64,
     /// The latest read's median time.
@@ -153,7 +156,7 @@ fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) ->
         let new_when = wallet_open_height(&r, input.blocks, None)
             .and_then(|h| i64::try_from(h).ok())
             .map(when);
-        match (&r.floor, &c.dates) {
+        let combined = match (&r.floor, &c.dates) {
             (Floor::Calendar(d), _) => {
                 refugium_words::wallet::each_deposit_opens_to_your_heirs(&head, wait, d)
             }
@@ -170,8 +173,23 @@ fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) ->
                 refugium_words::wallet::each_deposit_opens_to_your_heirs_3(&head, wait, d)
             }
             _ => refugium_words::wallet::each_deposit_opens_to_your_heirs_4(&head, wait),
+        };
+        // Somebody else can spend now: the sentence names who has to wait.
+        match others(input.label.unwrap_or_default(), input.roles_known) {
+            Some(o) => named(&combined, &who_waits(&o, &r.floor, input.blocks)),
+            None => combined,
         }
     } else {
         format!("{head}.")
+    }
+}
+
+/// Whose wait a row's sentence is on: the floored wait's, or everyone's who has to wait when the
+/// sentence gives a date too.
+fn who_waits(o: &Others, floor: &Floor, blocks: u64) -> String {
+    match floor {
+        Floor::Calendar(_) => o.wait(),
+        Floor::Height(_) => o.first(blocks + 1, false),
+        Floor::None => o.later(),
     }
 }

@@ -7,9 +7,10 @@
 #[allow(unused_imports)]
 pub use refugium_words::grid::*;
 
-use super::{Axis, Cell, Grid, Path, Row, Tag};
+use super::{Axis, Cell, CellWho, Grid, Path, Row, Tag};
 use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, block, epoch_a11y, epoch_title, wait_text, when};
+use crate::wallet::who::named;
 use crate::wallet::{Floor, texts as ws};
 
 /// The texts of GR-18 (and the parent's T-DB-04 to T-DB-06 the grid places), with their
@@ -327,7 +328,11 @@ impl Grid {
             return None;
         }
         let tip = i64::try_from(self.blocks).ok()?;
-        let who = refugium_words::grid::YOUR_HEIRS;
+        let who = match &c.who {
+            Some(w) => named(refugium_words::grid::YOUR_HEIRS, &w.first),
+            None => refugium_words::grid::YOUR_HEIRS.to_owned(),
+        };
+        let who = who.as_str();
         let (h, text) = match (&c.first, &c.calendar) {
             (Some(f), _) => {
                 let h = i64::try_from(f.f).ok()?;
@@ -478,6 +483,8 @@ fn hover_lines(row: &Row, c: &Cell, _blocks: u64, dating: Dating) -> Vec<String>
         amount.push_str(&fill("T-GR-32", &[("<UNCONFIRMED>", &sbtc(c.unconfirmed))]));
     }
     v.push(amount);
+    // Somebody else can spend now: who, before the wait and its dates.
+    v.extend(c.who.iter().flat_map(|w| w.open.iter().cloned()));
     v.extend(state_lines(row, c, dating));
     if c.variant_count > 0 {
         v.push(fill(
@@ -497,6 +504,11 @@ fn hover_lines(row: &Row, c: &Cell, _blocks: u64, dating: Dating) -> Vec<String>
 
 fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
     let when_of = |h: i64| when(h, dating);
+    // Somebody else can spend now: a sentence names who its wait or date is for.
+    let of = |text: String, who: fn(&CellWho) -> &String| match &c.who {
+        Some(w) => named(&text, who(w)),
+        None => text,
+    };
     let epoch = epoch_title(c.e);
     let move_line = |v: &mut Vec<String>| {
         if c.move_target {
@@ -524,13 +536,14 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
             return vec![ws::NO_COINS.to_owned()];
         }
         let wait = r.and_then(|r| r.wait_words.clone()).unwrap_or_default();
-        return vec![if row.axis == Axis::NoLock {
+        let line = if row.axis == Axis::NoLock {
             t("T-GR-112").to_owned()
         } else if r.is_some_and(|r| r.seconds_wait) {
             fill("T-GR-110", &[("<WAIT>", &wait)])
         } else {
             t("T-GR-88").to_owned()
-        }];
+        };
+        return vec![of(line, |w| &w.wait)];
     }
     if c.kind.is_none() {
         return vec![t("T-GR-42").to_owned()];
@@ -548,7 +561,7 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
                     .and_then(|h| i64::try_from(h).ok())
                     .map(when_of);
                 match new_when {
-                    Some(w) => v.push(fill("T-GR-116", &[("<NEW WHEN>", &w)])),
+                    Some(w) => v.push(of(fill("T-GR-116", &[("<NEW WHEN>", &w)]), |w| &w.next)),
                     None => v.push(ws::NO_COINS.to_owned()),
                 }
             } else {
@@ -563,7 +576,8 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
                         s.push_str(&fill("T-GR-107", &[("<DATE>", d)]));
                     }
                 }
-                v.push(s);
+                let floored = matches!(&r.floor, Floor::Calendar(_));
+                v.push(of(s, if floored { |w| &w.wait } else { |w| &w.later }));
             }
         } else if let Some(h) = r.epoch_date {
             v.push(fill("T-GR-33", &[("<EPOCH WHEN>", &when_of(h))]));
@@ -575,7 +589,11 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
     if c.tag == Some(Tag::OpenToHeir) {
         let epoch_open =
             (c.date_reached && !c.floored) || c.first.is_some_and(|f| f.path == Path::Date);
-        v.push(t("T-GR-39").to_owned());
+        if epoch_open {
+            v.push(t("T-GR-39").to_owned());
+        } else {
+            v.push(of(t("T-GR-39").to_owned(), |w| &w.first));
+        }
         if epoch_open {
             v.push(t("T-GR-40").to_owned());
             move_line(&mut v);
@@ -587,12 +605,14 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         return v;
     }
     let both = r.epoch_date.is_some() && r.calendar_date.is_some();
-    let itself = |d: &str| fill("T-GR-106", &[("<E>", &epoch), ("<DATE>", d)]);
+    let itself = |d: &str| {
+        let text = fill("T-GR-106", &[("<E>", &epoch), ("<DATE>", d)]);
+        of(text, |w| &w.calendar)
+    };
     match c.first {
         Some(f) if f.path == Path::Date => {
-            v.push(ws::card_date(&when_of(
-                i64::try_from(f.f).unwrap_or(i64::MAX),
-            )));
+            let text = ws::card_date(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX)));
+            v.push(of(text, |w| &w.first));
             if let (true, Some(d)) = (both, &r.calendar_date) {
                 v.push(itself(d));
             }
@@ -601,9 +621,8 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
             }
         }
         Some(f) => {
-            v.push(ws::card_wait(&when_of(
-                i64::try_from(f.f).unwrap_or(i64::MAX),
-            )));
+            let text = ws::card_wait(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX)));
+            v.push(of(text, |w| &w.first));
             if let (false, Some(h)) = (both, r.epoch_date) {
                 v.push(fill("T-DB-04", &[("<EPOCH WHEN>", &when_of(h))]));
             } else if let Some(d) = &r.calendar_date {
@@ -614,16 +633,19 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
             }
         }
         None => match (c.oldest_open, &r.floor) {
-            (Some(o), Floor::Calendar(d)) => v.push(fill(
-                "T-GR-115",
-                &[
-                    (
-                        "<OLDEST WHEN>",
-                        &when_of(i64::try_from(o).unwrap_or(i64::MAX)),
-                    ),
-                    ("<FLOOR>", d),
-                ],
-            )),
+            (Some(o), Floor::Calendar(d)) => {
+                let text = fill(
+                    "T-GR-115",
+                    &[
+                        (
+                            "<OLDEST WHEN>",
+                            &when_of(i64::try_from(o).unwrap_or(i64::MAX)),
+                        ),
+                        ("<FLOOR>", d),
+                    ],
+                );
+                v.push(of(text, |w| &w.wait));
+            }
             _ => v.push(t("T-GR-38").to_owned()),
         },
     }

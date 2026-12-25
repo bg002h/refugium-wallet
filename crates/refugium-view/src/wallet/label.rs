@@ -47,6 +47,21 @@ pub struct Part {
     pub kind: PartKind,
 }
 
+/// Where a part's locks begin: after the space that ends its keys.
+fn keys_end(text: &str) -> Option<usize> {
+    text.match_indices(' ').map(|(i, _)| i).find(|&i| {
+        let r = &text[i + 1..];
+        r == "any time" || r.starts_with("from ") || r.starts_with("each UTXO's confirmation + ")
+    })
+}
+
+impl Part {
+    /// Its keys as mr wrote them ("@0, @1").
+    pub(crate) fn keys(&self) -> &str {
+        keys_end(&self.text).map_or(&self.text, |i| &self.text[..i])
+    }
+}
+
 /// The floor of a wait wallet (every part with a wait also has a `from` lock).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Floor {
@@ -199,10 +214,7 @@ fn lock_of(w: &str) -> Option<Lock> {
 }
 
 fn part_of(text: &str) -> Option<Part> {
-    let cut = text.match_indices(' ').map(|(i, _)| i).find(|&i| {
-        let r = &text[i + 1..];
-        r == "any time" || r.starts_with("from ") || r.starts_with("each UTXO's confirmation + ")
-    })?;
+    let cut = keys_end(text)?;
     let locks: Option<Vec<Lock>> = plain::locks(&text[cut + 1..])
         .into_iter()
         .map(lock_of)
@@ -396,6 +408,13 @@ pub fn wallet_open_height(
 }
 
 impl Reading {
+    /// Whether somebody besides the holder of one path can spend now: more than one path is open at
+    /// any time.
+    pub fn others_open_now(&self) -> bool {
+        let open = self.parts.iter().filter(|p| p.kind == PartKind::Open);
+        open.count() > 1
+    }
+
     /// Whether a complete heir path with no relative wait has opened. Dates in a
     /// descriptor label have day precision. The tip's own UTC day counts as
     /// reached: mr's exact verdict is the median time past against the lock time,
@@ -477,38 +496,42 @@ impl Reading {
         if self.seconds_wait || self.date_part_open(date_reached) {
             return None;
         }
-        let earliest = self.earliest_date();
         self.parts
             .iter()
             .filter(|p| p.kind != PartKind::Open)
-            .filter_map(|p| {
-                let mut at = 0u64;
-                let mut heights = false;
-                let mut dated = false;
-                for l in &p.locks {
-                    at = at.max(match l {
-                        Lock::Wait { n, .. } => {
-                            heights = true;
-                            h.saturating_add(*n)
-                        }
-                        Lock::FromHeight(x) => {
-                            heights = true;
-                            u64::try_from(*x).ok()?
-                        }
-                        Lock::AnyTime => {
-                            heights = true;
-                            0
-                        }
-                        Lock::FromDate(d) if date_reached && Some(d.as_str()) == earliest => {
-                            dated = true;
-                            0
-                        }
-                        Lock::FromDate(_) | Lock::FromNever => return None,
-                    });
-                }
-                (heights || !dated).then_some(at)
-            })
+            .filter_map(|p| self.part_open_height(p, h, date_reached))
             .min()
+    }
+
+    /// When the one heir part `p` opens for a coin first confirmed at `h`, `date_reached` as in
+    /// [`Self::coin_open_height_reached`]; none when that is no height.
+    pub(crate) fn part_open_height(&self, p: &Part, h: u64, date_reached: bool) -> Option<u64> {
+        let earliest = self.earliest_date();
+        let mut at = 0u64;
+        let mut heights = false;
+        let mut dated = false;
+        for l in &p.locks {
+            at = at.max(match l {
+                Lock::Wait { n, .. } => {
+                    heights = true;
+                    h.saturating_add(*n)
+                }
+                Lock::FromHeight(x) => {
+                    heights = true;
+                    u64::try_from(*x).ok()?
+                }
+                Lock::AnyTime => {
+                    heights = true;
+                    0
+                }
+                Lock::FromDate(d) if date_reached && Some(d.as_str()) == earliest => {
+                    dated = true;
+                    0
+                }
+                Lock::FromDate(_) | Lock::FromNever => return None,
+            });
+        }
+        (heights || !dated).then_some(at)
     }
 }
 
