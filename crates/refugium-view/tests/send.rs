@@ -3665,3 +3665,21 @@ fn send_heir_psbt_locktime_must_match() {
     assert_eq!(params["locktime"], json!(324_700), "the locktime argument");
     assert!(review.is_err(), "no Review: {review:?}");
 }
+
+#[test]
+fn send_payto_wrong_chain_stops_even_if_the_node_accepts_it() {
+    let (mut s, b, m, mut node, sc) = amounts_send();
+    fill(&mut s, &b, &m, &node, MAINNET);
+    let n = sc.events().len();
+    script_tip(&sc);
+    script_validate(&sc, MAINNET, true);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    assert_eq!(
+        calls_after(&sc, n),
+        vec![Method::GetBlockchainInfo, Method::ValidateAddress]
+    );
+    assert_eq!(
+        view(&s, &b, &m, &node).pay_to.refusal.as_deref(),
+        Some(PAY_TO_REFUSED)
+    );
+}

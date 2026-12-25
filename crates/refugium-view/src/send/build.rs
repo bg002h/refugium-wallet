@@ -200,7 +200,7 @@ impl Built {
 pub(crate) enum Outcome {
     /// `decodepsbt` returned: the PSBT and its Review.
     Built(Box<Built>),
-    /// `validateaddress` returned `isvalid` false.
+    /// Core rejected the address or it does not parse on the selected network.
     PayToInvalid,
     /// An address Core accepts whose type this version does not know.
     PayToUnknownType,
@@ -438,7 +438,7 @@ fn decoded_amounts(raw: &RawValue) -> Option<Vec<u64>> {
 }
 
 /// The script an address pays to (`None`: not an address). Only the script is compared, so
-/// the network is not checked here: Pay to's was by `validateaddress`, the change and target
+/// the network is not checked here: Pay to's was checked locally and by Core, the change and target
 /// addresses' by the cross-check against mr.
 fn script_of(address: &str) -> Option<ScriptBuf> {
     Address::from_str(address)
@@ -650,7 +650,12 @@ fn calls(
         .and_then(|o| val(o, "isvalid"))
         .and_then(|v| v.as_bool())
         .ok_or(unreadable(Method::ValidateAddress))?;
-    if !valid {
+    let network = mr_network(call.ticket.network()).to_bitcoin();
+    if !valid
+        || Address::from_str(&call.pay_to)
+            .and_then(|address| address.require_network(network))
+            .is_err()
+    {
         return Ok(Outcome::PayToInvalid);
     }
     if unknown_type(&call.pay_to) {
