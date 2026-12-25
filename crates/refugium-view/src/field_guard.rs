@@ -402,3 +402,12 @@ impl GuardedText {
         self.refusal
     }
 }
+
+#[test]
+fn key_prefix_needs_twenty_alphanumeric_characters() {
+    for prefix in PRIVATE_KEY_BEGINNINGS {
+        let short = format!("{prefix}{}", "A".repeat(15));
+        assert!(check_private_key(&short).is_ok());
+        assert!(check_private_key(&format!("{short}A")).is_err());
+    }
+}
