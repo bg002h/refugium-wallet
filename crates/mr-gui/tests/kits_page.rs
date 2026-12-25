@@ -4762,6 +4762,17 @@ fn kits_moved_waits_for_a_read() {
     }
 }
 
+#[test]
+fn kits_moved_lost_node_at_first_press() {
+    let (w, sc, _, _) = watched_on("lost-first", "[]", "0.00000000", "0.00000000");
+    let before = file_bytes(&w);
+    sc.clear();
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert_eq!(file_bytes(&w), before);
+    assert!(warns(&w, care::KP_85_NO_ANSWER), "{}", page(&w));
+}
+
 /// Core leaves out a coin that a payment with 0 confirmations spends, so an empty read is no proof
 /// that the payment arrived: KP-85 asks for that.
 #[test]

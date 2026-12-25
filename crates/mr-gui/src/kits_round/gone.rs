@@ -440,6 +440,11 @@ pub(super) fn looked(app: &AppWindow, c: &Shared, look: Look, seen: make::Seen) 
         let looked = match &held {
             Some(held) if read.as_ref().is_some_and(|g| g.complete) => Looked::Coins(held),
             Some(held) => Looked::Incomplete(held, &rest),
+            None if matches!(node.state.as_str(), "Not connected" | "Node not reachable") => {
+                with_page(c, |p| p.message = vec![care::KP_85_NO_ANSWER.to_owned()]);
+                super::draw(app, c);
+                return;
+            }
             None => Looked::Waits(&node.state),
         };
         settle(app, c, &node, looked, unconfirmed_out);
