@@ -512,7 +512,9 @@ impl Kit {
             }
         }
         let mut plated = Vec::new();
-        for k in self.keys.values_mut() {
+        let mut aliases = Vec::new();
+        let network = miniscript::bitcoin::NetworkKind::from(net.to_bitcoin());
+        for (id, k) in &mut self.keys {
             if !k.parts.complete() {
                 continue;
             }
@@ -544,6 +546,23 @@ impl Kit {
                 }
                 if let [seat] = seats.as_slice() {
                     cover(*seat, &key.xpub)?;
+                    // Check sets aside a plate of another network. Keep
+                    // the device record only when it independently fits
+                    // this seat and names the same key and chain code.
+                    if key.xpub.network != network
+                        && self.records.iter().any(|(i, text)| {
+                            *i == Some(*seat)
+                                && record(text).is_some_and(|r| {
+                                    r.xpub.network == network
+                                        && r.fingerprint == key.fingerprint
+                                        && mr_codec::render::seat_key(&r.xpub)
+                                            == mr_codec::render::seat_key(&key.xpub)
+                                })
+                        })
+                    {
+                        aliases.push(id.clone());
+                        continue;
+                    }
                     // The physical plate and the holder's printed seat line may
                     // describe the same key. Send one bound key through Check.
                     if self.lines.remove(seat).is_some() {
@@ -578,6 +597,9 @@ impl Kit {
                     }
                 }
             }
+        }
+        for id in aliases {
+            self.keys.remove(&id);
         }
         for xpub in &plated {
             self.drop_record(xpub);

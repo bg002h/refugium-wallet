@@ -3448,6 +3448,28 @@ fn restore_device_key_separates_a_second_key_from_a_broken_line() {
 }
 
 #[test]
+fn restore_network_alias() {
+    use miniscript::bitcoin::NetworkKind;
+    let (node, _sc) = connected(TIP.blocks);
+    let lines = family_scan_plate(2);
+    let mut plate = mk_codec::decode(&lines.split_whitespace().collect::<Vec<_>>()).unwrap();
+    plate.xpub.network = NetworkKind::Main;
+    let main = mk_codec::encode(&plate).unwrap().join("\n");
+    for pair in [[main.as_str(), bob()], [bob(), main.as_str()]] {
+        let mut m = family_scanned(&node, family_checks());
+        for line in pair {
+            accepted(m.scan_public_records(&node, line));
+        }
+        assert_eq!(m.plate_values().len(), 8);
+        assert!(m.auto_check_due());
+        assert_eq!(record_values(&m), [bob()]);
+        let (state, text) = checked(&family_card(), &m.plate_values(), family_checks());
+        assert_eq!(state, Step5State::Checked, "{text}");
+        three_wallets_are_watched(&m.plate_values());
+    }
+}
+
+#[test]
 fn restore_corrected_origin() {
     let (node, _sc) = connected(TIP.blocks);
     let zero = format!("[00000000/{}", bob().split_once('/').unwrap().1);
