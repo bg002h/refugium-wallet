@@ -2017,6 +2017,7 @@ fn grid_o_refused_no_open_claim() {
     fx.set_o(0, Refused("mr: no".to_owned()));
     let g = fx.grid();
     assert_ne!(g.cell(0, 3).and_then(|c| c.tag), Some(Tag::OpenToHeir));
+    assert_eq!(g.cell(0, 3).expect("confirmed coins").tag, None);
     let hover = g.cell_text(0, 3, fx.dating()).unwrap().hover;
     assert!(
         !hover
@@ -3002,4 +3003,20 @@ fn a_missing_outpoint_never_hides_another_arrival() {
     let set = dismiss(&fx.read, &[], &banner);
     assert!(set.is_empty());
     assert_eq!(banners(&fx.read, &set).main, Some(banner));
+}
+
+#[test]
+fn grid_floor_can_come_from_the_variant_alone() {
+    let mut fx = Fx::new();
+    let plain = "@0 any time; @1 each UTXO's confirmation + 1,000 blocks";
+    fx.paths(2, 0, 0, plain);
+    fx.paths(2, 0, 1, plain);
+    fx.coin(2, 0, 0, TIP - 10, 1_000);
+    fx.coin(2, 0, 1, TIP - 10, 2_000);
+    assert!(!fx.grid().cell(2, 0).unwrap().floored);
+    fx.paths(2, 0, 1, "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)");
+    let grid = fx.grid();
+    let cell = grid.cell(2, 0).unwrap();
+    assert_eq!(cell.variant_amount, 2_000);
+    assert!(cell.floored);
 }
