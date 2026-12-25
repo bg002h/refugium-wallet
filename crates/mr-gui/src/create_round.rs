@@ -230,14 +230,27 @@ impl CreateHandle {
     /// What holds Receive of `card` off (flag true, E18) or only shows E17's line (flag false):
     /// the card this window holds, else a saved item of the open file with the same card.
     pub fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
+        self.kit_gate(card)
+            .map(crate::balance_round::KitGate::requirement)
+    }
+
+    pub(crate) fn kit_gate(&self, card: &[String]) -> Option<crate::balance_round::KitGate> {
+        use crate::balance_round::KitGate;
         let Ok(c) = self.ctl.try_borrow() else {
-            // Busy: fail closed.
-            return Some((true, refugium_view::create::k2::E18_LINE.to_owned()));
+            return Some(KitGate::Blocked {
+                line: refugium_view::create::k2::E18_LINE.to_owned(),
+                offers_kits: false,
+            });
         };
         if c.model.holds_card(card) {
-            return c.model.receive_gate_for(card);
+            return c
+                .model
+                .receive_gate_for(card)
+                .map(|g| KitGate::from_requirement(g, true));
         }
-        c.save.receive_gate(card)
+        c.save
+            .receive_gate(card)
+            .map(|g| KitGate::from_requirement(g, false))
     }
 
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting

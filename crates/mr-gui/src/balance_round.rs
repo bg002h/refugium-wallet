@@ -127,8 +127,33 @@ pub type Warns = Rc<dyn Fn(&[String]) -> Vec<String>>;
 pub type Limits =
     Rc<dyn Fn(&[String], usize, u64) -> Option<refugium_view::create::walk::ReceiveNote>>;
 
-/// The kit page hook (E18, E17): a card's strings to (Receive off, the line beside Receive).
-pub type Gate = Rc<dyn Fn(&[String]) -> Option<(bool, String)>>;
+/// How a kit requirement affects Receive, independently of its translated text.
+pub enum KitGate {
+    /// E17 reminder. Receive is available.
+    Reminder(String),
+    /// E18. Only the active Create session has a Kits destination.
+    Blocked { line: String, offers_kits: bool },
+}
+
+impl KitGate {
+    pub(crate) fn from_requirement((blocked, line): (bool, String), offers_kits: bool) -> Self {
+        if blocked {
+            Self::Blocked { line, offers_kits }
+        } else {
+            Self::Reminder(line)
+        }
+    }
+
+    pub(crate) fn requirement(self) -> (bool, String) {
+        match self {
+            Self::Blocked { line, .. } => (true, line),
+            Self::Reminder(line) => (false, line),
+        }
+    }
+}
+
+/// The kit page hook (E18, E17).
+pub type Gate = Rc<dyn Fn(&[String]) -> Option<KitGate>>;
 
 type Shared = Rc<RefCell<Ctl>>;
 
@@ -260,7 +285,7 @@ pub fn install(
                 let ctl = c.borrow();
                 ctl.restore.with_model(|r| {
                     // E18: no address while the kit gate holds, whatever the wallet card says.
-                    if matches!((ctl.gate)(&r.card_values()), Some((true, _))) {
+                    if matches!((ctl.gate)(&r.card_values()), Some(KitGate::Blocked { .. })) {
                         return false;
                     }
                     ctl.node.with_ref(|n| {
@@ -349,7 +374,7 @@ fn receive_entry(c: &Shared) -> ReceiveEntry {
     let ctl = c.borrow();
     ctl.restore.with_model(|r| {
         // E18: off until one kit page is made and checked, whatever the read says.
-        if let Some((true, line)) = (ctl.gate)(&r.card_values()) {
+        if let Some(KitGate::Blocked { line, .. }) = (ctl.gate)(&r.card_values()) {
             return ReceiveEntry::Off(line);
         }
         ctl.node.with_ref(|n| ctl.model.receive_entry(r, n))
@@ -1550,7 +1575,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             // E18 (review rw#326 s1 C1): the wallet page's Receive is off too, and nothing
             // presses it, until one kit page is made and checked.
             let e18 = match (gate)(&card) {
-                Some((true, line)) => Some(line),
+                Some(KitGate::Blocked { line, .. }) => Some(line),
                 _ => None,
             };
             if let Some(line) = &e18 {
@@ -1570,29 +1595,20 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 press = on;
             }
             let gated = (gate)(&card);
-            b.set_kit_line(
-                gated
-                    .as_ref()
-                    .filter(|(off, _)| !off)
-                    .map(|(_, l)| l.as_str())
-                    .unwrap_or_default()
-                    .into(),
-            );
-            // Only a wallet this window's Create holds gets the "Kits" button (review walkfix1 s1 I2).
-            b.set_receive_needs_kits(
-                matches!(&gated, Some((true, line)) if refugium_view::create::k2::line_offers_kits(line)),
-            );
-            b.set_header_receive_needs(
-                gated
-                    .as_ref()
-                    .filter(|(off, _)| *off)
-                    .map_or(balance::RECEIVE_NEEDS_TEXT, |(_, l)| l.as_str())
-                    .into(),
-            );
+            let (reminder, needs, offers) = match &gated {
+                Some(KitGate::Reminder(line)) => {
+                    (line.as_str(), balance::RECEIVE_NEEDS_TEXT, false)
+                }
+                Some(KitGate::Blocked { line, offers_kits }) => ("", line.as_str(), *offers_kits),
+                None => ("", balance::RECEIVE_NEEDS_TEXT, false),
+            };
+            b.set_kit_line(reminder.into());
+            b.set_receive_needs_kits(offers);
+            b.set_header_receive_needs(needs.into());
             header_receive(
                 &b,
                 match gated {
-                    Some((true, line)) => ReceiveEntry::Off(line),
+                    Some(KitGate::Blocked { line, .. }) => ReceiveEntry::Off(line),
                     _ => model.receive_entry(r, n),
                 },
             );
