@@ -58,6 +58,7 @@ fn multi_read(
         },
         set_id: "52f7710efc8c50c5".to_owned(),
         complete: true,
+        roles_known: true,
     }
 }
 

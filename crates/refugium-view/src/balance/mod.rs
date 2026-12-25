@@ -665,6 +665,7 @@ impl BalanceModel {
             });
         Some(crate::dashboard::grid::GridRead {
             complete,
+            roles_known: kept.roles_known,
             refuges: c.refuges.clone(),
             wallets,
             epochs: c.epochs.clone(),
@@ -801,6 +802,7 @@ impl BalanceModel {
                 amber: tag.is_some_and(crate::dashboard::grid::Tag::warns),
                 tag,
                 plenty: tag == Some(Tag::Funded)
+                    && !c.reading.as_ref().is_some_and(|r| r.others_open_now())
                     && match c.first {
                         Some(f) => f.l >= lead_blocks(),
                         None => c.kind != Some(Kind::Open),
@@ -943,6 +945,7 @@ impl BalanceModel {
                 refuge: &r.refuge,
                 d,
                 label,
+                roles_known: kept.roles_known,
                 blocks: v.blocks,
                 mediantime: v.mediantime,
             }));

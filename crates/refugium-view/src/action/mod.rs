@@ -1033,6 +1033,8 @@ impl ActionModel {
         };
         let mut picture = picture::picture(&pf);
         let mut details = picture::details(&pf);
+        let known = restore.kept(node).is_some_and(|k| k.roles_known);
+        picture::name_the_wait(&pf, known, picture.as_mut(), &mut details);
         if hs.opening == vm::Opening::K4
             && let Some(p) = picture.as_mut()
         {
@@ -1202,7 +1204,10 @@ impl ActionModel {
             target_existing,
             fee,
         };
-        (picture::picture(&pf), picture::details(&pf))
+        let (mut picture, mut details) = (picture::picture(&pf), picture::details(&pf));
+        let known = restore.kept(node).is_some_and(|k| k.roles_known);
+        picture::name_the_wait(&pf, known, picture.as_mut(), &mut details);
+        (picture, details)
     }
 
     fn block_view(&self, b: &BlockText) -> BlockView {

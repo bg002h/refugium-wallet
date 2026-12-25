@@ -1886,6 +1886,7 @@ fn pick(paths: &str, d: FirstEpoch, blocks: u64) -> PickerRow {
         refuge: "Family vault",
         d: &d,
         label: Some(&label),
+        roles_known: true,
         blocks,
         mediantime: u64::from(support::TIP_TIME),
     })
@@ -2015,6 +2016,7 @@ fn scpp_picker_rows() {
         refuge: "Family vault",
         d: &FirstEpoch::Epoch(1),
         label: None,
+        roles_known: true,
         blocks,
         mediantime: u64::from(support::TIP_TIME),
     });
@@ -7007,4 +7009,245 @@ fn scp_refresh_line_stays_open_follows_the_balance_models_heir_path() {
         !wait_only.contains("stays open to your heirs."),
         "{wait_only}"
     );
+}
+
+/// `rw-wait-page-hides-open-key`: 2 of 2 now, or key @2 alone now, or key @3 after a wait.
+const OPEN_KEY_WAIT: &str =
+    "@0, @1 any time; @2 any time; @3 each UTXO's confirmation + 26,280 blocks (164 to 201 days)";
+
+fn pairs(rows: &[(&str, &str)]) -> Vec<(String, String)> {
+    rows.iter()
+        .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+        .collect()
+}
+
+/// The page of a wallet with a wait and another path open now names who can spend, and speaks of
+/// the wait only for the path that has one.
+#[test]
+fn wait_page_names_who_can_spend_now() {
+    let w = Wal::new(OPEN_KEY_WAIT).coins(&[(150_000, 10)]);
+    let s = w.screen();
+    let at = w.when(1_026_271);
+    let wait = "26,280 blocks (164 to 201 days)";
+    assert_eq!(
+        s.who,
+        pairs(&[
+            ("2-of-2", "any time"),
+            ("Heir 1", "any time"),
+            ("Heir 2", &format!("{wait} after each deposit")),
+        ])
+    );
+    assert_eq!(s.who_lead, "");
+    assert_eq!(
+        s.card,
+        [format!("The oldest coins here open to Heir 2 at {at}.")]
+    );
+    assert_eq!(
+        s.deposits,
+        [format!(
+            "Every deposit into this wallet opens to Heir 2, {wait} after it confirms."
+        )]
+    );
+    let row = format!("{} · opens to Heir 2 at {at}", sbtc(150_000));
+    assert_eq!(s.rows.join("\n"), row);
+    assert_eq!(s.lanes[0].note, row);
+    assert_eq!(s.note, None);
+    // Not confirmed yet.
+    let s = Wal::new(OPEN_KEY_WAIT).coins(&[(150_000, 0)]).screen();
+    assert_eq!(
+        s.card,
+        [format!(
+            "The oldest coins here open to Heir 2, {wait} after they confirm."
+        )]
+    );
+    // A label the plain rule cannot read is on the page unfolded: mr's own key names, no list.
+    let s = Wal::new("@0 any time; @1 + 1 of @2, @3 any time; @4 each UTXO's confirmation + 26,280 blocks (164 to 201 days)")
+        .coins(&[(150_000, 10)])
+        .screen();
+    assert_eq!((s.plain, s.who), (None, vec![]));
+    assert_eq!(
+        s.card,
+        [format!("The oldest coins here open to @4 at {at}.")]
+    );
+}
+
+/// The wait is over as well: the note is about the path that waited, the list about everyone.
+#[test]
+fn wait_page_names_who_can_spend_now_when_the_wait_is_past() {
+    let s = Wal::new(OPEN_KEY_WAIT).coins(&[(150_000, 30_000)]).screen();
+    assert_eq!(
+        s.note.expect("a note").body,
+        "Heir 2 can spend the oldest coins here now: their wait has ended. Refresh the wait to start their wait again."
+    );
+    assert_eq!(s.who[1], ("Heir 1".to_owned(), "any time".to_owned()));
+}
+
+/// With an epoch date beside the wait, each sentence names the path it speaks of.
+#[test]
+fn wait_page_names_the_path_of_each_date() {
+    let wait = "@2 each UTXO's confirmation + 52,560 blocks";
+    let w = Wal::new("@0 any time; @1 any time; @2 each UTXO's confirmation + 52,560 blocks; @3 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)")
+        .coins(&[(150_000, 10)]);
+    let s = w.screen();
+    let open = |h| w.when(h);
+    assert_eq!(
+        s.card,
+        [format!(
+            "The oldest coins here open to Heir 2 at {}.",
+            open(1_052_551)
+        )]
+    );
+    assert_eq!(
+        s.deposits,
+        [format!(
+            "A deposit confirmed in the next block opens to Heir 2 at {}.",
+            open(1_052_561)
+        )]
+    );
+    assert_eq!(s.who[0].0, "You, with your keys");
+    assert_eq!(s.who[2].1, format!("{WAIT_52560} after each deposit"));
+    assert!(
+        s.who[3].1.starts_with("from block 1,260,000, about "),
+        "{:?}",
+        s.who
+    );
+    // A calendar date.
+    let s = Wal::new(&format!(
+        "@0 any time; @1 any time; {wait}; @3 from 2033-05-18"
+    ))
+    .coins(&[(150_000, 10)])
+    .screen();
+    assert_eq!(
+        s.card,
+        [
+            format!(
+                "The oldest coins here open to Heir 2 at {}.",
+                open(1_052_551)
+            ),
+            "Origin itself opens to Heir 3 on 2033-05-18, if that comes first.".to_owned(),
+        ]
+    );
+    assert_eq!(
+        s.deposits,
+        [
+            format!(
+                "Every deposit into this wallet opens to Heir 2, {WAIT_52560} after it confirms."
+            ),
+            "Every deposit in this epoch is also open to Heir 3 from 2033-05-18.".to_owned(),
+        ]
+    );
+}
+
+/// One path open now and one wait: nothing changes. No wait: the list is as before.
+#[test]
+fn wait_page_with_one_open_path_is_unchanged() {
+    for paths in [
+        WAIT_ONLY,
+        "@0 each UTXO's confirmation + 52,560 blocks; @0, @1 any time",
+    ] {
+        let w = Wal::new(paths).coins(&[(150_000, 10)]);
+        let s = w.screen();
+        assert_eq!(s.who, vec![], "{paths}");
+        assert_eq!(
+            s.card,
+            [format!(
+                "The oldest coins here open to your heirs at {}.",
+                w.when(1_052_551)
+            )]
+        );
+    }
+    assert_eq!(c1_visual(10).state(), "Plenty of time");
+    let s = Wal::new("@0, @1 any time; @2 any time; @3 from 2033-05-18")
+        .coins(&[(150_000, 10)])
+        .screen();
+    assert_eq!(
+        s.who,
+        pairs(&[
+            ("2-of-2", "any time"),
+            ("Heir 1", "any time"),
+            ("Heir 2", "from 2033-05-18"),
+        ])
+    );
+    assert_eq!(
+        s.card,
+        ["On 2033-05-18, your heirs can spend every coin in this wallet."]
+    );
+}
+
+fn open_key_act(conf: u64) -> ActFx {
+    act(
+        &e2_wallets(OPEN_KEY_WAIT),
+        (0, 0),
+        &[("0.00150000", conf)],
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Refresh,
+    )
+}
+
+/// The ring's state word never says there is plenty of time while another path is open now.
+#[test]
+fn wait_picture_is_not_plenty_of_time_when_another_path_is_open() {
+    let state = |conf| {
+        let f = open_key_act(conf);
+        let v = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap().visual;
+        v.unwrap().state()
+    };
+    assert_eq!(state(10), "Funded");
+    assert_eq!(state(20_000), "Refresh soon");
+    assert_eq!(state(30_000), "Open to heir");
+}
+
+/// Refresh the wait: what starts again is the wait of the path that has one.
+#[test]
+fn wait_refresh_names_the_path_that_waits() {
+    let f = open_key_act(10);
+    let v = f.a.view(&f.b, &f.m, &f.node).expect("step 1");
+    let after = v.picture.expect("a picture").after_caption;
+    let known = f.m.kept(&f.node).unwrap().roles_known;
+    let who = if known {
+        "Heir 2"
+    } else {
+        "Heir or emergency key 2"
+    };
+    assert!(
+        after.starts_with(&format!("Opens to {who} at block ")),
+        "{after}"
+    );
+    let label = format!("Opens to {who}");
+    assert!(
+        v.details.iter().any(|r| r.label == label),
+        "{:?}",
+        v.details
+    );
+}
+
+/// The Receive picker's sentence names the path that waits.
+#[test]
+fn wait_picker_names_the_path_that_waits() {
+    assert_eq!(
+        pick(OPEN_KEY_WAIT, FirstEpoch::Epoch(0), 1_000_000).text,
+        "Deposits go to Origin. Each deposit opens to Heir 2, 26,280 blocks (164 to 201 days) after it arrives."
+    );
+}
+
+/// Send's change block: the sentence on the change's own wait names the path that waits; what
+/// the holder acknowledges stays as it is.
+#[test]
+fn wait_send_change_names_the_path_that_waits() {
+    use refugium_view::send::fallback::name_the_wait;
+    let floor = "@0, @1 any time; @2 any time; @3 from 2033-05-18 and each UTXO's confirmation + 26,280 blocks";
+    let mut t = fb(floor, 0, FallbackKind::InsideLead);
+    let before = t.clone();
+    name_the_wait(&mut t, &fb_label(floor), true);
+    assert_eq!(
+        t.lines[1],
+        "Origin holds this payment's change: it opens to Heir 2, 26,280 blocks (164 to 201 days) after it confirms or on 2033-05-18, whichever comes later."
+    );
+    assert_eq!((&t.lines[0], &t.ack), (&before.lines[0], &before.ack));
+    let one = "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 26,280 blocks";
+    let mut t = fb(one, 0, FallbackKind::InsideLead);
+    let before = t.clone();
+    name_the_wait(&mut t, &fb_label(one), true);
+    assert_eq!(t, before);
 }

@@ -1060,7 +1060,10 @@ impl SendModel {
                 shown,
             },
             (build::Outcome::DepositRefused(line), None) => Shows::Text(vec![line]),
-            (build::Outcome::Fallback { kind, text }, None) => {
+            (build::Outcome::Fallback { kind, mut text }, None) => {
+                if let Some(label) = &self.from {
+                    fallback::name_the_wait(&mut text, label, self.roles_known);
+                }
                 // Drawn unacknowledged; the Build stopped before any hand-out.
                 self.fallback = Some(Fallback {
                     kind,

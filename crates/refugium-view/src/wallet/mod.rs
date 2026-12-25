@@ -7,6 +7,7 @@ pub mod label;
 pub mod picker;
 pub mod screen;
 pub mod texts;
+pub mod who;
 
 pub use actions::{Actions, ActionsInput, Control, actions};
 pub use label::{
@@ -17,3 +18,4 @@ pub use picker::{Picker, PickerRow, PickerRowInput, ReceiveEntry, picker_row};
 pub use screen::{
     ActivityRow, Coin, LANE_SPAN, Lane, Note, Visual, WalletInput, WalletScreen, wallet_screen,
 };
+pub use who::{Others, others};

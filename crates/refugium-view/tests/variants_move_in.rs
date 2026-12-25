@@ -207,6 +207,38 @@ fn vm_notice_wait_ended() {
     );
 }
 
+/// `rw-wait-page-hides-open-key`: a second path open now; the notice gives the wait to its path.
+#[test]
+fn vm_notice_names_the_path_that_waits() {
+    let paths =
+        |n: &str| format!("@0, @1 any time; @2 any time; @3 each UTXO's confirmation + {n} blocks");
+    let body = |conf| {
+        let f = fx(Spec::kind(1, "deposits", &paths("52,560"))
+            .with_main(&[("0.35000000", 10)])
+            .with_variant(1, &paths("26,280"), &[("0.02000000", conf)]));
+        let who = if f.m.kept(&f.node).unwrap().roles_known {
+            "Heir 2"
+        } else {
+            "Heir or emergency key 2"
+        };
+        (notice(&f, 1).body, who)
+    };
+    let (running, who) = body(2);
+    let ordinary = t11(
+        26_280,
+        52_560,
+        opens(2, 26_280),
+        "0.37000000 sBTC",
+        ", before any coins here",
+    );
+    assert_eq!(running, ordinary.replace("your heirs", who));
+    let (ended, who) = body(30_000);
+    assert!(
+        ended.contains(&format!("wait has ended: {who} can spend its coins now.")),
+        "{ended}"
+    );
+}
+
 /// VM-4 (b), T-VM-10, T-VM-18: the one unconfirmed output.
 #[test]
 fn vm_notice_unconfirmed_only() {

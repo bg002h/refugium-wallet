@@ -1459,6 +1459,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
         },
         set_id: "52f7710efc8c50c5".to_owned(),
         complete: true,
+        roles_known: true,
     }
 }
 
@@ -1595,6 +1596,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
         },
         set_id: "52f7710efc8c50c5".to_owned(),
         complete: true,
+        roles_known: true,
     }
 }
 
@@ -2103,6 +2105,7 @@ fn multi_read(
         },
         set_id: "52f7710efc8c50c5".to_owned(),
         complete: true,
+        roles_known: true,
     }
 }
 
