@@ -412,19 +412,33 @@ impl KitsModel {
             let list = people::list_hash(&cards);
             let codes = people::codes(&cards).len();
             let form = people::same_form(&person.name);
-            let mut state = match old.iter().position(|s| people::same_form(&s.name) == form) {
+            // Names can change, even by swapping. Only carry progress for the
+            // same seat set. Prefer the same name if a stale row also claims it.
+            let seats: Vec<_> = person.seats().into_iter().collect();
+            let matches: Vec<_> = old
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| s.seats == seats)
+                .collect();
+            let found = match matches.as_slice() {
+                [(i, _)] if !seats.is_empty() => Some(*i),
+                _ => matches.iter().find_map(|(i, s)| {
+                    (people::same_form(&s.name) == form).then_some(*i)
+                }),
+            };
+            let mut state = match found {
                 Some(i) => old.remove(i),
                 None => PersonState::new(
                     person.name.clone(),
                     person.role,
-                    person.seats().into_iter().collect(),
+                    seats.clone(),
                     list.clone(),
                     codes,
                 ),
             };
             state.name = person.name.clone();
             state.role = person.role;
-            state.seats = person.seats().into_iter().collect();
+            state.seats = seats;
             let kit = self.person_kit(person);
             if (state.list != list || state.ticks.len() != codes)
                 && !states::state(&state, &kit.shape(&state), record.moved.is_some()).closed()

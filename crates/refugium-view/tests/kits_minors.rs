@@ -63,3 +63,19 @@ fn kits_reads_the_card_as_restore_does() {
     }
     assert_eq!(model_of(&records).people().len(), 8);
 }
+
+#[test]
+fn saved_kit_progress_follows_the_seats_when_names_swap() {
+    let mut stored = family_model().record().clone();
+    let (left, right) = stored.people.split_at_mut(1);
+    assert_ne!(left[0].seats, right[0].seats);
+    let seats = left[0].seats.clone();
+    left[0].oldbag = Some(true);
+    right[0].oldbag = Some(false);
+    std::mem::swap(&mut left[0].name, &mut right[0].name);
+    let mut records = family_setup();
+    records.push(record(KITS, stored.to_bytes()));
+    let model = model_of(&records);
+    let kept = model.record().people.iter().find(|p| p.seats == seats).unwrap();
+    assert_eq!(kept.oldbag, Some(true));
+}
