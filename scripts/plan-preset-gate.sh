@@ -88,8 +88,8 @@ part_static() {
   # control: each copy holds its entry reopened, and with the plan's line in place the checker names no failure for it
   reopened() { awk -v n="$2" '$0=="## "n{e=1;next} /^## /{e=0} e&&/^- Status: /{print $3}' "$1"; }
   [ "$(reopened "$w/fu-disp" preset-spec-r3-m1-pm3-notice-seat-set)" = deferred-minor ] && [ "$(reopened "$w/fu-close" preset-s4-minors-build)" = owed-to-build ] \
-    && ! env FOLLOWUPS="$w/fu-disp" python3 -I scripts/plan-preset-check.py 2>&1 | grep -q 'preset-spec-r3-m1-pm3-notice-seat-set' \
-    && ! env FOLLOWUPS="$w/fu-close" python3 -I scripts/plan-preset-check.py 2>&1 | grep -q 'preset-s4-minors-build' \
+    && ! env FOLLOWUPS="$w/fu-disp" python3 -I scripts/plan-preset-check.py 2>&1 | grep -F 'preset-spec-r3-m1-pm3-notice-seat-set' >/dev/null \
+    && ! env FOLLOWUPS="$w/fu-close" python3 -I scripts/plan-preset-check.py 2>&1 | grep -F 'preset-s4-minors-build' >/dev/null \
     && good "red proof control: the reopened entries pass with their DISP and CLOSE lines" || bad "red proof control: an entry is not reopened, or fails with its line in place"
   prove "removed disposition" "deferred-minor with no disposition: preset-spec-r3-m1-pm3-notice-seat-set" PLAN="$w/plan-disp" FOLLOWUPS="$w/fu-disp"
   prove "removed closing line" "owed-to-build preset-s4-minors-build has no CLOSE line" PLAN="$w/plan-close" FOLLOWUPS="$w/fu-close"
