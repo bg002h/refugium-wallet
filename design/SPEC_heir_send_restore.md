@@ -1,11 +1,11 @@
 # SPEC: Send for an heir with a waiting time, and the wallet's policy for a signing device
 
-Status: draft 1, 2026-12-24. Author: Claude Opus 5.6 (`claude-opus-5-6`). Base: origin/main 4edf66c6.
+Status: reviewed (two rounds, 0 Critical, 0 Important), mended at the build, 2026-12-24. Author: Claude Opus 5.6 (`claude-opus-5-6`). Base: origin/main 4edf66c6.
 Class B (funds path). Every holder text here is PROPOSED until the coordinator has walked section 11 with Brian.
 
 Brian decided on 2026-12-24 that both parts are built before the first release that makes heir kits. Earlier, on
-2026-12-08, he decided that the holder picks the path in Send. The questions still open are in section 10; this text is
-written with the recommended answer to each.
+2026-12-08, he decided that the holder picks the path in Send. Section 10 holds the questions and his answers of
+2026-12-24.
 
 Names used here:
 - **W**: a waiting time in blocks, the number in `older(W)`.
@@ -165,7 +165,8 @@ Order of the lines: inputs, outputs, fee, fee warning, T-RP-11 when there is cha
   sign the same PSBT (P8), and their form has another size: 200 vB against the heir's 174 in Estate, 126 against 135
   with one owner. So the form with "<typed> to <rate> sat/vB, by the path that signs" is used whenever the rate is above
   the typed one.
-- **T-RP-11** stands whenever there is change. Unlike a date, the wait always starts again.
+- **T-RP-11** stands whenever there is change. Unlike a date, the wait always starts again. It names every waiting time
+  that T-RP-10 names, since each of those heirs can sign. With more than one it is T-RP-11b.
 - The date heir's change line never shows: she cannot sign this PSBT (P9).
 - **T-RP-10 names every waiting time that can sign.** A sequence of W also opens every shorter wait. So `<rests>` is one
   "by an heir whose money must rest <W' text>, alone" for each W' of the wallet's rest choices that is at most W,
@@ -274,6 +275,7 @@ filled as in "Not signed" today ("3-of-5"), joined by " or ".
 | T-RP-09 | tick box | Send everything that has rested |
 | T-RP-10 | Review | Not signed. This PSBT can be signed <rests>, or by a path that spends at any time: <parts>. Refugium Wallet cannot sign or broadcast in this version. |
 | T-RP-11 | Review, change | If you sign as the heir whose money must rest <W text>: the change, <sum> sBTC, starts to rest again when this payment confirms. You cannot spend it alone for <W text> from then. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick "Send everything that has rested" and build again. |
+| T-RP-11b | Review, change, more than one waiting time can sign | If you sign as an heir whose money must rest <W text>, or <W text>: the change, <sum> sBTC, starts to rest again when this payment confirms. You cannot spend it alone until it has rested that long again. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick "Send everything that has rested" and build again. |
 | T-RP-12 | Review, choice 1 | An heir whose money must rest cannot sign this PSBT alone. If you are that heir, do not save it: find the line with your waiting time under "Who will sign?". If you can choose it, choose it and build again. If it is off, no sum has rested long enough yet, and the line says from when you can pay. |
 | T-RP-13 | Build, no confirmed coin | This wallet holds no confirmed money now. Nothing was built. |
 | T-RP-14 | above the Review | Bitcoin Core undid blocks after this PSBT was built: not every sum it spends has rested long enough now. Bitcoin Core refuses this payment before <when H>. After that the same PSBT works. |
@@ -342,8 +344,10 @@ number in "sequence", go.
 | U9 | 12.3 Build, after the text on missing coins | (none) | "Under a rest choice, a later read that lists an input with fewer than W confirmations: T-RP-14, the Review stays." |
 | U10 | 12.3 Save | "default name `unsigned.psbt`" | "default name `unsigned.psbt`, under a rest choice `unsigned-rested-<W>-blocks.psbt`" |
 | U11 | MD23-14 | "every `older()` path stays (a) (`rw-send-rest-path`)." | "Amended 2026-12-24: (b) for a rest path as `SPEC_heir_send_restore.md` 3.1 defines it; every other `older()` path stays (a)." |
-| U13 | 12.3 Build, "Any later change to From, Pay to, Amount, "Send everything" or Fee rate" | (as quoted) | "Any later change to From, Who will sign?, Pay to, Amount, "Send everything" or Fee rate" |
 | U12 | 12.2 | (none) | "The policy card: `SPEC_heir_send_restore.md` section 4." |
+| U13 | 12.3 Build, "Any later change to From, Pay to, Amount, "Send everything" or Fee rate" | (as quoted) | "Any later change to From, Who will sign?, Pay to, Amount, "Send everything" or Fee rate" |
+| U14 | 12.3 Build, after "(otherwise disabled with the running job's line, §4.2.1)" | (none) | "; under a rest choice with no rested coin it is off with T-RP-06 as its reason" |
+| U15 | 12.3 Build, after "Amount shows its refusal text with that sum." | (none) | "Under a rest choice W only the outputs with W or more confirmations count. When there is none, Build ends before `walletcreatefundedpsbt` with T-RP-06, or with T-RP-13 when `listunspent` holds no output of the From member with 1 or more confirmations." |
 
 And in "Where it differs from plan A4" (line 2003): "for the quorum path only" becomes "for the paths §12.3 names".
 
@@ -363,10 +367,10 @@ W 65,535) at tip 331,300 unless they say otherwise.
 | `rp_none_rested_not_choosable` | 65,534 confirmations: T-RP-06 with block 331,302, choice off | the choice left on |
 | `rp_amount_is_the_rested_sum` | an Amount between the rested and the confirmed sum: refused with the rested sum; accepted under choice 1 | confirmed sum used |
 | `rp_build_call` | request: only the rested coin, `"sequence":65535`, `locktime` 0, also with the date heir's height reached | sequence left out; young coin in; locktime H |
-| `rp_build_none_left` | Build's list has only young coins: T-RP-06 with the earliest opening block; Build's list is empty: T-RP-13; each with no `walletcreatefundedpsbt` call | the call made; T-RP-06 with no block |
+| `rp_build_none_left` | Build's list has only young coins: T-RP-06 with the earliest opening block; Build's list is empty, or holds only coins of another wallet: T-RP-13; each with no `walletcreatefundedpsbt` call | the call made; T-RP-06 with no block; the whole reply tested for emptiness |
 | `rp_bytes_check_sequence` | rest choice: reply with 65,534, with 0xfffffffd, or with one of two inputs wrong, or with every sequence right and transaction version 1: T-VM-35, no PSBT; choice 1: reply with 65,535: T-VM-35 | check accepts either value; only the first input checked; version not checked |
 | `rp_review_lines` | the order of 3.5, T-RP-10 last; with change T-RP-11 before it; without change none | T-RP-11 left out |
-| `rp_review_names_every_rest_heir` | two heirs, waits 9 and 20, choice 20: "Not signed. This PSBT can be signed by an heir whose money must rest <9 text>, alone, or by an heir whose money must rest <20 text>, alone, or by a path that spends at any time: ..."; choice 9: the first heir only | only the chosen wait named; every wait named |
+| `rp_review_names_every_rest_heir` | two heirs, waits 9 and 20, choice 20: "Not signed. This PSBT can be signed by an heir whose money must rest <9 text>, alone, or by an heir whose money must rest <20 text>, alone, or by a path that spends at any time: ..."; choice 9: the first heir only. With change: choice 20 gives T-RP-11b with the 9 text and the 20 text, choice 9 gives T-RP-11 with the 9 text | only the chosen wait named; every wait named; the smallest wait always |
 | `rp_review_choice1_warns_rest_heir` | Estate, choice 1: T-RP-12 right before "Not signed"; the same T-RP-12 with only a coin of 65,534 confirmations, and the rest line is off with T-RP-06; Family 2of3: none | the line on every wallet, or on none |
 | `rp_choice_change_drops_review` | Review gone, Save gone, Pay to, Amount and Fee rate kept | PSBT kept |
 | `rp_choice_stays` | rest choice made, a later read with no rested coin: still that choice, Build off with T-RP-06; the next read with one: Build on; another From wallet: choice 1 | falls back to choice 1 on a read; kept over another From |
@@ -482,12 +486,12 @@ For `design/WORDING_REVIEW.md` of the mr repository after the merge. Source of a
 
 ````
 #### HSR-W1
-- Spec: refugium-wallet design/SPEC_heir_send_restore.md, section 5, T-RP-01 to T-RP-09 and T-RP-13. Location: Send, under From.
+- Spec: refugium-wallet design/SPEC_heir_send_restore.md, section 5, T-RP-01 to T-RP-09. Location: Send, under From.
 - Issue: new texts; the question and the choices of who signs.
 - Suggested: the texts of section 5.
 - Source: section 3.2, status PROPOSED
 #### HSR-W2
-- Spec: the same, T-RP-10 to T-RP-12 and T-RP-14 to T-RP-16. Location: Send, Review, Pay to and the save dialog.
+- Spec: the same, T-RP-10 to T-RP-16 with T-RP-11b. Location: Send: Build's result, Review, Pay to and the save dialog.
 - Issue: new texts for the payment of an heir with a waiting time.
 - Suggested: the texts of section 5.
 - Source: sections 3.3 to 3.8, status PROPOSED
