@@ -6981,12 +6981,31 @@ fn sl4_plate_on_opened_setup_stays_in_its_item() {
     let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
     assert!(ok, "{:?}", d.message());
     assert!(!restore.edit_plate(0, &format!("@0={}", watch_support::PLATE1)));
+    assert!(!restore.seat_checks().is_empty());
+    let replacement = if restore.seat_checks()[0].text() == watch_support::SC0 {
+        watch_support::SC1
+    } else {
+        watch_support::SC0
+    };
+    assert!(!restore.edit_seat_check(0, replacement));
+    let expected_checks: Vec<_> = restore
+        .seat_checks()
+        .iter()
+        .map(|entry| entry.text().as_bytes().to_vec())
+        .collect();
     if let Some(job) = session.begin_save_with(&create, &restore) {
         session.finish_save(job.run());
     }
     session.close();
     let after = peek(&svc, &path);
     assert_eq!(after.len(), 1, "the file gains an item");
+    let disk_checks: Vec<_> = after[0]
+        .records
+        .iter()
+        .filter(|r| r.kind == 0x0007)
+        .map(|r| r.data.clone())
+        .collect();
+    assert_eq!(disk_checks, expected_checks);
     let keep = |i: &Item| -> Vec<Record> {
         i.records
             .iter()
