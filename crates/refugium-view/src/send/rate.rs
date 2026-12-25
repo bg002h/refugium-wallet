@@ -183,6 +183,20 @@ mod tests {
         assert!(vsize(500, &[Some(&d)], 101, None).unwrap() < any_time);
     }
 
+    #[test]
+    fn paid_rate_counts_distinct_inputs_in_either_order() {
+        let locked = format!("wsh(or_d(multi(2,{G},{G2}),and_v(v:pkh({G3}),after(101))))");
+        let simple = format!("wsh(pk({G}))");
+        let both = [Some(locked.as_str()), Some(simple.as_str())];
+        let reversed = [both[1], both[0]];
+        // The witness sum is commutative. Only the first descriptor gains a path at 101.
+        let before = vsize(800, &both, 100, None).expect("before");
+        let after = vsize(800, &both, 101, None).expect("after");
+        assert!(after < before);
+        assert_eq!(vsize(800, &reversed, 100, None), Some(before));
+        assert_eq!(vsize(800, &reversed, 101, None), Some(after));
+    }
+
     /// Once the money has rested, the waiting heir's one signature can be the cheapest path.
     #[test]
     fn paid_rate_counts_the_waiting_heirs_path_at_its_age() {
