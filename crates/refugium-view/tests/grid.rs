@@ -1880,11 +1880,31 @@ fn grp_settings_file_robustness() {
         "the .tmp is renamed away"
     );
     let mut other = Store::open(Some(&dir));
+    // This process has already read A when another changes it. Its write
+    // to B must leave the new value of A alone.
+    st.set(
+        a,
+        Record {
+            order: Order::Largest,
+            ..st.record(a)
+        },
+    );
+
     other.set(
         b,
         Record {
             order: Order::Largest,
             ..Record::default()
+        },
+    );
+    let newer = Store::open(Some(&dir));
+    assert_eq!(newer.record(a).order, Order::Largest);
+    assert_eq!(newer.record(b).order, Order::Largest);
+    st.set(
+        a,
+        Record {
+            order: Order::Soonest,
+            ..st.record(a)
         },
     );
     let both = Store::open(Some(&dir));
