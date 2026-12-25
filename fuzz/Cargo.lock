@@ -833,6 +833,7 @@ dependencies = [
  "refugium-bridge",
  "refugium-node",
  "refugium-words",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",

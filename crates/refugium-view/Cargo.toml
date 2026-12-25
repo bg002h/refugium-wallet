@@ -38,6 +38,7 @@ miniscript = "13.0.0"
 # D23-5: step 6 reads Core's results as JSON text (`raw_value`, as
 # refugium-node: `scanning.progress` is read from its decimal text, never
 # through f64). Already in the graph, the same version.
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["raw_value"] }
 # D23-7 (plan lane D23, "D23 crates and seams"): the PSBT's base64 is
 # decoded with the base64 crate at the version already in Cargo.lock.

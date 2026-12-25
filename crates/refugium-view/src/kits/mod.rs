@@ -449,7 +449,10 @@ impl KitsModel {
             out.people.push(state);
         }
         // Every seat is one of `people`'s: a state of nobody here claims none.
-        old.iter_mut().for_each(|s| s.seats.clear());
+        for state in &mut old {
+            state.seats.clear();
+            state.wheres.clear();
+        }
         out.people.append(&mut old);
         out
     }
