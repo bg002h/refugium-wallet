@@ -862,8 +862,11 @@ impl RestoreModel {
         self.plates.iter().map(|e| &e.text).collect()
     }
 
-    /// "Add another": a new empty plate entry; its index.
+    /// "Add another": the index of a new empty plate entry, or `usize::MAX` while held.
     pub fn add_plate(&mut self) -> usize {
+        if self.held() {
+            return usize::MAX;
+        }
         self.plates.push(Entry::default());
         self.plates.len() - 1
     }
@@ -905,8 +908,11 @@ impl RestoreModel {
         self.seat_checks.iter().map(|e| &e.text).collect()
     }
 
-    /// "Add another": a new empty seat-check entry; its index.
+    /// "Add another": the index of a new empty seat-check entry, or `usize::MAX` while held.
     pub fn add_seat_check(&mut self) -> usize {
+        if self.held() {
+            return usize::MAX;
+        }
         self.seat_checks.push(Entry::default());
         self.seat_checks.len() - 1
     }
@@ -1242,6 +1248,10 @@ fn release_restores_the_original_step_notes_and_roles_after_two_holds() {
             seat_checks: vec![],
             born: None,
         });
+        let counts = (model.plates.len(), model.seat_checks.len());
+        assert_eq!(model.add_plate(), usize::MAX);
+        assert_eq!(model.add_seat_check(), usize::MAX);
+        assert_eq!((model.plates.len(), model.seat_checks.len()), counts);
         assert!(model.kit_notes.is_none());
         assert!(!model.roles_known);
         model.current = 6;
