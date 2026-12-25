@@ -283,6 +283,12 @@ class AbRuntimeTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "^unexpected terminal status$"):
                 journey.wait_status(Path(base), None, {"0"})
 
+    def test_status_error_names_a_plain_exit_number(self):
+        with tempfile.TemporaryDirectory() as base:
+            (Path(base) / "terminal-status").write_text("64")
+            with self.assertRaisesRegex(AssertionError, "^unexpected terminal status 64$"):
+                journey.wait_status(Path(base), None, {"0"})
+
     def test_only_private_empty_directory(self):
         with tempfile.TemporaryDirectory() as base:
             runtime = Path(base) / "runtime"

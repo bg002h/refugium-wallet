@@ -68,7 +68,6 @@ fn moh_r2_candidates_from_processes_and_conf() {
         procs: vec![
             own(&["bitcoind", "-signet", "-datadir=/zero", "-rpcport=0"]),
             own(&["bitcoind", "-signet", "-datadir=relative"]),
-            own(&["bitcoind", "-signet", "-datadir="]),
             own(&["bitcoind", "-signet", "-datadir=/d"]),
             own(&["/usr/bin/bitcoind", "-signet", "-conf=/c/a.conf"]),
             own(&["bitcoin-qt", "-signet", "-conf=/c/b.conf", "-datadir=/f"]),
@@ -119,6 +118,104 @@ fn moh_r2_candidates_from_processes_and_conf() {
         ]
     );
     assert_eq!(got[1].label(), "/d (port 38332)");
+}
+
+/// Core 31.1 (`ArgsManager::GetPathArg`) takes an empty `-datadir=`, `-conf=` or `-rpccookiefile=` as
+/// not given, on the command line and in the conf; an empty one on the command line still goes before
+/// the conf's.
+#[test]
+fn rw323_an_empty_path_setting_is_cores_default() {
+    let env = CookieEnv {
+        home: Some(PathBuf::from("/h")),
+        appdata: None,
+        local_appdata: None,
+    };
+    let mut files = HashMap::new();
+    files.insert(PathBuf::from("/c/empty.conf"), "datadir=\n".to_owned());
+    files.insert(PathBuf::from("/c/e.conf"), "datadir=/e\n".to_owned());
+    files.insert(
+        PathBuf::from("/d/bitcoin.conf"),
+        "[signet]\nrpcport=38344\n".to_owned(),
+    );
+    let host = FakeHost {
+        procs: vec![
+            own(&["bitcoind", "-signet", "-datadir=", "-rpcport=38341"]),
+            own(&["bitcoind", "-signet", "-conf=/c/empty.conf"]),
+            own(&["bitcoind", "-signet", "-datadir=", "-conf=/c/e.conf"]),
+            own(&["bitcoind", "-signet", "-datadir=/d", "-conf="]),
+            own(&["bitcoind", "-signet", "-datadir=/f", "-rpccookiefile="]),
+        ],
+        files,
+    };
+    let default = "/h/.bitcoin/signet/.cookie";
+    assert_eq!(
+        discover::process_candidates(Network::signet(), &host, Os::Linux, &env),
+        vec![
+            cand(default, 38341, "/h/.bitcoin"),
+            cand(default, 38332, "/h/.bitcoin"),
+            cand(default, 38332, "/h/.bitcoin"),
+            cand("/d/signet/.cookie", 38344, "/d"),
+            cand("/f/signet/.cookie", 38332, "/f"),
+        ]
+    );
+}
+
+/// Whether a data folder is absolute follows the node's OS, not the one this test runs on: the rows
+/// with `Os::Linux` must hold in the Windows test job too, and these hold on Linux.
+#[test]
+fn rw323_absolute_follows_the_nodes_os() {
+    let env = CookieEnv {
+        home: None,
+        appdata: Some(PathBuf::from(r"C:\u\AppData")),
+        local_appdata: None,
+    };
+    let host = |folder: &str| FakeHost {
+        procs: vec![own(&[
+            "bitcoind.exe",
+            "-signet",
+            &format!("-datadir={folder}"),
+        ])],
+        files: HashMap::new(),
+    };
+    let find = |folder: &str| {
+        discover::process_candidates(Network::signet(), &host(folder), Os::Windows, &env)
+    };
+    for folder in [r"C:\d", "d:/n", r"\\server\share"] {
+        assert_eq!(
+            find(folder),
+            vec![Candidate {
+                cookie_file: PathBuf::from(folder).join("signet").join(".cookie"),
+                port: 38332,
+                data_folder: PathBuf::from(folder),
+            }],
+            "{folder}"
+        );
+    }
+    for folder in ["d", r".\d", "C:d", r"\d", "/d"] {
+        assert_eq!(find(folder), vec![], "{folder}");
+    }
+}
+
+/// Core 31.1 (`common/settings.cpp`, `reverse_precedence`): in the conf the first of two values of one
+/// key counts, on the command line the last.
+#[test]
+fn rw323_the_confs_first_value_counts() {
+    let env = CookieEnv {
+        home: Some(PathBuf::from("/h")),
+        appdata: None,
+        local_appdata: None,
+    };
+    let host = FakeHost {
+        procs: vec![own(&["bitcoind", "-signet", "-datadir=/x", "-datadir=/d"])],
+        files: HashMap::from([(
+            PathBuf::from("/d/bitcoin.conf"),
+            "signet.rpcport=38342\n[signet]\nrpcport=38343\n".to_owned(),
+        )]),
+    };
+    assert_eq!(
+        discover::process_candidates(Network::signet(), &host, Os::Linux, &env),
+        vec![cand("/d/signet/.cookie", 38342, "/d")]
+    );
 }
 
 /// Spec R2: "Same cookie and port twice count once", across the three sources.

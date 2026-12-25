@@ -776,7 +776,9 @@ def wait_status(runtime, pane, want):
         status = runtime / "terminal-status"
         if status.exists():
             got = status.read_text()
-            assert got in want, "unexpected terminal status"
+            # An exit number says where to look (64: a refusal, 1: a fault) and holds nothing private.
+            number = f" {got}" if re.fullmatch(r"-?\d{1,3}", got) else ""
+            assert got in want, f"unexpected terminal status{number}"
             return got
         dead = sp.run(["tmux", "-S", str(runtime / "tmux"), "list-panes", "-t", "walk", "-F",
                        "#{pane_dead}"], capture_output=True, text=True).stdout.split()

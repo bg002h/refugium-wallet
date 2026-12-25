@@ -387,3 +387,45 @@ fn repeated_birth_lines_share_the_scan_record_budget() {
     assert!(m.scan_public_records(&n, &line.repeat(2048)).is_ok());
     assert!(m.scan_public_records(&n, &line.repeat(2049)).is_err());
 }
+
+/// Create's finish holds the lists read only, and every way out gives the holder's own back open:
+/// after a refused finish (its note shows), after a second hold of the same card, and after a clear.
+#[test]
+fn rw146_every_way_out_of_the_hold_opens_the_lists() {
+    let n = node();
+    for (way, note) in [("release", true), ("release", false), ("clear", false)] {
+        let mut m = RestoreModel::new();
+        let i = m.add_plate();
+        m.edit_plate(i, PLATE0);
+        for _ in 0..2 {
+            m.hold(refugium_view::restore::HeldInputs {
+                card: vec![CARD.into()],
+                digest: String::new(),
+                plates: vec![support::PLATE1.into()],
+                seat_checks: vec![SC1.into()],
+                born: None,
+            });
+        }
+        if note {
+            m.set_finish_note(Some("refused".into()));
+        }
+        assert_eq!(
+            (m.add_plate(), m.add_seat_check()),
+            (usize::MAX, usize::MAX)
+        );
+        assert!(!m.edit_plate(0, PLATE0) && !m.edit_plate(usize::MAX, PLATE0));
+        assert!(!m.edit_seat_check(0, SC0) && !m.edit_seat_check(usize::MAX, SC0));
+        assert!(m.scan_public_records(&n, SC0).is_err());
+        assert_eq!(m.plates()[0].text(), support::PLATE1);
+        assert_eq!(m.seat_checks()[0].text(), SC1);
+        if way == "clear" {
+            m.clear();
+            assert_eq!((m.add_plate(), m.add_seat_check()), (0, 0), "{way}");
+        } else {
+            m.release_held();
+            assert_eq!(m.plates()[0].text(), PLATE0);
+            assert_eq!((m.add_plate(), m.add_seat_check()), (1, 0), "{way}");
+        }
+        assert_eq!(m.finish_note(), None, "{way}");
+    }
+}

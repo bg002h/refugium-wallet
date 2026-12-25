@@ -2374,7 +2374,8 @@ fn w2_receive_warns() {
     assert!(receive_warnings(&hot_body(json!("pass")), &card).is_empty());
 }
 
-/// A hand-back must not reuse a letter assigned to a new heir after export.
+/// An heir who joined after the export takes the letter the sitting gave: the hand-back is
+/// refused, and no two seeds share a letter.
 #[test]
 fn probe_s1_read_letter_unique() {
     let mut ex = example_at(EXPORT_T);
@@ -2388,6 +2389,10 @@ fn probe_s1_read_letter_unique() {
     let l = ex.m.seed_letter(dave).expect("Dave's letter");
     put_hb(&ex, &hb, &handback_for(&bytes, &[("cosigner1", l)], false));
     let out = ex.m.read_handback(None);
+    assert_eq!(
+        out,
+        ReadOutcome::Refused(refugium_words::create::RF_G8.to_owned())
+    );
     let all: Vec<(SeedId, Option<char>)> =
         ex.m.build_seeds()
             .into_iter()

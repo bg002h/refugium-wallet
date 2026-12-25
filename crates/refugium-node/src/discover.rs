@@ -88,6 +88,23 @@ fn flag_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     })
 }
 
+/// Whether `path` is absolute on `os`, the node's OS: `Path::is_absolute` asks the OS this build runs
+/// on. On Windows a path is absolute from a drive's root (`C:\d`) or on a share (`\\server`).
+fn is_absolute(path: &Path, os: Os) -> bool {
+    let text = path.to_string_lossy();
+    let slash = |b: Option<&u8>| matches!(b, Some(b'/' | b'\\'));
+    let b = text.as_bytes();
+    match os {
+        Os::Windows => {
+            (b.first().is_some_and(u8::is_ascii_alphabetic)
+                && b.get(1) == Some(&b':')
+                && slash(b.get(2)))
+                || (slash(b.first()) && slash(b.get(1)))
+        }
+        Os::Linux | Os::MacOs => b.first() == Some(&b'/'),
+    }
+}
+
 /// The chain a command line names (`-signet`, `-testnet4`, `-regtest`,
 /// `-testnet`, `-chain=<name>`), if any. The candidate's network is settled by
 /// connecting; this only picks the cookie's folder and the default port.
@@ -156,42 +173,48 @@ fn candidate_of(
     }
     let chain = flag_chain(args).unwrap_or(network.chain());
     let (section, folder, default_port) = chain_facts(chain);
-    let base = flag_value(args, "datadir")
+    // An empty path setting is Core's default (`ArgsManager::GetPathArg`).
+    let path_flag = |name: &str| flag_value(args, name).map(|v| (!v.is_empty()).then_some(v));
+    let base = path_flag("datadir")
+        .flatten()
         .map(PathBuf::from)
         .or_else(|| default_datadir(os, env));
     // The other process's working directory may differ from ours. Never look up
     // a relative data directory or its configuration under the wallet's cwd.
-    if base.as_ref().is_some_and(|b| b.is_relative()) {
+    if base.as_ref().is_some_and(|b| !is_absolute(b, os)) {
         return None;
     }
     // The conf: `-conf`, else the data folder's own `bitcoin.conf`.
-    let conf_path = flag_value(args, "conf").map(|c| {
+    let conf_path = path_flag("conf").flatten().map(|c| {
         let c = PathBuf::from(c);
-        match (&base, c.is_relative()) {
-            (Some(b), true) => b.join(c),
+        match (&base, is_absolute(&c, os)) {
+            (Some(b), false) => b.join(c),
             _ => c,
         }
     });
     let conf_path = conf_path.or_else(|| base.as_ref().map(|b| b.join("bitcoin.conf")));
     let conf = conf_path
-        .filter(|p| p.is_absolute())
+        .filter(|p| is_absolute(p, os))
         .and_then(|p| host.read_to_string(&p));
+    // In the conf the first value of a key counts (Core's `reverse_precedence`).
     let first = |key: &str| -> Option<String> {
         let (sec, top) = conf_values(conf.as_deref()?, section, key);
-        sec.into_iter().next_back().or_else(|| {
+        sec.into_iter().next().or_else(|| {
             // A top-level rpcport applies to mainnet only (Core's rule).
             if key == "rpcport" && section != "main" {
                 None
             } else {
-                top.into_iter().next_back()
+                top.into_iter().next()
             }
         })
     };
-    let datadir = match flag_value(args, "datadir") {
-        Some(d) => PathBuf::from(d),
-        None => first("datadir").map(PathBuf::from).or(base)?,
+    let conf_path_value = |key: &str| first(key).filter(|v| !v.is_empty());
+    // An empty `-datadir=` still goes before the conf's.
+    let datadir = match path_flag("datadir") {
+        Some(_) => base?,
+        None => conf_path_value("datadir").map(PathBuf::from).or(base)?,
     };
-    if datadir.is_relative() {
+    if !is_absolute(&datadir, os) {
         return None;
     }
     let chain_dir = if folder.is_empty() {
@@ -199,16 +222,17 @@ fn candidate_of(
     } else {
         datadir.join(folder)
     };
-    let cookie_file = match flag_value(args, "rpccookiefile")
-        .map(str::to_owned)
-        .or_else(|| first("rpccookiefile"))
-    {
+    let cookie_file = match path_flag("rpccookiefile") {
+        Some(v) => v.map(str::to_owned),
+        None => conf_path_value("rpccookiefile"),
+    };
+    let cookie_file = match cookie_file {
         Some(c) => {
             let c = PathBuf::from(c);
-            if c.is_relative() {
-                chain_dir.join(c)
-            } else {
+            if is_absolute(&c, os) {
                 c
+            } else {
+                chain_dir.join(c)
             }
         }
         None => chain_dir.join(".cookie"),

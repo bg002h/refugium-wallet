@@ -413,6 +413,27 @@ fn vm_gui_button_opens_step1() {
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
 }
 
+/// A slot no variant has opens an empty step 1: neither variant 1 nor the action opened before.
+#[test]
+fn vm_gui_a_slot_no_variant_has_opens_nothing() {
+    use mr_gui::ui::{ActionBridge, BalanceBridge};
+    let app = variant_wallet();
+    let b = app.global::<BalanceBridge>();
+    for slot in [0, -1, i32::MIN, i32::MAX] {
+        for before in ["a move", "variant 1"] {
+            if before == "a move" {
+                b.invoke_action_opened(1);
+            } else {
+                b.invoke_variant_move_in(1);
+            }
+            let has_view = || app.global::<ActionBridge>().get_has_view();
+            assert!(has_view(), "{before} opens");
+            b.invoke_variant_move_in(slot);
+            assert!(!has_view(), "slot {slot} shows {before}");
+        }
+    }
+}
+
 /// VM-4 (window): the notice's heading and body are on the wallet screen under the header.
 #[test]
 fn vm_gui_notice_shown() {

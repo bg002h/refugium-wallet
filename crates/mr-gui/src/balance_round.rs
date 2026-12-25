@@ -420,12 +420,8 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<BalanceBridge>()
         .on_variant_move_in(move |slot| {
-            let Ok(slot) = u64::try_from(slot) else {
-                return;
-            };
-            if slot == 0 {
-                return;
-            }
+            // Slot 0 is no variant: step 1 opens empty, never the action opened before.
+            let slot = u64::try_from(slot).unwrap_or(0);
             if let Some(app) = w.upgrade()
                 && let Some((k, e)) = shown_wallet(&app)
             {

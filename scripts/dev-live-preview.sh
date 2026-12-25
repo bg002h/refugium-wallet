@@ -17,7 +17,7 @@ set -euo pipefail
 for arg in "$@"; do
     case "$arg" in
         --) break ;;
-        --release|-r)
+        --release|-r|--profile|--profile=*)
             echo "Do not pass $arg to scripts/dev-live-preview.sh. Live preview is for debug builds only." >&2
             exit 2 ;;
     esac
