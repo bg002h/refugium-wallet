@@ -214,6 +214,7 @@ pub const IT_WAS_WRITTEN_FOR_A_DIFFERENT_VERSION: &str = "it was written for a d
 pub const YOUR_OWN_COPY: &str = "your own copy";
 
 // Words of refugium-view `kits/endings.rs` (Studio P0, B-18).
+pub const KP_45_WHOLE: &str = "Two plates end like this. Type the whole code.";
 pub const THE_WHOLE_CODE: &str = "the whole code";
 pub const CHARACTERS_10: &str = "10 characters";
 
@@ -239,7 +240,7 @@ pub const CHECK_NUMBER: &str = ": check number";
 pub fn seed_seat(letter: impl std::fmt::Display, seat: impl std::fmt::Display) -> String {
     format!("SEED {letter}, seat @{seat}")
 }
-pub const THE_WALLET_CARD: &str = "the wallet card";
-pub fn s_key(p1: impl std::fmt::Display) -> String {
-    format!("{}'s key", p1)
+pub const THE_WALLET_CARD: &str = CARD_WALLET;
+pub fn s_key(name: impl std::fmt::Display) -> String {
+    CARD_KEY.replace("<name>", &name.to_string())
 }

@@ -83,14 +83,23 @@ impl Ending {
             Ending::Ticked(_) => words::KP_42.to_owned(),
             Ending::OwnKey => words::KP_43.replace("<name>", name),
             Ending::None => words::KP_44.to_owned(),
-            Ending::Two { whole } => words::KP_45.replace(
-                "<10 characters, or the whole code>",
-                if *whole {
-                    words::THE_WHOLE_CODE
-                } else {
-                    words::CHARACTERS_10
-                },
-            ),
+            Ending::Two { whole: true } => words::KP_45_WHOLE.to_owned(),
+            Ending::Two { whole: false } => {
+                words::KP_45.replace("<10 characters, or the whole code>", words::CHARACTERS_10)
+            }
         })
+    }
+}
+
+#[test]
+fn ambiguous_endings_ask_for_ten_or_for_the_whole_code() {
+    for (whole, expected) in [
+        (
+            false,
+            "Two plates end like this. Type the last 10 characters.",
+        ),
+        (true, "Two plates end like this. Type the whole code."),
+    ] {
+        assert_eq!(Ending::Two { whole }.text("").as_deref(), Some(expected));
     }
 }
