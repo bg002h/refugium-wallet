@@ -163,7 +163,7 @@ fn kits_check_file_seed_and_order() {
 #[test]
 fn check_names_the_recorded_copy() {
     use mr_codec::sitting::kit_files::CopyKind;
-    let (mut m, _request, mut file) = asked("check_names_the_recorded_copy");
+    let (m, _request, mut file) = asked("check_names_the_recorded_copy");
     for (copy, expected) in [
         (CopyKind::Paper, "paper"),
         (CopyKind::Steel, "steel"),
