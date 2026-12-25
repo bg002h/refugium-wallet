@@ -8435,6 +8435,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     assert!(m.minted().is_some());
     assert_eq!(status(&m, 5), RailStatus::Done);
     assert!(m.step_open(6));
+    assert_eq!(status(&m, 6), RailStatus::Done);
     let bar = m.action_bar(&node);
     let p = bar.primary.unwrap();
     assert_eq!((p.label.as_str(), p.opens), ("Continue to Open", Some(6)));
