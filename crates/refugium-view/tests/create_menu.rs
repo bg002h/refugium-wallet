@@ -9060,3 +9060,16 @@ fn build_my_own_excessive_decaying_paths_are_refused() {
     assert_eq!(code, 2, "{message}");
     assert!(message.contains("exceeds the resource limits"), "{message}");
 }
+
+#[test]
+fn public_kit_file_title_disambiguates_roles_without_private_names() {
+    let (original, ..) = m15d();
+    let (_, cards) = minted_cards(original);
+    let mut card = cards.into_iter().find(|c| !c.plain).unwrap();
+    card.token = "seat B".into();
+    card.role = "heir".into();
+    card.multi = true;
+    assert_eq!(card.file_title(), "seat B's kit (Heir)");
+    card.multi = false;
+    assert_eq!(card.file_title(), "seat B's kit");
+}
