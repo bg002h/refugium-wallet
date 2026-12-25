@@ -188,6 +188,10 @@ pub fn i_know_my_heir_can_spend_6(p1: impl std::fmt::Display, d: impl std::fmt::
     )
 }
 
+/// Under Pay to: an address Bitcoin Core accepts whose type this version does not know.
+pub const PAY_TO_UNKNOWN_TYPE: &str =
+    "This version does not know this address type. Use a newer version.";
+
 // Words of refugium-view `send/mod.rs` (Studio P0, B-18).
 pub fn bitcoin_core_does_not_accept_this(p1: impl std::fmt::Display) -> String {
     format!("Bitcoin Core does not accept this as a {} address.", p1)

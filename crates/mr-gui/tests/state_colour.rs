@@ -68,6 +68,9 @@ fn read(cases: &[Case]) -> GridRead {
                 "@1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,303,560 (estimated between 2034-11-27 and 2035-05-26)"
             } else if c.wait {
                 "@1 each UTXO's confirmation + 52,560 blocks"
+            } else if c.tag_kind == OPEN {
+                // Open to heir: the lock is at a height already mined (the tip is 1,302,560).
+                "@1 from height 1,300,000 (estimated between 2034-11-27 and 2035-05-26)"
             } else {
                 "@1 from height 1,400,000 (estimated between 2034-11-27 and 2035-05-26)"
             };

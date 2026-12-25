@@ -93,15 +93,17 @@ pub fn arrived(read: &GridRead) -> Vec<Arrived> {
         }
         let Some(r) = reading_of(w) else { continue };
         let arrival = arrival_height(w);
+        // A date part counts only once its date is reached, not by the epoch's kind alone.
+        let reached = read.epochs.date_passed(w.k, w.e);
         for c in &w.coins {
             let hit = if c.confirmations == 0 {
                 // An unconfirmed coin arrives when a date part of the label has all its locks reached.
-                openings(&r, None, blocks, true)
+                openings(&r, None, blocks, reached)
                     .0
                     .is_some_and(|d| d <= blocks)
             } else {
                 let h = blocks.saturating_sub(c.confirmations).saturating_add(1);
-                let (date, wait) = openings(&r, Some(h), blocks, true);
+                let (date, wait) = openings(&r, Some(h), blocks, reached);
                 let own = match (date, wait) {
                     (Some(a), Some(b)) => Some(a.min(b)),
                     (a, b) => a.or(b),

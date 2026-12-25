@@ -740,6 +740,13 @@ Next: A10, which opens first (E17, E18); A10's "Continue" goes to A9.
 hex digits, the form the sitting prints) with "The result check matches", the same machine included (Brian: "MR-GUI
 doesn't show this number anywhere").
 
+**A8, amended 2026-12-24 (ruled; `rw-result-check-note-unwired`).** The cut above left no instruction for a result check
+that does not match. The approve page shows one more line, under the compare line:
+
+> Instruction: If it does not match, do not press it: copy the result again.
+
+Test: `moh_a8_mismatch_line`.
+
 **A9. Step 6, ready.** Replaces OP-2's intro (rw:crates/refugium-view/src/create/walk.rs:651-660@9397132f).
 
 > Instruction: Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.

@@ -1297,6 +1297,10 @@ pub(super) fn draw(
     );
     b.set_offline_return(m.offline_return_path().is_some() && m.minted().is_none());
     b.set_result_check(m.offline_result_check().unwrap_or_default().into());
+    let network = m
+        .offline_network()
+        .unwrap_or_else(|| node.network().chain().to_owned());
+    b.set_compare_note(CreateModel::compare_note(&network).into());
     // The retained approval's chain reference, and the notice after it was set aside.
     b.set_held_reference(
         m.retained_offline_approval()

@@ -4252,7 +4252,8 @@ fn paper_map_station_shows_its_heir_warning() {
             w.k
         );
     }
-    read.epochs.time_axis = vec![Some((1_893_456_000, 31_536_000)); 2];
+    // Epoch 0's time deadline is one second behind the tip's time, so it has opened.
+    read.epochs.time_axis = vec![Some((1_893_455_999, 31_536_000)); 2];
     app.global::<mr_gui::ui::Theme>()
         .invoke_choose_palette("Paper".into());
     mr_gui::grid_round::show(&app, Some(&read));

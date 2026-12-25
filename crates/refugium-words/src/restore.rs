@@ -93,6 +93,10 @@ pub fn check_waits(state: &str) -> String {
 pub const CHECK_WAITS_CARD: &str =
     "Check waits for the Refugium plate: type or paste its strings at step 2.";
 
+/// Step 5 after a Check with a card and no key plate
+/// (rw-walkd-open-in-restore-no-plates).
+pub const EXPORT_WAITS_KEYS: &str = "To watch this wallet, type or paste the key plates' mk1 strings at step 3, then run Check again.";
+
 /// §12.1 item 3: the wallet-file screen, before the session's first creation.
 pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
 

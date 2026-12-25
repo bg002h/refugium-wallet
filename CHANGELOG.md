@@ -62,6 +62,20 @@ the crates still take version 0.1.0-alpha.1.
 - A save file that holds a private key, in any item, record or name, is not
   opened and is not changed, and the Open dialog says why. No save writes a
   whole private key to a file.
+- Send refuses, under Pay to, an address type this version does not know (witness
+  version 2 and up, or a version 1 address that is not taproot's).
+- An epoch that reads open before any date on its label is reached no longer says
+  it opened to the heirs: the wallet screen, the dashboard grid and its banners,
+  and Send's change block name a date as past only once it is.
+- Refresh's Details row no longer says the epoch opened at a block that has not
+  arrived when the heirs' path opened by its calendar date; it names the date.
+- Restore's Check with a card and no key plate now says to type the key plates'
+  mk1 strings at step 3, in place of a refusal naming command-line flags.
+- Where Create shows its result check without the approve page, the note under
+  it now gives the whole `mr-sitting restore-sheet` command, with `--network` and
+  `--photo`, and what to do with no sheet.
+- On Create's approve page, the result check now says what to do when it does
+  not match: "If it does not match, do not press it: copy the result again."
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 
