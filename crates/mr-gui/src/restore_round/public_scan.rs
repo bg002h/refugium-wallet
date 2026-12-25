@@ -119,9 +119,11 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
         let Some(app) = w.upgrade() else { return };
         let b = app.global::<RestoreBridge>();
         for (epoch, result) in rx.try_iter() {
-            if epoch != b.get_scan_epoch()
-                || app.global::<ShellBridge>().get_route() != Route::Restore
-            {
+            if !current_kit_reply(
+                epoch,
+                b.get_scan_epoch(),
+                app.global::<ShellBridge>().get_route(),
+            ) {
                 continue;
             }
             match result {
@@ -132,4 +134,40 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
             }
         }
     });
+}
+
+fn current_kit_reply(epoch: i32, current: i32, route: Route) -> bool {
+    epoch == current && route == Route::Restore
+}
+
+#[test]
+fn import_only_answers_the_same_restore() {
+    assert!(current_kit_reply(8, 8, Route::Restore));
+    assert!(!current_kit_reply(7, 8, Route::Restore));
+    assert!(!current_kit_reply(8, 8, Route::Wallet));
+}
+
+#[test]
+fn public_kit_file_boundary() -> std::io::Result<()> {
+    let path = std::env::temp_dir().join(format!("public-kit-test-{}", std::process::id()));
+    std::fs::create_dir(&path)?;
+    let file = path.join("example.txt");
+    let max = refugium_view::restore::MAX_SCAN_BYTES;
+    assert!(read_kit(&path).is_err());
+    std::fs::write(&file, vec![b'a'; max])?;
+    assert_eq!(read_kit(&file).as_ref().map(|s| s.len()), Ok(max));
+    std::fs::write(&file, vec![b'a'; max + 1])?;
+    assert_eq!(
+        read_kit(&file).err(),
+        Some(format!(
+            "Choose a public kit text file of at most {max} bytes."
+        ))
+    );
+    std::fs::write(&file, [0xff])?;
+    assert_eq!(
+        read_kit(&file).err().as_deref(),
+        Some("Could not read the file as UTF-8 public kit text.")
+    );
+    std::fs::remove_file(file)?;
+    std::fs::remove_dir(path)
 }
