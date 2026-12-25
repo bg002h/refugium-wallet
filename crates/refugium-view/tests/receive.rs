@@ -22,6 +22,7 @@ use refugium_node::job::JobKind;
 use refugium_node::node::{Node, Tip};
 use refugium_view::balance::{BalanceModel, FirstEpoch, ReceiveState, ReceiveView};
 use refugium_view::mr_panel::{self, CallState, Mark};
+use refugium_view::restore::policy::{policy_call, run_policy};
 use refugium_view::restore::{RealApi, RestoreApi, RestoreModel, Step6State};
 use serde_json::json;
 use watch_support::*;
@@ -582,6 +583,33 @@ fn receive_names_the_seats_no_plate_was_compared_for() {
             NO_SIGNER,
             "Not checked: the key plate of seat @1 (SEED P). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again.",
         ]
+    );
+}
+
+/// The policy card says it too: it repeats what the Check said in amber, the seats' line first.
+#[test]
+fn policy_card_names_the_seats_no_plate_was_compared_for() {
+    let (mut node, sc) = connected();
+    let keys = [format!("@0={PLATE0}"), format!("@1={PLATE1}")];
+    let mut m = model(CARD, &[&keys[0], &keys[1]], &[SC0, SC1]);
+    check_at(&mut m, &mut node, &sc, &PlainPassApi, TIP_HEIGHT);
+    let s5 = m.step5(&node);
+    assert_eq!(s5.lines, Vec::<String>::new());
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let call = policy_call(&m, &b, &node, (0, 0)).unwrap();
+    let policy = run_policy(&call).unwrap();
+    assert_eq!(
+        policy.amber.first().map(String::as_str),
+        Some(
+            "Not checked: the key plate of seat @1 (SEED P). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again."
+        ),
+        "{:?}",
+        policy.amber
     );
 }
 

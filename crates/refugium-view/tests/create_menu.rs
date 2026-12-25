@@ -8486,7 +8486,7 @@ fn named_preset_set_round_trips_and_mints_both_policies() {
 fn shared_preset_sitting_mints_mixed_policies_with_the_same_named_holders() {
     let mut m = CreateModel::new();
     m.set_level(Level::Advanced);
-    assert!(m.select_preset_for_sitting("owner-heir-tr"));
+    assert!(m.select_preset_for_sitting("owner-heir"));
     assert!(m.toggle_extra_preset("2of3-heir"));
     assert!(m.open_step(2));
     ready(&mut m);
@@ -8498,10 +8498,7 @@ fn shared_preset_sitting_mints_mixed_policies_with_the_same_named_holders() {
         )
     });
     let printed = minted.panel.copy_all();
-    assert!(
-        printed.contains("template preset owner-heir-tr"),
-        "{printed}"
-    );
+    assert!(printed.contains("template preset owner-heir"), "{printed}");
     assert!(
         printed.contains("shape 0 (id ") && printed.contains("shape 1 (id "),
         "{printed}"
