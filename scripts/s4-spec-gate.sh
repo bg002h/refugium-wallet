@@ -29,7 +29,7 @@ export WALK=${WALK:-/scratch/code/shibboleth/refugium-coordinator/coordinator/ha
 export STAGING_REF=${STAGING_REF:-origin/design/w14s2-staging}
 
 run_gate() { python3 -I - "$1" <<'PY'
-import atexit, os, re, shutil, subprocess, sys, tempfile
+import atexit, os, re, shutil, signal, subprocess, sys, tempfile
 spec_path = sys.argv[1]
 root = os.environ["S4_ROOT"]
 text = open(spec_path, encoding="utf-8").read()
@@ -101,6 +101,8 @@ if not rows: fail("no mr rows")
 tmp = tempfile.mkdtemp(prefix="s4gate-")
 keep = False  # kept only when a failing row prints its path; removed on every other exit path
 atexit.register(lambda: None if keep else shutil.rmtree(tmp, True))
+for sig in (signal.SIGTERM, signal.SIGHUP):
+    signal.signal(sig, lambda number, frame: sys.exit(128 + number))
 for rid, body in rows:
     seats = []; args = []; shapes = []; exp_exit = None; expects = []; keyless = False
     for line in body.rstrip("\n").split("\n"):
