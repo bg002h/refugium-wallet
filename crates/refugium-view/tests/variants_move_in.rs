@@ -2399,3 +2399,15 @@ fn move_in_continue_rechecks_the_variant_source() {
         (false, Some(refugium_view::send::NO_ANYTIME_TEXT.to_owned()))
     );
 }
+
+#[test]
+fn move_in_does_not_sweep_to_an_output_marked_change() {
+    let mut f = open_fx(board(), 1, "1.5");
+    let set = f.move_set();
+    let decoded = f.good_decoded(&set);
+    f.script_continue_change(TIP, Some((&f.outs, &set, &decoded)), 0);
+    f.go().unwrap();
+    assert!(!f.a.at_step2());
+    assert!(f.a.psbt().is_none());
+    assert_eq!(f.view().result, vec![T_VM_35.to_owned()]);
+}

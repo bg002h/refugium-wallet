@@ -330,6 +330,10 @@ impl Fx {
     }
     /// [`Self::script_continue`] with the tip Core reads at `blocks`.
     pub fn script_continue_at(&self, blocks: u64, through: Through<'_>) {
+        self.script_continue_change(blocks, through, -1);
+    }
+    /// Continue with the chosen change position in the funding reply.
+    pub fn script_continue_change(&self, blocks: u64, through: Through<'_>, change: i64) {
         self.sc
             .reply(Method::GetBlockchainInfo, tip_reply(blocks, TIP_TIME));
         if let Some((outs, set, decoded)) = through {
@@ -340,7 +344,7 @@ impl Fx {
             send_support::script_funded_psbt(
                 &self.sc,
                 "0.00000141",
-                -1,
+                change,
                 &self.set_psbt(decoded, set),
             );
             self.script_decode_set(decoded, set);
