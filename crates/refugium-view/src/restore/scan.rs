@@ -185,8 +185,9 @@ impl Kit {
                     self.chain, &other,
                 ));
             }
-            // Not a code 1 the parser reads: the generic refusal of an unknown line.
-            Err(BirthError::Unreadable) => return self.add_record(line).map_err(Cow::into_owned),
+            Err(BirthError::Unreadable) => {
+                return Err(refugium_words::restore::UNREADABLE_BIRTH_LINE.into());
+            }
         }
         self.last_label = refugium_words::restore::WALLET_BIRTH_2.into();
         // A later code 1 replaces the earlier one, silently (Brian 2026-12-14).

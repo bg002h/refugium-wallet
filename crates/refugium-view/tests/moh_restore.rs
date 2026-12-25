@@ -1434,6 +1434,11 @@ fn moh_p_r3_incomplete_plate_holds_the_check_and_birth_repeat_and_conflict() {
     let mut m = RestoreModel::new();
     let first = m.scan_public_records(&n, BIRTH).unwrap();
     assert!(first.contains("1 added · 0 already entered."), "{first}");
+    assert_eq!(
+        m.scan_public_records(&n, "wallet birth: signet bad date Owner"),
+        Err("The wallet birth line cannot be read. Scan or copy the complete Wallet birth code again.".into())
+    );
+    assert_eq!(m.birth_code(), Some(BIRTH));
     let again = m.scan_public_records(&n, BIRTH).unwrap();
     assert!(again.contains("0 added · 1 already entered."), "{again}");
     // A different one replaces it, with no refusal (Brian 2026-12-14, "Later replaces").

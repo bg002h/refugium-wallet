@@ -704,3 +704,7 @@ pub const DEVICE_KEY_MULTIPLE: &str =
 /// A break inside the encoded key, not a gap after the origin.
 pub const DEVICE_KEY_SPACE: &str =
     "there is a space inside the key: copy it again without spaces or line breaks";
+
+/// Code 1 was recognized but did not parse.
+pub const UNREADABLE_BIRTH_LINE: &str =
+    "The wallet birth line cannot be read. Scan or copy the complete Wallet birth code again.";
