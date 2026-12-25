@@ -285,6 +285,17 @@ A later export after a change (§W2-9) writes a new plan with a new plan-id; the
 plan and hand-back files are left where they are (they are public, note I2).
 
 ## W2-7 Reading the hand-back (I2)
+**Offline result comparison.** After checking the receipt, require a one-press
+comparison of the result check unless that exact result has already been
+matched in this session. Owner and Heir always requires this comparison on
+first import, even after local delivery. For other routes only, waive it when
+the file came from the return path and mr-sitting's local delivery mark for
+this approval contains the digest of this exact result. On Unix the mark is
+`$XDG_RUNTIME_DIR/refugium-result-<approval>.sha256`. The runtime directory
+must be absolute, owned by this user and unwritable by group and others.
+The mark must be a regular file owned by this user, at most 80 bytes.
+On other platforms there is no local-delivery exception.
+
 
 After an export, "The sitting" shows **"Read the hand-back"** (primary) and **"Read a
 hand-back from another file…"** (file picker, for a hand-back the holder brought from
