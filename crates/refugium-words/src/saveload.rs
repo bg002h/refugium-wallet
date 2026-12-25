@@ -334,6 +334,7 @@ pub const FH_29: &str = "All checks pass. This Refugium is minted; its cards are
 
 /// The save line after a save inside a target (D6, "Saved"): decided by the builder.
 pub const FH_SAVED: &str = "Saved";
+pub const SAVE_NOT_STARTED: &str = "Save could not start. Save again.";
 
 // Words of refugium-view `saveload/file.rs` (Studio P0, B-18).
 pub const KEY_LENGTH: &str = "key length";

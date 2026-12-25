@@ -83,6 +83,7 @@ pub(crate) struct SaveState {
     jobs: u32,
     /// A later save runs (the session holds the file on the worker).
     saving: bool,
+    save_not_started: bool,
     /// A window close waits for the running save and the due save.
     closing: bool,
     /// The header Close waits for the running save.
@@ -187,6 +188,7 @@ impl SaveState {
             rx,
             jobs: 0,
             saving: false,
+            save_not_started: false,
             closing: false,
             closing_item: false,
             delete_row: None,
@@ -604,7 +606,7 @@ fn start_finish(app: &AppWindow, c: &Shared) {
         job
     };
     if let Some(job) = job
-        && !spawn(app, c, move || JobDone::Save(job.run()))
+        && !spawn_write(app, c, move || JobDone::Save(job.run()))
     {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
@@ -621,7 +623,14 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     let line = with_restore(&restore, |r| {
         ctl.save.session.save_line_with(on_restore, &ctl.model, r)
     });
-    b.set_save_line(line.text().unwrap_or_default().into());
+    if line.text().is_none() {
+        ctl.save.save_not_started = false;
+    }
+    b.set_save_line(if ctl.save.save_not_started {
+        texts::SAVE_NOT_STARTED.into()
+    } else {
+        line.text().unwrap_or_default().into()
+    });
     // One Refugium per file: the title, the file line, whether work is held, the Save as
     // dialog's first line, the list's first line and the question's first button.
     with_restore(&restore, |r| {
@@ -797,7 +806,7 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     let Some(job) = job else {
         return false;
     };
-    if spawn(app, c, move || JobDone::Save(job.run())) {
+    if spawn_write(app, c, move || JobDone::Save(job.run())) {
         return true;
     }
     // The thread did not start: the file went with the job (its lock is
@@ -824,7 +833,7 @@ pub(crate) fn start_kits_save(app: &AppWindow, c: &Shared, record: Vec<u8>) -> b
     let Some(job) = job else {
         return false;
     };
-    if spawn(app, c, move || JobDone::Kits(job.run())) {
+    if spawn_write(app, c, move || JobDone::Kits(job.run())) {
         return true;
     }
     // The thread did not start: the file went with the job (its lock is released); the session
@@ -874,7 +883,7 @@ fn close_item(app: &AppWindow, c: &Shared) {
         item_ended(app, c);
         return;
     };
-    if !spawn(app, c, move || JobDone::Close(job.run())) {
+    if !spawn_write(app, c, move || JobDone::Close(job.run())) {
         // The thread did not start: the file went with the job (its lock is
         // released); the session starts over.
         let mut ctl = c.borrow_mut();
@@ -887,6 +896,7 @@ fn close_item(app: &AppWindow, c: &Shared) {
 
 /// The item ended and Create is fresh: the start screen.
 fn item_ended(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().save.save_not_started = false;
     crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
     release_waiting_run(c);
@@ -921,6 +931,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 
 /// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
+    c.borrow_mut().save.save_not_started = false;
     crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
     let on_restore = c.borrow().save.session.item_on_restore();
@@ -996,7 +1007,7 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
         job
     };
     if let Some(job) = job
-        && !spawn(app, c, move || JobDone::Save(job.run()))
+        && !spawn_write(app, c, move || JobDone::Save(job.run()))
     {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
@@ -1004,6 +1015,22 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
         ctl.drop_chooser_answers();
     }
     refresh(app, c);
+}
+
+// A failure to start has no completion callback. Publish it now (an autosave
+// need not cause a redraw) and keep it across the cancel path until a retry.
+fn spawn_write(
+    app: &AppWindow,
+    c: &Shared,
+    work: impl FnOnce() -> JobDone + Send + 'static,
+) -> bool {
+    let started = spawn(app, c, work);
+    c.borrow_mut().save.save_not_started = !started;
+    if !started {
+        app.global::<SaveLoadBridge>()
+            .set_save_line(texts::SAVE_NOT_STARTED.into());
+    }
+    started
 }
 
 /// Run `work` on a worker thread; its result comes back through `jobs_ended`.
@@ -1204,7 +1231,7 @@ fn save_press(app: &AppWindow, c: &Shared) {
         job
     };
     if let Some(job) = job
-        && !spawn(app, c, move || JobDone::Create(job.run()))
+        && !spawn_write(app, c, move || JobDone::Create(job.run()))
     {
         // The failed job cannot finish. Take the cancel path so the pending
         // approval cannot be resumed by a later, unrelated successful Save.

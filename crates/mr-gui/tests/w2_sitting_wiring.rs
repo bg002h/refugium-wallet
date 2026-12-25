@@ -2540,8 +2540,16 @@ fn save_job_not_started_drops_the_waiting_approval() {
         !sl.get_save_open(),
         "the dialog closes when its job cannot start"
     );
+    assert_eq!(
+        sl.get_save_line().as_str(),
+        "Save could not start. Save again."
+    );
     let shown = b.get_offline_message().to_string();
     let _dir = save_to_file(&r);
+    assert_ne!(
+        sl.get_save_line().as_str(),
+        "Save could not start. Save again."
+    );
     assert!(
         b.get_sitting_guide_open(),
         "an unrelated Save resumed the approval: {}",
