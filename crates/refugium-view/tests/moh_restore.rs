@@ -1640,9 +1640,27 @@ fn pre_unix_wallet_birth_scans_from_genesis() {
         run_first(&mut m, &mut node, &sc, || {
             assert_eq!(script_h(&sc, TIP, 0), 0);
         });
-        let (stamps, passes) = import_stamps_and_passes(&sc);
-        assert!(!stamps.is_empty());
-        assert!(stamps.iter().all(|t| *t == json!(0)), "{date}: {stamps:?}");
-        assert_eq!(passes, vec![json!(0)], "{date}");
+        // Core starts at genesis when rescanblockchain has no parameters.
+        let mut imports = 0;
+        let mut scans = 0;
+        for e in sc.events() {
+            if let Event::Call { method, params, .. } = e {
+                match method {
+                    Method::ImportDescriptors => {
+                        for entry in params[0].as_array().unwrap() {
+                            assert_eq!(entry["timestamp"], json!(0), "{date}");
+                            imports += 1;
+                        }
+                    }
+                    Method::RescanBlockchain => {
+                        assert!(params.is_empty(), "{date}");
+                        scans += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(imports > 0);
+        assert_eq!(scans, 1);
     }
 }
