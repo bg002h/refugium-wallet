@@ -736,6 +736,12 @@ fn assert_start_entrance(app: &AppWindow) {
             k + 1,
             150 * k + 75
         );
+        if k == 4 {
+            assert!(
+                now[5] > 0.0 && now[5] < 1.0,
+                "shared step at 675 ms: {now:?}"
+            );
+        }
         assert!(
             now[..k].iter().all(|o| *o > 0.0),
             "earlier steps have begun: {now:?}"
