@@ -2522,9 +2522,18 @@ fn scpp_receive_scroll_focus_press() {
         });
     }
     pump_until(&app, "the scroll", |_| true);
+    app.window().set_size(slint::LogicalSize::new(1440.0, card));
+    pump_until(&app, "the second resize", |_| true);
+    let second_before = rect_of(&app, T_RH_01);
     let events = sc.events().len();
     button(&app, "Receive").invoke_accessible_default_action();
     pump_until(&app, "nothing runs", |_| true);
+    let second = rect_of(&app, T_RH_01);
+    assert!(
+        second.1 < second_before.1 - 100.0,
+        "{second_before:?} -> {second:?}"
+    );
+    assert!(second.1 >= 0.0 && second.1 + second.3 <= card, "{second:?}");
     assert_eq!(sc.events().len(), events, "no second hand-out");
     assert!(!app.global::<NodeBridge>().get_job_running());
 }
