@@ -1611,3 +1611,38 @@ fn approval_comparison_includes_consent_even_when_the_plan_is_unchanged() -> Res
     assert_eq!(model.settings_differ(&approved), Ok(true));
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn delivery_mark_requires_an_absolute_private_directory_and_short_regular_file()
+-> std::io::Result<()> {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let mark = root.join("refugium-result-public.sha256");
+    let ok = |path: &Path| delivered_here(Some(path), "public", "abc");
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+    std::fs::write(&mark, "abc\n")?;
+    assert!(ok(root));
+    let cwd = std::env::current_dir()?;
+    let mut relative = std::path::PathBuf::new();
+    for _ in cwd.ancestors().skip(1) {
+        relative.push("..");
+    }
+    relative.push(root.strip_prefix("/").map_err(std::io::Error::other)?);
+    assert!(relative.join("refugium-result-public.sha256").is_file());
+    assert!(!ok(&relative));
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o720))?;
+    assert!(!ok(root));
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+    let other = root.join("other");
+    std::fs::rename(&mark, &other)?;
+    symlink(&other, &mark)?;
+    assert!(!ok(root));
+    std::fs::remove_file(&mark)?;
+    std::fs::write(&mark, format!("abc{}", " ".repeat(78)))?;
+    assert!(!ok(root));
+    std::fs::write(&mark, format!("abc{}", " ".repeat(77)))?;
+    assert!(ok(root));
+    Ok(())
+}
