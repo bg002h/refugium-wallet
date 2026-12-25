@@ -3686,7 +3686,7 @@ impl CreateModel {
             }
             5 if self.step_open(5) && self.minted.is_some() => RailStatus::Done,
             5 if self.step_open(5) && self.mint_cleared => RailStatus::Attention,
-            6 if self.minted.is_some() => RailStatus::Done,
+            // Open is the final destination. A minted card alone does not mean it was opened.
             _ => RailStatus::None,
         }
     }
