@@ -1,4 +1,3 @@
-Full catalog of the constellation's scripts: https://github.com/bg002h/mnemonic-refugium/blob/coordinator/coordinator/scripts/README.md
 
 | script | path | purpose | usage |
 | --- | --- | --- | --- |
