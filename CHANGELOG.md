@@ -47,6 +47,14 @@ the crates still take version 0.1.0-alpha.1.
 - Kits: with two seeds of one letter, packing asks the backup box for a plate
   with the same words, for each seed. It asked by a seat number that is on no
   plate.
+- Send asks "Who will sign?" in a wallet with an heir whose money must rest. Under
+  her answer Send takes only the sums that have rested long enough, says from which
+  block the others can be paid, and builds a payment she can sign alone. Today's
+  payment is chosen from the start and is unchanged.
+- The page printed for an heir no longer sends her to commands typed into Bitcoin
+  Core. Its steps use the words on the screens, and name how the signed payment is
+  finished and sent. An heir of a taproot wallet gets no page, because Send does not
+  work for that wallet.
 - Every open wallet's page, also after Restore, has the card "The policy for a signing
   device": mr's text for that wallet and epoch, to show, to copy, or to save as the file
   a Coldcard with EDGE firmware imports. Before, an heir had to type it from paper.
