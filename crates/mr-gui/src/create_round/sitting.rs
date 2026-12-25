@@ -590,8 +590,11 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         Some(ExportOutcome::Written(_) | ExportOutcome::Unchanged(_))
     ) {
         let mut ctl = c.borrow_mut();
-        ctl.sit.watch_timer.stop();
-        ctl.sit.watch = None;
+        // An unchanged plan can still have a helper running. Pause it under the guide.
+        if matches!(out, Some(ExportOutcome::Written(_))) {
+            ctl.sit.watch_timer.stop();
+            ctl.sit.watch = None;
+        }
         let kits = ctl.model.sitting_public_kits();
         let (paths, image, legend) = ctl
             .model
@@ -951,6 +954,9 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
         {
             ctl.sit.watch = None;
             ctl.sit.watch_timer.stop();
+            return;
+        }
+        if app.global::<CreateBridge>().get_sitting_guide_open() {
             return;
         }
         // Leave the watch armed, but never import beneath a file decision.

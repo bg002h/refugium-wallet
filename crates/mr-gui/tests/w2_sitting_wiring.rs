@@ -1720,6 +1720,21 @@ fn w2_wire_autoread_waits_while_guide_open() {
     );
 }
 
+#[test]
+fn w2_wire_autoread_waits_then_resumes_on_back() {
+    let (r, _d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    put_hb(&r, HANDBACK_FIXTURE);
+    b.set_sitting_guide_open(false);
+    assert!(
+        run_until(&r.app, 8, read_shown),
+        "resume the original watch"
+    );
+}
+
 /// PORT w2_wire_autoread_bad_file_once: the refused file is not read again. Redraws (the
 /// autosave of the exported fixture) restore the stored refusal, so the bridge property cannot
 /// show a second read; instead the file is made unreadable with its size and mtime unchanged:
