@@ -323,8 +323,10 @@ fn h13_restore_step5_home_after_the_wheel_scrolled_the_focus_away() {
     let app = checked_open((1440.0, 420.0));
     let y0 = button_y(&app, "Check").unwrap();
     // Tab onto the page's first control (Check), then scroll it away.
-    for _ in 0..8 {
-        key(&app, Key::Tab, &[]);
+    for _ in 0..64 {
+        common::tab(app.window());
+        pump_once();
+        pump_once();
         if common::focus_rings(&app)
             .iter()
             .any(|r| (r.1 - (y0 - 4.0)).abs() < 1.0)
@@ -332,6 +334,13 @@ fn h13_restore_step5_home_after_the_wheel_scrolled_the_focus_away() {
             break;
         }
     }
+    assert!(
+        common::focus_rings(&app)
+            .iter()
+            .any(|r| (r.1 - (y0 - 4.0)).abs() < 1.0),
+        "Check must have focus before scrolling: y={y0}, rings={:?}",
+        common::focus_rings(&app)
+    );
     let position = slint::LogicalPosition::new(900.0, 250.0);
     for _ in 0..40 {
         use slint::platform::WindowEvent;
