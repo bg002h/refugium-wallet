@@ -422,9 +422,9 @@ impl KitsModel {
                 .collect();
             let found = match matches.as_slice() {
                 [(i, _)] if !seats.is_empty() => Some(*i),
-                _ => matches.iter().find_map(|(i, s)| {
-                    (people::same_form(&s.name) == form).then_some(*i)
-                }),
+                _ => matches
+                    .iter()
+                    .find_map(|(i, s)| (people::same_form(&s.name) == form).then_some(*i)),
             };
             let mut state = match found {
                 Some(i) => old.remove(i),

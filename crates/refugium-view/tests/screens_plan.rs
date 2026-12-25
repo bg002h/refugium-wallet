@@ -7512,7 +7512,11 @@ fn open_date_note_counts_unconfirmed_coins_but_does_not_recommend_moving_them() 
 #[test]
 fn move_warns_about_seconds_without_claiming_an_exact_height() {
     let f = act(
-        &[(0, 0, "@0 any time; @1 each UTXO's confirmation + 172,800 seconds")],
+        &[(
+            0,
+            0,
+            "@0 any time; @1 each UTXO's confirmation + 172,800 seconds",
+        )],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
@@ -7535,5 +7539,10 @@ fn refresh_wait_only_explains_the_confirmation_window() {
         ActionKind::Refresh,
     );
     let lines = f.view().block.unwrap().lines;
-    assert!(lines.iter().any(|line| line.contains("Until this refresh confirms")), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("Until this refresh confirms")),
+        "{lines:?}"
+    );
 }

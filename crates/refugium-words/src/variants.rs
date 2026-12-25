@@ -199,7 +199,8 @@ pub const YOUR_HEIRS_CAN_SPEND_THESE_COINS_2: &str = " Your heirs can spend thes
 pub const SECONDS_WAIT_UNCERTAIN: &str = " Your heirs may already be able to spend some of these coins. Their wait is measured in seconds.";
 
 /// An unconfirmed refresh has not reset any relative lock yet.
-pub const REFRESH_UNCONFIRMED: &str = "Until this refresh confirms, your heirs can still spend coins whose wait has ended.";
+pub const REFRESH_UNCONFIRMED: &str =
+    "Until this refresh confirms, your heirs can still spend coins whose wait has ended.";
 pub fn your_heirs_can_already_spend_of(p1: impl std::fmt::Display) -> String {
     format!(" Your heirs can already spend {} of these coins.", p1)
 }

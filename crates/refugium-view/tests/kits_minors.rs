@@ -76,6 +76,11 @@ fn saved_kit_progress_follows_the_seats_when_names_swap() {
     let mut records = family_setup();
     records.push(record(KITS, stored.to_bytes()));
     let model = model_of(&records);
-    let kept = model.record().people.iter().find(|p| p.seats == seats).unwrap();
+    let kept = model
+        .record()
+        .people
+        .iter()
+        .find(|p| p.seats == seats)
+        .unwrap();
     assert_eq!(kept.oldbag, Some(true));
 }

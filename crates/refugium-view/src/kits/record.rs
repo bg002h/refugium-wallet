@@ -482,7 +482,8 @@ fn person(v: &Value) -> Option<PersonState> {
     for (k, w) in m.get("where")?.as_object()? {
         // A seat in decimal, without a leading zero.
         let s: u8 = k.parse().ok()?;
-        if !seats.contains(&s) || s.to_string() != *k || wheres.insert(s, Where::read(w)?).is_some() {
+        if !seats.contains(&s) || s.to_string() != *k || wheres.insert(s, Where::read(w)?).is_some()
+        {
             return None;
         }
     }
