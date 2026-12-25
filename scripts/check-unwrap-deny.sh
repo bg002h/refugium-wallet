@@ -12,7 +12,7 @@
 #      hand-written mr-gui module, one added to refugium-view and one added to
 #      refugium-node (plan lane D23), each fail clippy naming unwrap_used. There
 #      is no unplanted control run: the CI clippy job covers the unplanted tree
-#      (generated module included).
+#      (mr-gui-ui has its own lib check and allows lint groups on generated code).
 # usage: scripts/check-unwrap-deny.sh [--static-only | --self-test]
 set -euo pipefail
 
