@@ -5,14 +5,17 @@ mod support {
     #[allow(dead_code)]
     pub mod family;
     pub mod kits;
+    #[allow(dead_code)]
+    pub mod mint;
 }
 use refugium_node::node::Tip;
 use refugium_view::kits::page::{
-    Call, NoPage, Press, address_refusal, check_kit, does_not_open, kit_of, page_of,
+    Call, NoPage, Page, Press, address_refusal, check_kit, does_not_open, kit_of, page_of,
 };
-use refugium_view::kits::{KitsModel, NodeView};
+use refugium_view::kits::{DOWNLOAD_ADDRESS, KitsModel, NodeView};
 use refugium_view::saveload::format::Record;
 use support::kits::*;
+use support::mint;
 
 const CREATE: &str = include_str!("goldens/kits/family_create.txt");
 
@@ -193,5 +196,60 @@ fn kits_no_address_no_heir_page() {
         let text = std::fs::read_to_string(f.unwrap().path()).unwrap();
         assert!(!text.contains("<address>"), "{text}");
         assert!(!text.contains("&lt;address&gt;"), "{text}");
+    }
+}
+
+/// The page of `name` as a release build of this program makes it.
+fn released(records: &[Record], name: &str) -> Result<Page, NoPage> {
+    let model = model_of(records);
+    let i = who(&model, name);
+    let node = synced(331_300);
+    let press = Press {
+        node: &node,
+        address: DOWNLOAD_ADDRESS,
+        release: true,
+    };
+    let kit = kit_of(records, &model, i).expect("a kit");
+    page_of(records, &model, i, &kit, &press, &square)
+}
+
+#[test]
+fn kits_program_address_on_heir_pages() {
+    const ADDRESS: &str = "https://github.com/bg002h/refugium-wallet";
+    assert_eq!(DOWNLOAD_ADDRESS, Some(ADDRESS));
+
+    let family = real_family();
+    // Bob signs with others in one wallet and is heir in another.
+    let both = mint::minted(include_str!("goldens/kits/v1c.create.txt"));
+    // (records, person, the head of the part that tells the person to get the program)
+    let heirs = [
+        (&family, "fay", "WHEN THE DATE HAS COME"),
+        (&family, "hal", "WHEN THE MONEY HAS RESTED"),
+        (&both, "bob", "WHEN THE DATE HAS COME"),
+    ];
+    for (records, name, head) in heirs {
+        let page = released(records, name).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        let said = page.cover.join("\n");
+        assert!(said.contains(head), "{name}: {said}");
+        assert!(
+            said.contains(&format!("Get Refugium Wallet only from {ADDRESS}, and ask")),
+            "{name}: {said}"
+        );
+        // Printed as text to type, on one line of the paper.
+        let typed = format!("<span style=\"white-space:nowrap\">{ADDRESS}</span>");
+        assert!(page.html.contains(&typed), "{name}: {}", page.html);
+        assert!(!page.html.contains("href"), "{name}");
+        let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("heir-pages");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{name}.html")), &page.html).unwrap();
+    }
+
+    for records in [&family, &both] {
+        let model = model_of(records);
+        for name in names(&model) {
+            let page = released(records, &name).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            assert!(!page.html.contains("<address>"), "{name}");
+            assert!(!page.html.contains("&lt;address&gt;"), "{name}");
+        }
     }
 }

@@ -963,6 +963,13 @@ pub fn page_of(
     let squares = squares(kit);
     let mut html = String::from(HEAD);
     paragraphs(&mut html, &parts.cover);
+    // The address is typed off the paper, so it is never broken across two lines. So far the
+    // page holds the cover only.
+    if let Some(address) = press.address {
+        let address = escape(address);
+        let whole = format!("<span style=\"white-space:nowrap\">{address}</span>");
+        html = html.replace(&address, &whole);
+    }
     html.push_str("<table>\n");
     for row in &parts.table {
         html.push_str("<tr>");

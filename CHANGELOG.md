@@ -69,6 +69,10 @@ the crates still take version 0.1.0-alpha.1.
 - Every open wallet's page, also after Restore, has the card "The policy for a signing
   device": mr's text for that wallet and epoch, to show, to copy, or to save as the file
   a Coldcard with EDGE firmware imports. Before, an heir had to type it from paper.
+- Kits: an heir's page prints where to get the program,
+  https://github.com/bg002h/refugium-wallet, as plain text on one line. A release
+  build therefore makes heirs' pages; before, it refused them all for want of an
+  address.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.
