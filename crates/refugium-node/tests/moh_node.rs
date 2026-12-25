@@ -67,6 +67,8 @@ fn moh_r2_candidates_from_processes_and_conf() {
     let host = FakeHost {
         procs: vec![
             own(&["bitcoind", "-signet", "-datadir=/zero", "-rpcport=0"]),
+            own(&["bitcoind", "-signet", "-datadir=relative"]),
+            own(&["bitcoind", "-signet", "-datadir="]),
             own(&["bitcoind", "-signet", "-datadir=/d"]),
             own(&["/usr/bin/bitcoind", "-signet", "-conf=/c/a.conf"]),
             own(&["bitcoin-qt", "-signet", "-conf=/c/b.conf", "-datadir=/f"]),

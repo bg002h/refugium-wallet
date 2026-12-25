@@ -159,6 +159,11 @@ fn candidate_of(
     let base = flag_value(args, "datadir")
         .map(PathBuf::from)
         .or_else(|| default_datadir(os, env));
+    // The other process's working directory may differ from ours. Never look up
+    // a relative data directory or its configuration under the wallet's cwd.
+    if base.as_ref().is_some_and(|b| b.is_relative()) {
+        return None;
+    }
     // The conf: `-conf`, else the data folder's own `bitcoin.conf`.
     let conf_path = flag_value(args, "conf").map(|c| {
         let c = PathBuf::from(c);
@@ -168,7 +173,9 @@ fn candidate_of(
         }
     });
     let conf_path = conf_path.or_else(|| base.as_ref().map(|b| b.join("bitcoin.conf")));
-    let conf = conf_path.and_then(|p| host.read_to_string(&p));
+    let conf = conf_path
+        .filter(|p| p.is_absolute())
+        .and_then(|p| host.read_to_string(&p));
     let first = |key: &str| -> Option<String> {
         let (sec, top) = conf_values(conf.as_deref()?, section, key);
         sec.into_iter().next_back().or_else(|| {
@@ -184,6 +191,9 @@ fn candidate_of(
         Some(d) => PathBuf::from(d),
         None => first("datadir").map(PathBuf::from).or(base)?,
     };
+    if datadir.is_relative() {
+        return None;
+    }
     let chain_dir = if folder.is_empty() {
         datadir.clone()
     } else {
