@@ -246,3 +246,6 @@ pub const THE_WALLET_CARD: &str = CARD_WALLET;
 pub fn s_key(name: impl std::fmt::Display) -> String {
     CARD_KEY.replace("<name>", &name.to_string())
 }
+
+pub const FINISH_CHOOSING: &str = "Finish choosing a file or folder in the open window first.";
+pub const NO_REQUEST_SAVED: &str = "No kit request was saved.";

@@ -1045,6 +1045,11 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
         words::EXTRA_PLATE_OLD_KIT,
         "An extra seed plate is a full secret. Keep it secure and separate from the new kit.",
     ),
+    (
+        words::FINISH_CHOOSING,
+        "Finish choosing a file or folder in the open window first.",
+    ),
+    (words::NO_REQUEST_SAVED, "No kit request was saved."),
     // Spec 5.1.
     (words::TITLE_REQUEST, "Choose where to save the kit request"),
     (words::TITLE_PLANS, "Choose where to save the kit files"),
@@ -1797,6 +1802,37 @@ fn junk_file(name: &str) -> PathBuf {
 }
 
 #[test]
+fn kits_cancel_request_reports_no_write() {
+    for answer in ["req-no", "req-clear"] {
+        let w = kits_page(&format!("cancel-{answer}"), fay_answered());
+        open_person(&w, "fay");
+        let before = file_bytes(&w);
+        w.picks.next.borrow_mut().push(None);
+        press_row(&w, "request");
+        press_row(&w, answer);
+        assert!(shows(&w, "No kit request was saved."), "{}", page(&w));
+        assert!(!shows(&w, words::KP_18B));
+        assert_eq!(file_bytes(&w), before);
+    }
+}
+
+#[test]
+fn kits_newer_record_warns_once() {
+    let mut records = fay_answered();
+    let r = records
+        .iter_mut()
+        .find(|r| r.kind == support::KITS)
+        .unwrap();
+    r.data = String::from_utf8(r.data.clone())
+        .unwrap()
+        .replace(r#""v":1"#, r#""v":2"#)
+        .into_bytes();
+    let w = kits_page("newer-record", records);
+    open_person(&w, "fay");
+    assert_eq!(page(&w).matches(words::KP_07).count(), 1, "{}", page(&w));
+}
+
+#[test]
 fn kits_chooser_answer_of_another_item_dropped() {
     let junk = junk_file("dropped-junk");
     for which in CHOOSERS {
@@ -1809,6 +1845,10 @@ fn kits_chooser_answer_of_another_item_dropped() {
         if which == "plans" {
             press_row(&w, "print");
             assert_eq!(w.picks.titles.borrow().len(), 1, "a second chooser");
+            assert!(shows(
+                &w,
+                "Finish choosing a file or folder in the open window first."
+            ));
         }
         release(&w);
         if which == "read" {
