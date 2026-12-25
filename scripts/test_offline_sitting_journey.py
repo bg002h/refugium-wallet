@@ -642,6 +642,33 @@ class ResultCheckTests(unittest.TestCase):
         self.assertGreaterEqual(desk.scrolls, 3)
 
 
+    def test_result_button_waits_for_a_nonempty_label(self):
+        for early in ([], [self.Node("Result check: ")]):
+            desk = self.desktop(self.CHECK)
+            find = desk.find
+            pending = [early]
+
+            def delayed(text, roles=None):
+                if text == "Result check: " and pending:
+                    return pending.pop()
+                return find(text, roles)
+
+            desk.find = delayed
+            with patch.object(gui.time, "sleep"):
+                desk.confirm_result_check(self.CHECK, timeout=1)
+            self.assertEqual(desk.pressed, ["The result check matches"])
+
+    def test_result_check_conflict_is_never_accepted(self):
+        desk = self.desktop(self.CHECK)
+        find = desk.find
+        desk.find = lambda text, roles=None: find(text, roles) + (
+            [self.Node("Result check: ffff ffff ffff ffff")] if text == "Result check: " else []
+        )
+        with self.assertRaisesRegex(AssertionError, "differs from"):
+            desk.confirm_result_check(self.CHECK)
+        self.assertEqual(desk.pressed, [])
+
+
 class WalletPageLineTests(unittest.TestCase):
     def test_rw_journey_1215_wallet_page_waits_for_the_receive_line_rw330_shows(self):
         """rw#330 (W-RCV-1): on the wallet page of a wallet this window made, E18 shows "Receive turns on

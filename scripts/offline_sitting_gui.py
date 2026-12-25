@@ -499,11 +499,11 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         shown = None
         while time.monotonic() < end:
             shown = [
-                o.get_name()
+                name[len("Result check: "):].strip()
                 for o in self.find("Result check: ")
-                if (o.get_name() or "").startswith("Result check: ")
+                if (name := o.get_name() or "").startswith("Result check: ")
             ]
-            if shown and self.find("The result check matches", ("button",)):
+            if shown and all(shown) and self.find("The result check matches", ("button",)):
                 break
             misses += 1
             # Back to the top every 40 polls, else a few wheel clicks down at a time.
@@ -514,8 +514,9 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             time.sleep(0.18)
         else:
             raise RuntimeError(f"GUI did not show the result check (A8): saw {shown}")
-        got = shown[0][len("Result check: "):].strip()
-        assert got == expected, f"the desktop's result check {got!r} differs from the sitting's {expected!r}"
+        for got in shown:
+            if got != expected:
+                raise AssertionError(f"the desktop's result check {got!r} differs from the sitting's {expected!r}")
         self.press("The result check matches")
 
     def kits_continue(self):
