@@ -236,7 +236,7 @@ mr-sitting is Linux only):
 - **Linux, `x-terminal-emulator` and `mr-sitting` both found on the search path:** the search path is mr-gui's own
   `PATH` with every empty or relative entry removed (none left: neither program is found). mr-gui resolves each name
   on it once (the first executable regular file, as `execvp` finds it) and spawns, with no shell of its own, argv
-  `<terminal path> -e /bin/sh -c 'p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s"' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan path> --hand-back <hand-back path>`,
+  `<terminal path> -e /bin/sh -c 'p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the same release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s"' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan path> --hand-back <hand-back path>`,
   followed, for every plan, by `--closing-in <closing-in path> --closing-out <closing-out path>`
   (W1T §T19.3 item 2: the pair is given for every plan, not only one with a `hot` block; the same holds for every
   `sit` command form below and in W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05; `verify` takes neither, §W2-10), where `<LANG>` and `<XDG_RUNTIME_DIR>` are mr-gui's own values (an unset one is passed as the empty argument, and
@@ -679,7 +679,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-SI-06 | body | `Press Enter to close this window.` |
 | W2-SI-07 | body | `The check started in a terminal window. Type its verify code here when it shows one.` |
 | W2-SI-08 | body | `mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:` |
-| W2-SI-09 | body | `mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again.` |
+| W2-SI-09 | body | `The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the same release and try again.` |
 | W2-HB-01 | warning | `The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.` |
 | W2-HB-02 | warning | `The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.` |
 | W2-HB-03 | warning | `The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.` |
