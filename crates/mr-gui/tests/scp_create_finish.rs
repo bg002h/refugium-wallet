@@ -1915,3 +1915,51 @@ fn c69_journey_preset() {
         "no explainer at the end of the journey (the intro shows once, on Start)"
     );
 }
+
+/// The kit cards of the old step 5 and Backup kits pages stand on the Plates page once Restore
+/// holds the Refugium just made: each holder's card, with the emergency key's line on it.
+#[cfg(unix)]
+#[test]
+fn plates_page_shows_the_kit_cards_and_the_emergency_line() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::RailPlates);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 3000.0));
+    settle(&app);
+    let b = app.global::<CreateBridge>();
+    let mut cards: Vec<_> = b.get_kit_cards().iter().collect();
+    assert_eq!(cards.len(), 3, "one card for each holder");
+    assert!(has_label(&app, "Plate kits"), "the kit cards' title");
+    for c in &cards {
+        assert!(has_label(&app, &c.title), "no card {}", c.title);
+    }
+    // This card has no emergency key, so the line is put on the first card here; the model
+    // rows say which card carries it.
+    let line = refugium_view::create::menu::KIT_EMERGENCY_LINE;
+    cards[0].emergency_line = line.into();
+    b.set_kit_cards(slint::ModelRc::new(slint::VecModel::from(cards.clone())));
+    settle(&app);
+    press(&app, &format!("Show contents, {}", cards[0].title));
+    settle(&app);
+    assert!(
+        has_label(&app, line),
+        "the emergency key's line is not drawn"
+    );
+}

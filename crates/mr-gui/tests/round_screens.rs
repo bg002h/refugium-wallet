@@ -7736,11 +7736,15 @@ fn walk1_n1_steps_open_at_top() {
         app.window().set_size(slint::LogicalSize::new(w, h));
         let c = app.global::<CreateBridge>();
         let r = (|| {
+            // Opening Seeds starts the path line call; its end rebuilds the seat blocks, so
+            // the walk waits for it before it takes the keyboard there.
             assert!(c.invoke_open_step(4));
+            pump_until(&app, "the path line", idle);
             tab_to(&app, "Continue to Sitting")?;
             common::press(app.window(), " ");
             opens_at_top(&app, "Sitting").map_err(|e| format!("Continue to step 5: {e}"))?;
             assert!(c.invoke_open_step(4));
+            pump_until(&app, "the path line", idle);
             tab_to(&app, "Continue to Sitting")?;
             assert!(c.invoke_open_step(2));
             opens_at_top(&app, "Who is in this Refugium?")

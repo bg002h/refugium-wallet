@@ -560,10 +560,10 @@ pub const TODO_SAVE: &str = "Save the Refugium and its kit notes (Keep a copy, b
 /// A seat's check to-do.
 pub const TODO_SEAT: &str = "<the row titles of the kits that hold <L>, joined by ', '>: check \
 <seat j's name> (seed <L>) with your own seed, on your own offline computer. The command is in \
-mr's text (Show details, below) and in step 5's closing checklist.";
+mr's text (Show details, below).";
 
 /// The last to-do.
-pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
+pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates (mr's text, under Show details below, lists them), and do every item under \"closing checklist:\" in that text.";
 
 /// A to-do, spoken before its text.
 pub const TODO_SPOKEN: &str = "To do: ";
@@ -572,7 +572,7 @@ pub const TODO_SPOKEN: &str = "To do: ";
 pub const KEEP_COPY_TITLE: &str = "Keep a copy";
 
 /// "Keep a copy": its text.
-pub const KEEP_COPY_TEXT: &str = "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which).";
+pub const KEEP_COPY_TEXT: &str = "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part: in the file it starts at a line such as \"kit heir1 (heir):\", and lines further down that begin \"kit heir1,\" are theirs too.";
 
 /// After a save that wrote its file.
 pub const SAVED_TO: &str = "Saved to <path>.";

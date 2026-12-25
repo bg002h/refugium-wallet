@@ -2397,6 +2397,25 @@ fn sl5_gui_reopen_question() {
             "{}",
             read.get_notice()
         );
+        send(slint::platform::Key::Return.into());
+        assert!(
+            read.get_summary().starts_with("1 of "),
+            "a bare Return counted: {}",
+            read.get_summary()
+        );
+        // A count does not outlive the viewer it was made in.
+        press(&app, "Close public kit");
+        restore.invoke_view_saved_kit(0);
+        settle(&app);
+        assert!(
+            !read.get_active(),
+            "the reopened viewer is still reading back"
+        );
+        assert!(
+            read.get_summary().starts_with("0 of "),
+            "a stale count: {}",
+            read.get_summary()
+        );
     }
     press(&app, "Close public kit");
     request_close(&app);

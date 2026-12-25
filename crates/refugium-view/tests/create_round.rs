@@ -3859,13 +3859,13 @@ fn create_step4_typed_letter_amber() {
 const TODO_SAVE_LINE: &str = "Save the Refugium and its kit notes (Keep a copy, below): until you do, they exist only on this screen.";
 
 const TODO_ANN: &str = "Ann: check Ann's seed (seed B) with your own seed, on your own offline \
-computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+computer. The command is in mr's text (Show details, below).";
 
 const TODO_BEN: &str = "Ben: check Ben's seed (seed C) with your own seed, on your own offline \
-computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+computer. The command is in mr's text (Show details, below).";
 
 // T-CE-43 (C9-16 row 8), in place of Q-14.
-const TODO_ENGRAVE_LINE: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
+const TODO_ENGRAVE_LINE: &str = "Engrave the Refugium plate and each kit's plates (mr's text, under Show details below, lists them), and do every item under \"closing checklist:\" in that text.";
 
 #[test]
 fn minted_set_line_and_tip() {
@@ -3949,7 +3949,7 @@ fn minted_todo_list() {
     assert_eq!(
         todo_line(seat0, &names, &ann_ben),
         "Ann, Ben: check Owner (seed B) with your own seed, on your own offline computer. The \
-         command is in mr's text (Show details, below) and in step 5's closing checklist."
+         command is in mr's text (Show details, below)."
     );
     let checked = "seat 0: letter B typed, checked";
     assert_eq!(todo_line(checked, &names, &ann_ben), checked);
