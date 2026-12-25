@@ -156,7 +156,7 @@ pub enum Kind {
     /// The person's key alone, on the wallet's heir's path.
     Date,
     /// One key of the person alone, one waiting time in blocks the only lock, in a wallet with an
-    /// open path: Send has an answer for it (`SPEC_heir_send_restore.md` 3.1).
+    /// open path: Send has an answer for it (`SPEC_heir_send_restore` 3.1).
     Rest,
     /// A locked path the page has no steps for (KP-54).
     Unwritten,

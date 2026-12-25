@@ -1,4 +1,4 @@
-//! Send for an heir whose money must rest, in the window (`SPEC_heir_send_restore.md` 3; row
+//! Send for an heir whose money must rest, in the window (`SPEC_heir_send_restore` 3; row
 //! `rp_screen`): the kits' test family (signet), opened from its save file and watched.
 use super::*;
 use mr_gui::ui::SendBridge;

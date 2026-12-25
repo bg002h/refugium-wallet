@@ -175,7 +175,7 @@ fn kits_paths_kinds() {
     assert_eq!(kinds(&wallet, &own, false), [(1, Kind::Unwritten)]);
 }
 
-/// The page promises only what Send does (`SPEC_heir_send_restore.md` K6): a rest path is one key
+/// The page promises only what Send does (`SPEC_heir_send_restore` K6): a rest path is one key
 /// of the person alone, in a wallet with an open path; a taproot wallet has no date or rest path.
 #[test]
 fn kits_rest_needs_open_path_and_one_key() {

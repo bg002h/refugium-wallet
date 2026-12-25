@@ -1,4 +1,4 @@
-//! Send for an heir whose money must rest (`SPEC_heir_send_restore.md` sections 3 and 5; rows
+//! Send for an heir whose money must rest (`SPEC_heir_send_restore` sections 3 and 5; rows
 //! `rp_*` of its section 8.1). The wallets are the kits' published test family (signet) at tip
 //! 331,300: Estate (3-of-5, one heir after 65,535 blocks, one at block 1,260,000) and Family 2of3.
 #![allow(clippy::unwrap_used, clippy::expect_used)]

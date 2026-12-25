@@ -89,7 +89,7 @@ pub struct FromCard {
 }
 
 /// "Who will sign?" under the From card, in a wallet with an heir whose money must rest
-/// (`SPEC_heir_send_restore.md` 3.2).
+/// (`SPEC_heir_send_restore` 3.2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Signers {
     /// T-RP-01.

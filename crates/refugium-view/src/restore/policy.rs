@@ -1,5 +1,5 @@
 //! The policy a signing device needs, on every open wallet's page (`rw-restore-shows-device-policy`;
-//! the card of `SPEC_heir_send_restore.md` section 4): `mr`'s own text for that wallet and epoch
+//! the card of `SPEC_heir_send_restore` section 4): `mr`'s own text for that wallet and epoch
 //! (`mr member --for-spend --as policy`, its standard output, byte for byte) and the file a Coldcard
 //! imports. Each epoch is a wallet of its own to a device, so each wallet's page has its own policy.
 //! Nothing here writes a policy: the text, and every value of the file but its name, is `mr`'s.

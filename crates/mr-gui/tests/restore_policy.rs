@@ -1,5 +1,5 @@
 //! A wallet restored from its plates gives the policy a signing device needs, on each wallet's page
-//! (`rw-restore-shows-device-policy`; `SPEC_heir_send_restore.md` section 4). The goldens are the
+//! (`rw-restore-shows-device-policy`; `SPEC_heir_send_restore` section 4). The goldens are the
 //! standard output of the program `mr`, for the test card (signet) at the late tip:
 //! `mr member <card> --network signet --epoch <0|2> --slot 0 --height 1300000 --time 2378918400
 //! --for-spend --as policy --keys <@0, @1> --seat-check <@0, @1>`.

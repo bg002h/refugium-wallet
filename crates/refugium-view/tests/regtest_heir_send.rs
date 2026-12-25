@@ -1,6 +1,6 @@
 //! An heir pays with Send after her date, in each wallet a preset makes, and what the Review says
 //! about her change (FIX_heir_payment_1221); an heir whose money must rest, as soon as it has rested
-//! (SPEC_heir_send_restore.md 8.2). Bitcoin Core judges every payment here. Small locks: a regtest node cannot mine 1,260,000 blocks.
+//! (SPEC_heir_send_restore 8.2). Bitcoin Core judges every payment here. Small locks: a regtest node cannot mine 1,260,000 blocks.
 #![allow(clippy::unwrap_used, dead_code)]
 
 mod regtest_support;

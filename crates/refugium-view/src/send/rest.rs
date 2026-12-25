@@ -1,4 +1,4 @@
-//! An heir whose money must rest (`SPEC_heir_send_restore.md` sections 3 and 5): which waiting
+//! An heir whose money must rest (`SPEC_heir_send_restore` sections 3 and 5): which waiting
 //! times a wallet has for one key alone, which of its coins have rested, and what Send says about
 //! them. Read from the descriptors, never from a label or the word heir. Pure.
 
