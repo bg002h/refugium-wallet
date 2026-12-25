@@ -259,6 +259,10 @@ fn moh_restore_page_named_and_headlined() {
             "{name} still holds \"public page\""
         );
     }
+    let kits = include_str!("../../mr-gui-ui/ui/round/create.slint");
+    for label in ["Show wallet restore page", "Print wallet restore page"] {
+        assert!(kits.contains(&format!("label: \"{label}\"")));
+    }
     // R3's instruction names the page.
     assert_eq!(
         refugium_view::restore::R3_SCAN_INSTRUCTION,
@@ -1426,7 +1430,7 @@ fn moh_p_r3_incomplete_plate_holds_the_check_and_birth_repeat_and_conflict() {
     m.scan_public_records(&n, p1[1]).unwrap();
     assert!(m.auto_check_due());
 
-    // The same code 1 twice: the repeat is not counted as added; a different one is refused.
+    // The same code 1 twice: the repeat is not counted as added. A later one replaces it.
     let mut m = RestoreModel::new();
     let first = m.scan_public_records(&n, BIRTH).unwrap();
     assert!(first.contains("1 added · 0 already entered."), "{first}");
