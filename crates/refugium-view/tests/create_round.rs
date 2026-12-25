@@ -2075,7 +2075,13 @@ fn seat_key_line_of_another_wallet_seat_or_network_does_not_check() {
     key.network = bitcoin::NetworkKind::Main;
     let main = own.line.replace(xpub, &key.to_string());
     assert!(main.contains("xpub xpub"), "{main}");
-    let (_, state) = run_seat_key_check(&own, &own.card, &main);
+    let (refusal, state) = run_seat_key_check(&own, &own.card, &main);
+    assert!(
+        refusal
+            .as_deref()
+            .is_some_and(|r| r.contains("seat key is for another network")),
+        "{refusal:?}"
+    );
     assert_ne!(state, Step5State::Checked, "another network");
 }
 

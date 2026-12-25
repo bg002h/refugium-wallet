@@ -694,3 +694,6 @@ pub fn device_key_does_not_fit_seat(j: impl std::fmt::Display) -> String {
         "A key from a signing device does not fit seat @{j}, the seat marked in front of it: enter it without @{j}=. Nothing was added. If step 3 already holds it, empty that field before you scan again."
     )
 }
+
+/// A valid seat-key line whose extended public key is for a different network.
+pub const SEAT_KEY_OTHER_NETWORK: &str = "This seat key is for another network.";

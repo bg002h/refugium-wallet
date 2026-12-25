@@ -390,6 +390,15 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
     if begins_mk1(body) {
         PlateCheck::Plate(v)
     } else if v.starts_with(mr_codec::seatkey::PREFIX) {
+        let network = miniscript::bitcoin::NetworkKind::from(session_network().to_bitcoin());
+        if mr_codec::seatkey::parse(&v)
+            .is_ok_and(|lines| lines.iter().any(|line| line.xpub.network != network))
+        {
+            return PlateCheck::Refused(refugium_words::restore::key_entry(
+                n,
+                refugium_words::restore::SEAT_KEY_OTHER_NETWORK,
+            ));
+        }
         match mr_codec::seatkey::as_record(&v, None, false, None) {
             Ok(record) => PlateCheck::Plate(record),
             // Only the card can distinguish an intentionally omitted fingerprint
