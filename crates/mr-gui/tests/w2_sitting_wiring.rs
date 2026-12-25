@@ -1923,7 +1923,9 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
                 let _ = tx.send(a);
             }
         }
-        if n >= 60 || started.elapsed() > Duration::from_secs(30) {
+        // Wait for the chooser result to reach the UI, not a fixed number of
+        // turns. Retain the independent wall-clock bound for a stuck picker.
+        if (n >= 6 && !b.get_chooser_open()) || started.elapsed() > Duration::from_secs(30) {
             quit = true;
             slint::quit_event_loop().unwrap();
         }
