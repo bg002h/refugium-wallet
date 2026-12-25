@@ -380,6 +380,15 @@ impl SaveDialog {
         self.message.as_deref()
     }
 
+    /// Retire feedback about an earlier entry, keeping file safety notices.
+    pub fn edited(&mut self) -> bool {
+        if matches!(self.message(), Some(T5 | T6 | T6B)) {
+            self.message = None;
+            return true;
+        }
+        false
+    }
+
     /// T25 filled with the synced component of "Save to", or `None` (SL-12). It blocks nothing.
     pub fn synced_warning(&self) -> Option<String> {
         synced_component(&self.path).map(|c| fill(T25, &[("component", c)]))
@@ -666,6 +675,15 @@ impl OpenDialog {
     /// The message line.
     pub fn message(&self) -> Option<&str> {
         self.message.as_deref()
+    }
+
+    /// Retire feedback about an earlier entry, keeping file safety notices.
+    pub fn edited(&mut self) -> bool {
+        if matches!(self.message(), Some(T13)) {
+            self.message = None;
+            return true;
+        }
+        false
     }
 
     /// Whether an open job runs (T12).

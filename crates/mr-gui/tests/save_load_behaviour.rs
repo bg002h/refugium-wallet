@@ -498,7 +498,13 @@ fn slp1_gui_save_flow() {
     assert!(has_label(&app, texts::T3));
     let path = dir.join("home").join("work.dat");
     field(&app, "Save to").set_accessible_value(path.display().to_string());
+    pw.set_accessible_value("different");
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(has_label(&app, texts::T5));
     pw.set_accessible_value("hunter2 hunter2");
+    settle(&app);
+    assert!(!has_label(&app, texts::T5));
     again.set_accessible_value("hunter2 hunter2");
     assert_eq!(pw.accessible_value().unwrap_or_default(), "");
     assert_eq!(again.accessible_value().unwrap_or_default(), "");
@@ -538,6 +544,8 @@ fn slp1_gui_open_flow() {
     assert_eq!(app.global::<SaveLoadBridge>().get_open_password(), "");
     // The right one: Create, on its saved step.
     field(&app, "Password, hidden").set_accessible_value(PW);
+    settle(&app);
+    assert!(!has_label(&app, texts::T13));
     press_id(&app, "SlOpenDialog::open-button");
     settle(&app);
     assert!(!has_field(&app, "Open from"));

@@ -300,6 +300,24 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         probe.set_path(&text);
         probe.synced_warning().unwrap_or_default().into()
     });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_save_edited(move || {
+        if let Some(app) = w.upgrade()
+            && let Some(d) = c.borrow_mut().save.save_dialog.as_mut()
+            && d.edited()
+        {
+            app.global::<SaveLoadBridge>().set_save_message("".into());
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_edited(move || {
+        if let Some(app) = w.upgrade()
+            && let Some(d) = c.borrow_mut().save.open_dialog.as_mut()
+            && d.edited()
+        {
+            app.global::<SaveLoadBridge>().set_open_message("".into());
+        }
+    });
     b.on_password_warning(|text| {
         SaveDialog::weak_warning_for(text.as_str(), session_network())
             .unwrap_or_default()
