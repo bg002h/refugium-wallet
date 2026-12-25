@@ -1383,6 +1383,21 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn registration_is_private_and_does_not_replace_another_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wallet.json");
+        write_new_registration(&path, b"first").unwrap();
+        assert_eq!(mode_of(&path), 0o600);
+        assert!(write_new_registration(&path, b"other").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"first");
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        assert!(write_new_registration(&link, b"replacement").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"first");
+    }
+
+    #[cfg(unix)]
     fn mode_of(p: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
         fs::metadata(p).unwrap().permissions().mode() & 0o777
@@ -1452,4 +1467,14 @@ mod tests {
         assert_eq!(folder(Path::new("/a/b/work.dat")), Path::new("/a/b"));
         assert_eq!(folder(Path::new("/work.dat")), Path::new("/"));
     }
+}
+
+/// Write a device registration file in the wallet configuration directory.
+pub fn write_new_registration(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut file = tempfile::NamedTempFile::new_in(parent)?;
+    std::io::Write::write_all(&mut file, bytes)?;
+    file.as_file().sync_all()?;
+    file.persist_noclobber(path).map_err(|e| e.error)?;
+    Ok(())
 }
