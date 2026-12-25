@@ -883,9 +883,9 @@ fn rv_printed_sitting_commands_use_plan_network() {
     assert!(printed.starts_with("mr-sitting child "), "{printed}");
     // mr-sitting is Linux only (the mnemonic-refugium README: "the `mr-sitting` binary (Linux
     // only)"; it builds on libc, memlock and a pty), so no helper ships for Windows. The spawns
-    // run where it ships (`cfg(unix)`, with MR_SITTING_BIN set by the CI linux job and a missing
+    // run where it ships (`cfg(target_os = "linux")`, with MR_SITTING_BIN set by the CI linux job and a missing
     // binary a failure there); the printed-text assertions run on every platform.
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     {
         let args: Vec<&str> = printed.split(' ').skip(1).collect();
         let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
@@ -904,7 +904,7 @@ fn rv_printed_sitting_commands_use_plan_network() {
         "{note}"
     );
     assert!(!note.contains("testnet4"), "{note}");
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     {
         let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
         let status = std::process::Command::new(bin)
