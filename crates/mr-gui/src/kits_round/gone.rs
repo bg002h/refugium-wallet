@@ -88,7 +88,7 @@ pub(super) fn buttons(r: &mut Rows, model: &KitsModel, i: usize, now: &State) {
 }
 
 /// The open question's rows.
-pub(super) fn question(r: &mut Rows, model: &KitsModel, i: usize, step: Step) {
+pub(super) fn question(r: &mut Rows, model: &KitsModel, i: usize, step: Step, reading: bool) {
     let Some(person) = model.people().get(i) else {
         return;
     };
@@ -120,7 +120,12 @@ pub(super) fn question(r: &mut Rows, model: &KitsModel, i: usize, step: Step) {
                 r.button(&other.name, format!("who:{j}"), true);
             }
         }
-        Step::Empty => r.asked(care::KP_85, &["empty-yes", "empty-no"], true),
+        Step::Empty => {
+            r.asked(care::KP_85, &["empty-yes", "empty-no"], true);
+            if reading && let Some(yes) = r.out.iter_mut().find(|row| row.id == "empty-yes") {
+                yes.enabled = false;
+            }
+        }
     }
 }
 
@@ -203,6 +208,17 @@ pub(super) fn press(app: &AppWindow, c: &Shared, verb: &str, index: Option<usize
             }
         }
         "empty-yes" => {
+            // A pending balance read owns its token until completion. Keep the
+            // question open and require a fresh Yes once the read has ended.
+            if c.borrow()
+                .save
+                .kits
+                .page
+                .as_ref()
+                .is_some_and(|p| p.reading.is_some())
+            {
+                return true;
+            }
             if answered(app, c, Step::Empty) {
                 take_ask(c);
                 empty(app, c);

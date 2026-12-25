@@ -1104,7 +1104,7 @@ fn render(r: &mut Rows, page: &Page) {
     }
     if let Some(Ask::Gone(step)) = page.ask {
         if let Some(i) = page.person_at() {
-            gone::question(r, model, i, step);
+            gone::question(r, model, i, step, page.reading.is_some());
         }
         return;
     }
