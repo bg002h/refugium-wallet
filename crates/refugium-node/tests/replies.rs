@@ -700,6 +700,18 @@ fn reply_r14_tip_check() {
         );
         assert!(ran.results[0].is_ok(), "{kind:?}: exactly 2 hours");
     }
+    // Check reads the tip only on its first call. The later result belongs to the caller.
+    let later = job(
+        &mut h,
+        JobKind::Check,
+        &[Method::GetBlockchainInfo, Method::GetBlockchainInfo],
+        vec![
+            Answer::result(bci_with(json!({"time": now}))),
+            Answer::result(bci_with(json!({"chain": "main"}))),
+        ],
+    );
+    assert_eq!(later.sent, 2);
+    assert!(later.results.iter().all(Result::is_ok));
     // A run's first call is listwallets and gets no tip check.
     let ran = job(
         &mut h,
