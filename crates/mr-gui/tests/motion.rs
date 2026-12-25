@@ -719,7 +719,8 @@ fn start_app() -> AppWindow {
 }
 
 /// M6: on launch and on every return to Start by a pointer press, Brand with
-/// "START" (step 1) then the five buttons (steps 2-5; "How Refugium works" shares step 5 with Connect), 150 ms apart, 750 ms
+/// "START" (step 1) then the five buttons (steps 2-5; "How Refugium works" shares step 5 with Connect),
+/// 150 ms apart, 750 ms
 /// each, 1350 ms in all; opacity only (Brian walk D7b, 2026-11-18: 50 % longer).
 fn assert_start_entrance(app: &AppWindow) {
     let at0 = start_steps(app.window());
@@ -750,7 +751,7 @@ fn assert_start_entrance(app: &AppWindow) {
     );
     assert!(
         (near_end[5] - 1.0).abs() >= 0.001,
-        "How Refugium works (step 4, with Connect) already whole at 1200 ms {near_end:?}"
+        "How Refugium works (step 5, with Connect) already whole at 1200 ms {near_end:?}"
     );
     ms(1350 - 1200);
     let end = start_steps(app.window());
