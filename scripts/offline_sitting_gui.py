@@ -359,16 +359,24 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         found = []
         # xdotool search exits 1 when nothing matches: the portal window is simply not up yet, so
         # report no picker and let wait() poll (it still raises after its timeout, naming the picker).
-        ids = subprocess.run(
+        search = subprocess.run(
             [self.xd, "search", "--class", "Xdg-desktop-portal-gtk"],
             check=False,
             env=self.env,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             text=True,
-        ).stdout
-        for w in ids.split():
-            size = self.tool("getwindowgeometry", w).split("Geometry:")[-1].strip()
+        )
+        if search.returncode and (search.returncode != 1 or search.stderr.strip()):
+            raise RuntimeError(f"folder picker search failed: {search.stderr.strip()[:200]}")
+        for w in search.stdout.split():
+            geometry = subprocess.run(
+                [self.xd, "getwindowgeometry", w], env=self.env, capture_output=True, text=True
+            )
+            if geometry.returncode:
+                # A matching window can disappear between enumeration and inspection.
+                continue
+            size = geometry.stdout.split("Geometry:")[-1].strip()
             if int(size.split("x")[0]) > 200:
                 found.append(w)
         return found

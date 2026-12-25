@@ -285,6 +285,19 @@ class PortalPickerTests(unittest.TestCase):
         desk = self.desktop("exit 1\n")
         self.assertEqual(desk.portal_picker(), [])
 
+    def test_picker_disappears_between_search_and_geometry(self):
+        desk = self.desktop(
+            'case "$1" in search) echo 77; echo 78;; '
+            'getwindowgeometry) if [ "$2" = 77 ]; then exit 1; '
+            'else echo "Geometry: 800x600"; fi;; esac\n'
+        )
+        self.assertEqual(desk.portal_picker(), ["78"])
+
+    def test_picker_search_diagnoses_dead_display(self):
+        desk = self.desktop("echo 'Failed creating new xdo instance' >&2; exit 1\n")
+        with self.assertRaisesRegex(RuntimeError, "Failed creating new xdo instance"):
+            desk.portal_picker()
+
     def test_rw_portal_picker_1214_large_portal_window_is_found(self):
         desk = self.desktop(
             'case "$1" in search) echo 77; echo 78;; '
