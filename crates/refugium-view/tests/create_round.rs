@@ -2466,7 +2466,7 @@ fn stop_8_inputs_gate_during_mint() {
     assert_eq!(g.reason.as_deref(), Some(MINT_LINE));
     let mut core = sc.clone();
     let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
-    m.finish_mint(&mut node, done);
+    assert!(m.apply_mint(&mut node, done));
     assert!(m.inputs_gate(&node).enabled, "after the Mint");
     assert_eq!(m.minted().unwrap().set_id, "d4b55973d663a7a1");
     // Another job: Create's inputs stay enabled.
@@ -4349,7 +4349,17 @@ fn create_remint_failure_keeps_card() {
             assert_eq!(m.save(&home.join("c.txt"), true), SaveResult::Saved);
         }
         let made = api.calls().len();
-        mint_failing(&mut m, &mut node, &sc, &api, reply);
+        match reply {
+            Ok(v) => sc.reply(Method::GetBlockchainInfo, v),
+            Err(f) => sc.fail(Method::GetBlockchainInfo, f),
+        };
+        let mut core = sc.clone();
+        let call = m.begin_mint(&mut node).unwrap();
+        let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+        assert!(
+            !m.apply_mint(&mut node, done),
+            "{case}: no replacement card"
+        );
         assert_eq!(api.calls().len(), made, "{case}: no api::create");
         assert!(m.job_text().unwrap().starts_with(text), "{case}");
         assert!(m.mint_gate(&node).enabled, "{case}: Mint enabled again");

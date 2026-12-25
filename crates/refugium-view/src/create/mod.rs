@@ -4180,25 +4180,32 @@ impl CreateModel {
     /// A Mint job ended: the node takes its end (row N6 and the session
     /// tip), and step 4 its result.
     pub fn finish_mint(&mut self, node: &mut Node, done: MintDone) {
+        self.apply_mint(node, done);
+    }
+
+    /// Finish the job and report whether this reply supplied a new card.
+    /// A stale or refused reply leaves Restore's current finish alone.
+    pub fn apply_mint(&mut self, node: &mut Node, done: MintDone) -> bool {
         let reply = done.end.reply.clone();
         node.finish_job(done.ticket, done.end);
         if done.generation != self.generation {
             // STOP 8, provisional: the inputs changed while it ran.
             self.job_text = None;
-            return;
+            return false;
         }
         if let (None, Some(text)) = (&reply, done.refusal) {
             // Build my own, S4-9: refused before the call; a Minted card
             // stays, as for a reply that ends the job.
             self.job_text = Some(text);
             self.shown = None;
-            return;
+            return false;
         }
         match (reply, done.result) {
             (Some(r), _) => {
                 // In place of that job's result; a Minted card stays (MR-2).
                 self.job_text = r.text();
                 self.shown = None;
+                false
             }
             (None, Some(result)) => {
                 self.job_text = None;
@@ -4207,8 +4214,12 @@ impl CreateModel {
                 if has_card && self.entry == Entry::BuildMyOwn {
                     self.publish_prepared_closing();
                 }
+                has_card
             }
-            (None, None) => self.job_text = None,
+            (None, None) => {
+                self.job_text = None;
+                false
+            }
         }
     }
 

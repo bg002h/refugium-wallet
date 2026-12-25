@@ -1196,8 +1196,7 @@ fn mint_ended(app: &AppWindow, c: &Shared) {
         let model = &mut ctl.model;
         let mut landed = false;
         while let Ok(done) = ctl.mint_rx.try_recv() {
-            ctl.node.with(|n, _| model.finish_mint(n, done));
-            landed = true;
+            landed |= ctl.node.with(|n, _| model.apply_mint(n, done));
         }
         (ctl.node.clone(), ctl.save.restore_handle(), landed)
     };
