@@ -1132,6 +1132,11 @@ mod reached_tests {
                 "and_v(v:pkh({}),and_v(v:after(101),older(5)))",
                 K[3]
             )),
+            // A relative wait is not an any-time path, even with a separate date.
+            format!(
+                "wsh(or_i(and_v(v:pkh({}),older(1)),and_v(v:pkh({}),after(101))))",
+                K[3], K[4]
+            ),
             // two dates
             two_of_three(&format!(
                 "or_i(and_v(v:pkh({}),after(101)),and_v(v:pkh({}),after(102)))",
