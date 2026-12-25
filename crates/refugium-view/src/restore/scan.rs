@@ -235,6 +235,10 @@ impl Kit {
             plates::read_key(1, &rows).is_ok_and(|plate| same_key(&plate.xpub, &key.xpub))
         });
         if is_record || is_line || is_plate {
+            // The new mark proves nothing about an already-entered key. Use
+            // the ordinary unmarked lookup against the retained records.
+            self.last_label = refugium_words::restore::PUBLIC_KEY.to_owned();
+            self.unnamed = Some(key.xpub);
             return Ok(false);
         }
         self.records.push((seat, joined_record(line)));

@@ -2469,6 +2469,16 @@ fn restore_device_key_same_key() {
         assert!(got.contains("0 added · 1 already entered"), "{got}");
         assert_eq!(m.plate_values().len(), 8);
     }
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, &format!("@2={}", bob())));
+    let before = m.plate_values();
+    let repeated = accepted(m.scan_public_records(&node, &format!("@0={}", bob())));
+    assert!(
+        repeated.contains("0 added · 1 already entered"),
+        "{repeated}"
+    );
+    assert!(!repeated.contains("seat @0"), "{repeated}");
+    assert_eq!(m.plate_values(), before);
     // Before them: the plate takes its place.
     let mut m = family_scanned(&node, &[]);
     accepted(m.scan_public_records(&node, &other));
