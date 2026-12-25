@@ -208,7 +208,25 @@ pub struct CheckDone {
     pub(crate) end: JobEnd,
     pub(crate) verify: Called,
     pub(crate) export: Option<Called>,
+    /// The seats the card uses, each with its seed's letter; `None` when verify
+    /// did not pass.
+    pub(crate) seats: Option<Vec<(u8, char)>>,
     pub(crate) generation: u64,
+}
+
+/// The seats some shape of the card uses, rising, each with its seed's letter.
+fn used_seats(card: &[String], network: Network) -> Option<Vec<(u8, char)>> {
+    let card = mr_codec::app::common::read_card(card, network).ok()?;
+    let mut used = std::collections::BTreeSet::new();
+    for k in 0..card.shape_count() {
+        used.extend(card.shape(k).ok()?.seats());
+    }
+    used.into_iter()
+        .map(|i| {
+            let letter = *card.seat_letters.get(usize::from(i))?;
+            Some((i, mr_codec::header::letter_char(letter)))
+        })
+        .collect()
 }
 
 /// Run a Check job (on a `STACK_BYTES` thread): `api::verify`; only when
@@ -238,6 +256,9 @@ pub fn run_check(
     };
     let verify = called(&o, &io, Vec::new());
     drop(o);
+    let seats = (verify.code == 0)
+        .then(|| used_seats(&inputs.card, network))
+        .flatten();
     let (end, export) = if verify.code == 0 {
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
@@ -264,6 +285,7 @@ pub fn run_check(
         end,
         verify,
         export,
+        seats,
         generation,
     }
 }

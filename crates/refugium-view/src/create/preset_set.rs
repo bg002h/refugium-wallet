@@ -117,8 +117,10 @@ impl CreateModel {
                 }
             }
         }
+        // The slot table the pill shows, read before this refuge counts as a preset's.
+        let classic = self.slot_table() == SlotTable::Classic;
         self.plane.refuges.last_mut()?.catalog = Some(preset);
-        self.plane.set_classic(r, self.slot == SlotTable::Classic);
+        self.plane.set_classic(r, classic);
         // MOH A3: the owner-heir card's rows start named Owner and Heir (a typed name is kept).
         if preset == "owner-heir" {
             for id in who {

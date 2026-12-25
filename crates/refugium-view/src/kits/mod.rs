@@ -236,6 +236,56 @@ fn text_of(records: &[Record], kind: u16) -> impl Iterator<Item = &str> {
         .filter_map(|r| std::str::from_utf8(&r.data).ok())
 }
 
+/// What an earlier card's list says of things in the world, for the new list: each person whose kit
+/// was lost or whose seal was found open, with those marks and nothing of its checks. They go to
+/// every present person who shares a seat with the marked one, whatever the names. Where seats
+/// say nothing (the entry has none, or the set is another: not `same_set`), the name decides. An
+/// entry that fits nobody stays, last. That a kit was packed, given or destroyed is said only of
+/// a person with the very same seats.
+fn still_true(old: &KitsRecord, same_set: bool, people: &[Person]) -> Vec<PersonState> {
+    let marked: Vec<&PersonState> = old
+        .people
+        .iter()
+        .filter(|p| p.lost() || p.opened())
+        .collect();
+    let fits = |p: &PersonState, q: &Person| {
+        if same_set && !p.seats.is_empty() {
+            p.seats.iter().any(|s| q.seats().contains(s))
+        } else {
+            people::same_form(&p.name) == people::same_form(&q.name)
+        }
+    };
+    let bad = |mut state: PersonState, from: &[&PersonState]| {
+        state.gone = from.iter().find(|p| p.lost()).and_then(|p| p.gone.clone());
+        state.seals = from.iter().flat_map(|p| p.seals.clone()).collect();
+        state
+    };
+    let here = people.iter().filter_map(|q| {
+        let from: Vec<&PersonState> = marked.iter().copied().filter(|p| fits(p, q)).collect();
+        let list = from.first()?.list.clone();
+        let seats: Vec<u8> = q.seats().into_iter().collect();
+        let new = PersonState::new(q.name.clone(), q.role, seats, list, 0);
+        let mut state = bad(new, &from);
+        let same = |p: &&&PersonState| {
+            same_set && p.seats.iter().copied().collect::<BTreeSet<u8>>() == q.seats()
+        };
+        if let Some(p) = from.iter().find(same) {
+            state.packed = p.packed.clone();
+            state.given = p.given.clone();
+            state.gone = state.gone.or_else(|| p.gone.clone());
+        }
+        Some(state)
+    });
+    let nobody = marked
+        .iter()
+        .filter(|p| !people.iter().any(|q| fits(p, q)))
+        .map(|p| {
+            let new = PersonState::new(p.name.clone(), p.role, Vec::new(), p.list.clone(), 0);
+            bad(new, &[*p])
+        });
+    here.chain(nobody).collect()
+}
+
 impl KitsModel {
     /// Open the page on a saved item's records. `names`: what KP-04, KP-05 and KP-94 answered,
     /// used when neither the kit notes nor the record hold the names. `several`: the file holds
@@ -312,7 +362,11 @@ impl KitsModel {
         let other_card = stored
             .as_ref()
             .is_some_and(|r| r.set != read.set || r.card != read.digest);
-        let kept = stored.filter(|_| !other_card);
+        let (kept, earlier) = if other_card {
+            (None, stored)
+        } else {
+            (stored, None)
+        };
         let mut people = match named {
             Some(p) => p,
             None => match kept.as_ref().and_then(|r| people_of(r, &seeds)) {
@@ -327,8 +381,15 @@ impl KitsModel {
         people::sort(&mut people);
         let mut read = read;
         ask_over(&mut read, &paths::asked(&people));
+        let record = kept.unwrap_or_else(|| {
+            let mut new = KitsRecord::new(&read.set, &read.digest);
+            if let Some(old) = &earlier {
+                new.people = still_true(old, old.set == read.set, &people);
+            }
+            new
+        });
         let mut model = KitsModel {
-            record: kept.unwrap_or_else(|| KitsRecord::new(&read.set, &read.digest)),
+            record,
             read,
             people,
             other_card,
@@ -436,6 +497,25 @@ impl KitsModel {
         } else {
             None
         }
+    }
+
+    /// The lost kits and open seals of an earlier card's list that fit nobody here, a line each.
+    pub fn marks_of_nobody(&self) -> Vec<String> {
+        self.record
+            .people
+            .iter()
+            .skip(self.people.len())
+            .filter_map(|p| {
+                let text = if p.lost() {
+                    words::KP_06A
+                } else if p.opened() {
+                    words::KP_06B
+                } else {
+                    return None;
+                };
+                Some(text.replace("<name>", &p.name))
+            })
+            .collect()
     }
 
     /// The card's wallets.

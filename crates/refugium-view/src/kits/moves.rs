@@ -255,6 +255,18 @@ fn apply_person(
 ) -> Result<(), Refusal> {
     let open = !now.closed();
     let out = matches!(now, State::Given | State::Packed);
+    // A new list can bring an opened seal to a person without its kit (KP-06). Their seeds may
+    // be copied, so no kit of them is checked or packed before the coins have moved (KP-74).
+    if open
+        && !moved
+        && p.opened()
+        && matches!(
+            m,
+            Move::CheckRead { .. } | Move::Tick { .. } | Move::Packed { .. }
+        )
+    {
+        return Err(Refusal::CoinsNotMoved);
+    }
     match m {
         Move::CheckRead { entry, .. } => {
             need(open && kit.seeds.contains(&entry.seat))?;
@@ -394,7 +406,7 @@ fn apply_person(
             if how == Some(GoneHow::Destroyed) && brought {
                 return Err(Refusal::EverySeedBrought);
             }
-            if how == Some(GoneHow::Lost) || p.seals.iter().any(|s| !s.ok) {
+            if p.lost() || p.opened() {
                 return Err(Refusal::CoinsNotMoved);
             }
             p.seeds.clear();

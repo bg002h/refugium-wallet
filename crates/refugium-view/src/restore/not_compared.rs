@@ -45,6 +45,12 @@ pub(super) fn with_last<'a>(lines: impl Iterator<Item = &'a str>, last: &str) ->
     shown
 }
 
+/// The seats mr's `lines` put a given plate or record at. mr refuses one whose
+/// key is not the card's for its seat, so the key of each was compared.
+pub(super) fn seats_with_a_key<'a>(lines: impl Iterator<Item = &'a str>) -> BTreeSet<u8> {
+    lines.filter_map(placed_at).collect()
+}
+
 /// Whether `named`, the lines [`with_last`] puts before the last one, can name
 /// a key plate or key record: any line but a warning about a seat check. A line
 /// of no form known here counts as one, so no screen says of it that the key

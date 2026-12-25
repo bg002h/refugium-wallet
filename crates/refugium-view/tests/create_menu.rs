@@ -3388,6 +3388,119 @@ fn grow_non_cosigners(m: &mut CreateModel) {
     }
 }
 
+/// The custody sentence counts what root 1's holder has on the path, however each seed is made:
+/// the seeds grown from the root, and the holder's own key when it is drawn or brought.
+#[test]
+fn path_row_counts_the_root_holders_own_key() {
+    use refugium_view::create::menu::seeds::Make;
+    const ALONE: &str = ", and Alice also holds Alice's own key. Once this path opens, Alice alone meets the threshold.";
+    let mut wrong = Vec::new();
+    for alice in Make::RADIOS {
+        for bob in Make::RADIOS {
+            let (mut m, a) = alice_only();
+            let b = person(&mut m, "Bob", &[Role::Cosigner]);
+            let r = m.add_refuge(Band::Vault).unwrap();
+            let p = add_path(&mut m, r, &[a, b], PathKind::Multisig);
+            assert!(m.path_summary(p).contains("Alice and Bob together"));
+            for s in m.build_seeds() {
+                let make = if s.person == a { alice } else { bob };
+                m.set_seed_make(s, make);
+                assert_eq!(m.seed_make(s), Some(make));
+            }
+            let row = m.path_row(p);
+            let want = match (alice, bob) {
+                (Make::Grown, Make::Grown) => {
+                    "can sign for Alice, Bob. Once this path opens, the root alone meets the threshold."
+                }
+                (_, Make::Grown) => ALONE,
+                (Make::Grown, _) => {
+                    "can sign for Alice. Once this path opens, one additional signature is needed."
+                }
+                // No key of the path comes from the root: no sentence about it.
+                _ => "any time",
+            };
+            if !row.ends_with(want) {
+                wrong.push(format!("{alice:?}, {bob:?}: {row}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // Three people, one of them grown: Alice's drawn key makes two of the three.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Cosigner]);
+    let r = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, r, &[a, b, c], PathKind::Multisig);
+    m.set_path_keys(p, 3);
+    for s in m.build_seeds() {
+        let make = if s.person == b {
+            Make::Grown
+        } else {
+            Make::Draws
+        };
+        m.set_seed_make(s, make);
+    }
+    assert!(
+        m.path_row(p).ends_with(
+            "root 1 (Alice) can sign for Bob, and Alice also holds Alice's own key. Once this path opens, one additional signature is needed."
+        ),
+        "{}",
+        m.path_row(p)
+    );
+}
+
+/// The root's own warning stays when the grown seeds alone are enough, at first and after the
+/// decay wait; the holder is named only when it takes the holder's own key too.
+#[test]
+fn path_row_says_the_root_alone_when_the_grown_seeds_are_enough() {
+    use refugium_view::create::menu::seeds::Make;
+    const BOTH: &str = "root 1 (Alice) can sign for Bob, Carol, and Alice also holds Alice's own key. Once this path opens, ";
+    // Alice's key is drawn, Bob's and Carol's grow from her root.
+    let row = |kind: PathKind, keys: u32, after: Option<u32>| {
+        let (mut m, a) = alice_only();
+        let b = person(&mut m, "Bob", &[Role::Cosigner]);
+        let c = person(&mut m, "Carol", &[Role::Cosigner]);
+        let r = m.add_refuge(Band::Vault).unwrap();
+        let p = add_path(&mut m, r, &[a, b, c], kind);
+        m.set_path_keys(p, keys);
+        if let Some(k) = after {
+            m.set_path_keys_after(p, k);
+        }
+        for s in m.build_seeds() {
+            let make = if s.person == a {
+                Make::Draws
+            } else {
+                Make::Grown
+            };
+            m.set_seed_make(s, make);
+        }
+        m.path_row(p)
+    };
+    for (kind, keys, after, end) in [
+        (
+            PathKind::Multisig,
+            2,
+            None,
+            "the root alone meets the threshold.",
+        ),
+        (
+            PathKind::Multisig,
+            3,
+            None,
+            "Alice alone meets the threshold.",
+        ),
+        (
+            PathKind::Decaying,
+            3,
+            Some(2),
+            "Alice alone meets the threshold. After the decay wait, the root alone meets the threshold.",
+        ),
+    ] {
+        let row = row(kind, keys, after);
+        assert!(row.ends_with(&format!("{BOTH}{end}")), "{keys}: {row}");
+    }
+}
+
 #[test]
 fn s2_second_refuge_rows_numbers_and_templates() {
     let ex = example();
@@ -8504,6 +8617,190 @@ fn pqp_w2_take_and_keep() {
     n.start_toggle_preset("2of3-heir").unwrap();
     assert_eq!(deadline(&n, n.refuges()[1]), 1_260_000);
     assert_eq!(n.start_date_note(live(324_700)), None);
+}
+
+/// Step 1's settings that a preset takes when its card is pressed give the same wallet pressed
+/// before the card and after it, and the screen shows what the shapes file holds.
+#[test]
+fn preset_settings_hold_in_either_order() {
+    use refugium_view::create::SlotTable;
+    type Press = fn(&mut CreateModel);
+    fn classic(m: &mut CreateModel) {
+        assert!(m.choose_slot_table(SlotTable::Classic));
+    }
+    fn none_again(m: &mut CreateModel) {
+        assert!(m.choose_slot_table(SlotTable::Classic));
+        assert!(m.choose_slot_table(SlotTable::None));
+    }
+    // The heir's date is asked for a preset on the list, so "before" is another preset's answer.
+    fn nearer_date(m: &mut CreateModel) {
+        let other = m.refuges().is_empty();
+        if other {
+            m.start_toggle_preset("2of3-heir").unwrap();
+        }
+        m.answer_start_date(live(324_700), true);
+        if other {
+            m.start_toggle_preset("2of3-heir").unwrap();
+        }
+    }
+    fn typed_name(m: &mut CreateModel) {
+        let first = m.people()[0];
+        m.set_person_name(first, "Carol");
+    }
+    fn guided_and_back(m: &mut CreateModel) {
+        m.set_level(Level::Guided);
+        m.set_level(Level::Advanced);
+    }
+    let settings: [(&str, Press); 5] = [
+        ("slot table classic", classic),
+        ("slot table none again", none_again),
+        ("the nearer heir date", nearer_date),
+        ("a typed name", typed_name),
+        ("Guided and back", guided_and_back),
+    ];
+    let mut wrong = Vec::new();
+    // Every card that can be pressed; the taproot ones only while Create offers them.
+    let pressable = |p: &&str| {
+        let mut m = CreateModel::new();
+        m.set_now(NOW);
+        m.set_level(Level::Advanced);
+        m.start_toggle_preset(p).is_ok()
+    };
+    let wsh = ["owner-heir", "2of3-heir", "3of5-2heirs"];
+    let tr = ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"];
+    assert!(wsh.iter().all(pressable));
+    for preset in wsh.into_iter().chain(tr.into_iter().filter(pressable)) {
+        for (what, press) in settings {
+            if what == "the nearer heir date" && preset == "2of3-heir" {
+                continue; // It is the other preset; `pqp_w2_take_and_keep` has its row.
+            }
+            let made = |before: bool| {
+                let mut m = CreateModel::new();
+                m.set_now(NOW);
+                m.set_level(Level::Advanced);
+                if before {
+                    press(&mut m);
+                }
+                m.start_toggle_preset(preset).unwrap();
+                if !before {
+                    press(&mut m);
+                }
+                let file = m.shapes_text(G4_TIP);
+                let line = format!("slots {}\n", m.slot_table().name());
+                if !file.contains(&line) {
+                    wrong_line(&mut m, preset, what, before, &file)
+                } else {
+                    (file, None)
+                }
+            };
+            let (first, a) = made(true);
+            let (after, b) = made(false);
+            wrong.extend(a);
+            wrong.extend(b);
+            if first != after {
+                wrong.push(format!(
+                    "{preset}, {what}: setting then card\n{first}card then setting\n{after}"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Every preset refuge has the slot table the pill shows, whenever each was added and whichever
+/// pill was pressed last; a refuge of the holder's own is never changed by it, and the screen
+/// says so by name.
+#[test]
+fn slot_table_pill_shows_what_the_preset_refuges_have() {
+    use refugium_view::create::SlotTable::{Classic, None as NoTable};
+    let slots = |m: &CreateModel| -> Vec<String> {
+        m.shapes_text(G4_TIP)
+            .lines()
+            .filter(|l| l.starts_with("slots "))
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.set_level(Level::Advanced);
+    // Classic, a card, then none: the refuge follows back.
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("owner-heir").unwrap();
+    assert!(m.choose_slot_table(NoTable));
+    assert_eq!(
+        (m.slot_table(), slots(&m)),
+        (NoTable, vec!["slots none".to_owned()])
+    );
+    // A second card added after the pill has the same table as the first.
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(slots(&m), ["slots classic", "slots classic"]);
+    assert_eq!(m.slot_table_note(), None);
+    // An own refuge is made without one, and the note names it.
+    let own = m.start_build_my_own().unwrap();
+    m.set_refuge_name(own, "Savings");
+    assert!(m.choose_slot_table(NoTable));
+    assert_eq!(m.slot_table_note(), None);
+    assert!(m.choose_slot_table(Classic));
+    assert!(!m.refuge_classic(own));
+    assert_eq!(
+        m.slot_table_note().as_deref(),
+        Some("The slot table is for the presets. Your own refuge Savings is made with none.")
+    );
+    // Guided takes it off every refuge.
+    m.set_level(Level::Guided);
+    m.set_level(Level::Advanced);
+    assert_eq!(m.slot_table(), NoTable);
+    assert_eq!(slots(&m), ["slots none", "slots none"]);
+}
+
+/// A draft saved by a program that let the pill and the refuge differ: the pill shows what the
+/// file will hold, a press makes them agree, and one more preset follows what is shown.
+#[test]
+fn slot_table_of_an_older_draft_shows_what_is_made() {
+    use refugium_view::create::SlotTable::{Classic, None as NoTable};
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("owner-heir").unwrap();
+    let r = m.refuges()[0];
+    m.set_refuge_classic(r, false);
+    let mut n = CreateModel::new();
+    n.set_now(NOW);
+    assert!(n.from_draft(&m.to_draft()));
+    assert_eq!(n.slot_table(), NoTable);
+    assert!(n.shapes_text(G4_TIP).contains("\nslots none\n"));
+    let mut two = CreateModel::new();
+    assert!(two.from_draft(&m.to_draft()));
+    two.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(two.shapes_text(G4_TIP).matches("slots none").count(), 2);
+    assert!(n.choose_slot_table(Classic));
+    assert_eq!(n.slot_table(), Classic);
+    assert!(n.shapes_text(G4_TIP).contains("\nslots classic\n"));
+}
+
+/// The screen's slot table against the file's, as one line.
+fn wrong_line(
+    m: &mut CreateModel,
+    preset: &str,
+    what: &str,
+    before: bool,
+    file: &str,
+) -> (String, Option<String>) {
+    let order = if before {
+        "setting then card"
+    } else {
+        "card then setting"
+    };
+    let line = format!(
+        "{preset}, {what}, {order}: the screen shows {}, the file holds {}",
+        m.slot_table().name(),
+        file.lines()
+            .find(|l| l.starts_with("slots "))
+            .unwrap_or("no slots line")
+    );
+    (file.to_owned(), Some(line))
 }
 
 #[test]

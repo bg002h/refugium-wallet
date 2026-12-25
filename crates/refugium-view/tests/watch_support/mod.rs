@@ -300,6 +300,9 @@ impl RestoreApi for SetApi {
         report.out = vec![
             format!("set id: {}", self.set_id),
             "card digest: 1122334455667788".to_owned(),
+            // As mr prints them for the restore set's two plates.
+            "plate 1 → seat @0".to_owned(),
+            "plate 2 → seat @1".to_owned(),
             self.last_line.clone(),
         ];
         Outcome {

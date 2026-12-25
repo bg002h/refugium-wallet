@@ -26,6 +26,27 @@ the crates still take version 0.1.0-alpha.1.
   show, and step 5 no longer says that mr checked the key plates when it did not
   compare one of them. A warning that both of step 5's mr calls print is shown
   once.
+- Restore step 5 says that every key plate was checked only when a key plate or
+  key record of every seat was compared. A Refugium plate that carries its keys
+  passes mr's check without them; step 5 then says so in amber, names the seats
+  whose plates were not checked, and steps 3 and 5 get no mark.
+- Create step 1: the slot table pressed after a preset card is the one the
+  Refugium is made with. Before, "classic" showed as chosen and the shapes file
+  still said `slots none`. A line under the pills names your own refuges, which
+  keep their own slot table.
+- The dashboard's and the wallet screen's opening dates no longer move later
+  when Continue or Receive reads a later block than the last Recheck balance.
+- Create: a spending path's row says that the creator alone meets the threshold
+  when their own drawn or brought key and the seeds grown from their root are
+  enough. It counted only the grown seeds.
+- Kits: a new list for another card keeps a kit marked lost and a seal found
+  open, for everyone who has one of those seeds, and so still refuses a new kit.
+  A mark that fits nobody is shown on the list. "Packed" and "given" stay only
+  for a person with the very same seeds. After an opened seal nothing of an
+  unpacked kit can be checked or packed until the coins have moved.
+- Kits: with two seeds of one letter, packing asks the backup box for a plate
+  with the same words, for each seed. It asked by a seat number that is on no
+  plate.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.

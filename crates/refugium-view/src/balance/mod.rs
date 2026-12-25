@@ -692,6 +692,16 @@ impl BalanceModel {
             return;
         };
         if let Read::Counted(_, c) = &mut r.read {
+            // A coin stays in its block: its confirmations count from the new tip, so that no
+            // opening height or date moves with it.
+            let before = c.epochs.blocks;
+            for coin in c.coins.iter_mut().flatten() {
+                if coin.confirmations > 0 {
+                    coin.confirmations = (coin.confirmations + tip.blocks)
+                        .saturating_sub(before)
+                        .max(1);
+                }
+            }
             c.epochs.blocks = tip.blocks;
             c.epochs.mediantime = tip.mediantime;
             if let Some(x) = c.epochs.d.get_mut(k) {

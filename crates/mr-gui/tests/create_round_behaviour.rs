@@ -1056,6 +1056,51 @@ fn create_step1_pills_on_screen() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// The presses themselves, a preset card and then the pill "classic": the pill the screen shows
+/// as chosen is the slot table the shapes file holds, and an own refuge is named beside it.
+#[test]
+fn create_step1_card_then_classic_pill_is_what_is_made() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    b.invoke_choose_preset("owner-heir".into());
+    settle(&app);
+    let tab = |label: &str| {
+        by_role(&app, AccessibleRole::Tab, label).unwrap_or_else(|| panic!("no pill {label}"))
+    };
+    let made = || {
+        common::kept_create().with_model(&app, |m| {
+            m.shapes_text(refugium_node::node::Tip {
+                blocks: 324_700,
+                mediantime: 1_790_985_704,
+            })
+        })
+    };
+    for (pill, other) in [("classic", "none"), ("none", "classic")] {
+        tab(pill).invoke_accessible_default_action();
+        settle(&app);
+        assert_eq!(tab(pill).accessible_item_selected(), Some(true), "{pill}");
+        assert_eq!(tab(other).accessible_item_selected(), Some(false), "{pill}");
+        let file = made();
+        assert!(
+            file.contains(&format!("\nslots {pill}\n")),
+            "{pill}: {file}"
+        );
+    }
+    tab("classic").invoke_accessible_default_action();
+    b.invoke_choose_preset(create::menu::BMO_CARD.into());
+    settle(&app);
+    let own = common::kept_create().with_model(&app, |m| {
+        let r = *m.refuges().last().expect("the own refuge");
+        m.refuge_name(r)
+    });
+    assert!(common::shows_line(
+        &app,
+        &format!("The slot table is for the presets. Your own refuge {own} is made with none.")
+    ));
+}
+
 // ---- Walk-2 PR 2, S7: step 2's page (D24-E23) ---------------------------------
 
 const C_AMBER: slint::Color = slint::Color::from_rgb_u8(0xF2, 0xB3, 0x5B);

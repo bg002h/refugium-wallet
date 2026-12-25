@@ -1914,6 +1914,47 @@ fn vm_build_kind_changed() {
     assert_eq!(f.view().changed, None);
 }
 
+/// A Continue reads a later tip and every screen takes it. The coins stay in the blocks they were
+/// confirmed in, so no opening moves later: the grid's, and the variant's on the wallet screen.
+#[test]
+fn continue_at_a_later_tip_keeps_the_opening_heights() {
+    const LATER: u64 = 1_000;
+    let spec = Spec::kind(1, "deposits", MAIN_52)
+        .with_main(&[("0.30000000", 10), ("0.01000000", 0)])
+        .with_variant(1, VAR_26, &[("0.02000000", 2)]);
+    let mut f = open_fx(spec.clone(), 1, "1.5");
+    let grid = |f: &Fx| f.b.grid_read(&f.m, &f.node).expect("a grid read");
+    let first = |f: &Fx| {
+        let read = grid(f);
+        let built = refugium_view::dashboard::grid::Grid::build(&read);
+        built
+            .cell(0, 1)
+            .expect("the cell")
+            .first
+            .expect("an opening")
+            .f
+    };
+    assert_eq!(first(&f), opens(2, 26_280));
+    // What Core lists at the later tip: every confirmed coin with that many more confirmations.
+    let mut then = spec;
+    then.main_coins[0].1 += LATER;
+    then.variants[0].coins[0].1 += LATER;
+    let outs = outputs_of(&then);
+    let set = f.move_set();
+    let decoded = f.good_decoded(&set);
+    f.script_continue_at(TIP + LATER, Some((&outs, &set, &decoded)));
+    f.go().unwrap();
+    assert_eq!(grid(&f).epochs.blocks, TIP + LATER, "the held tip moved");
+    assert_eq!(first(&f), opens(2, 26_280), "the opening did not");
+    // As a new read at that tip has them; an unconfirmed coin stays unconfirmed.
+    let confirmations: Vec<u64> = grid(&f)
+        .wallets
+        .iter()
+        .flat_map(|w| w.coins.iter().map(|c| c.confirmations))
+        .collect();
+    assert_eq!(confirmations, [10 + LATER, 0, 2 + LATER]);
+}
+
 /// VM-7 step 6: a decoded transaction with a second output is not kept.
 #[test]
 fn vm_build_decoded_mismatch_stops() {

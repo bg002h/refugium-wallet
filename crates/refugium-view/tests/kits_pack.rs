@@ -1096,7 +1096,42 @@ fn kits_pack_two_seeds_one_letter() {
     assert!(matches!(p.screen(), Screen::SecondPlate(_)));
 }
 
-/// Two seeds of one letter: the box's two plates are asked, and lacking, by their seats.
+/// A plate's title does not say which of two seeds with one letter it is, so the box is asked for
+/// a plate with the same words: for each seed of one person, and beside another person's.
+#[test]
+fn kits_pack_asks_for_the_own_plate_of_each_seed() {
+    const FIRST: &str = "Look in your backup box. More than one seed has the title SEED A, so compare the words. Is a plate with the same words as the plate you just read still there too? [Yes, two plates exist] [No, this is the only one]";
+    const NEXT: &str = "Take the next SEED A plate of al, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]";
+    let ask = |p: &mut Packing| {
+        p.type_title("SEED A").unwrap();
+        if matches!(p.screen(), Screen::Envelope(_)) {
+            p.answer(true);
+        }
+        match p.screen() {
+            Screen::SecondPlate(text) => text.clone(),
+            other => panic!("no question for the box: {other:?}"),
+        }
+    };
+    // One person, two seeds: yes for one of them and no for the other packs nothing.
+    let mut m = shared_people(["al", "al", "cara"], 2);
+    let al = ready(&mut m, "al", &[(0, 'A'), (1, 'A')]);
+    for (first, next) in [(true, false), (false, true)] {
+        let mut p = m.start_pack(al).unwrap();
+        assert_eq!(ask(&mut p), FIRST);
+        p.answer(first);
+        assert_eq!(ask(&mut p), NEXT);
+        p.answer(next);
+        assert!(matches!(p.screen(), Screen::PutBack(_)), "{:?}", p.screen());
+        assert!(p.finish(&m, "").is_err());
+    }
+    // Two people, a seed each: the other's plate in the box is not this one's.
+    let mut m = shared_people(["dan", "bob", "cara"], 2);
+    let bob = ready(&mut m, "bob", &[(1, 'A')]);
+    let mut p = m.start_pack(bob).unwrap();
+    assert_eq!(ask(&mut p), FIRST);
+}
+
+/// Two seeds of one letter: the plates lacking are named by their seats.
 #[test]
 fn kits_pack_two_of_a_letter_show_seats() {
     let mut m = shared_people(["al", "al", "al"], 2);
@@ -1119,12 +1154,11 @@ fn kits_pack_two_of_a_letter_show_seats() {
         asked.push(text.clone());
         p.answer(false);
     }
-    assert!(asked[0].contains("SEED A, seat @0"), "{asked:?}");
-    assert!(asked[1].contains("SEED A, seat @1"), "{asked:?}");
-    assert!(
-        asked[2].contains("SEED C") && !asked[2].contains("seat @"),
-        "{asked:?}"
-    );
+    // No seat is on a plate: the twins are asked for by their words.
+    assert!(!asked.concat().contains("seat @"), "{asked:?}");
+    assert!(asked[0].contains("compare the words"), "{asked:?}");
+    assert!(asked[1].contains("the next SEED A plate"), "{asked:?}");
+    assert!(asked[2].contains("Is a SEED C plate still"), "{asked:?}");
     assert_eq!(
         p.screen(),
         &Screen::PutBack(
