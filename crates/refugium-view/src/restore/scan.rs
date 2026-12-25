@@ -86,6 +86,18 @@ fn compatible_ids(a: &str, b: &str) -> bool {
 }
 
 impl Kit {
+    fn record_count(&self) -> usize {
+        self.card.rows.len()
+            + self.lines.len()
+            + self.records.len()
+            + self.checks.len()
+            + self
+                .keys
+                .values()
+                .map(|g| g.parts.rows.len())
+                .sum::<usize>()
+    }
+
     /// Keeps the codec's sentence of a version refusal: the only text made at
     /// run time that `add_card` and `add_key` return.
     fn note_unread(&mut self, said: &Said) {
@@ -713,12 +725,7 @@ impl RestoreModel {
         if accepted + repeats == 0 {
             return Err(refugium_words::restore::NO_PUBLIC_RECORDS_FOUND.into());
         }
-        let records = kit.card.rows.len()
-            + kit.lines.len()
-            + kit.records.len()
-            + kit.checks.len()
-            + kit.keys.values().map(|g| g.parts.rows.len()).sum::<usize>();
-        if records > MAX_RECORDS {
+        if kit.record_count() > MAX_RECORDS {
             return Err(refugium_words::restore::TOO_MANY_RECORDS_IN_THIS_RESTORE.into());
         }
         // The public card decoder needs mr's larger stack on all platforms.
@@ -828,6 +835,15 @@ impl RestoreModel {
 mod tests {
     use super::*;
     use std::str::FromStr;
+
+    #[test]
+    fn joined_records_count_toward_the_cumulative_limit() {
+        let mut kit = Kit::default();
+        kit.records.resize(MAX_RECORDS, (None, String::new()));
+        assert_eq!(kit.record_count(), MAX_RECORDS);
+        kit.records.push((Some(1), String::new()));
+        assert!(kit.record_count() > MAX_RECORDS);
+    }
 
     /// The same public key and chain code on two networks is two keys.
     #[test]
