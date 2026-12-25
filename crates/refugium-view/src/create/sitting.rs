@@ -1100,15 +1100,7 @@ impl CreateModel {
                     return Err(refuse(refugium_words::create::holds_another_file(&name)));
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    let made = std::fs::OpenOptions::new()
-                        .write(true)
-                        .create_new(true)
-                        .open(path)
-                        .and_then(|mut f| std::io::Write::write_all(&mut f, bytes));
-                    if let Err(err) = made {
-                        let _ = std::fs::remove_file(path);
-                        return Err(refuse(err.to_string()));
-                    }
+                    publish_missing_copy(path, bytes).map_err(&refuse)?;
                 }
                 Err(err) => return Err(refuse(err.to_string())),
             }
@@ -2152,11 +2144,31 @@ pub fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<Vec<u8>>
     Ok(v)
 }
 
+// The preceding read saw a missing file. Another writer may have won since
+// then, so publish atomically without ever removing the destination.
+fn publish_missing_copy(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    offline::publish_identical(path, bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::create::Role;
     use crate::create::menu::{Band, path::PathKind};
+
+    #[test]
+    fn sitting_copy_does_not_remove_a_concurrent_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("plan");
+        // Another writer won between the missing-file check and publication.
+        std::fs::write(&path, b"other plan").unwrap();
+        assert!(publish_missing_copy(&path, b"this plan").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"other plan");
+
+        let fresh = folder.path().join("fresh");
+        publish_missing_copy(&fresh, b"this plan").unwrap();
+        assert_eq!(std::fs::read(&fresh).unwrap(), b"this plan");
+    }
 
     /// W2-X-02: a sitting seed with no letter is refused, naming the seed (row
     /// `w2p_export_refusal_missing`'s unit leg: the model's public calls never leave a
