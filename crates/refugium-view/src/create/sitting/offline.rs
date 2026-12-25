@@ -7,8 +7,7 @@ use std::io::Write;
 const FORMAT: &str = "refugium-offline-sitting-3";
 /// The import waits for the holder's comparison of the result check (Brian 2026-12-08: compare, never type).
 pub const RESULT_CHECK_ASK: &str = refugium_words::create::RESULT_CHECK_ASK;
-const INVALID: &str =
-    "The offline sitting approval is incomplete or differs from the wallet configuration. Check the plan and make sure the wallet and the offline stick use matching releases.";
+const INVALID: &str = "The offline sitting approval is incomplete or differs from the wallet configuration. Check the plan and make sure the wallet and the offline stick use matching releases.";
 
 /// RF-G1: no approval for this result.
 const RF_G1: &str = refugium_words::create::RF_G1;

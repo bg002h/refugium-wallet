@@ -111,7 +111,8 @@ pub const T8B: &str = "Close the work open in this window first (Close, beside S
 
 /// T30: the question on opening a minted setup that can continue (SL-11); `<name>` is
 /// the item's name.
-pub const T30: &str = "<name> is minted. Continue at <step>, or open it in Restore to watch its wallet?";
+pub const T30: &str =
+    "<name> is minted. Continue at <step>, or open it in Restore to watch its wallet?";
 
 /// T31: the replay did not give the card the file holds (SL-11).
 pub const T31: &str = "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet.";
