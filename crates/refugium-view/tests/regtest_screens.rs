@@ -552,7 +552,7 @@ fn unordered_b1() {
             &format!("also open to your heirs from {}.", ymd(t)),
         );
         let x = block_of(&w.card[0]);
-        for at in [x - 2, x - 1] {
+        for at in [x - 2, x - 1, x] {
             fx.mine_to(at);
             fx.expect("the wait's heir", &wait_heir, &c1, (50, 0), x - 1, BIP68);
             fx.expect(
@@ -564,7 +564,6 @@ fn unordered_b1() {
                 LOCKTIME,
             );
         }
-        fx.mine_to(x);
         let w = fx.read();
         has(&w.card, 0, "reached");
         assert_eq!(w.card.len(), 2, "the date is still ahead: {:?}", w.card);
