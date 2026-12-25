@@ -974,6 +974,10 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
         r##"No plate ends like this. Look again. If the steel is wrong, cut this card again: choose the same card on the SeedHammer, then go back, or the cards after it are cut again too. Bend the bad plate so it cannot end up in a bag."##,
     ),
     (
+        words::KP_45_WHOLE,
+        "Two plates end like this. Type the whole code.",
+    ),
+    (
         words::KP_45,
         r##"Two plates end like this. Type the last <10 characters, or the whole code>."##,
     ),
