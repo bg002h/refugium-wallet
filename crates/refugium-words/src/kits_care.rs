@@ -132,12 +132,12 @@ pub const KP_81: &str = "**Act today.** It can spend, alone, any money that has 
 pub const KP_82: &str = "It cannot spend from <w> alone before block <H>, expected between <month year> and <month year>. Make new wallets without this seed and move the coins well before then.";
 /// KP-82 with no node, after its months are left out.
 pub const KP_82_NO_NODE: &str =
-    "No node is connected, so this program cannot see whether that block has come.";
+    "No synced node is available, so this program cannot see whether that block has come.";
 /// A danger line: nothing alone.
 pub const KP_84: &str = "It cannot spend alone. With <k> more of <names> it can spend from <w>. Make new wallets without this seed and move the coins.";
 /// KP-81's amount with no node.
 pub const KP_81_NO_NODE: &str =
-    "not known, because no node is connected. Treat it as everything in <w>.";
+    "not known, because no synced node is available. Treat it as everything in <w>.";
 /// KP-81's amount for a waiting time counted in days.
 pub const KP_81_DAYS: &str = "not known. Treat it as everything in <w>.";
 /// KP-81's added sentence when a coin is not yet old enough.
@@ -147,7 +147,7 @@ pub const KP_85: &str = "Is every wallet of this Refugium empty, and is every pa
 /// KP-85 answered yes, on a synced node that does not show this Refugium's coins.
 pub const KP_85_NOT_SEEN: &str = "This program cannot see the coins of this Refugium on this node yet, so nothing was saved. Go to the dashboard: it says what to do. When it shows the amounts, press The coins are in new wallets again.";
 /// KP-85 answered yes while a payment out of these wallets has 0 confirmations.
-pub const KP_85_UNCONFIRMED: &str = "A payment out of these wallets is not confirmed yet, so nothing was saved. When it is confirmed, press The coins are in new wallets again.";
+pub const KP_85_UNCONFIRMED: &str = "A payment out of these wallets is not confirmed yet, so nothing was saved. If it stays unconfirmed, check its status in the sending wallet before taking further action. When it is confirmed, press The coins are in new wallets again.";
 /// KP-85 answered yes while the node set up in the program does not answer.
 pub const KP_85_NO_ANSWER: &str = "The node this program is set up with has not answered, so nothing was saved. Start it, press Connect on the Node screen, then press The coins are in new wallets again. If that node is gone for good: on the Node screen, type another file into Cookie file, then press Forget under each file in the list.";
 /// Coins are still seen.

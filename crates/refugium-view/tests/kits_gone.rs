@@ -466,7 +466,7 @@ fn kits_danger_lines() {
     let hal = danger(&lost("hal"), "hal", &off(), None);
     assert!(
         hal.contains(
-            "At risk now: not known, because no node is connected. Treat it as everything in \
+            "At risk now: not known, because no synced node is available. Treat it as everything in \
              Estate 3of5. Open"
         ),
         "{hal}"
@@ -483,7 +483,7 @@ fn kits_danger_lines() {
     assert!(
         fay.ends_with(
             "before block 1,260,000. Make new wallets without this seed and move the coins well \
-             before then. No node is connected, so this program cannot see whether that block \
+             before then. No synced node is available, so this program cannot see whether that block \
              has come."
         ),
         "{fay}"

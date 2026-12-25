@@ -690,7 +690,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_82_NO_NODE,
-        "No node is connected, so this program cannot see whether that block has come.",
+        "No synced node is available, so this program cannot see whether that block has come.",
     ),
     (
         care::KP_84,
@@ -698,7 +698,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_81_NO_NODE,
-        "not known, because no node is connected. Treat it as everything in <w>.",
+        "not known, because no synced node is available. Treat it as everything in <w>.",
     ),
     (
         care::KP_81_DAYS,
@@ -715,7 +715,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_85_UNCONFIRMED,
-        "A payment out of these wallets is not confirmed yet, so nothing was saved. When it is confirmed, press The coins are in new wallets again.",
+        "A payment out of these wallets is not confirmed yet, so nothing was saved. If it stays unconfirmed, check its status in the sending wallet before taking further action. When it is confirmed, press The coins are in new wallets again.",
     ),
     (
         care::KP_85_NO_ANSWER,
