@@ -7522,3 +7522,17 @@ fn move_warns_about_seconds_without_claiming_an_exact_height() {
     assert!(lead.contains("Your heirs may already"), "{lead}");
     assert!(!lead.contains("can spend these coins now"));
 }
+
+#[test]
+fn refresh_wait_only_explains_the_confirmation_window() {
+    let f = act(
+        &[(0, 0, "@0 any time; @1 each UTXO's confirmation + 10 blocks")],
+        (0, 0),
+        &[("0.00150000", 30)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let lines = f.view().block.unwrap().lines;
+    assert!(lines.iter().any(|line| line.contains("Until this refresh confirms")), "{lines:?}");
+}

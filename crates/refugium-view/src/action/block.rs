@@ -75,6 +75,7 @@ pub fn block_text(
             } else {
                 refugium_words::variants::opened_to_your_heirs_on_a_2(&e_title, date)
             }),
+            Dates::None if r.is_wait => Some(refugium_words::variants::REFRESH_UNCONFIRMED.to_owned()),
             Dates::None => None,
         };
         (
