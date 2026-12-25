@@ -1804,7 +1804,7 @@ which carries its own actions [D24-E15]. The reason is the one the check or row 
 | U2 | no HTTP reply (check 2, row R4) | "no node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port" (the shown text has no backticks: SPEC_screens_plan E23) |
 | U3 | an HTTP 503 reply whose body is not a JSON-RPC reply (check 2, row R4; Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295) | "Bitcoin Core is shutting down" |
 | U4 | JSON-RPC error -28 (check 2a, row R2) | "Bitcoin Core is starting: <its error message, verbatim>" |
-| U5 | HTTP 401 (check 3, row R1) | "Bitcoin Core refused the sign-in from the cookie file <path>" |
+| U5 | HTTP 401 (check 3, row R1) | "Bitcoin Core at 127.0.0.1:<port> refused the sign-in from the cookie file <path>: check that the port belongs to the node that wrote this cookie file, then press Connect." |
 | U6 | JSON-RPC error -18 (row R3; after a Connect only) | "Bitcoin Core has not loaded this setup's wallet: it has restarted" |
 | U7 | before a request, the cookie file holds a cookie other than the one the latest Connect read (row R13; after a Connect only) | "Bitcoin Core has restarted since Refugium connected" |
 
