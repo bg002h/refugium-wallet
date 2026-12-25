@@ -2368,6 +2368,14 @@ fn restore_device_key_main_network() {
         assert!(record_values(&m).is_empty(), "{own}");
         assert!(!m.auto_check_due(), "{own}");
     }
+    let mut m = family_scanned(&node, &[]);
+    let before = m.plate_values();
+    assert_eq!(
+        m.scan_public_records(&node, &seat_key_line(&xpub, 2, 'F')),
+        Err("This seat key is for another network.".to_owned())
+    );
+    assert_eq!(m.plate_values(), before);
+    accepted(m.scan_public_records(&node, &seat_key_line(bob(), 2, 'F')));
     // The wallet-specific forms of the main network keep their own reason.
     for (prefix, version) in [
         ("ypub", [0x04, 0x9D, 0x7C, 0xB2]),

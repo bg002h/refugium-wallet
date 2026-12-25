@@ -320,10 +320,16 @@ impl Kit {
             return Ok(true);
         }
         if line.starts_with(seatkey::PREFIX) {
-            let seat = seatkey::parse(line)
-                .ok()
-                .and_then(|v| v.first().map(|v| v.seat))
+            let parsed = seatkey::parse(line)
+                .map_err(|_| refugium_words::restore::UNREADABLE_PUBLIC_SEAT_KEY_LINE)?;
+            let first = parsed
+                .first()
                 .ok_or(refugium_words::restore::UNREADABLE_PUBLIC_SEAT_KEY_LINE)?;
+            let network = miniscript::bitcoin::NetworkKind::from(session_network().to_bitcoin());
+            if first.xpub.network != network {
+                return Err(refugium_words::restore::SEAT_KEY_OTHER_NETWORK.into());
+            }
+            let seat = first.seat;
             self.last_label = refugium_words::restore::public_key_seat(seat);
             if let Some(old) = self.lines.get(&seat) {
                 return if old == line {
@@ -332,9 +338,7 @@ impl Kit {
                     Err(refugium_words::restore::CONFLICTING_PUBLIC_KEY_LINES_FOR_THE.into())
                 };
             }
-            if let Ok(parsed) = seatkey::parse(line) {
-                self.drop_record(&parsed[0].xpub);
-            }
+            self.drop_record(&first.xpub);
             self.lines.insert(seat, line.to_owned());
             return Ok(true);
         }
