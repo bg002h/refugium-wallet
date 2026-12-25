@@ -53,7 +53,7 @@ Compare the full registered policy and the receive address at a recorded index o
 
 The workspace pins Rust 1.92.0 (`rust-toolchain.toml`) and Slint 1.18.1. It
 depends on `mr-codec` from the mnemonic-refugium repo by git rev, fetched
-through the git CLI (`.cargo/config.toml`), so your git credentials must reach it.
+through the git CLI (`.cargo/config.toml`). The public checkout needs no credentials.
 On Linux the build links libfontconfig (Debian: `libfontconfig1-dev`).
 
 ```sh
