@@ -1561,9 +1561,9 @@ fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], n
     let paper = state.form == Form::Paper;
     if !skip {
         r.head(words::STEP_SAVE);
-        r.text(words::KP_21);
         let can_print = !state.oldbag.unwrap_or(false) && !now.closed();
         if !paper {
+            r.text(words::KP_21);
             let nobody = model.plan_people().is_empty();
             r.button(words::SAVE_KITS, "plans", true);
             if nobody && let Some(last) = r.out.last_mut() {

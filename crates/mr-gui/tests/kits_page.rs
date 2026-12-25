@@ -1041,6 +1041,10 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
         words::KP_93,
         r##"An extra seed plate is a full secret. Destroy it, or use it for that person's kit."##,
     ),
+    (
+        words::EXTRA_PLATE_OLD_KIT,
+        "An extra seed plate is a full secret. Keep it secure and separate from the new kit.",
+    ),
     // Spec 5.1.
     (words::TITLE_REQUEST, "Choose where to save the kit request"),
     (words::TITLE_PLANS, "Choose where to save the kit files"),
@@ -1638,6 +1642,7 @@ fn kits_print_instead() {
     assert_eq!(file_bytes(&w), before);
     assert!(shows(&w, cut_head));
     std::fs::remove_file(w.dir.join(file)).unwrap();
+    assert!(shows(&w, words::KP_21));
     // The file, then paper.
     choose_folder(&w);
     press_row(&w, "print");
@@ -1646,6 +1651,7 @@ fn kits_print_instead() {
     assert_eq!(written(&w), [file]);
     assert!(!shows(&w, cut_head), "step 3 with paper\n{}", page(&w));
     assert!(has_row(&w, "steel"));
+    assert!(!shows(&w, words::KP_21));
     // Pressed again with a tick: the tick stays.
     let end = field_label(&w, "end");
     let code = support::family_model();

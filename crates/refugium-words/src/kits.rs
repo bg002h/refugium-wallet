@@ -20,7 +20,9 @@ pub const KP_96A: &str = "A name here has at most 64 characters. This one has <n
 /// KP-93.
 pub const KP_93: &str =
     "An extra seed plate is a full secret. Destroy it, or use it for that person's kit.";
-/// KP-97, before KP-93.
+pub const EXTRA_PLATE_OLD_KIT: &str =
+    "An extra seed plate is a full secret. Keep it secure and separate from the new kit.";
+/// KP-97, before the warning for the kit's state.
 pub const KP_97: &str = "This check file is for SEED <L>, and <name>'s kit is <gone, an old kit, given or packed>. Nothing was marked.";
 /// KP-98.
 pub const KP_98: &str = "<name>'s kit is gone. It opened wallets that are empty now. Make the new kit on the new Refugium's Kits page.";

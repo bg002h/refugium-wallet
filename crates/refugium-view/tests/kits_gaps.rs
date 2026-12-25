@@ -329,7 +329,10 @@ fn kits_check_file_after_the_kit_is_closed() {
     );
     assert_eq!(says(&m), want("given"));
     do_move(&mut m, Move::Moved);
-    assert_eq!(says(&m), want("an old kit"));
+    assert_eq!(
+        says(&m),
+        "This check file is for SEED F, and bob's kit is an old kit. Nothing was marked. An extra seed plate is a full secret. Keep it secure and separate from the new kit."
+    );
     let mut m = family_model();
     let request = save_request(
         &mut m,

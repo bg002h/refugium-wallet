@@ -73,18 +73,26 @@ impl CheckRefusal {
                 letter,
                 name,
                 state,
-            } => format!("{} {}", words::KP_97, words::KP_93)
-                .replace("<L>", &letter.to_string())
-                .replace("<name>", name)
-                .replace(
-                    "<gone, an old kit, given or packed>",
-                    match state {
-                        State::Gone => "gone",
-                        State::OldKit => words::AN_OLD_KIT,
-                        State::Given => "given",
-                        _ => "packed",
-                    },
-                ),
+            } => format!(
+                "{} {}",
+                words::KP_97,
+                if *state == State::OldKit {
+                    words::EXTRA_PLATE_OLD_KIT
+                } else {
+                    words::KP_93
+                }
+            )
+            .replace("<L>", &letter.to_string())
+            .replace("<name>", name)
+            .replace(
+                "<gone, an old kit, given or packed>",
+                match state {
+                    State::Gone => "gone",
+                    State::OldKit => words::AN_OLD_KIT,
+                    State::Given => "given",
+                    _ => "packed",
+                },
+            ),
             CheckRefusal::UnknownRequest => words::KP_28.to_owned(),
             CheckRefusal::Used { letter, day } => words::KP_29
                 .replace("<L>", &letter.to_string())
