@@ -268,6 +268,27 @@ class SheetViewerWrapTests(unittest.TestCase):
         self.assertEqual(pane.sent, ["Enter"])
 
 
+class AbRuntimeTests(unittest.TestCase):
+    def test_only_private_empty_directory(self):
+        with tempfile.TemporaryDirectory() as base:
+            runtime = Path(base) / "runtime"
+            runtime.mkdir(mode=0o700)
+            alias = Path(base) / "alias"
+            alias.symlink_to(runtime)
+            for value in ("", "relative", str(alias), str(runtime / "absent")):
+                with patch.dict(os.environ, XDG_RUNTIME_DIR=value), self.assertRaises(RuntimeError):
+                    journey.ab_runtime()
+            with patch.dict(os.environ, XDG_RUNTIME_DIR=str(runtime)):
+                self.assertEqual(journey.ab_runtime(), runtime)
+                runtime.chmod(0o750)
+                with self.assertRaises(RuntimeError):
+                    journey.ab_runtime()
+                runtime.chmod(0o700)
+                (runtime / "existing").touch()
+                with self.assertRaises(RuntimeError):
+                    journey.ab_runtime()
+
+
 class PortalPickerTests(unittest.TestCase):
     def desktop(self, script):
         """A Desktop without its GUI session, whose xdotool is the given shell script."""

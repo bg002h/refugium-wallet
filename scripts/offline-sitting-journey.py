@@ -4,7 +4,7 @@
 Usage: offline-sitting-journey.py /path/to/paired/linux/bin [brian-liz|ab] [--gui] [--spend-kits]
        [--visible-wallet | --visible-wallet-mature] [--drill-dir DIR]
        offline-sitting-journey.py /path/to/bin issue --layout root|independent|example [--drill-dir DIR]
-(`issue` needs an existing, empty $XDG_RUNTIME_DIR; --drill-dir is required for root and independent.
+(`issue` and `ab` need an existing, empty private $XDG_RUNTIME_DIR; --drill-dir is required for root and independent.
 It starts the W3 issue case or the example case, walks one sitting, and writes <Owner>-kit.txt and
 the holder seed files after the desktop shows the wallet.)
 Requires cargo-nextest, tmux, Xvfb, xauth, xdotool, ImageMagick and pexpect.
@@ -830,9 +830,19 @@ def write_holder_files(walk, out):
         raise RuntimeError(f"the holder files written are not the drill's set: {written}")
 
 
+def ab_runtime():
+    """Require a dedicated empty runtime before writing the launcher marker."""
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+    if runtime.is_absolute() and not runtime.is_symlink() and runtime.is_dir():
+        info = runtime.stat()
+        if info.st_uid == os.geteuid() and info.st_mode & 0o777 == 0o700 and not any(runtime.iterdir()):
+            return runtime
+    raise RuntimeError("ab needs an empty, private XDG_RUNTIME_DIR owned by this user (mode 0700)")
+
+
 def run_ab(drill, cleanup):
     """The A/B same-window case (PD-3): the Rust test owns the window; this drives its terminals."""
-    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    runtime = ab_runtime()
     env = dict(os.environ, REFUGIUM_TERMINAL="pty", RW_DRILL_DIR=str(drill))
     case = ["cargo", "nextest", "run", "--locked", "--offline", "-p", "mr-gui", "--test", "gui_tests",
             "--run-ignored", "only", "--no-tests=fail", "-E",
