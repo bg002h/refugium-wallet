@@ -769,7 +769,11 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     let both = !blocks.date.is_empty() && !blocks.rest.is_empty();
     let with_others = in_open || both;
     let mut money: Vec<String> = Vec::new();
-    let sign = words::SIGN_AND_SEND.replace("<card>", crate::restore::policy::POLICY_HEADING);
+    let sign = words::SIGN_AND_SEND
+        .replace("<fee>", crate::send::FEE_LABEL)
+        .replace("<build>", crate::send::BUILD_LABEL)
+        .replace("<save>", crate::send::SAVE_LABEL)
+        .replace("<card>", crate::restore::policy::POLICY_HEADING);
     if !blocks.date.is_empty() {
         let names = wallet_names(facts, &blocks.date);
         let head = if in_open {

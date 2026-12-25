@@ -280,6 +280,9 @@ fn kits_page_quotes_the_screens() {
         send::EVERYTHING_LABEL,
         send::EVERYTHING_RESTED_LABEL,
         send::WHO_WILL_SIGN,
+        send::FEE_LABEL,
+        send::BUILD_LABEL,
+        send::SAVE_LABEL,
         POLICY_HEADING,
         &choice,
     ];
@@ -306,7 +309,15 @@ fn kits_page_quotes_the_screens() {
     };
     let set = |v: &[&str]| -> BTreeSet<String> { v.iter().map(|q| (*q).to_owned()).collect() };
     assert_eq!(quoted("bob"), set(&[OPEN]));
-    let both = [OPEN, POLICY_HEADING, outside[0], outside[1]];
+    let both = [
+        OPEN,
+        send::FEE_LABEL,
+        send::BUILD_LABEL,
+        send::SAVE_LABEL,
+        POLICY_HEADING,
+        outside[0],
+        outside[1],
+    ];
     let mut fay = set(&both);
     fay.insert(send::EVERYTHING_LABEL.to_owned());
     assert_eq!(quoted("fay"), fay);
