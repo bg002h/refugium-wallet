@@ -1260,3 +1260,11 @@ fn cover_distinguishes_original_executor_notes_from_the_current_card() {
     assert!(text(&hal).contains("This page includes the card"));
     assert!(!text(&page(&records, &model, "Fay", 331_300)).contains("This page includes the card"));
 }
+
+#[test]
+fn cover_names_the_node_needed_to_restore() {
+    let records = real_family();
+    let model = model_of(&records);
+    let p = page(&records, &model, "Hal", 331_300);
+    assert!(para(&p, "TO LOOK.").contains("unpruned Bitcoin Core"));
+}

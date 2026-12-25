@@ -95,7 +95,7 @@ pub const ANY_PLATE: &str = "any of your seed plates";
 pub const EXECUTOR_CARD: &str =
     "This page includes the card even if the original notes say it is with an executor.";
 /// Looking.
-pub const TO_LOOK: &str = "TO LOOK. Install Refugium Wallet, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+pub const TO_LOOK: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Install Refugium Wallet, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
 /// The first sentence of TO SPEND with one seed.
 pub const PUT_SEED: &str = "Put plate 1's seed into a signing device.";
 /// The first sentence of TO SPEND with several.
