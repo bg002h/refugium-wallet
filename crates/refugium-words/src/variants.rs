@@ -153,7 +153,7 @@ pub const CHANGED_TEXT: &str =
 pub const BACK_TO: &str = "Back to ";
 pub const BACK_TO_STEP1: &str = "Back to What changes";
 pub fn variant_2(epoch: impl std::fmt::Display, slot: impl std::fmt::Display) -> String {
-    format!("{epoch} · variant {slot}")
+    format!("{epoch} · Variant {slot}")
 }
 pub fn epoch_in_mr(p1: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
     format!("{} (epoch {n} in mr)", p1)
