@@ -1092,6 +1092,7 @@ codes, never mr's items:
 <N> is known once the card and one part of every key plate are read. Before that:
 
 > Shows: Read <k> codes so far. Still needed: <label>, <label>.
+> For one code the first sentence reads “Read 1 code so far.”
 
 In the second form an item whose number is known is written `code <n> (<label>)`. A key plate with no part read is written
 `Key plate <L>`. The "minted card digest" item is not listed on this route. Code 1 is listed while unread but never holds the
