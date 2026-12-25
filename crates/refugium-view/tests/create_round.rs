@@ -180,6 +180,7 @@ struct Recorder {
     fakes: Mutex<VecDeque<Fake>>,
     /// Ask mr for a card made with `--no-fingerprints` (its seat-key lines print without one).
     no_fingerprints: bool,
+    former_check: bool,
     /// The Shape cannot hold two seats of one seed inside one thresh (SH-1a, RW-1 port), so the
     /// refusal that offers `--same-seed` is raised here while the request lacks it; a call with
     /// it goes on to the real mr.
@@ -242,7 +243,28 @@ impl CreateApi for Recorder {
                     )),
                 }
             }
-            None => api::create(req, network, io),
+            None => {
+                let mut result = api::create(req, network, io);
+                if self.former_check {
+                    let set = result
+                        .report
+                        .out
+                        .iter()
+                        .find_map(|l| l.trim().strip_prefix("set id "))
+                        .unwrap()
+                        .to_owned();
+                    for digits in [
+                        "aaaa-bbbb-cccc-dddd-eeee",
+                        "1111-2222-3333-4444-5555-6666-7777-8888",
+                    ] {
+                        result
+                            .report
+                            .out
+                            .push(format!("kit note: `--seat-check {set}:@1=sc:{digits}`"));
+                    }
+                }
+                result
+            }
             Some(Fake::Code0None) => Outcome {
                 report: Report::default(),
                 result: Ok((0, None)),
@@ -5288,3 +5310,35 @@ fn finish_seat_checks_drop_a_foreign_set_id() {
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
+
+#[test]
+fn only_current_checks_are_added_to_recovery_instructions() {
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(
+        &mut m,
+        &mut node,
+        &sc,
+        &Recorder {
+            former_check: true,
+            ..Default::default()
+        },
+    );
+    let step = m.step5().unwrap();
+    let lines: Vec<_> = step
+        .cards
+        .iter()
+        .flat_map(|c| &c.notes)
+        .filter(|l| l.starts_with("Wallet recovery, seat @1:"))
+        .collect();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("1111-2222-3333-4444-5555-6666-7777-8888"))
+    );
+    assert!(
+        lines
+            .iter()
+            .all(|l| !l.contains("aaaa-bbbb-cccc-dddd-eeee"))
+    );
+}
