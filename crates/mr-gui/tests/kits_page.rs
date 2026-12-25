@@ -3366,6 +3366,20 @@ fn kits_pack_drops_on_a_move() {
 }
 
 #[test]
+fn kits_pack_confirmed_loss_clears_the_open_title() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-loss", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED X");
+    press_row(&w, "cannot-find");
+    pause();
+    press_row(&w, "gone-lost");
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::Gone));
+    assert!(!has_row(&w, "title"), "{}", page(&w));
+}
+
+#[test]
 fn kits_pack_prompt_is_not_cut() {
     let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
     let w = kits_page("pack-width", records);
