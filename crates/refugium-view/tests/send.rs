@@ -2143,6 +2143,7 @@ fn review_hides_rate_for_another_coin_script() {
         false,
     );
     let unavailable = rate_fee_line("@0 any time", None, Some(500), "0.00000364", "2");
+    assert_eq!(wrong, "Fee: 0.00000364 sBTC");
     assert_eq!(wrong, unavailable);
 }
 
