@@ -84,7 +84,7 @@ grep -E '^(reused|built) ' "$scratch/finalizer.log" || true
 install -m700 "$helper" "$bin/mr-sitting"
 chmod 700 "$bin/mr-finalize-sitting"
 # Q0 (architect-rw2-drivers-1209): prove this mr-sitting speaks approval route -3 before any
-# driver walks it. RF-M12 ("hand-back exists") exists only on route -2 and is checked after the
+# driver walks it. RF-M12 ("hand-back exists") is used here on route -3 and is checked after the
 # approval loads and before any terminal check, so it needs no PTY and writes nothing.
 route2_probe() {
     local t h out
@@ -116,12 +116,13 @@ route2_probe() {
 }
 route2_probe
 run_personal_kits() {
+    local outcome="^PASS ((Brian|Liz) spent the issued outpoint in block [0-9]+|Liz refused as non-final for candidate block [0-9]+|Brian refused Liz's kit before signing|Liz refused Brian's kit before signing)$"
     install_gui
     # The journey needs an executable terminal shim. Its private kits,
     # scanner input and signing processes stay in fresh RAM directories.
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
-        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log" || true
+        grep -E "$outcome" "$scratch/heir.log" || true
         # Keep exception values and screen dumps in the private log.
         sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/heir.log" | tail -3 >&2 || true
         sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/heir.log" | tail -4 >&2 || true
@@ -129,14 +130,21 @@ run_personal_kits() {
         exit 1
     fi
     local passed
-    passed=$(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log") || {
+    passed=$(grep -cE "$outcome" "$scratch/heir.log") || {
         [[ $? == 1 ]] || { echo 'Could not read the heir results' >&2; return 1; }
     }
     if [[ $passed != 5 ]]; then
         echo "Expected 5 matching heir outcomes, found $passed" >&2
         return 1
     fi
-    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log"
+    # A duplicate block report cannot substitute for the other signer's outcome.
+    local distinct
+    distinct=$(grep -E "$outcome" "$scratch/heir.log" | sed -E 's/ [0-9]+$//' | sort -u | wc -l) || return 1
+    if (( distinct != 5 )); then
+        echo "Expected five distinct heir outcomes" >&2
+        return 1
+    fi
+    grep -E "$outcome" "$scratch/heir.log"
     grep -Ex 'PASS blind CLI: empty first window; Liz discovered change index 1[0-9]{3} and spent the issued outpoint' "$scratch/heir.log"
 }
 # visible_wallet_journey <journey flag> <log name>: the GUI journey (signet --visible-wallet, or

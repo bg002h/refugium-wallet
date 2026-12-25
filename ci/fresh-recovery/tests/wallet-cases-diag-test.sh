@@ -98,5 +98,24 @@ runpart cases "$work/ab.py" no-red-case 1
 t6() { [[ $RC == 1 ]] && has 'assertion at crates/mr-gui/tests/a.rs:12:5' && has 'FAIL isolated wallet GUI public-plate restore' && no_canary; }
 check red_public_restore_prints_the_location_only t6
 
+cat > "$work/heir.py" <<'EOF'
+import os
+print("PASS Brian refused Liz's kit before signing")
+print("PASS Liz refused Brian's kit before signing")
+print("PASS Brian spent the issued outpoint in block 103")
+print("PASS " + ("Brian" if os.environ["RED_CASE"] == "Brian" else "Liz") + " refused as non-final for candidate block 1260000")
+print("PASS Liz spent the issued outpoint in block 1260001" if os.environ["RED_CASE"] != "duplicate" else "PASS Brian spent the issued outpoint in block 104")
+print("PASS blind CLI: empty first window; Liz discovered change index 1234 and spent the issued outpoint")
+EOF
+runpart heir "$work/heir.py" Liz 0
+t7() { [[ $RC == 0 ]] && has 'PASS Liz refused as non-final for candidate block 1260000'; }
+check correct_personal_kits t7
+runpart heir "$work/heir.py" Brian 0
+t8() { [[ $RC != 0 ]] && ! has 'PASS Brian refused as non-final for candidate block 1260000'; }
+check wrong_nonfinal_signer t8
+runpart heir "$work/heir.py" duplicate 0
+t9() { [[ $RC != 0 ]]; }
+check duplicate_spend_cannot_replace_other_signer t9
+
 echo "wallet-cases-diag-test: $passed passed, $fails failed"
 (( fails == 0 ))
