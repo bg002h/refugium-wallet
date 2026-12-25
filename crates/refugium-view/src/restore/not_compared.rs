@@ -135,3 +135,10 @@ fn only_reports(line: &str, given: &BTreeSet<u8>) -> bool {
         || rest == " (keyed by the card)"
         || rest.starts_with(" (keyed by the card): sc:")
 }
+
+#[test]
+fn placed_at_understands_the_record_and_plate_forms() {
+    assert_eq!(placed_at("record 2 → seat @1"), Some(1));
+    assert_eq!(placed_at("plate 2 → seat @1, sc:abcd"), Some(1));
+    assert_eq!(placed_at("key 2 → seat @1"), None);
+}
