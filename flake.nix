@@ -48,8 +48,14 @@
           ./crates/mr-gui-ui/ui
           # The .slint files load these with @image-url (widgets.slint,
           # dashboard/lock-symbol.slint); the slint build fails without them.
-          ./design/assets/map-stations
-          ./design/assets/small-marks
+          ./design/assets/map-stations/calendar.svg
+          ./design/assets/map-stations/stopwatch.svg
+          ./design/assets/small-marks/calendar-shield-ink.svg
+          ./design/assets/small-marks/calendar-shield.svg
+          ./design/assets/small-marks/clock-shield.svg
+          ./design/assets/small-marks/countdown-clock-shield-amber.svg
+          ./design/assets/small-marks/faceted-shield.svg
+          ./design/assets/small-marks/inline-refugium.svg
         ];
       };
       cargoVendorDir = craneLib.vendorCargoDeps { inherit src; };
