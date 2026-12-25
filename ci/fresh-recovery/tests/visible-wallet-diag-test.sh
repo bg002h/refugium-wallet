@@ -89,5 +89,22 @@ runbranch 'import sys; sys.exit(3)'
 t8() { [[ $RC == 3 ]] && has "$fail_line" && ! grep -q '^stage ' <<<"$OUT"; }
 check visible_wallet_diag_fail_without_frame t8
 
+# Run the actual mature branch, including the exit decision on the raw log.
+{
+    sed -n '/^visible_wallet_journey() {$/,/^}$/p' "$runsh"
+    sed -n '/^    --visible-wallet-mature-only)$/,/^        exit "\$rc" ;;$/p' "$runsh" | sed '1d; s/ ;;$//'
+} > "$work/branch.sh"
+printf 'pass\n' > "$work/wallet/scripts/test_mature_climb.py"
+mature='import sys
+assert sys.argv[-1] == "--visible-wallet-mature"
+for role, items in [("spending", 2), ("heir", 4)]:
+    print(f"EVIDENCE visible-wallet-mature {role} txid={chr(97)*64} locktime=33000 witness-items={items} testmempoolaccept-allowed=true broadcast=none")'
+runbranch "$mature" "here=$here/../wallet_surface"
+t9() { [[ $RC == 0 ]] && [[ $OUT == *"EVIDENCE visible-wallet-mature spending txid="* && $OUT == *"EVIDENCE visible-wallet-mature heir txid="* ]] && [[ -s $work/scratch/visible-mature.log ]]; }
+check mature_prints_both_roles t9
+runbranch 'print("PASS visible-wallet creation made-up-stage")' "here=$here/../wallet_surface"
+t10() { [[ $RC == 1 ]] && has "FAIL visible wallet mature evidence"; }
+check mature_needs_evidence t10
+
 echo "visible-wallet-diag-test: $passed passed, $fails failed"
 (( fails == 0 ))
