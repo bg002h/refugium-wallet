@@ -527,7 +527,6 @@ fn finish_picks(app: &AppWindow, c: &Shared) {
             }
             (PickFor::Handback, Some(p)) => read_from(app, c, Some(p)),
         }
-        redraw(&app.as_weak(), c);
     }
     redraw(&app.as_weak(), c);
 }
