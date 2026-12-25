@@ -5,8 +5,7 @@
 //! networks (UI §4.2), navigation (UI §6), and the crash and start-failure texts
 //! (UI §10.3). The [`dashboard`] and [`wizard`] modules hold the dashboard (U2) and
 //! create-wizard (U3) models, each in its own module. They are shaped after plan
-//! A2 and A9, which are not yet built on the mr library API (plan M0), so those
-//! screens are still fed from [`fixtures`] (stand-in data).
+//! A2 and A9. Their sample routes use [`fixtures`] (stand-in data).
 //!
 //! Lane D23 (the round on the built mr API): [`mr_panel`] shows what an mr
 //! call printed, and [`field_guard`] is the one input guard every field of
