@@ -842,9 +842,8 @@ fn check_ended(app: &AppWindow, c: &Shared) {
         )
     };
     // Only from the entry steps (2 to 4): a holder who moved to step 1 or 6 stays there.
-    let entering = (2..=4).contains(&c.borrow().model.current_step());
-    let shown = check_result_visible(synced, step5.interrupted.is_some(), step5.state);
-    if idle && entering && shown {
+    let entry = c.borrow().model.current_step();
+    if idle && should_show_check(entry, synced, step5.interrupted.is_some(), step5.state) {
         c.borrow_mut().model.open_step(5);
         refresh(app, c);
     }
@@ -1290,6 +1289,10 @@ fn draw(app: &AppWindow, c: &Shared) {
     });
 }
 
+fn should_show_check(entry: u8, synced: bool, interrupted: bool, state: Step5State) -> bool {
+    (2..=4).contains(&entry) && check_result_visible(synced, interrupted, state)
+}
+
 fn check_result_visible(synced: bool, interrupted: bool, state: Step5State) -> bool {
     !synced
         || interrupted
@@ -1320,4 +1323,32 @@ fn revalidation_shows_every_refusal_and_an_empty_export() {
         false,
         Step5State::WaitsForCheck
     ));
+}
+
+#[test]
+fn automatic_check_only_leaves_an_entry_step_for_a_result_or_interruption() {
+    use refugium_view::mr_panel::CallState;
+    for step in 1..=6 {
+        let entering = (2..=4).contains(&step);
+        for state in [
+            Step5State::ExportRefused(CallState::Refused),
+            Step5State::NothingToWatch,
+        ] {
+            assert_eq!(should_show_check(step, true, false, state), entering);
+        }
+        assert_eq!(
+            should_show_check(step, true, true, Step5State::WaitsForCheck),
+            entering
+        );
+        assert_eq!(
+            should_show_check(step, false, false, Step5State::WaitsForCheck),
+            entering
+        );
+        assert!(!should_show_check(
+            step,
+            true,
+            false,
+            Step5State::WaitsForCheck
+        ));
+    }
 }
