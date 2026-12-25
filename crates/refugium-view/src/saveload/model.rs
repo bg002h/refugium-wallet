@@ -2770,6 +2770,18 @@ pub fn close_question_with(
 mod tests {
     use super::*;
 
+    #[test]
+    fn last_known_path_only_exposes_a_pending_path_while_running() {
+        let mut session = SaveSession::new();
+        let path = PathBuf::from("work.dat");
+        session.running_path = Some(path.clone());
+        assert_eq!(session.last_known_path(), None);
+        session.running = true;
+        assert_eq!(session.last_known_path(), Some(path));
+        session.running = false;
+        assert_eq!(session.last_known_path(), None);
+    }
+
     // SL-3: the folder a typed path is in, the current folder for a bare name.
     #[test]
     fn slp1_folder_of_a_typed_path() {
