@@ -1372,6 +1372,16 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_KITS,
 ];
 
+/// Write a device registration file in the wallet configuration directory.
+pub fn write_new_registration(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut file = tempfile::NamedTempFile::new_in(parent)?;
+    std::io::Write::write_all(&mut file, bytes)?;
+    file.as_file().sync_all()?;
+    file.persist_noclobber(path).map_err(|e| e.error)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1467,14 +1477,4 @@ mod tests {
         assert_eq!(folder(Path::new("/a/b/work.dat")), Path::new("/a/b"));
         assert_eq!(folder(Path::new("/work.dat")), Path::new("/"));
     }
-}
-
-/// Write a device registration file in the wallet configuration directory.
-pub fn write_new_registration(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    let mut file = tempfile::NamedTempFile::new_in(parent)?;
-    std::io::Write::write_all(&mut file, bytes)?;
-    file.as_file().sync_all()?;
-    file.persist_noclobber(path).map_err(|e| e.error)?;
-    Ok(())
 }
