@@ -7088,9 +7088,18 @@ fn held_offline_approval_untick_names_the_other_cards_question() {
     ));
     let tip = tip_at(200_000, NOW - 600);
     let v = ex.m.preview_offline_sitting(tip).unwrap();
+    assert!(ex.m.other_cards_shown());
     ex.m.accept_offline_preview(&v).unwrap();
     assert!(ex.m.open_step(ex.m.seat_step()));
+    assert!(!ex.m.other_cards_shown());
+    let brought = seed(ex.c, SeedKind::Heir);
+    assert!(!ex.m.offline_approval_changed());
+    assert!(ex.m.set_seed_make(brought, Make::Draws));
+    assert!(ex.m.offline_approval_changed());
+    assert!(ex.m.set_seed_make(brought, Make::Existing));
+    assert!(!ex.m.offline_approval_changed());
     ex.m.set_sibling_tick(false);
+    assert!(ex.m.other_cards_shown());
     assert!(!ex.m.step_open(5));
     assert_eq!(
         ex.m.action_bar(&idle_node()).reason.as_deref(),
@@ -7305,4 +7314,22 @@ fn rv_approval_names_receipt_states() {
     assert_eq!(m.preview_offline_chain(&at), Ok(older.clone()));
     try_import(&mut m, &v2_result(&older, &h)).unwrap();
     assert!(m.minted().is_some());
+}
+
+#[test]
+fn printed_banner_separates_both_public_items() {
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    file["receipt"]["seeds"] = serde_json::json!([{"letter":"root N"}]);
+    let items = file["receipt"]["items"].as_array_mut().unwrap();
+    for (kit, label, kind) in [("kit one", "first", "md1"), ("kit two", "second", "label")] {
+        let index = items.len();
+        items.push(serde_json::json!({"index":index,"kit":kit,"label":label,"kind":kind,"state":"printed-not-read-back","copies":[]}));
+    }
+    try_import(&mut ex.m, &file).unwrap();
+    let banner = ex.m.import_banner().unwrap();
+    assert!(
+        banner.contains("kit one · first; kit two · second"),
+        "{banner}"
+    );
 }
