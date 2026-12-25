@@ -155,7 +155,8 @@ pub enum Kind {
     Open,
     /// The person's key alone, on the wallet's heir's path.
     Date,
-    /// The person alone, one waiting time in blocks the only lock.
+    /// One key of the person alone, one waiting time in blocks the only lock, in a wallet with an
+    /// open path: Send has an answer for it (`SPEC_heir_send_restore.md` 3.1).
     Rest,
     /// A locked path the page has no steps for (KP-54).
     Unwritten,
@@ -180,12 +181,22 @@ fn heir_height(wallet: &[Spend]) -> Option<i64> {
 }
 
 /// The kinds of the person's paths in one wallet: (path's place, kind). A path the person has no
-/// line for by kind is left out; with an open path the person opens alone, so is every locked one.
-pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>) -> Vec<(usize, Kind)> {
+/// line for by kind is left out; with an open path the person opens alone, so is every locked one,
+/// and of one key's waiting times the first is the one that counts. Send does not work for a
+/// `taproot` wallet, so it has neither a date path nor a rest path.
+pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>, taproot: bool) -> Vec<(usize, Kind)> {
     let mine = |p: &Spend| !p.seats.is_disjoint(own);
     let in_open = wallet.iter().any(|p| p.locks.is_empty() && mine(p));
     let open_alone = wallet.iter().any(|p| p.locks.is_empty() && p.alone(own));
-    let height = heir_height(wallet);
+    let height = heir_height(wallet).filter(|_| !taproot);
+    let open = wallet.iter().any(|p| p.locks.is_empty());
+    // The key and the blocks of a rest path.
+    let rest = |p: &Spend| match p.locks.as_slice() {
+        [(LockKind::Blocks, w)] if open && !taproot && (1..=0xffff).contains(w) => {
+            p.one_key(own).map(|k| (k, *w))
+        }
+        _ => None,
+    };
     let mut out = Vec::new();
     for (i, p) in wallet.iter().enumerate().filter(|(_, p)| mine(p)) {
         if p.locks.is_empty() {
@@ -205,7 +216,14 @@ pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>) -> Vec<(usize, Kind)> {
         };
         let kind = if heirs_path {
             Kind::Date
-        } else if p.alone(own) && matches!(p.locks.as_slice(), [(LockKind::Blocks, _)]) {
+        } else if let Some((key, wait)) = rest(p) {
+            if wallet
+                .iter()
+                .filter_map(rest)
+                .any(|(k, w)| k == key && w < wait)
+            {
+                continue;
+            }
             Kind::Rest
         } else if !in_open || p.alone(own) {
             Kind::Unwritten
