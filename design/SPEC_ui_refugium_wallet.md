@@ -3123,6 +3123,13 @@ display and an NFC reader [A5-I1].
   holds coins, plan a move (Recovery manual)." The field then drops further typing and a pasted
   clipboard is emptied, as after the seed rule. Fields for public records, the scan window,
   Paste and Import show RS-04 alone; for a seed they keep their texts.
+  These checks cannot reliably recognize incomplete, mistyped or case-changed WIF keys,
+  numbered WIF lines, a key with its beginning cut off, or a damaged extended key whose
+  prefix is split into groups or joined to other letters or digits. They do not normalize
+  full-width letters or interpret literal escape sequences. They do not check for encrypted
+  6P keys. A 64-digit hexadecimal value can be a transaction ID, so only the public record
+  fields apply the additional hexadecimal rule. A partial key may already be in a saved
+  draft. Never enter private material to test the guard.
 - **A save file with a private key.** A file that holds a whole private key is not opened, and no
   save writes one: `SPEC_gui_save_load_v0.md` SL-2 "A private key in a file". There is no text
   RS-05.
