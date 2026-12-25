@@ -328,20 +328,16 @@ impl Grid {
                 .map(|e| {
                     let mut c = build_cell(read, k, *e);
                     // Move forward has a target (GR-5.4): d(k) is an epoch and the read lists wallet (k, t).
-                    c.move_target =
-                        crate::action::target_epoch(crate::action::ActionKind::Move, *e, &d_k)
-                            .is_some_and(|t| {
-                                read.epochs
-                                    .limit
-                                    .get(k)
-                                    .copied()
-                                    .flatten()
-                                    .is_none_or(|l| t <= l)
-                                    && read
-                                        .wallets
-                                        .iter()
-                                        .any(|w| w.k == k && w.e == t && w.s == 0)
-                            });
+                    c.move_target = crate::balance::listed_move(
+                        *e,
+                        &d_k,
+                        read.epochs.limit.get(k).copied().flatten(),
+                        |t| {
+                            read.wallets
+                                .iter()
+                                .any(|w| w.k == k && w.e == t && w.s == 0)
+                        },
+                    );
                     c
                 })
                 .collect();

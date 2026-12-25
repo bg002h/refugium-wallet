@@ -1295,9 +1295,20 @@ fn move_target_listed(
     d: &FirstEpoch,
     limit: Option<u64>,
 ) -> bool {
-    crate::action::target_epoch(crate::action::ActionKind::Move, e, d).is_some_and(|t| {
-        limit.is_none_or(|l| t <= l) && crate::wallet::wallet_descriptor(descs, k, t).is_some()
+    listed_move(e, d, limit, |t| {
+        crate::wallet::wallet_descriptor(descs, k, t).is_some()
     })
+}
+
+/// The grid and balance read different representations of the kept export.
+pub(crate) fn listed_move(
+    e: u64,
+    d: &FirstEpoch,
+    limit: Option<u64>,
+    listed: impl FnOnce(u64) -> bool,
+) -> bool {
+    crate::action::target_epoch(crate::action::ActionKind::Move, e, d)
+        .is_some_and(|t| limit.is_none_or(|l| t <= l) && listed(t))
 }
 
 /// mr hands t out (within `limit`) but the kept export does not list wallet (k, t) (W-A2-3).
