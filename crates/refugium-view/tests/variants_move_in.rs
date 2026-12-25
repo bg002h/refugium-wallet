@@ -1799,6 +1799,33 @@ fn vm_build_d_refused() {
     assert!(b.panel, "mr's panel");
 }
 
+#[test]
+fn vm_build_set_changed_needs_fresh_consent() {
+    let mut f = open_fx(
+        Spec::kind(1, "deposits", &dated(52_560, TIP + 26_000)).with_variant(
+            1,
+            VAR_26,
+            &[("0.01000000", 20_000), ("0.01000000", 1)],
+        ),
+        1,
+        "1.5",
+    );
+    both_gate(&mut f);
+    // Keep only the youngest coin. The risk changes from some sooner to all sooner.
+    let reduced = vec![f.outs[1].clone()];
+    send_support::script_tip(&f.sc);
+    f.sc.reply_text(
+        refugium_node::core::Method::ListUnspent,
+        &balance_support::unspent(&reduced),
+    );
+    f.go().unwrap();
+    let v = f.view();
+    assert_eq!(v.changed, Some(T_AC_33));
+    assert!(!blockv(&v).tick.as_ref().unwrap().ticked);
+    field_ok(&v);
+    both_gate(&mut f);
+}
+
 /// VM-7 step 3: the move set changed since step 1 was drawn.
 #[test]
 fn vm_build_set_changed() {
@@ -2175,6 +2202,7 @@ fn vmp_step2_lines() {
     f.build_ok();
     let v = f.view();
     let s = v.step2.expect("step 2");
+    assert_eq!(s.source, "Epoch I · Variant 1");
     // Canvas C1 (boards win): Inputs, the outputs, the fee.
     assert_eq!(s.lines[0], "Inputs: 1, 0.02000000 sBTC");
     assert_eq!(

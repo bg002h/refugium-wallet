@@ -613,6 +613,8 @@ impl ActionModel {
             (job::Outcome::SetChanged(coins), None) => {
                 self.held = Some(coins);
                 self.changed = true;
+                self.sentence.clear();
+                self.ticked = false;
             }
             (job::Outcome::EmptySet, None) => {
                 let slot = match self.kind {
