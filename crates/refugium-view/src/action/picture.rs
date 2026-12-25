@@ -167,6 +167,11 @@ fn date_clause(r: &Reading, h: u64, e: &str) -> Option<String> {
     }
 }
 
+/// The new coin can first confirm in the next block. Its wait starts there.
+fn new_wait_end(f: &Facts, wait: u64) -> u64 {
+    f.blocks + 1 + wait
+}
+
 /// The time line under Refresh's picture (board SynthConfirm): "now ends <DATE>" the oldest coins'
 /// opening while a wait runs, "ended <DATE>" (coordinator wording 2026-11-25) when they are open
 /// already, and "will end <DATE>" the new wait. An ended wait can have a date here even
@@ -185,7 +190,7 @@ fn time_line(
         None if src_open => format!("ended {}", about(u64::try_from(r.epoch_date?).ok()?, f)?),
         None => format!("ended {}", about(open_now(r, f)?, f)?),
     };
-    let will = new_open.or_else(|| src_open.then(|| f.blocks + 1 + wait))?;
+    let will = new_open.or_else(|| src_open.then(|| new_wait_end(f, wait)))?;
     Some(TimeLine {
         now_ends,
         will_end: refugium_words::variants::will_end_2(&about(will, f)?),
@@ -549,7 +554,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                     // Canvas Q15 (board R5 f2 Details): the heirs can spend now, and the
                     // refresh does not change that.
                     if let Some(wait) = r.wait_blocks {
-                        let h = f.blocks + 1 + wait;
+                        let h = new_wait_end(f, wait);
                         rows.push(row(
                             "Their new wait ends",
                             match about(h, f) {
