@@ -34,6 +34,10 @@ pub fn find(kits: &[Vec<KitCard>], person: usize, ticks: &[bool], typed: &str) -
         .filter(|c| !c.is_whitespace())
         .flat_map(char::to_lowercase)
         .collect();
+    let n = ending.chars().count();
+    if n < 6 {
+        return Ending::Short(n);
+    }
     // The `1` of a whole code's `mk1` or `mr1` start is the only one a code holds.
     let body = ending
         .strip_prefix("mk1")
@@ -44,10 +48,6 @@ pub fn find(kits: &[Vec<KitCard>], person: usize, ticks: &[bool], typed: &str) -
         .find(|c| !c.is_ascii_alphanumeric() || matches!(c, '1' | 'b' | 'i' | 'o'))
     {
         return Ending::Never(c);
-    }
-    let n = ending.chars().count();
-    if n < 6 {
-        return Ending::Short(n);
     }
     let own = kits.get(person).map(|k| codes(k)).unwrap_or_default();
     let hits: Vec<usize> = (0..own.len())
