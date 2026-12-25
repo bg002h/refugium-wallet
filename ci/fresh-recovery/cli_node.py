@@ -31,6 +31,15 @@ def cli(*args):
     ).strip()
 
 
+def tool_failure(stderr):
+    """Program, exit code and text of the tool error that ended the recovery program, or None.
+
+    recover_cli.command() has already withheld the text of every call that carries a secret."""
+    last = stderr.rpartition("Traceback (most recent call last):\n")[2]
+    found = re.search(r"^(?:\w+\.)?ToolError: (.*)", last, re.DOTALL | re.MULTILINE)
+    return found[1].strip() if found else None
+
+
 def inner(phase):
     os.umask(0o077)
     node = subprocess.Popen(
@@ -95,6 +104,8 @@ def inner(phase):
             # Do not forward free-form diagnostics or holder material.
             frames = re.findall(r'File "/work.py", line (\d+), in (\w+)', child.stderr)
             print("holder failure frames:", frames, file=sys.stderr)
+            if failure := tool_failure(child.stderr):
+                print("holder tool failure:", failure, file=sys.stderr)
             if (Path("/out/default-result.json")).is_file():
                 status = json.loads(Path("/out/default-result.json").read_text())
                 print("default result fields:", list(status), file=sys.stderr)
