@@ -1075,6 +1075,8 @@ fn w2_spawn_requires_matching_format_before_passing_plan() {
         // The approval of the release before this one.
         "echo refugium-offline-sitting-2",
         "echo refugium-offline-sitting-3; exit 2",
+        "echo refugium-offline-sitting-4",
+        "echo refugium-offline-sitting-30",
     ] {
         let d = stubs();
         let env = snapshot(&search(&d), &[]);
