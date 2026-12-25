@@ -111,7 +111,7 @@ pub const KP_73: &str = "You have no plate of SEED <L>, so this kit cannot be ma
 /// A new kit after `lost`, or for a seed that may be copied.
 pub const KP_74: &str = "A new kit for these wallets would hold a seed that someone else may have. Make new wallets first.";
 /// Always last under the danger lines.
-pub const KP_75: &str = "Every kit you already gave out stops working when the coins have moved. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]";
+pub const KP_75: &str = "After the move, old kits can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]";
 /// A seed that may be copied.
 pub const KP_76: &str = "Someone may have copied this seed.";
 /// The broken seal.
@@ -161,7 +161,7 @@ pub const DANGER_UNKNOWN: &str = "**Act today.** This program cannot tell what t
 pub const KP_87: &str =
     "The seeds of <names> may be in wrong hands too. The lines below count all of them together.";
 /// On a given or packed row after the coins moved.
-pub const KP_83: &str = "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.";
+pub const KP_83: &str = "<name> holds an old kit. It can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. Make the new kit on the new Refugium's Kits page.";
 
 // Words of refugium-view `kits/gone.rs` (Studio P0, B-18).
 pub fn or_whichever_comes_first(p1: impl std::fmt::Display) -> String {

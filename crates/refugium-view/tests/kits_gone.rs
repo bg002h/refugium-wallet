@@ -819,7 +819,7 @@ fn kits_gone_and_moved() {
     );
     assert!(
         text.ends_with(
-            "Every kit you already gave out stops working when the coins have moved. New kits \
+            "After the move, old kits can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. New kits \
              are needed for: fay, hal, gus, cara, bob, dan and eve. Do not stop until they have \
              them."
         ),

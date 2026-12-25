@@ -657,7 +657,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_75,
-        "Every kit you already gave out stops working when the coins have moved. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]",
+        "After the move, old kits can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]",
     ),
     (care::KP_76, "Someone may have copied this seed."),
     (
@@ -736,7 +736,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_83,
-        "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.",
+        "<name> holds an old kit. It can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. Make the new kit on the new Refugium's Kits page.",
     ),
 ];
 
