@@ -904,3 +904,11 @@ impl CreateModel {
         }
     }
 }
+
+#[test]
+fn paper_checklist_does_not_instruct_engraving() {
+    assert_eq!(
+        paper_checklist_line("before engraving: engrave nothing, record nothing"),
+        "before distributing the kits: stop preparing the kits"
+    );
+}
