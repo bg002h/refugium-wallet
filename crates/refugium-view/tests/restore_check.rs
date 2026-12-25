@@ -2627,6 +2627,14 @@ fn versioning_rw_restore_names_it() {
     if got.as_ref().err() != Some(&want) {
         wrong.push(format!("scan over a typed version 1 key: {got:?}"));
     }
+    let mut m = RestoreModel::new();
+    let at = m.add_plate();
+    let _ = m.edit_plate(at, &MK1_CONTENT_V2.join(" "));
+    assert_eq!(
+        m.scan_public_records(&node, "card digest: 0123456789abcdef")
+            .unwrap_err(),
+        "An existing manual entry could not be read. Correct or clear that field before scanning. mk1: the strings say version 0 and their content says version 2"
+    );
     // A complete typed card that joins and then is not read (T2, T3): the
     // same beginning, so the fault is not laid on the scanned record.
     for (label, card, said) in [

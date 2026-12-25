@@ -77,6 +77,7 @@ fn unread_key(e: &mk_codec::Error, other: &'static str) -> Said {
 
 #[derive(Default)]
 struct KeyParts {
+    typed_complete: bool,
     seat: Option<u8>,
     parts: Parts,
 }
@@ -404,6 +405,9 @@ impl Kit {
             }
         }
         kit.typed_card = kit.card.complete();
+        for key in kit.keys.values_mut() {
+            key.typed_complete = key.parts.complete();
+        }
         Ok(kit)
     }
 
@@ -493,7 +497,10 @@ impl Kit {
             }
             let rows: Vec<_> = k.parts.rows.values().map(String::as_str).collect();
             let key = plates::read_key(1, &rows).map_err(|e| match e {
-                // The codec's sentence alone: the position is this reader's own.
+                mr_codec::Error::KeyUnread { text, .. } if k.typed_complete => {
+                    refugium_words::restore::an_existing_manual_entry_is_not_read(&text)
+                }
+                // The codec's sentence alone for keys completed by this scan.
                 mr_codec::Error::KeyUnread { text, .. } => text,
                 _ => refugium_words::restore::THESE_PARTS_DO_NOT_FORM_A.to_owned(),
             })?;
