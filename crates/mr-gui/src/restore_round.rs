@@ -395,8 +395,11 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_check(move || {
-        if let Some(app) = w.upgrade() {
-            start_check(&app, &c);
+        if let Some(app) = w.upgrade()
+            && start_check(&app, &c)
+            && c.borrow().model.held()
+        {
+            c.borrow_mut().finish = Some(Finish::Checking);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -658,7 +661,9 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
     };
     match (state, i) {
         (Step6State::Ready, 0) => {
-            start_run(app, c, RestoreModel::begin_watch);
+            if start_run(app, c, RestoreModel::begin_watch) && c.borrow().model.held() {
+                c.borrow_mut().finish = Some(Finish::Running);
+            }
         }
         (Step6State::WalletFile, 0) => {
             start_run(app, c, RestoreModel::begin_create_the_wallet);
