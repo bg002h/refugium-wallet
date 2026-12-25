@@ -54,7 +54,15 @@ pub fn block_text(
     if !r.independent_path_open(blocks, mediantime) && (open || dates == Dates::None) {
         return Some(BlockText {
             heading: Some(refugium_words::variants::review_the_spending_conditions_for(&e_title)),
-            body: Some(r.spending_conditions()),
+            body: Some(if open && dates == Dates::None && r.is_wait {
+                format!(
+                    "{} {}",
+                    r.spending_conditions(),
+                    refugium_words::variants::REFRESH_UNCONFIRMED
+                )
+            } else {
+                r.spending_conditions()
+            }),
             move_hint: None,
             move_button: None,
             ack: Ack::Tick(refugium_words::variants::I_HAVE_REVIEWED_WHEN_MY_HEIRS.to_owned()),
@@ -75,7 +83,6 @@ pub fn block_text(
             } else {
                 refugium_words::variants::opened_to_your_heirs_on_a_2(&e_title, date)
             }),
-            Dates::None if r.is_wait => Some(refugium_words::variants::REFRESH_UNCONFIRMED.to_owned()),
             Dates::None => None,
         };
         (
