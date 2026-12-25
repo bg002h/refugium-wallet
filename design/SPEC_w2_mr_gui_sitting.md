@@ -672,7 +672,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-X-04 | warning | `Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.` (`<os error>`, or `<file name> holds another file` when a file of that name has other bytes) |
 | W2-X-05 | warning | `Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.` |
 | W2-SI-01 | body | `Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.` |
-| W2-SI-02 | body | `The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.` |
+| W2-SI-02 | body | `The sitting opened in a terminal. When it finishes, return here. Follow any comparison prompt before accepting the wallet.` |
 | W2-SI-03 | warning | `The terminal could not be started (<os error>). Run this command in a terminal:` |
 | W2-SI-04 | body | `Run this command in a terminal on this computer (x-terminal-emulator was not found):` |
 | W2-SI-05 | body | `mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:` |
