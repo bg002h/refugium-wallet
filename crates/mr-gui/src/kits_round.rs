@@ -2271,7 +2271,14 @@ fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
                 match model.read_check(&bytes) {
                     Ok(found) => {
                         let name = model.people().get(found.person).map(|x| x.name.clone());
+                        // Only the same holder keeps an unfinished ending.
+                        // The check code and all other fields still reset.
+                        let ending = (name.is_some() && p.person == name)
+                            .then(|| std::mem::take(&mut p.ending));
                         p.show(name);
+                        if let Some(ending) = ending {
+                            p.ending = ending;
+                        }
                         p.found = Some(found);
                     }
                     Err(refusal) => p.message = vec![refusal.text()],

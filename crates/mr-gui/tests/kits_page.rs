@@ -5290,3 +5290,26 @@ fn kits_gone_page_says_the_amount() {
 
 #[path = "heir_send_screen.rs"]
 mod heir_send_screen;
+
+#[test]
+fn kits_rail_wipes_name() {
+    let w = kits_page("rail-name", support::setup());
+    type_in(&w, &name_label('F'), TYPED);
+    assert!(rows_hold(&w, TYPED) > 0);
+    plates_page(&w);
+    assert_eq!(rows_hold(&w, TYPED), 0);
+}
+
+#[test]
+fn kits_same_person_keeps_ending() {
+    let w = kits_page("same-ending", fay_answered());
+    let request = to_request_again(&w);
+    let label = field_label(&w, "end");
+    type_in(&w, &label, "abcd");
+    assert_eq!(value(&w, &label), "abcd");
+    assert_eq!(row(&w, "end").value.as_str(), "abcd");
+    let _ = read_check(&w, &request);
+    assert!(has_row(&w, "code"), "{}", page(&w));
+    assert_eq!(row(&w, "end").value.as_str(), "abcd");
+    assert_eq!(value(&w, &label), "abcd");
+}
