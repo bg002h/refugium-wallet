@@ -184,6 +184,7 @@ plant() { # crate-relative file, crate name
   echo "unwrap-deny: a planted unwrap() in $1 fails clippy"
 }
 plant crates/mr-gui/src/shell.rs mr-gui
+plant crates/mr-gui-ui/build.rs mr-gui-ui
 plant crates/refugium-view/src/app.rs refugium-view
 plant crates/refugium-node/src/node.rs refugium-node
 rm -rf "$scratch" "$scratch.log"
