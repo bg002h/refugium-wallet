@@ -1136,3 +1136,11 @@ fi"#,
         ["--sitting-format", "sit", "verify"]
     );
 }
+
+#[test]
+fn w2_spec_holds_the_format_warning_and_launcher() {
+    let spec = include_str!("../../../design/SPEC_w2_mr_gui_sitting.md");
+    let warning = format!("| W2-SI-09 | body | `{}` |", W2_SI_09.trim_end());
+    assert!(spec.lines().any(|line| line == warning));
+    assert!(spec.contains(&format!(" -e /bin/sh -c '{SCRIPT}' sh <search path>")));
+}
