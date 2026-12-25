@@ -58,7 +58,7 @@ fn seconds_after_deposit(seconds: i128) -> String {
         refugium_words::balance::about_after_each_deposit(mr_codec::hot::days_text(seconds))
     } else {
         refugium_words::balance::after_each_deposit_3(
-            seconds,
+            mr_codec::tip::fmt_int(seconds),
             if seconds == 1 { "" } else { "s" },
             "second",
         )

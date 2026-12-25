@@ -97,6 +97,10 @@ fn w3e_forms_seconds_locks() {
         Some("Owner: 1 second after each deposit")
     );
     assert_eq!(
+        p("@0 each UTXO's confirmation + 86,016 seconds").as_deref(),
+        Some("Owner: 86,016 seconds after each deposit")
+    );
+    assert_eq!(
         p("@0 each UTXO's confirmation + 172,800 seconds").as_deref(),
         Some("Owner: about 2 days after each deposit")
     );
