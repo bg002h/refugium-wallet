@@ -397,6 +397,7 @@ pub fn install(
     b.on_check(move || {
         if let Some(app) = w.upgrade()
             && start_check(&app, &c)
+            && app.global::<crate::ui::ShellBridge>().get_route() == crate::ui::Route::CreateSetup
             && c.borrow().model.held()
         {
             c.borrow_mut().finish = Some(Finish::Checking);
@@ -661,7 +662,10 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
     };
     match (state, i) {
         (Step6State::Ready, 0) => {
-            if start_run(app, c, RestoreModel::begin_watch) && c.borrow().model.held() {
+            if start_run(app, c, RestoreModel::begin_watch)
+                && app.global::<crate::ui::ShellBridge>().get_route() == crate::ui::Route::CreateSetup
+                && c.borrow().model.held()
+            {
                 c.borrow_mut().finish = Some(Finish::Running);
             }
         }
