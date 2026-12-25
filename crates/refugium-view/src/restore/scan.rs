@@ -471,16 +471,7 @@ impl Kit {
                             && seat_fits(c, i, &key.path, key.fingerprint, &key.xpub)
                     })
                     .collect();
-                if seats.is_empty() {
-                    return Err(marked.map_or_else(
-                        || refugium_words::restore::DEVICE_KEY_FITS_NO_SEAT.to_owned(),
-                        refugium_words::restore::device_key_does_not_fit_seat,
-                    ));
-                }
-                // Two or more (an old card's shared path): no seat is taken.
-                if let [one] = seats.as_slice() {
-                    *seat = Some(*one);
-                }
+                *seat = matching_seat(marked, &seats)?;
             }
             if let Some(i) = *seat {
                 cover(i, &key.xpub)?;
@@ -655,6 +646,28 @@ fn check_text(arg: &seatcheck::SeatCheckArg) -> String {
     format!("{id}@{}={}", arg.seat, arg.check)
 }
 
+// The candidate list is already restricted to the marked seat, if any.
+fn matching_seat(marked: Option<u8>, seats: &[u8]) -> Result<Option<u8>, String> {
+    if seats.is_empty() {
+        return Err(marked.map_or_else(
+            || refugium_words::restore::DEVICE_KEY_FITS_NO_SEAT.to_owned(),
+            refugium_words::restore::device_key_does_not_fit_seat,
+        ));
+    }
+    Ok(match seats {
+        [one] => Some(*one),
+        // Old cards can share paths. Such a key claims no particular seat.
+        _ => None,
+    })
+}
+
+fn fingerprint_fits(actual: Option<Fingerprint>, expected: Option<Fingerprint>) -> bool {
+    match (actual, expected) {
+        (Some(a), Some(e)) => e.as_bytes() == &[0; 4] || e == a,
+        _ => true,
+    }
+}
+
 fn seat_fits(
     c: &card::Card,
     i: u8,
@@ -670,10 +683,7 @@ fn seat_fits(
     if card::path_text(origin) != plates::show_path(path) {
         return false;
     }
-    if let (Some(actual), Some(want)) = (fp, seats.fingerprints[n])
-        && want.as_bytes() != &[0; 4]
-        && want != actual
-    {
+    if !fingerprint_fits(fp, seats.fingerprints[n]) {
         return false;
     }
     seats.xpubs[n]
@@ -835,6 +845,21 @@ impl RestoreModel {
 mod tests {
     use super::*;
     use std::str::FromStr;
+
+    #[test]
+    fn a_shared_path_does_not_choose_the_first_seat() {
+        assert_eq!(matching_seat(None, &[1, 3]), Ok(None));
+        assert_eq!(matching_seat(None, &[3]), Ok(Some(3)));
+        assert!(matching_seat(Some(1), &[]).is_err());
+    }
+
+    #[test]
+    fn card_zero_fingerprint_is_unspecified() {
+        let fp = Some(Fingerprint::from([1; 4]));
+        assert!(fingerprint_fits(fp, Some(Fingerprint::from([0; 4]))));
+        assert!(fingerprint_fits(fp, fp));
+        assert!(!fingerprint_fits(fp, Some(Fingerprint::from([2; 4]))));
+    }
 
     #[test]
     fn joined_records_count_toward_the_cumulative_limit() {
