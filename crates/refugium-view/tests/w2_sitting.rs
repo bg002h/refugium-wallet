@@ -6615,6 +6615,17 @@ fn f10_finish_run_as(
     found: bool,
     released: bool,
 ) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
+    f10_at_processed(m, tip_blocks, found, released, tip_blocks, false)
+}
+
+fn f10_at_processed(
+    m: &CreateModel,
+    tip_blocks: u64,
+    found: bool,
+    released: bool,
+    processed: u64,
+    check_parked: bool,
+) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
     use refugium_node::fake::Event;
     use serde_json::json;
     let src = m.finish_source().unwrap();
@@ -6679,7 +6690,7 @@ fn f10_finish_run_as(
     let wi = json!({
         "walletname": n, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": "00", "height": tip_blocks },
+        "lastprocessedblock": { "hash": "00", "height": processed },
     });
     sc.reply(Method::ListWallets, json!([n]));
     sc.reply(Method::GetWalletInfo, wi.clone());
@@ -6711,6 +6722,16 @@ fn f10_finish_run_as(
         std::time::Duration::ZERO,
     )
     .unwrap();
+    if check_parked {
+        assert_eq!(
+            r.step6(&node, std::time::Duration::ZERO).state,
+            refugium_view::restore::Step6State::Watching
+        );
+        assert!(
+            r.watching_set_id(&node, std::time::Duration::ZERO)
+                .is_none()
+        );
+    }
     let rescans: Vec<Vec<serde_json::Value>> = sc
         .events()
         .into_iter()
@@ -7352,5 +7373,17 @@ fn f10_equal_height_compares_median_time() {
             stamps.iter().all(|t| *t == serde_json::json!(expected)),
             "{delta} {stamps:?}"
         );
+    }
+}
+
+#[test]
+fn f10_scan_start_must_have_been_processed() {
+    let m = f10_imported_at(&f10_ref_node());
+    for (processed, start) in [
+        (199_855, vec![]),
+        (199_856, vec![serde_json::json!(199_856)]),
+    ] {
+        let (_, rescans) = f10_at_processed(&m, 200_010, true, false, processed, true);
+        assert_eq!(rescans, vec![start]);
     }
 }
