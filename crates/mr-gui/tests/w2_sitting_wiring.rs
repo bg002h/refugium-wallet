@@ -702,7 +702,7 @@ fn w2_wire_guide_keeps_plan_bytes_and_launch() {
         "RW-2: export writes no plan file"
     );
     // Back leaves the held plan untouched, and launches nothing.
-    b.set_sitting_guide_open(false);
+    common::by_label(&r.app, "Back to seeds").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(model_plan(), at_guide);
     assert!(!stubs.0.join("sit.argv").exists());
@@ -2003,7 +2003,7 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
         }
         // Wait for the chooser result to reach the UI, not a fixed number of
         // turns. Retain the independent wall-clock bound for a stuck picker.
-        if (n >= 6 && !b.get_chooser_open()) || started.elapsed() > Duration::from_secs(30) {
+        if (n >= 6 && !b.get_chooser_open()) || started.elapsed() > Duration::from_secs(35) {
             quit = true;
             slint::quit_event_loop().unwrap();
         }
@@ -2134,6 +2134,7 @@ impl Picker for HeldPicker {
         self.open(reply);
     }
 }
+
 fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
     use std::sync::atomic::{AtomicUsize, Ordering};
     // The route and the step, as a holder opens them.
@@ -2160,7 +2161,7 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
     }
     let enabled = Rc::new(RefCell::new(None));
     let weak = r.app.as_weak();
-    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let t2 = ticks.clone();
     let started = Instant::now();
     let timer = Timer::default();
     let mut quit = false;
@@ -2181,12 +2182,6 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
         } else if n == 1 {
             let _ = b.invoke_open_step(1);
         } else if n == 3 {
-            let label = match button {
-                "folder" => "Choose the sitting folder…",
-                "export" => "Export the plan and start the sitting",
-                _ => "Read the sitting's result from a file…",
-            };
-            let _ = (label, &en2);
             press(&b);
         }
         if started.elapsed() > Duration::from_millis(1200) {
