@@ -350,3 +350,23 @@ fn moh_p_r3_panel_names_missing_card_part() {
         "{line}"
     );
 }
+
+#[test]
+fn a_card_alone_does_not_establish_the_network() {
+    for network in [mr_codec::Network::Signet, mr_codec::Network::Main] {
+        assert!(mr_codec::card::decode_string(CARD, network).is_ok());
+    }
+    let testnet = Node::new(Network::testnet4(), "/unused-cookie".into());
+    let mut model = RestoreModel::new();
+    model.scan_public_records(&testnet, CARD).unwrap();
+    let error = model
+        .scan_public_records(
+            &testnet,
+            "wallet birth: signet 301234 2026-12-14 Owner and Heir",
+        )
+        .unwrap_err();
+    assert!(
+        error.contains("signet") && error.contains("testnet4"),
+        "{error}"
+    );
+}
