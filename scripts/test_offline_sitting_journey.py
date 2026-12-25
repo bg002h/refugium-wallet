@@ -234,6 +234,16 @@ class KitBackupViewerTests(unittest.TestCase):
 
 
 class SheetViewerWrapTests(unittest.TestCase):
+    def test_viewer_wrap_and_later_photo_prompt(self):
+        viewer = "Open /example.html in a local offline viewer and print one page."
+        go = "press Enter to go on"
+        with tempfile.TemporaryDirectory() as work:
+            walk = journey.Walk(KeyPane([]), work)
+            wrapped = "\n".join([viewer, "press Enter to remove the RAM copy.", go])
+            self.assertEqual(walk.latest_prompt(wrapped)[1], walk.sheet_open)
+            photo = "\n".join([viewer, "Enter the JPEG or PNG path", go])
+            self.assertNotEqual(walk.latest_prompt(photo)[1], walk.sheet_open)
+
     def test_rw_sheet_photo_1214_wrapped_viewer_line_still_rasterizes_the_sheet(self):
         """mr#317's viewer line wraps on the screen; the page must still be copied and rasterized before Enter."""
         work = Path(tempfile.mkdtemp())
