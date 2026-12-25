@@ -420,16 +420,18 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<BalanceBridge>()
         .on_variant_move_in(move |slot| {
+            let Ok(slot) = u64::try_from(slot) else {
+                return;
+            };
+            if slot == 0 {
+                return;
+            }
             if let Some(app) = w.upgrade()
                 && let Some((k, e)) = shown_wallet(&app)
             {
-                c.borrow_mut().action.open(
-                    ActionKind::MoveIn {
-                        slot: u64::try_from(slot).unwrap_or(1),
-                    },
-                    k,
-                    e,
-                );
+                c.borrow_mut()
+                    .action
+                    .open(ActionKind::MoveIn { slot }, k, e);
             }
             redraw(&w, &c);
         });
