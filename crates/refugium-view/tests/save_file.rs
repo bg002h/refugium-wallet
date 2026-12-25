@@ -4176,6 +4176,10 @@ fn slp3_save_keeps_other_items() {
     let edited = create.to_draft();
     // FIX file workflow D8: a file that holds several items is read only; nothing is written.
     assert!(
+        session.begin_kits(b"{}".to_vec()).is_none(),
+        "no kit edit in a several-item file"
+    );
+    assert!(
         session.begin_save(edited).is_none(),
         "a several-item file is not written"
     );
