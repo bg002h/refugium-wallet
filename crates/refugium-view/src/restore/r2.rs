@@ -56,7 +56,7 @@ impl RestoreModel {
                 self.r2.none_for = Some(network.chain().to_owned());
             }
             Discovery::One(found) => {
-                if adopt(node, &found) {
+                if adopt(node, &found) && self.current == 1 {
                     self.open(node);
                 }
             }

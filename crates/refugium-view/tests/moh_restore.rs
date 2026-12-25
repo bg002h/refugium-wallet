@@ -112,6 +112,22 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
     assert_eq!(node.state(), &NodeState::Synced);
     assert_eq!(m.current_step(), 2);
     assert_eq!(m.rail_status(&node, 1), RailStatus::Done);
+    m.open_step(3);
+    assert_eq!(m.current_step(), 3);
+    let late = discover::discover(
+        net,
+        std::slice::from_ref(&a),
+        &*fleet(&[(&a, good())]),
+        &FixedClock,
+    );
+    assert!(matches!(late, Discovery::One(_)));
+    m.apply_discovery(&mut node, net, late);
+    assert_eq!(
+        m.current_step(),
+        3,
+        "late discovery must not rewind Restore"
+    );
+    m.open_step(2);
     // Back reaches R2, showing it connected.
     assert!(m.back());
     assert_eq!(m.current_step(), 1);
