@@ -776,7 +776,7 @@ def wait_status(runtime, pane, want):
         status = runtime / "terminal-status"
         if status.exists():
             got = status.read_text()
-            assert got in want, f"terminal status {got!r}"
+            assert got in want, "unexpected terminal status"
             return got
         dead = sp.run(["tmux", "-S", str(runtime / "tmux"), "list-panes", "-t", "walk", "-F",
                        "#{pane_dead}"], capture_output=True, text=True).stdout.split()
@@ -789,11 +789,7 @@ def wait_status(runtime, pane, want):
         except sp.CalledProcessError:
             pass
         time.sleep(0.25)
-    try:
-        shown = "\n".join(pane.lines())
-    except Exception as e:
-        shown = f"(no pane: {e})"
-    raise RuntimeError(f"the helper did not end; runtime {sorted(x.name for x in runtime.iterdir())}\n{shown}")
+    raise RuntimeError("the helper did not end within the expected time")
 
 
 def write_holder_files(walk, out):
@@ -830,14 +826,14 @@ def write_holder_files(walk, out):
         raise RuntimeError(f"the holder files written are not the drill's set: {written}")
 
 
-def ab_runtime():
+def ab_runtime(case="ab"):
     """Require a dedicated empty runtime before writing the launcher marker."""
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
     if runtime.is_absolute() and not runtime.is_symlink() and runtime.is_dir():
         info = runtime.stat()
         if info.st_uid == os.geteuid() and info.st_mode & 0o777 == 0o700 and not any(runtime.iterdir()):
             return runtime
-    raise RuntimeError("ab needs an empty, private XDG_RUNTIME_DIR owned by this user (mode 0700)")
+    raise RuntimeError(f"{case} needs an empty, private XDG_RUNTIME_DIR owned by this user (mode 0700)")
 
 
 def run_ab(drill, cleanup):
@@ -888,9 +884,7 @@ def run_ab(drill, cleanup):
 def run_issue(binaries, layout, drill, cleanup):
     """One approved sitting for the recovery drill (W3) or the example shape: the Rust case approves
     on the model and starts terminal.py itself; this walks the pane, then writes the kit files."""
-    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
-    if not runtime.is_dir() or any(runtime.iterdir()):
-        raise RuntimeError("issue needs XDG_RUNTIME_DIR to be an existing, empty directory")
+    runtime = ab_runtime("issue")
     (runtime / "terminal-pty").write_text("pty\n")
     socket = runtime / "tmux"
     cleanup.callback(

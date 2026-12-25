@@ -269,6 +269,20 @@ class SheetViewerWrapTests(unittest.TestCase):
 
 
 class AbRuntimeTests(unittest.TestCase):
+    def test_issue_rejects_shared_runtime_before_writing(self):
+        with tempfile.TemporaryDirectory() as base:
+            runtime = Path(base)
+            runtime.chmod(0o750)
+            with patch.dict(os.environ, XDG_RUNTIME_DIR=base), self.assertRaisesRegex(RuntimeError, "issue needs"):
+                journey.run_issue(None, "root", None, None)
+            self.assertFalse(any(runtime.iterdir()))
+
+    def test_status_error_keeps_private_contents_out(self):
+        with tempfile.TemporaryDirectory() as base:
+            (Path(base) / "terminal-status").write_text("private-canary")
+            with self.assertRaisesRegex(AssertionError, "^unexpected terminal status$"):
+                journey.wait_status(Path(base), None, {"0"})
+
     def test_only_private_empty_directory(self):
         with tempfile.TemporaryDirectory() as base:
             runtime = Path(base) / "runtime"
