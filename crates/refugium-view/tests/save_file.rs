@@ -7533,6 +7533,12 @@ fn sl3_several_item_file_is_never_written() {
     let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(ok, "{:?}", d.message());
+    // No item chosen. Typing fresh Create input must not append to the file.
+    let typed = example();
+    let blank = RestoreModel::new();
+    assert!(typed.has_input());
+    assert!(!session.autosave_due_with(&typed, &blank));
+    assert!(session.begin_save_with(&typed, &blank).is_none());
     assert!(session.open_item(0, &mut create));
     let ann = create.participants()[0];
     create.set_name(ann, "Bo");
