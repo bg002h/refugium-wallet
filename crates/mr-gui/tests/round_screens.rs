@@ -58,8 +58,6 @@ const N: &str = "watch-52f7710e";
 const DESCRIPTORS: usize = 34;
 /// BIP 173's testnet example (a signet address).
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-/// BIP 174's magic and two more bytes, as `walletcreatefundedpsbt` gives
-/// them in base64.
 /// mr's change address at index 0 of the restore set (member (0, 0)'s change chain): the PSBT
 /// bytes pay it, so the scripted Build asserts the export gives it.
 const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";

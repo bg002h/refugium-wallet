@@ -1594,7 +1594,8 @@ pub(crate) fn run_until(
     // One quit only: the testing backend's loop updates its timers once more after it pops
     // a queued quit, so under CPU starvation (a 20 ms tick overdue) the callback can fire
     // again and queue a second quit. It stays in the queue and ends the NEXT event loop
-    // (`settle`) at once, with its job still running: "a job or an mr call did not end".
+    // at once, for example in `settle`, leaving its job running. Every repeating timer
+    // that calls quit_event_loop needs this one-shot guard.
     let mut quit = false;
     t.start(TimerMode::Repeated, Duration::from_millis(20), move || {
         if quit {

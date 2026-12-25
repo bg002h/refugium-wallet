@@ -4519,8 +4519,8 @@ fn tip_reply_syncing() -> serde_json::Value {
 /// SP-11: on a card of two refuges (d(0) = 2, d(1) = 3), Move forward from (0, 0) hands out for
 /// epoch 2, from (0, 2) for epoch 3, from (1, 2) for epoch 3 and from (1, 3) for epoch 4; a
 /// refresh of the deposit epoch (0, 2) or (1, 3) for its own epoch (a refresh below d is inside the
-/// lead and asks the tick, SP-11: the legs here ask no acknowledgement); every request has slot 0, shape k (`None` for 0, `Some(1)` for
-/// refuge 1), `change` false at `min_lead` 180 and no deadline accepted.
+/// lead and asks the tick, SP-11: the legs here ask no acknowledgement); every request has slot 0,
+/// shape k (`None` for 0, `Some(1)` for refuge 1), `change` false at `min_lead` 180 and no deadline accepted.
 #[test]
 fn scpp_continue_target_hand_out() {
     let paths = wait_dated();
