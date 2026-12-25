@@ -8,6 +8,7 @@ import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
 import { CalendarIcon, MoveSoonMark, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
 import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
+import { PolicyBody } from "round/policy.slint";
 import { WizButton } from "wizard/parts.slint";
 
 // A crumb part before the last (canvas C3d item 9, G4-R2-1, board R2): an underlined ice link, a button to the
@@ -957,6 +958,11 @@ component ReceiveCard inherits Card {
         }
 }
 
+component PolicyCard inherits Card {
+    in property <bool> stacked;
+    PolicyBody { stacked: root.stacked; }
+}
+
 export component WalletScreen inherits RoundPage {
     // Set from the window's width (below 960 px the cards stack, UI §6); the Activity list keeps
     // its Opens column down to 960 px (pass 2 Q11).
@@ -1171,6 +1177,7 @@ export component WalletScreen inherits RoundPage {
         // inside it measured the cards short, as for medium below). The page's 18 px gap lies between
         // them, 2 px over the 16 px of the side-by-side rows.
         if root.narrow: ActionsCard { go-receive => { root.go-receive(); } }
+        if root.narrow: PolicyCard { stacked: root.compact; }
         if root.narrow: ReceiveCard { receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
         if root.narrow && !Theme.register: ActivityCard { narrow: root.narrow; medium: root.medium; }
         // Medium: the actions and Receive cards side by side, then Activity on its own row. Two
@@ -1188,5 +1195,8 @@ export component WalletScreen inherits RoundPage {
             if !Theme.register: ActivityCard { horizontal-stretch: 5; narrow: root.narrow; medium: root.medium; }
             ReceiveCard { horizontal-stretch: 3; receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
         }
+        // The policy card has the full width: where the actions and Receive cards stand side by side,
+        // it comes under their row.
+        if !root.narrow: PolicyCard { }
     }
 }

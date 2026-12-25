@@ -189,6 +189,8 @@ pub(crate) enum Outcome {
     Built(Box<Built>),
     /// `validateaddress` returned `isvalid` false.
     PayToInvalid,
+    /// An address Core accepts whose type this version does not know.
+    PayToUnknownType,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
     SumShort(u64),
     /// PMD-7b: no receive descriptor of wallet (k, c) (or no change descriptor after it); `name`
@@ -428,6 +430,15 @@ fn script_of(address: &str) -> Option<ScriptBuf> {
         .map(|a| a.assume_checked().script_pubkey())
 }
 
+/// Whether `address` reads as an address whose type this version does not know: any script
+/// but P2PKH, P2SH, P2WPKH, P2WSH and P2TR (so witness version 2 and up). Bitcoin Core
+/// accepts those, and coins paid to them have no known spending rule yet.
+fn unknown_type(address: &str) -> bool {
+    script_of(address).is_some_and(|s| {
+        !(s.is_p2pkh() || s.is_p2sh() || s.is_p2wpkh() || s.is_p2wsh() || s.is_p2tr())
+    })
+}
+
 /// Whether two addresses pay to the same script (both readable).
 fn same_address(a: &str, b: &str) -> bool {
     matches!((script_of(a), script_of(b)), (Some(x), Some(y)) if x == y)
@@ -604,6 +615,9 @@ fn calls(
         .ok_or(unreadable(Method::ValidateAddress))?;
     if !valid {
         return Ok(Outcome::PayToInvalid);
+    }
+    if unknown_type(&call.pay_to) {
+        return Ok(Outcome::PayToUnknownType);
     }
     let raw = job
         .call(n, Method::GetAddressInfo, vec![json!(call.pay_to)])

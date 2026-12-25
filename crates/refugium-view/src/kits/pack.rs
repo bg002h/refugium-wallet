@@ -52,6 +52,8 @@ impl Unmet {
 pub enum PackRefusal {
     /// KP-57, one line for each, in place of [Pack it].
     Unmet(Vec<Unmet>),
+    /// KP-74: a seed of the kit may be copied, and the coins have not moved.
+    CoinsNotMoved,
     /// The kit is gone, old, packed or given, or there is no such person.
     NotNow,
     /// KP-62a names the owner and nobody has that part.
@@ -442,6 +444,9 @@ impl KitsModel {
     /// [Pack it].
     pub fn start_pack(&self, i: usize) -> Result<Packing, PackRefusal> {
         let (person, state, now) = self.at(i).ok_or(PackRefusal::NotNow)?;
+        if !now.closed() && state.opened() && self.record.moved.is_none() {
+            return Err(PackRefusal::CoinsNotMoved);
+        }
         match now {
             State::ReadyToPack => {}
             State::WaitingForSeedPlate | State::Checking { .. } | State::NotStarted => {
@@ -499,6 +504,11 @@ impl KitsModel {
         };
         let second = if entry.is_some_and(|e| e.from == "root") {
             words::KP_60A
+        } else if twin {
+            words::KP_60C
+        } else if self.same_letter(seed, None).is_some() {
+            // The title is on another seed's plate too: only the words tell them apart.
+            words::KP_60B
         } else {
             words::KP_60
         };
@@ -519,19 +529,25 @@ impl KitsModel {
                     .replace("<L>", &seed.letter.to_string()),
             );
         }
-        // Two seeds of one letter: the box's two plates are told apart by their seats.
-        let same = self
-            .kit_seeds(i)
-            .iter()
-            .filter(|s| s.letter == seed.letter)
-            .count();
-        let label = super::seed_label(seed.letter, seed.seat(), same);
+        // Two seeds of one letter that grow from a root (KP-60a) are told apart by their seats.
+        let label = if second == words::KP_60A {
+            let same = self
+                .kit_seeds(i)
+                .iter()
+                .filter(|s| s.letter == seed.letter)
+                .count();
+            super::seed_label(seed.letter, seed.seat(), same)
+        } else {
+            format!("SEED {}", seed.letter)
+        };
         Ask {
             seat: seed.seat(),
             letter: seed.letter,
             title: title.replace("<name>", &person.name),
             envelope,
-            second: second.replace("SEED <L>", &label),
+            second: second
+                .replace("SEED <L>", &label)
+                .replace("<name>", &person.name),
         }
     }
 

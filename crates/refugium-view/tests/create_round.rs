@@ -3859,13 +3859,13 @@ fn create_step4_typed_letter_amber() {
 const TODO_SAVE_LINE: &str = "Save the Refugium and its kit notes (Keep a copy, below): until you do, they exist only on this screen.";
 
 const TODO_ANN: &str = "Ann: check Ann's seed (seed B) with your own seed, on your own offline \
-computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+computer. The command is in mr's text (Show details, below).";
 
 const TODO_BEN: &str = "Ben: check Ben's seed (seed C) with your own seed, on your own offline \
-computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+computer. The command is in mr's text (Show details, below).";
 
 // T-CE-43 (C9-16 row 8), in place of Q-14.
-const TODO_ENGRAVE_LINE: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
+const TODO_ENGRAVE_LINE: &str = "Engrave the Refugium plate and each kit's plates (mr's text, under Show details below, lists them), and do every item under \"closing checklist:\" in that text.";
 
 #[test]
 fn minted_set_line_and_tip() {
@@ -3949,7 +3949,7 @@ fn minted_todo_list() {
     assert_eq!(
         todo_line(seat0, &names, &ann_ben),
         "Ann, Ben: check Owner (seed B) with your own seed, on your own offline computer. The \
-         command is in mr's text (Show details, below) and in step 5's closing checklist."
+         command is in mr's text (Show details, below)."
     );
     let checked = "seat 0: letter B typed, checked";
     assert_eq!(todo_line(checked, &names, &ann_ben), checked);
@@ -5150,6 +5150,133 @@ fn h14_a_refused_re_mint_keeps_mint_offered_after_a_retick() {
     assert!(m.open_step(5));
     let b = m.action_bar(&node).mint_secondary.expect("button");
     assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
+}
+
+#[test]
+fn create_action_bar() {
+    use create::BarButton;
+    let btn = |label: &str, opens: Option<u8>, enabled: bool| BarButton {
+        label: label.to_owned(),
+        opens,
+        enabled,
+    };
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let m = CreateModel::new();
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, None);
+    assert_eq!(
+        bar.primary,
+        Some(btn("Continue to People and roles", Some(2), false))
+    );
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Pick a refuge for this Refugium first.")
+    );
+    let mut m = CreateModel::new();
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    assert!(m.open_step(2));
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, Some(btn("Back to step 1: Start", Some(1), true)));
+    // MOH A3: on a preset card Continue passes step 3 by.
+    assert_eq!(bar.primary, Some(btn("Continue to Seeds", Some(4), true)));
+    assert_eq!(bar.reason, None);
+    // A person with no role keeps the people gate shut: the Continue waits, with the gate's reason.
+    m.add_person();
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.primary, Some(btn("Continue to Seeds", Some(4), false)));
+    assert_eq!(bar.reason, m.people_gate().reason);
+    assert!(bar.reason.is_some());
+    let mut m = example();
+    assert!(m.open_step(4));
+    let bar = m.action_bar(&node);
+    // MOH A4: a preset card's step 4 goes back to step 2.
+    assert_eq!(
+        bar.back,
+        Some(btn("Back to People and roles", Some(2), true))
+    );
+    assert_eq!(bar.primary, Some(btn("Continue to Sitting", Some(5), true)));
+    assert_eq!(bar.reason, None);
+    assert!(m.open_step(5));
+    ask_other_cards(&mut m);
+    m.set_sibling_tick(false);
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, Some(btn("Back to Seeds", Some(4), true)));
+    assert_eq!(bar.primary, Some(btn("Mint", None, false)));
+    assert_eq!(bar.reason, m.mint_gate(&node).reason);
+    assert_eq!(bar.mint_secondary, None);
+    m.set_sibling_tick(true);
+    mint(&mut m, &mut node, &sc, &api);
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.primary, Some(btn("Continue to Open", Some(6), true)));
+    assert_eq!(bar.mint_secondary, Some(btn("Minted", None, false)));
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Minted. Change the setup to mint again.")
+    );
+    assert!(m.open_step(6));
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, Some(btn("Back to Sitting", Some(5), true)));
+    // The last step's primary waits for the ready note.
+    assert_eq!(bar.primary, Some(btn("Open your Refugium", None, false)));
+    assert_eq!(bar.save_secondary, None);
+    assert_eq!(bar.mint_secondary, None);
+}
+
+#[test]
+fn create_rail_statuses() {
+    use create::RailStatus::{Attention, Done, None as No};
+    let st = |m: &CreateModel| -> Vec<create::RailStatus> {
+        m.rail().iter().map(|r| r.status).collect()
+    };
+    let mut m = CreateModel::new();
+    assert_eq!(st(&m).len(), 6);
+    assert_eq!(st(&m), [Done, Done, No, No, No, No]);
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    assert_eq!(
+        st(&m),
+        [Done, Done, Done, No, No, No],
+        "a preset refuge added"
+    );
+    let m = owner_heir();
+    assert_eq!(st(&m)[..4], [Done, Done, Done, No]);
+    let mut m = example();
+    assert_eq!(st(&m)[3], Done);
+    let mut asked = example();
+    ask_other_cards(&mut asked);
+    asked.set_sibling_tick(false);
+    assert_eq!(st(&asked)[3], No, "the tick unticked");
+    asked.set_sibling_tick(true);
+    assert_eq!(st(&asked)[3], Done);
+    // A change that clears the keys: the Cleared text shows.
+    let extra = m.add_participant();
+    assert_eq!(st(&m)[3], Attention, "the Cleared text shows");
+    m.remove_participant(extra);
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    assert_eq!(st(&m)[4..6], [Done, No]);
+    m.edit_key(1, "x");
+    m.edit_key(1, REC1);
+    assert!(m.minted().is_none(), "the card cleared");
+    assert_eq!(st(&m)[4], Attention);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(st(&m)[4], Done, "the next Minted");
+    assert_eq!(st(&m)[5..], [No; 1]);
+}
+
+#[test]
+fn finish_seat_checks_drop_a_foreign_set_id() {
+    let value = "deadbeef:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
+    let out = [format!("`--seat-check {value}`")];
+    assert_eq!(
+        create::finish::seat_checks(&out, "deadbeef00112233"),
+        [value]
+    );
+    assert!(create::finish::seat_checks(&out, "0a1b2c3d00112233").is_empty());
 }
 
 #[path = "support/port_compat.rs"]

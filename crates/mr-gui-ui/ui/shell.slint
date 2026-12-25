@@ -24,6 +24,7 @@ import { WalletScreen } from "wallet.slint";
 import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlSaveDialog } from "round/save_dialog.slint";
 import { KitsPage, KitsSaveDialog } from "round/kits.slint";
+import { PolicyBridge, PolicySaveDialog } from "round/policy.slint";
 import { YourScreens, YourScreensHost } from "yours/host.slint";
 
 component Sidebar inherits Rectangle {
@@ -407,7 +408,7 @@ export component AppWindow inherits Window {
     // key): the screen's PageKeys takes it back (H-13).
     property <bool> modal-open: CreateBridge.sitting-guide-open || CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
         || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
-        || OverviewBridge.minted-open || OverviewBridge.add-open || OverviewBridge.delete-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open || KitsBridge.save-open;
+        || OverviewBridge.minted-open || OverviewBridge.add-open || OverviewBridge.delete-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open || KitsBridge.save-open || PolicyBridge.save-open;
     changed modal-open => {
         if (!root.modal-open) { Paging.typing = false; Paging.scrolled += 1; }
     }
@@ -727,6 +728,7 @@ export component AppWindow inherits Window {
     if SaveLoadBridge.delete-question != "": SlDeleteQuestion { }
     if SaveLoadBridge.mint-question != "": SlMintQuestion { }
     if KitsBridge.save-open: KitsSaveDialog { }
+    if PolicyBridge.save-open: PolicySaveDialog { }
     if OverviewBridge.minted-open: SlReopenQuestion { }
     if OverviewBridge.add-open: SlAddDialog { }
     if OverviewBridge.delete-question != "": SlRefugeDelete { }

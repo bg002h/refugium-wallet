@@ -17,7 +17,7 @@ use refugium_view::kits::gone::{
 };
 use refugium_view::kits::moves::{Move, Refusal};
 use refugium_view::kits::record::{
-    Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, PersonState, Where,
+    Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, PersonState, Seal, Where,
 };
 use refugium_view::kits::states::{KitShape, State, state};
 use refugium_view::kits::{KitsModel, NodeView};
@@ -563,6 +563,251 @@ fn kits_danger_block_and_wait() {
         .unwrap();
 }
 
+/// KP-06 [Start a new list] on another card of the Refugium: what the old list says of a thing in
+/// the world stays, a lost kit and an open seal, and so does its refusal of a new kit (KP-74).
+#[test]
+fn kits_new_list_keeps_lost_and_open_seals() {
+    const OTHER_CARD: &str = "1111111111111111";
+    // The family's records of an earlier card.
+    let earlier = |f: &dyn Fn(&mut Vec<PersonState>)| {
+        let mut stored = model_of(&family_setup()).record().clone();
+        stored.card = OTHER_CARD.to_owned();
+        f(&mut stored.people);
+        let mut v = family_setup();
+        v.push(record(KITS, stored.to_bytes()));
+        v
+    };
+    let refused = |m: &mut KitsModel, name: &str| {
+        let i = who(m, name);
+        assert_eq!(
+            try_move(m, &Move::NewKit { person: i }),
+            Err(Refusal::CoinsNotMoved),
+            "{name}"
+        );
+        assert_eq!(
+            refused_new_kit(m, i, false).as_deref(),
+            Some(
+                "A new kit for these wallets would hold a seed that someone else may have. Make new \
+                 wallets first."
+            ),
+            "{name}"
+        );
+    };
+    // The new list as the save writes it, opened again: it belongs to this card.
+    let reopened = |m: &KitsModel| {
+        let mut v = family_setup();
+        v.push(record(KITS, m.record().to_bytes()));
+        let m = model_of(&v);
+        assert!(!m.other_card() && m.notice().is_none());
+        m
+    };
+
+    let records = earlier(&|people| {
+        gone(person(people, "fay"), GoneHow::Lost);
+        let hal = person(people, "hal");
+        given(hal);
+        hal.seals.push(Seal {
+            day: "2026-12-21".to_owned(),
+            ok: false,
+        });
+        gone(person(people, "gus"), GoneHow::Destroyed);
+        given(person(people, "bob"));
+    });
+    let mut m = model_of(&records);
+    assert_eq!(m.notice(), Some(refugium_words::kits::KP_06));
+    do_move(&mut m, Move::NewList);
+    let mut m = reopened(&m);
+    // Lost: gone, and no new kit.
+    let fay = who(&m, "fay");
+    assert_eq!(m.state(fay), Some(State::Gone));
+    refused(&mut m, "fay");
+    // An open seal: the kit stays given out, and one marked destroyed later gets no new one.
+    let hal = who(&m, "hal");
+    assert_eq!(m.state(hal), Some(State::Given));
+    do_move(
+        &mut m,
+        Move::Gone {
+            person: hal,
+            how: GoneHow::Destroyed,
+        },
+    );
+    refused(&mut m, "hal");
+    // A destroyed kit and a kit of the old card say nothing against a new one.
+    for name in ["gus", "bob", "cara"] {
+        assert_eq!(m.state(who(&m, name)), Some(State::NotStarted), "{name}");
+    }
+
+    // The new card's page has another name for the person with those seeds.
+    let records = earlier(&|people| {
+        let fay = person(people, "fay");
+        gone(fay, GoneHow::Lost);
+        fay.name = "old fay".to_owned();
+    });
+    let mut m = model_of(&records);
+    do_move(&mut m, Move::NewList);
+    refused(&mut reopened(&m), "fay");
+}
+
+/// The new list puts an old mark on the person who has those seeds now, whatever the names say:
+/// names swapped, one person now two, two persons now one. Packed and given are said only of a
+/// person with the very same seeds.
+#[test]
+fn kits_new_list_marks_follow_the_seeds() {
+    let open_seal = || Seal {
+        day: "2026-12-21".to_owned(),
+        ok: false,
+    };
+    // The earlier card's list is the family's, changed by `f`; `now` is who holds what today.
+    let new_list_for = |now: Vec<Record>, f: &dyn Fn(&mut Vec<PersonState>)| {
+        let mut stored = model_of(&family_setup()).record().clone();
+        stored.card = "1111111111111111".to_owned();
+        f(&mut stored.people);
+        let mut v = now;
+        v.push(record(KITS, stored.to_bytes()));
+        let mut m = model_of(&v);
+        do_move(&mut m, Move::NewList);
+        m
+    };
+    let new_list = |f: &dyn Fn(&mut Vec<PersonState>)| new_list_for(family_setup(), f);
+    let states = |m: &KitsModel, names: &[&str]| -> Vec<Option<State>> {
+        names.iter().map(|n| m.state(who(m, n))).collect()
+    };
+    // Names swapped: the mark is on the seeds that were lost.
+    let m = new_list(&|people| {
+        gone(person(people, "fay"), GoneHow::Lost);
+        person(people, "fay").name = "x".to_owned();
+        person(people, "cara").name = "fay".to_owned();
+        person(people, "x").name = "cara".to_owned();
+    });
+    assert_eq!(
+        states(&m, &["fay", "cara"]),
+        [Some(State::Gone), Some(State::NotStarted)]
+    );
+    // One person's seeds are two persons' now. Lost: both kits are, and neither gets a new one.
+    // An open seal: it is on both. Neither had the one kit, so nothing says given.
+    let split = |lost: bool| {
+        new_list(&|people| {
+            let more = person(people, "cara").seats.clone();
+            people.retain(|p| p.name != "cara");
+            let fay = person(people, "fay");
+            given(fay);
+            if lost {
+                gone(fay, GoneHow::Lost);
+            } else {
+                fay.seals.push(open_seal());
+            }
+            fay.seats.extend(more);
+            fay.seats.sort();
+        })
+    };
+    let (mut lost, opened) = (split(true), split(false));
+    for name in ["fay", "cara"] {
+        let i = who(&lost, name);
+        assert_eq!(lost.state(i), Some(State::Gone), "{name}");
+        assert!(lost.person_state(i).unwrap().given.is_none(), "{name}");
+        assert_eq!(
+            try_move(&mut lost, &Move::NewKit { person: i }),
+            Err(Refusal::CoinsNotMoved),
+            "{name}"
+        );
+        let s = opened.person_state(who(&opened, name)).unwrap();
+        assert_eq!(s.seals, [open_seal()], "{name}");
+        assert!(s.given.is_none(), "{name}");
+    }
+    // Without seats the name decides; a name of nobody here stays in the list.
+    let m = new_list(&|people| {
+        for name in ["fay", "cara"] {
+            gone(person(people, name), GoneHow::Lost);
+            person(people, name).seats.clear();
+        }
+        person(people, "cara").name = "zoe".to_owned();
+    });
+    assert_eq!(
+        states(&m, &["fay", "cara"]),
+        [Some(State::Gone), Some(State::NotStarted)]
+    );
+    assert_eq!(
+        m.marks_of_nobody(),
+        [refugium_words::kits::KP_06A.replace("<name>", "zoe")]
+    );
+    let zoe = m.record().people.iter().find(|p| p.name == "zoe");
+    assert_eq!(
+        zoe.and_then(|p| p.gone.as_ref()).map(|g| g.how),
+        Some(GoneHow::Lost)
+    );
+    // Two persons are one now: what was lost or open stands, and nothing says that the one
+    // kit of both seeds was packed or given.
+    let kits: &[(&str, &str, &[char])] = &[
+        ("alice", "creator", &['O']),
+        ("fay", "heir", &['E']),
+        ("bob", "co-signer", &['F', 'B']),
+        ("cara", "co-signer", &['C']),
+        ("dan", "co-signer", &['J']),
+        ("eve", "co-signer", &['L']),
+        ("hal", "heir", &['H']),
+    ];
+    let mut now = setup();
+    now.push(record(KIT_NOTES, notes(kits)));
+    // Only an opened seal comes along: no kit of these seeds is checked or packed until the
+    // coins have moved.
+    let mut m = new_list_for(now.clone(), &|people| {
+        let bob = person(people, "bob");
+        given(bob);
+        bob.seals.push(open_seal());
+    });
+    let bob = who(&m, "bob");
+    assert_eq!(m.person_state(bob).unwrap().seals, [open_seal()]);
+    assert_eq!(m.state(bob), Some(State::NotStarted));
+    let entry = refugium_view::kits::record::SeedEntry {
+        letter: "F".to_owned(),
+        seat: m.kit_seeds(bob)[0].seat(),
+        copy: "steel".to_owned(),
+        from: "plate".to_owned(),
+        passphrase: false,
+        seedhammer: "erased".to_owned(),
+        code: "D7E4-1C00".to_owned(),
+        read: "2026-12-21".to_owned(),
+        request: "r".to_owned(),
+    };
+    let gated = [
+        Move::CheckRead { person: bob, entry },
+        Move::Tick {
+            person: bob,
+            code: 0,
+        },
+        Move::Packed {
+            person: bob,
+            how: refugium_view::kits::record::Pack::Pouch,
+            bag: String::new(),
+        },
+    ];
+    for mv in &gated {
+        assert_eq!(try_move(&mut m, mv), Err(Refusal::CoinsNotMoved), "{mv:?}");
+    }
+    assert_eq!(
+        m.start_pack(bob).unwrap_err(),
+        refugium_view::kits::pack::PackRefusal::CoinsNotMoved
+    );
+    do_move(&mut m, Move::Moved);
+    do_move(&mut m, gated[1].clone());
+    let mut m = new_list_for(now, &|people| {
+        let bob = person(people, "bob");
+        given(bob);
+        bob.seals.push(open_seal());
+        gone(person(people, "gus"), GoneHow::Lost);
+    });
+    let bob = who(&m, "bob");
+    assert_eq!(m.person_state(bob).unwrap().seats.len(), 2);
+    assert_eq!(m.state(bob), Some(State::Gone));
+    let s = m.person_state(bob).unwrap();
+    assert!(s.given.is_none() && s.packed.is_none());
+    assert_eq!(s.seals, [open_seal()]);
+    assert_eq!(
+        try_move(&mut m, &Move::NewKit { person: bob }),
+        Err(Refusal::CoinsNotMoved)
+    );
+}
+
 #[test]
 fn kits_gone_and_moved() {
     // Lost.
@@ -897,4 +1142,49 @@ fn kits_danger_lowest_block_and_date() {
         let said = danger(&records, "hal", &off(), None);
         assert!(said.contains("before 28 December 2027."), "{said}");
     });
+}
+
+/// The line for a mark that fits nobody names the answer that stops a new kit: followed on the
+/// person who has that seed now, no new kit is made. The other answer would allow one.
+#[test]
+fn kits_mark_of_nobody_line_names_the_answer_that_stops_a_new_kit() {
+    const ANSWER: &str = "It was lost or stolen, or I am not sure";
+    let mut stored = model_of(&family_setup()).record().clone();
+    stored.card = "1111111111111111".to_owned();
+    stored.set = "another set".to_owned();
+    let cara = person(&mut stored.people, "cara");
+    cara.name = "zoe".to_owned();
+    cara.seals.push(Seal {
+        day: "2026-12-21".to_owned(),
+        ok: false,
+    });
+    let bob = person(&mut stored.people, "bob");
+    bob.name = "yan".to_owned();
+    gone(bob, GoneHow::Lost);
+    let mut records = family_setup();
+    records.push(record(KITS, stored.to_bytes()));
+    let mut m = model_of(&records);
+    do_move(&mut m, Move::NewList);
+    let lines = m.marks_of_nobody();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for line in &lines {
+        assert!(
+            line.contains(&format!("choose This kit is gone and answer {ANSWER}.")),
+            "{line}"
+        );
+    }
+    // The dialog has that answer in those words.
+    assert!(refugium_words::kits_care::KP_70.contains(&format!("[{ANSWER}]")));
+    let cara = who(&m, "cara");
+    do_move(
+        &mut m,
+        Move::Gone {
+            person: cara,
+            how: GoneHow::Lost,
+        },
+    );
+    assert_eq!(
+        try_move(&mut m, &Move::NewKit { person: cara }),
+        Err(Refusal::CoinsNotMoved)
+    );
 }

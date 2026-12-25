@@ -26,6 +26,30 @@ the crates still take version 0.1.0-alpha.1.
   show, and step 5 no longer says that mr checked the key plates when it did not
   compare one of them. A warning that both of step 5's mr calls print is shown
   once.
+- Restore step 5 says that every key plate was checked only when a key plate or
+  key record of every seat was compared. A Refugium plate that carries its keys
+  passes mr's check without them; step 5 then says so in amber, names the seats
+  whose plates were not checked, and steps 3 and 5 get no mark.
+- Create step 1: the slot table pressed after a preset card is the one the
+  Refugium is made with. Before, "classic" showed as chosen and the shapes file
+  still said `slots none`. A line under the pills names your own refuges, which
+  keep their own slot table.
+- The dashboard's and the wallet screen's opening dates no longer move later
+  when Continue or Receive reads a later block than the last Recheck balance.
+- Create: a spending path's row says that the creator alone meets the threshold
+  when their own drawn or brought key and the seeds grown from their root are
+  enough. It counted only the grown seeds.
+- Kits: a new list for another card keeps a kit marked lost and a seal found
+  open, for everyone who has one of those seeds, and so still refuses a new kit.
+  A mark that fits nobody is shown on the list. "Packed" and "given" stay only
+  for a person with the very same seeds. After an opened seal nothing of an
+  unpacked kit can be checked or packed until the coins have moved.
+- Kits: with two seeds of one letter, packing asks the backup box for a plate
+  with the same words, for each seed. It asked by a seat number that is on no
+  plate.
+- Every open wallet's page, also after Restore, has the card "The policy for a signing
+  device": mr's text for that wallet and epoch, to show, to copy, or to save as the file
+  a Coldcard with EDGE firmware imports. Before, an heir had to type it from paper.
 - Create's Build my own entry: its refuges and the spending-path menu, seeds and
   letters (step 4) and backup kits (step 6). A preset gives one person several
   roles and pre-fills its People rows.
@@ -62,6 +86,20 @@ the crates still take version 0.1.0-alpha.1.
 - A save file that holds a private key, in any item, record or name, is not
   opened and is not changed, and the Open dialog says why. No save writes a
   whole private key to a file.
+- Send refuses, under Pay to, an address type this version does not know (witness
+  version 2 and up, or a version 1 address that is not taproot's).
+- An epoch that reads open before any date on its label is reached no longer says
+  it opened to the heirs: the wallet screen, the dashboard grid and its banners,
+  and Send's change block name a date as past only once it is.
+- Refresh's Details row no longer says the epoch opened at a block that has not
+  arrived when the heirs' path opened by its calendar date; it names the date.
+- Restore's Check with a card and no key plate now says to type the key plates'
+  mk1 strings at step 3, in place of a refusal naming command-line flags.
+- Where Create shows its result check without the approve page, the note under
+  it now gives the whole `mr-sitting restore-sheet` command, with `--network` and
+  `--photo`, and what to do with no sheet.
+- On Create's approve page, the result check now says what to do when it does
+  not match: "If it does not match, do not press it: copy the result again."
 
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 

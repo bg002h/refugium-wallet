@@ -3,6 +3,7 @@
 
 use crate::dashboard::format::{self, Dating, Tip, epoch_title};
 use crate::wallet::label::{Dates, Floor, Lock, classes, days_to_date, read_label};
+use crate::wallet::texts::block_date;
 use crate::wallet::{texts as wallet_texts, wallet_open_height};
 
 /// T-SD-13: the field label.
@@ -94,9 +95,12 @@ pub fn fallback_text(
     let when = |h: i64| format::when(h, Dating::Live(tip));
     let block = format::block;
     let open = kind == FallbackKind::Open;
-    // A calendar date is reached when the epoch is open while every `from height` lock is ahead
-    // (the wallet screen's rule).
+    // Only a reached date says the epoch opened; its kind alone never does (an anchor-only axis
+    // opens it first). A calendar date is reached when the epoch is open, the date is not after
+    // the tip's own day and every `from height` lock is ahead (the wallet screen's rule).
+    let today = block_date(mediantime);
     let calendar_reached = open
+        && r.calendar_date.as_ref().is_some_and(|d| *d <= today)
         && !r.parts.iter().any(|p| {
             p.locks.iter().any(
             |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
@@ -135,24 +139,41 @@ pub fn fallback_text(
         _ => {}
     }
     let dates = classes(&r).dates;
-    if open {
+    let height_reached = |h: i64| u64::try_from(h).is_ok_and(|h| h <= blocks);
+    // Open by an anchor-only axis, the label's date still ahead: the dated texts and tick below.
+    let date_ahead = match &dates {
+        Dates::Epoch(h) => !height_reached(*h),
+        Dates::Calendar(_) => !calendar_reached,
+        Dates::Both(h, _) => !height_reached(*h) && !calendar_reached,
+        Dates::None => false,
+    };
+    if open && !date_ahead {
         match &dates {
-            Dates::Epoch(h) => lines.push(refugium_words::send::opened_to_your_heirs_at_your(
-                block(*h),
-                &e_title,
-            )),
-            Dates::Calendar(d) => lines.push(refugium_words::send::opened_to_your_heirs_on_your(
-                &e_title, d,
-            )),
-            Dates::Both(h, d) => {
-                let height_reached = u64::try_from(*h).is_ok_and(|h| h <= blocks);
-                lines.push(if height_reached {
-                    refugium_words::send::opened_to_your_heirs_at_or_2(block(*h), &e_title, d)
-                } else {
-                    refugium_words::send::opened_to_your_heirs_on_your_2(&e_title, d)
-                });
+            Dates::Epoch(h) if height_reached(*h) => {
+                lines.push(refugium_words::send::opened_to_your_heirs_at_your(
+                    block(*h),
+                    &e_title,
+                ));
             }
-            Dates::None => {}
+            Dates::Calendar(d) if calendar_reached => {
+                lines.push(refugium_words::send::opened_to_your_heirs_on_your(
+                    &e_title, d,
+                ));
+            }
+            Dates::Both(h, d) if height_reached(*h) => {
+                lines.push(refugium_words::send::opened_to_your_heirs_at_or_2(
+                    block(*h),
+                    &e_title,
+                    d,
+                ));
+            }
+            Dates::Both(_, d) if calendar_reached => {
+                lines.push(refugium_words::send::opened_to_your_heirs_on_your_2(
+                    &e_title, d,
+                ));
+            }
+            // No date reached: no line claims one, and the typed sentence is asked.
+            _ => {}
         }
         return sentence(lines);
     }

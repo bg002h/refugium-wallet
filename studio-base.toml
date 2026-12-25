@@ -55,6 +55,7 @@ bridges = [
     "GridBridge",
     "KitsBridge",
     "NodeBridge",
+    "PolicyBridge",
     "RestoreBridge",
     "RoundBridge",
     "SaveLoadBridge",
@@ -149,6 +150,7 @@ files = [
     "wallet.slint",
     "round/create.slint",
     "round/kits.slint",
+    "round/policy.slint",
     "round/restore.slint",
     "round/save_dialog.slint",
 ]

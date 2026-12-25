@@ -524,10 +524,14 @@ pub fn last_control_errors<T: slint::ComponentHandle>(
     else {
         return vec![format!("{what}: no control on the page")];
     };
-    let nth = tall
-        .iter()
-        .filter(|n| n.label == last.label && n.role == last.role)
-        .count();
+    // Hold that very control: its label may repeat down the page, and one that the page or a
+    // panel clips is left out of every search, so another instance must not stand in for it.
+    let held = ElementHandle::find_by_accessible_label(app, &last.label)
+        .find(|e| {
+            let p = e.absolute_position();
+            e.accessible_role() == Some(last.role) && p.x == last.x && p.y == last.y
+        })
+        .expect("the last control");
     let mut errs = Vec::new();
     for &h in heights {
         app.window().set_size(slint::LogicalSize::new(1440.0, h));
@@ -543,13 +547,12 @@ pub fn last_control_errors<T: slint::ComponentHandle>(
                 delta_y: -200.0,
             });
         }
-        let shown: Vec<Node> = dump(app)
-            .into_iter()
-            .filter(|n| n.role == last.role && n.label == last.label && mid(n, qx, qw))
-            .collect();
-        let inside = shown
-            .get(nth - 1)
-            .is_some_and(|n| n.y >= qy - 0.5 && n.y + n.h <= qy + qh + 0.5);
+        // Still shown (a search finds it at its place), and fully inside the page.
+        let (p, s) = (held.absolute_position(), held.size());
+        let inside = p.y >= qy - 0.5
+            && p.y + s.height <= qy + qh + 0.5
+            && ElementHandle::find_by_accessible_label(app, &last.label)
+                .any(|e| e.accessible_role() == Some(last.role) && e.absolute_position() == p);
         if !inside {
             errs.push(format!(
                 "{what} at 1440x{h}: the last control {:?} {:?} is not inside the page ({qy}..{})",

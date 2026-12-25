@@ -22,6 +22,7 @@ use refugium_node::job::JobKind;
 use refugium_node::node::{Node, Tip};
 use refugium_view::balance::{BalanceModel, FirstEpoch, ReceiveState, ReceiveView};
 use refugium_view::mr_panel::{self, CallState, Mark};
+use refugium_view::restore::policy::{policy_call, run_policy};
 use refugium_view::restore::{RealApi, RestoreApi, RestoreModel, Step6State};
 use serde_json::json;
 use watch_support::*;
@@ -526,6 +527,89 @@ fn receive_not_everything_compared_repeats_line() {
             "warning: `--seat-check` value 3 names no card given here, so it checks nothing",
             "verify: passed, but not everything you gave was compared: the lines above name what was not",
         ]
+    );
+}
+
+/// The restore set as a card that carries its keys: mr passes plainly though no plate was given
+/// for seat @1.
+struct PlainPassApi;
+
+impl RestoreApi for PlainPassApi {
+    fn verify(&self, req: VerifyRequest, network: MrNetwork, io: &mut dyn Io) -> Outcome<()> {
+        let mut o = SetApi::restore().verify(req, network, io);
+        o.report.out.retain(|l| !l.starts_with("plate 2 "));
+        o
+    }
+
+    fn export(
+        &self,
+        req: ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>> {
+        SetApi::restore().export(req, network, io)
+    }
+}
+
+/// The seats no key plate was compared for are named again beside the address: mr's plain pass
+/// has no line of its own that would say so there.
+#[test]
+fn receive_names_the_seats_no_plate_was_compared_for() {
+    let (mut node, sc) = connected();
+    let mut m = model(CARD, &[&format!("@0={PLATE0}")], &[SC0, SC1]);
+    check_at(&mut m, &mut node, &sc, &PlainPassApi, TIP_HEIGHT);
+    let s5 = m.step5(&node);
+    assert_eq!(
+        s5.state,
+        refugium_view::restore::Step5State::NotEverythingCompared
+    );
+    assert_eq!(s5.lines, Vec::<String>::new());
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    script_receive_at(&sc, 0);
+    let address = Constructed::address(&addr(0, 0));
+    receive_read(&mut b, &m, &mut node, &sc, &address).unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+    assert_eq!(
+        r.amber_block,
+        [
+            TRAILER,
+            NO_SIGNER,
+            "Not checked: the key plate of seat @1 (SEED P). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again.",
+        ]
+    );
+}
+
+/// The policy card says it too: it repeats what the Check said in amber, the seats' line first.
+#[test]
+fn policy_card_names_the_seats_no_plate_was_compared_for() {
+    let (mut node, sc) = connected();
+    let keys = [format!("@0={PLATE0}"), format!("@1={PLATE1}")];
+    let mut m = model(CARD, &[&keys[0], &keys[1]], &[SC0, SC1]);
+    check_at(&mut m, &mut node, &sc, &PlainPassApi, TIP_HEIGHT);
+    let s5 = m.step5(&node);
+    assert_eq!(s5.lines, Vec::<String>::new());
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let call = policy_call(&m, &b, &node, (0, 0)).unwrap();
+    let policy = run_policy(&call).unwrap();
+    assert_eq!(
+        policy.amber.first().map(String::as_str),
+        Some(
+            "Not checked: the key plate of seat @1 (SEED P). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again."
+        ),
+        "{:?}",
+        policy.amber
     );
 }
 

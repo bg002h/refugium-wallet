@@ -5008,10 +5008,10 @@ kept with the draft for this session (§7's "recorded consents").
      - for each of "Minted's seat lines", in mr's order: when it begins `seat <j>: letter
        <L> typed, not checked against a seed`, "<the row titles of the kits that hold <L>,
        joined by ', '>: check <seat j's name> (seed <L>) with your own seed, on your own
-       offline computer. The command is in mr's text (Show details, below) and in step 5's
-       closing checklist." (but the line itself, verbatim, when this setup has no seat
+       offline computer. The command is in mr's text (Show details,
+       below)." (but the line itself, verbatim, when this setup has no seat
        <j> or no kit of step 2 holds <L> [D24-E34 (7)]); otherwise the line itself, verbatim;
-     - "Engrave the Refugium plate and each kit's plates, and do every item of the closing checklist: step 5 shows both."
+     - "Engrave the Refugium plate and each kit's plates (mr's text, under Show details below, lists them), and do every item under "closing checklist:" in that text."
      These replace the amber repeat of mr's seat lines and the text "This card and its kit
      notes exist only on this screen. Save them, print them or write them down before you
      close Refugium." (both draft 24's).
@@ -5025,7 +5025,7 @@ kept with the draft for this session (§7's "recorded consents").
      the panel. Directly under the last tip warning line, once, stands §4.1.1's note "The note
      under a tip warning" [D24-E35 (c)] (P-28).
   6. "Keep a copy" (section title role) and the text (body role; a note, not a selectable
-     block): "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which)." Then two buttons: "Save as
+     block): "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part: in the file it starts at a line such as "kit heir1 (heir):", and lines further down that begin "kit heir1," are theirs too." Then two buttons: "Save as
      text file…" (writes the panel's lines, in the panel's order, as UTF-8, to a path the
      holder picks; the save dialog starts at `kit-notes-<set id>.txt` in the home
      directory, for example `kit-notes-c28a084c0fcb06a1.txt`, and asks before replacing a

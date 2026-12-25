@@ -526,20 +526,23 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                         ));
                     }
                     if let Some(d) = r.epoch_date.and_then(|d| u64::try_from(d).ok()) {
-                        rows.push(row(
-                            "Your heirs can spend them",
-                            match about(d, f) {
-                                Some(a) => refugium_words::variants::now_opened_at(
-                                    epoch_title(f.e),
-                                    format::block(d as i64),
-                                    &a,
-                                ),
-                                None => refugium_words::variants::now_opened_at_2(
-                                    epoch_title(f.e),
-                                    format::block(d as i64),
-                                ),
-                            },
-                        ));
+                        // A height ahead has not opened anything: the path is open by the
+                        // label's calendar date, so the row names that.
+                        let value = match (&r.calendar_date, about(d, f)) {
+                            (Some(date), _) if d > f.blocks => {
+                                refugium_words::variants::now_opened_on(epoch_title(f.e), date)
+                            }
+                            (_, Some(a)) => refugium_words::variants::now_opened_at(
+                                epoch_title(f.e),
+                                format::block(d as i64),
+                                &a,
+                            ),
+                            (_, None) => refugium_words::variants::now_opened_at_2(
+                                epoch_title(f.e),
+                                format::block(d as i64),
+                            ),
+                        };
+                        rows.push(row("Your heirs can spend them", value));
                     }
                 }
                 if let Some(h) = open.filter(|_| !r.independent_path_open(f.blocks, f.mediantime)) {
@@ -705,6 +708,32 @@ mod tests {
     }
 
     const DATED: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
+
+    /// rw-r5-details-unreached-epoch-height: open by its calendar date while the label's
+    /// height is ahead, the row names the date, never the block that has not arrived.
+    #[test]
+    fn rw_r5_details_names_a_reached_date_not_an_unreached_height() {
+        let spend = |label: &str| {
+            let mut f = facts(Some(100), None);
+            f.src_label = label;
+            f.mediantime = 1_763_000_000;
+            details(&f)
+                .into_iter()
+                .find(|r| r.label == "Your heirs can spend them")
+                .map(|r| r.value)
+        };
+        const BOTH: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from 2025-05-18; shape 0 (id 00000000)";
+        assert_eq!(
+            spend(BOTH).as_deref(),
+            Some("now: Epoch I opened on 2025-05-18")
+        );
+        let past = BOTH.replace("height 1,260,000", "height 300,000");
+        let row = spend(&past).unwrap();
+        assert!(
+            row.starts_with("now: Epoch I opened at block 300,000"),
+            "{row}"
+        );
+    }
 
     /// S2 plant c: the After caption and the Details row name the opening block (tip + 1 + wait,
     /// not one less) and add the epoch-date clause only when the label has a date part.

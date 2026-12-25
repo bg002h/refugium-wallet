@@ -75,6 +75,7 @@ pub(super) fn pack_step(r: &mut Rows, model: &KitsModel, i: usize, name: &str) {
         Err(PackRefusal::NoOwnerName) => {
             r.warn(refugium_view::app::kits_care_words::KP_57_NO_OWNER)
         }
+        Err(PackRefusal::CoinsNotMoved) => r.warn(refugium_view::app::kits_care_words::KP_74),
         Err(PackRefusal::NotNow) => {}
     }
 }

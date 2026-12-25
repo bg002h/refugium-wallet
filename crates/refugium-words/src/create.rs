@@ -560,10 +560,10 @@ pub const TODO_SAVE: &str = "Save the Refugium and its kit notes (Keep a copy, b
 /// A seat's check to-do.
 pub const TODO_SEAT: &str = "<the row titles of the kits that hold <L>, joined by ', '>: check \
 <seat j's name> (seed <L>) with your own seed, on your own offline computer. The command is in \
-mr's text (Show details, below) and in step 5's closing checklist.";
+mr's text (Show details, below).";
 
 /// The last to-do.
-pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
+pub const TODO_ENGRAVE: &str = "Engrave the Refugium plate and each kit's plates (mr's text, under Show details below, lists them), and do every item under \"closing checklist:\" in that text.";
 
 /// A to-do, spoken before its text.
 pub const TODO_SPOKEN: &str = "To do: ";
@@ -572,7 +572,7 @@ pub const TODO_SPOKEN: &str = "To do: ";
 pub const KEEP_COPY_TITLE: &str = "Keep a copy";
 
 /// "Keep a copy": its text.
-pub const KEEP_COPY_TEXT: &str = "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which).";
+pub const KEEP_COPY_TEXT: &str = "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part: in the file it starts at a line such as \"kit heir1 (heir):\", and lines further down that begin \"kit heir1,\" are theirs too.";
 
 /// After a save that wrote its file.
 pub const SAVED_TO: &str = "Saved to <path>.";
@@ -1413,6 +1413,17 @@ pub const DATES_ARE_ESTIMATES_A_BLOCK_HEIGHT: &str =
 pub const A_REFUGIUM_HOLDS_AT_MOST_8: &str = "A Refugium holds at most 8 refuges.";
 pub const CLASSIC_NEEDS_A_LOCK_GIVE_ONE: &str =
     "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
+/// Under step 1's slot table: the holder's own refuge `own` is made with the slot table `made`,
+/// not with the one shown (PROPOSED wording, with [`slot_table_not_own_several`]).
+pub fn slot_table_not_own(own: &str, made: &str) -> String {
+    format!("The slot table is for the presets. Your own refuge {own} is made with {made}.")
+}
+/// [`slot_table_not_own`] for `first` (one name or more) and `last`.
+pub fn slot_table_not_own_several(first: &str, last: &str, made: &str) -> String {
+    format!(
+        "The slot table is for the presets. Your own refuges {first} and {last} are made with {made}."
+    )
+}
 pub const ADD_REFUGE_HERE: &str = "Add a refuge here";
 pub const REFUGE_NAME_LABEL: &str = "Refuge name";
 pub const ADD_THE_FIRST_SPENDING_PATH: &str = "Add the first spending path";
@@ -1607,6 +1618,15 @@ pub fn spending_path(p1: impl std::fmt::Display, j: impl std::fmt::Display) -> S
 }
 pub const THE_CREATOR: &str = "the creator";
 pub const THE_ROOT_ALONE_MEETS_THE_THRESHOLD: &str = "the root alone meets the threshold";
+/// In place of the sentence above when the root's holder has their own key on the path, not grown
+/// from the root (PROPOSED wording, with [`and_also_holds_the_own_key`]).
+pub fn alone_meets_the_threshold(holder: impl std::fmt::Display) -> String {
+    format!("{holder} alone meets the threshold")
+}
+/// After the people root 1 can sign for: its holder's own key is on the path too.
+pub fn and_also_holds_the_own_key(holder: impl std::fmt::Display) -> String {
+    format!(", and {holder} also holds {holder}'s own key")
+}
 pub const ONE_ADDITIONAL_SIGNATURE_IS_NEEDED: &str = "one additional signature is needed";
 pub fn additional_signatures_are_needed(n: impl std::fmt::Display) -> String {
     format!("{n} additional signatures are needed")

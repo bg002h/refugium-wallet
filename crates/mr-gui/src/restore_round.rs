@@ -873,9 +873,10 @@ fn finish_checked(app: &AppWindow, c: &Shared) {
     if !opening && c.borrow().finish != Some(Finish::Checking) {
         return;
     }
-    let state = {
+    let (state, text) = {
         let ctl = c.borrow();
-        ctl.node.with_ref(|n| ctl.model.step5(n).state)
+        let s = ctl.node.with_ref(|n| ctl.model.step5(n));
+        (s.state, s.text)
     };
     match state {
         Step5State::Checked => {
@@ -894,7 +895,7 @@ fn finish_checked(app: &AppWindow, c: &Shared) {
             let mut ctl = c.borrow_mut();
             ctl.finish = None;
             let note = if s == Step5State::NotEverythingCompared {
-                restore::NOT_COMPARED_TEXT
+                text.unwrap_or(restore::NOT_COMPARED_TEXT)
             } else {
                 restore::T_EN_05
             };
@@ -1167,7 +1168,9 @@ fn draw(app: &AppWindow, c: &Shared) {
             .lines
             .split_last()
             .map_or(("", &[][..]), |(last, named)| (last.as_str(), named));
-        b.set_s5_lines(strings(named));
+        // Before them, the seats no key plate or key record was compared for.
+        let named: Vec<&str> = s.seats.iter().chain(named).map(String::as_str).collect();
+        b.set_s5_lines(strings(&named));
         b.set_s5_tie(tie.into());
         // A warning both verify and the export print, or one shown above, once.
         let mut warnings: Vec<String> = Vec::new();

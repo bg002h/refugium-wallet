@@ -27,7 +27,11 @@ pub const KP_98: &str = "<name>'s kit is gone. It opened wallets that are empty 
 /// KP-99.
 pub const KP_99: &str = "<name>'s kit has a card that is too long for one load of the SeedHammer, so no file was saved for it. Choose Print <name>'s cards and keys instead: they are checked here in the same way.";
 /// KP-06.
-pub const KP_06: &str = "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed. [Start a new list] [Cancel]";
+pub const KP_06: &str = "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed, but a kit marked lost and a seal found open stay, for everyone who has one of those seeds. [Start a new list] [Cancel]";
+/// On the list after KP-06: a lost kit of the earlier list that fits nobody here (PROPOSED wording, with KP_06B).
+pub const KP_06A: &str = "The list of the earlier card says that <name>'s kit was lost, and nobody here fits that. If someone here has that seed now, open their kit, choose This kit is gone and answer It was lost or stolen, or I am not sure. Until then nothing here stops a new kit with it.";
+/// KP-06a for a seal found open.
+pub const KP_06B: &str = "The list of the earlier card says that the seal of <name>'s kit was found open, and nobody here fits that. If someone here has that seed now, open their kit, choose This kit is gone and answer It was lost or stolen, or I am not sure. Until then nothing here stops a new kit with it.";
 /// KP-07.
 pub const KP_07: &str = "This list was kept by a newer Refugium Wallet. You can read it here. To change it, update this program.";
 /// KP-08.

@@ -75,10 +75,36 @@ pub const NOT_TIED_NOT_COMPARED_TEXT: &str = "mr checked the Refugium plate and 
 /// [`NOT_TIED_TEXT`]'s, word for word).
 pub const NOT_TIED_NOT_EVERY_KEY_TEXT: &str = "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. mr's message below names what was not compared.";
 
+/// [`NOT_TIED_NOT_EVERY_KEY_TEXT`] where this wallet's own line names seats
+/// without a compared key plate (PROPOSED wording: the last sentence).
+pub const NOT_TIED_SEATS_TEXT: &str = "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. The lines below name what was not compared.";
+
 /// Step 5's state where mr passed, but compared some of what was given, or the
 /// Refugium plate itself, with nothing (amber; PROPOSED wording).
 pub const NOT_COMPARED_TEXT: &str =
     "Checked, but not everything was compared. mr's message below names what is missing.";
+
+/// Step 5's text where mr passed, but compared no key plate or key record for some
+/// seat of the Refugium (amber; PROPOSED wording). [`seats_not_compared`] names them.
+pub const NOT_EVERY_KEY_TEXT: &str = "mr checked the Refugium plate, but not every key plate.";
+
+/// Step 5's line for the seats, each with its seed's letter, that no key plate or
+/// key record was compared for (PROPOSED wording).
+pub fn seat_not_compared(seat: &str) -> String {
+    format!(
+        "Not checked: the key plate of {seat}. No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again."
+    )
+}
+/// [`seat_not_compared`] for several: `first` (one seat or more) and `last`.
+pub fn seats_not_compared(first: &str, last: &str) -> String {
+    format!(
+        "Not checked: the key plates of {first} and {last}. No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 of Restore and check again."
+    )
+}
+/// One seat of these lines.
+pub fn seat_and_seed(seat: impl std::fmt::Display, letter: impl std::fmt::Display) -> String {
+    format!("seat @{seat} (SEED {letter})")
+}
 
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this Refugium and these keys.";
@@ -92,6 +118,10 @@ pub fn check_waits(state: &str) -> String {
 /// (erratum D24-E11, ratification batch item 29).
 pub const CHECK_WAITS_CARD: &str =
     "Check waits for the Refugium plate: type or paste its strings at step 2.";
+
+/// Step 5 after a Check with a card and no key plate
+/// (rw-walkd-open-in-restore-no-plates).
+pub const EXPORT_WAITS_KEYS: &str = "To watch this wallet, type or paste the key plates' mk1 strings at step 3, then run Check again.";
 
 /// §12.1 item 3: the wallet-file screen, before the session's first creation.
 pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
@@ -309,6 +339,32 @@ pub const THE_TIP_IS_OUT_OF_RANGE_5: &str = "the tip is out of range";
 pub const MR_REFUSED_2: &str = "mr refused";
 pub const MR_DID_NOT_FINISH_2: &str = "mr did not finish";
 pub const SHOW_THE_FIRST_ADDRESS_2: &str = "Show the first address";
+
+// Words of refugium-view `restore/policy.rs`.
+pub const POLICY_HEADING: &str = "The policy for a signing device";
+pub fn policy_intro(title_line: impl std::fmt::Display) -> String {
+    format!(
+        "A signing device must hold this wallet's policy before it signs a payment from it. Every wallet and every epoch has its own. This one is for {title_line}."
+    )
+}
+pub const POLICY_SHOW: &str = "Show the policy";
+pub const POLICY_HIDE: &str = "Hide the policy";
+pub const POLICY_SAVE: &str = "Save as a file…";
+pub const POLICY_COLDCARD: &str = "The file is for a Coldcard with EDGE firmware. On the Coldcard choose Settings, Multisig/Miniscript, Import. Compare the keys it shows with the policy here before you accept.";
+pub const POLICY_OTHER_DEVICES: &str =
+    "For another signing device, copy the policy. Refugium Wallet has not been tried with one.";
+pub const POLICY_PRIVACY: &str = "The policy holds public keys only: nobody can spend with it. Whoever has it can see every address and every sum of this wallet. Keep it as private as a bank statement.";
+pub fn policy_other_variant(slot: impl std::fmt::Display) -> String {
+    format!("This wallet also holds money in variant {slot}. This policy is not for that money.")
+}
+pub fn policy_not_saved(reason: impl std::fmt::Display) -> String {
+    format!("Not saved: {reason}.")
+}
+pub fn policy_saved(path: impl std::fmt::Display) -> String {
+    format!(
+        "Saved to {path}. When the device has the policy, delete this file, also from the memory card."
+    )
+}
 
 // Words of refugium-view `restore/lock_diag.rs` (Studio P0, B-18).
 pub const WINDOWS_NETWORK_DRIVE: &str = "Windows network drive";

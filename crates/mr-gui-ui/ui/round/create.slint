@@ -812,6 +812,8 @@ export global CreateBridge {
     callback print-kit-notes();
     in property <bool> result-present;
     in property <string> result-check;
+    // What to do when the two result checks differ (CreateModel::compare_note).
+    in property <string> compare-note;
     callback confirm-result-check();
     callback read-handback();
     callback read-handback-other();
@@ -1019,6 +1021,8 @@ export global CreateBridge {
     in property <string> start-list-title;
     in property <[CrStartRefuge]> start-refuges;
     in property <[CrChoice]> slot-tables;
+    // The holder's own refuges made with another slot table than the pills show.
+    in property <string> slot-note;
     // Step 1's details (D24-E20, P-7b) and the disclosures' states (P-23).
     in property <[string]> step1-details;
     in property <bool> step1-details-open;
@@ -1626,6 +1630,7 @@ component Step1 inherits VerticalLayout {
                     picked => { CreateBridge.choose-slot(s.value); }
                 }
             }
+            if CreateBridge.slot-note != "": Muted { text: CreateBridge.slot-note; }
         }
         // Step 1's details (§8.3 "Step 1's details" [D24-E20], P-7b): last,
         // under the cards and the slot pills; not selectable blocks.
@@ -3044,7 +3049,8 @@ component SittingControls inherits VerticalLayout {
                 }
                 // MOH A8: on a preset route the instruction is the cut line.
                 if CreateBridge.a6-route: Body { text: "Check the sitting shows this result check, then press \"The result check matches\"."; }
-                if !CreateBridge.a6-route: Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
+                if CreateBridge.a6-route: Body { text: "If it does not match, do not press it: copy the result again."; }
+                if !CreateBridge.a6-route: Muted { text: CreateBridge.compare-note; }
             }
             if CreateBridge.sitting-exported: HorizontalLayout {
                 spacing: Theme.sp-12;

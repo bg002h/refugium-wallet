@@ -3500,3 +3500,42 @@ fn moh_w_rcv_1_saved_work_path_reaches_kits() {
         "the page's own instruction shows"
     );
 }
+
+/// rw-result-check-note-unwired: under the result check off the preset route the note is
+/// `compare_note` for the plan's network, so the restore-sheet command it prints has its
+/// `--network` and `--photo`. A program that has not opened the approve page has the
+/// preset route off (the bridge's default), which is set here by hand.
+#[test]
+fn w2_result_check_note_is_compare_note() {
+    let (r, _d) = guide_rig();
+    r.create.hold_finish(&r.app, true);
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    let _sf = save_to_file(&r);
+    b.invoke_approve_offline();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    let _packet = write_result(&r);
+    assert!(
+        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
+        "control: no result check offered"
+    );
+    b.set_a6_route(false);
+    settle(&r.app);
+    let want = CreateModel::compare_note("signet");
+    let notes: Vec<String> = common::dump(&r.app)
+        .into_iter()
+        .map(|n| n.label)
+        .filter(|t| t.starts_with("If they differ, do not press it"))
+        .collect();
+    assert_eq!(notes, vec![want]);
+}

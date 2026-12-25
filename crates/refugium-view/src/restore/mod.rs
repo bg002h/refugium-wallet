@@ -29,6 +29,7 @@ pub mod device;
 mod draft;
 pub mod lock_diag;
 mod not_compared;
+pub mod policy;
 pub mod r2;
 pub mod run;
 mod scan;
@@ -139,6 +140,9 @@ pub struct Step5 {
     /// before it every line of verify's that says a given value was not
     /// compared. Empty otherwise.
     pub lines: Vec<String>,
+    /// In an amber state, this wallet's own line for the seats no key plate or
+    /// key record was compared for ([`seats_not_compared`]).
+    pub seats: Option<String>,
     /// "Set id": the first verify stdout line beginning `set id: `.
     pub set_id: Option<String>,
     /// "Card digest": the first verify stdout line beginning `card digest: `.
@@ -155,29 +159,80 @@ struct Results {
     inputs: check::Inputs,
     verify: check::Called,
     export: Option<check::Called>,
+    /// The seats the card uses, with their seeds' letters, of a verify that passed.
+    seats: Option<Vec<(u8, char)>>,
     /// The node's [`Node::results_epoch`] when they were taken.
     epoch: u64,
 }
 
 impl Results {
+    /// The seats of the card mr compared no given key plate or key record for:
+    /// a card that carries its keys passes without one. `None` when verify did
+    /// not pass.
+    fn seats_without_a_key(&self) -> Option<Vec<(u8, char)>> {
+        let given = not_compared::seats_with_a_key(self.verify.stdout.iter().map(String::as_str));
+        let mut seats = self.seats.clone()?;
+        seats.retain(|(i, _)| !given.contains(i));
+        Some(seats)
+    }
+
+    /// Whether every seat of the card had its key plate or key record compared,
+    /// and no given one was compared with nothing.
+    fn every_key_compared(&self) -> bool {
+        let Some(state) = self.verified_state() else {
+            return false;
+        };
+        let lines = self.lines(state);
+        self.seats_without_a_key().is_some_and(|s| s.is_empty())
+            && !lines
+                .split_last()
+                .is_some_and(|(_, named)| not_compared::names_a_key(named))
+    }
+
     /// mr can verify the supplied plates while still asking for a missing seat
     /// check, or pass with something compared with nothing. An ending this
-    /// wallet does not know is never [`Step5State::Checked`].
+    /// wallet does not know is never [`Step5State::Checked`], and neither is a
+    /// pass with a seat whose key plate or key record was not compared.
     fn verified_state(&self) -> Option<Step5State> {
         if self.verify.code != 0 {
             return None;
         }
+        let every_seat = self.seats_without_a_key()?.is_empty();
         match self.verify.stdout.last()?.as_str() {
-            VERIFY_PASSED => Some(Step5State::Checked),
+            VERIFY_PASSED if every_seat => Some(Step5State::Checked),
+            VERIFY_PASSED => Some(Step5State::NotEverythingCompared),
             line if only_filled(line) => Some(Step5State::NotEveryTied),
             line if line.starts_with(VERIFY_PASSED_BUT) => Some(Step5State::NotEverythingCompared),
             _ => None,
         }
     }
 
+    /// [`Step5::seats`] of a Check that ended in `state`.
+    fn seats_line(&self, state: Step5State) -> Option<String> {
+        let seats = self.seats_without_a_key().filter(|_| state.amber())?;
+        let named: Vec<String> = seats.iter().map(|(n, l)| seat_and_seed(n, l)).collect();
+        let (last, first) = named.split_last()?;
+        Some(if first.is_empty() {
+            seat_not_compared(last)
+        } else {
+            seats_not_compared(&first.join(", "), last)
+        })
+    }
+
+    /// Everything step 5 says in amber, in its order: the seats' line, then
+    /// [`Self::lines`]. What the screens after Watch repeat.
+    fn amber_lines(&self, state: Step5State) -> Vec<String> {
+        self.seats_line(state)
+            .into_iter()
+            .chain(self.lines(state))
+            .collect()
+    }
+
     /// [`Step5::lines`] of a Check that ended in `state`.
     fn lines(&self, state: Step5State) -> Vec<String> {
         match (state, self.verify.stdout.last()) {
+            // mr's plain pass names nothing: the seats' line says what is missing.
+            (_, Some(last)) if last == VERIFY_PASSED => Vec::new(),
             (s, Some(last)) if s.amber() => {
                 let lines = self.verify.panel.lines().iter().map(|l| l.text.as_str());
                 not_compared::with_last(lines, last)
@@ -545,9 +600,13 @@ impl RestoreModel {
         let done = match n {
             1 => self.current_step() >= 2 && node.state() == &NodeState::Synced,
             2 => verified.is_some(),
-            3 => verified.is_some() && !self.plate_values().is_empty(),
+            3 => self.results(node).is_some_and(Results::every_key_compared),
             4 => verified == Some(Step5State::Checked) && !self.seat_check_values().is_empty(),
-            5 => self.step5(node).state.watchable(),
+            // No mark for a part: a pass that left a key plate out is not done.
+            5 => {
+                self.step5(node).state.watchable()
+                    && self.results(node).is_some_and(Results::every_key_compared)
+            }
             6 => self.amounts(node) == Amounts::Watching,
             _ => false,
         };
@@ -952,6 +1011,7 @@ impl RestoreModel {
                     inputs: done.inputs,
                     verify: done.verify,
                     export: done.export,
+                    seats: done.seats,
                     epoch: node.results_epoch(),
                 });
             }
@@ -994,6 +1054,11 @@ impl RestoreModel {
         }
     }
 
+    /// The export was refused and the Check had no key plate to give it.
+    fn needs_plates(r: &Results) -> bool {
+        r.inputs.keys.is_empty() && matches!(Self::state_of(r), Step5State::ExportRefused(_))
+    }
+
     /// What step 5 shows.
     pub fn step5(&self, node: &Node) -> Step5 {
         let interrupted = self
@@ -1009,6 +1074,7 @@ impl RestoreModel {
             text: None,
             lead: Vec::new(),
             lines: Vec::new(),
+            seats: None,
             set_id: None,
             card_digest: None,
             panels: Vec::new(),
@@ -1024,19 +1090,28 @@ impl RestoreModel {
         };
         s.state = Self::state_of(r);
         s.lines = r.lines(s.state);
+        s.seats = r.seats_line(s.state);
         s.set_id = first_with(&r.verify.stdout, SET_ID_PREFIX);
         s.card_digest = first_with(&r.verify.stdout, CARD_DIGEST_PREFIX);
         s.panels.push(call_panel(Call::Verify, &r.verify));
+        // With no key plate mr's export refuses and names command-line flags: say what to
+        // type instead (rw-walkd-open-in-restore-no-plates).
+        if Self::needs_plates(r) {
+            s.lead = vec![refugium_words::restore::EXPORT_WAITS_KEYS.to_owned()];
+            return s;
+        }
         if let Some(e) = &r.export {
             s.panels.push(call_panel(Call::Export, e));
         }
         s.text = match s.state {
             Step5State::Checked => Some(CHECKED_TEXT),
             Step5State::NotEveryTied => Some(match s.lines.split_last() {
+                _ if s.seats.is_some() => NOT_TIED_SEATS_TEXT,
                 Some((_, named)) if not_compared::names_a_key(named) => NOT_TIED_NOT_EVERY_KEY_TEXT,
                 Some((_, named)) if !named.is_empty() => NOT_TIED_NOT_COMPARED_TEXT,
                 _ => NOT_TIED_TEXT,
             }),
+            Step5State::NotEverythingCompared if s.lines.is_empty() => Some(NOT_EVERY_KEY_TEXT),
             Step5State::NotEverythingCompared => Some(NOT_COMPARED_TEXT),
             Step5State::NothingToWatch => Some(NOTHING_TEXT),
             _ => None,
@@ -1089,6 +1164,13 @@ impl RestoreModel {
             };
         }
         match s.state {
+            // No mr text is shown to correct; step 5 says to type the key plates.
+            Step5State::ExportRefused(_) if self.results(node).is_some_and(Self::needs_plates) => {
+                Gate {
+                    enabled: false,
+                    reason: None,
+                }
+            }
             Step5State::VerifyRefused(CallState::Refused)
             | Step5State::ExportRefused(CallState::Refused) => Gate::off(mr_panel::REFUSED_REASON),
             _ => Gate {

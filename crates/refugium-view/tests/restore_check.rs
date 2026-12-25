@@ -525,6 +525,31 @@ fn restore_digest_empty_allowed() {
     assert_eq!(m.step5(&node).state, Step5State::Checked);
 }
 
+/// rw-walkd-open-in-restore-no-plates: with the card and no key plate, Check still checks
+/// the card, and in place of mr's export refusal (command-line flags) says what to type.
+#[test]
+fn check_with_no_key_plate_says_what_to_type() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = model(CARD, &[], &[]);
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    let shown = format!("{:?}{:?}", s.lead, s.panels);
+    assert!(!shown.contains("--keys"), "{shown}");
+    assert_eq!(
+        s.lead,
+        [
+            "To watch this wallet, type or paste the key plates' mk1 strings at step 3, then run Check again."
+        ]
+    );
+    assert_eq!(s.panels.len(), 1, "verify's panel stays");
+    assert_eq!(s.panels[0].call, Which::Verify);
+    assert!(s.card_digest.is_some(), "the card is still checked");
+    let watch = m.watch_gate(&node);
+    assert!(!watch.enabled);
+    assert_eq!(watch.reason, None);
+}
+
 #[test]
 fn restore_set_id_in_digest() {
     let (mut node, sc) = connected(100);
@@ -2697,7 +2722,16 @@ fn not_everything_compared(m: &RestoreModel, node: &Node, what: &str) {
     assert!(w.enabled, "{what}: {:?}", w.reason);
     use refugium_view::create::RailStatus;
     assert_eq!(m.rail_status(node, 4), RailStatus::None, "{what}");
-    assert_eq!(m.rail_status(node, 5), RailStatus::Done, "{what}");
+    // Steps 3 and 5 are done only when what is missing is not a key plate.
+    let mark = if what == "another Refugium's seat check"
+        || what == "a seat check of a parent-only seat"
+    {
+        RailStatus::Done
+    } else {
+        RailStatus::None
+    };
+    assert_eq!(m.rail_status(node, 3), mark, "{what}");
+    assert_eq!(m.rail_status(node, 5), mark, "{what}");
 }
 
 /// On the real mr: a plate at a seat the card does not use, right or wrong,
@@ -2743,6 +2777,121 @@ fn check_not_everything_compared() {
         last.starts_with("verify: passed, but only the card itself was read: "),
         "{last}"
     );
+}
+
+/// [`KEYED_CARD`]'s digest, its three seats' key records, and seat @0's check.
+const KEYED_DIGEST: &str = "5224367b3a733b98";
+const KEYED_RECORDS: [&str; 3] = [
+    "@0=[8d8cd58a/270028'/1'/0']tpubDC2Q4xK4XH72GJowD4aqmp7XH2veN5Wg9VReAgPN4n4MjgxG9uwCahiSEASH3ZnyKm3Za58x5uoFvDXGPxYR92e4DH2GXS2YYTm73cQUgHK",
+    "@1=[b5120337/270028'/1'/1']tpubDC2Q4xK4XH72L6kncD4wjDaRceDLkK3aysV6cx1jC9wSMmkMxrPQSuesURtVd87LYLVtCnUPdqGg5SYT7BRbt5B7JVxNmiRy3xqz8c6pUK2",
+    "@2=[c022b94b/270028'/1'/2']tpubDC2Q4xK4XH72P7qvtRBYDyUyBcQfT457oK5PRfqLhQFA9FzWgkhAdQU2zb3SReRRdMYhSsRN4bz6RUjYdNi1t44Zh1Z3KrbyN3PPcoJT32p",
+];
+const KEYED_CHECK_0: &str = "8f0fe3ff156aca05:@0=sc:ff01-fce7-8902-2529-b537-9628-926d-7860";
+
+/// On the real mr: a card that carries its keys passes with a bare "verify:
+/// passed" whatever is given with it. Checked stands only when a key plate or
+/// key record of every seat was compared.
+#[test]
+fn check_names_the_seats_no_plate_was_compared_for() {
+    use refugium_view::create::RailStatus::{Done, None as NoMark};
+    const ALL: &str = "Not checked: the key plates of seat @0 (SEED B), seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 of Restore and check again.";
+    const TWO: &str = "Not checked: the key plates of seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 of Restore and check again.";
+    const LAST: &str = "Not checked: the key plate of seat @2 (SEED F). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again.";
+    /// What is given beside the card: the digest, the key records, the seat checks; and the line.
+    type Row = (
+        &'static str,
+        bool,
+        &'static [&'static str],
+        &'static [&'static str],
+        Option<&'static str>,
+    );
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let rows: [Row; 5] = [
+        ("the digest alone", true, &[], &[], Some(ALL)),
+        ("one key record", true, &KEYED_RECORDS[..1], &[], Some(TWO)),
+        (
+            "a seat check alone",
+            false,
+            &[],
+            &[KEYED_CHECK_0],
+            Some(ALL),
+        ),
+        (
+            "two key records",
+            false,
+            &KEYED_RECORDS[..2],
+            &[],
+            Some(LAST),
+        ),
+        ("every key record", false, &KEYED_RECORDS, &[], None),
+    ];
+    let mut wrong = Vec::new();
+    for (what, digest, records, checks, named) in rows {
+        let mut m = model(&KEYED_CARD.join("\n"), records, checks);
+        if digest {
+            assert!(!m.edit_digest(KEYED_DIGEST));
+        }
+        check(&mut m, &mut node, &sc, &api);
+        let s = m.step5(&node);
+        assert_eq!(verify_last_line(&m, &node), "verify: passed", "{what}");
+        let (want, text, mark) = match named {
+            None => (
+                Step5State::Checked,
+                "mr checked the Refugium plate, the key plates and every seat.",
+                Done,
+            ),
+            Some(_) => (
+                Step5State::NotEverythingCompared,
+                "mr checked the Refugium plate, but not every key plate.",
+                NoMark,
+            ),
+        };
+        if s.state != want || s.text != Some(text) {
+            wrong.push(format!("{what}: {:?} {:?}", s.state, s.text));
+        }
+        if s.seats.as_deref() != named || !s.lines.is_empty() {
+            wrong.push(format!("{what}: {:?} {:?}", s.seats, s.lines));
+        }
+        // No green mark for a part; watching stays possible.
+        let marks = [3, 5].map(|n| m.rail_status(&node, n));
+        if marks != [mark; 2] {
+            wrong.push(format!("{what}: steps 3 and 5 {marks:?}"));
+        }
+        assert!(m.watch_gate(&node).enabled, "{what}");
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // The card alone: mr's own ending, and the seats beside it.
+    let mut m = model(&KEYED_CARD.join("\n"), &[], &[]);
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.step5(&node).seats.as_deref(), Some(ALL));
+}
+
+/// A card without keys, given the plate of one seat of two: whatever mr says of
+/// it, no text and no mark says that every key plate was checked.
+#[test]
+fn check_one_plate_of_a_card_without_keys_is_never_checked() {
+    use refugium_view::create::RailStatus;
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    for checks in [&[][..], &[SC0][..]] {
+        let mut m = model(CARD, &[&format!("@0={PLATE0}")], checks);
+        assert!(!m.edit_digest(DIGEST));
+        check(&mut m, &mut node, &sc, &api);
+        let s = m.step5(&node);
+        assert_ne!(s.state, Step5State::Checked, "{checks:?}");
+        assert!(
+            !s.text.unwrap_or_default().contains("the key plates"),
+            "{checks:?}: {:?} {:?}",
+            s.state,
+            s.text
+        );
+        if s.state.watchable() {
+            assert!(s.seats.is_some_and(|t| t.contains("seat @1")), "{checks:?}");
+        }
+        assert_eq!(m.rail_status(&node, 3), RailStatus::None, "{checks:?}");
+        assert_eq!(m.rail_status(&node, 5), RailStatus::None, "{checks:?}");
+    }
 }
 
 /// Seat @2's plate, which only the parent uses too, and a plate at a path of
@@ -2894,6 +3043,61 @@ impl RestoreApi for LinesApi {
     ) -> Outcome<Vec<WatchDescriptor>> {
         restore::RealApi.export(req, network, io)
     }
+}
+
+/// mr's outcome for a card of several wallets given one key plate of two and no
+/// seat check: it passes, and exports the wallets that plate completes.
+struct OnePlateApi;
+
+impl RestoreApi for OnePlateApi {
+    fn verify(&self, _: VerifyRequest, _: MrNetwork, _: &mut dyn Io) -> Outcome<()> {
+        let mut report = Report::default();
+        report.out = vec![
+            "set id: 52f7710efc8c50c5".to_owned(),
+            "plate 1 → seat @0, sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8".to_owned(),
+            "verify: passed, but seat @0 is only filled: nothing on this card ties its key"
+                .to_owned(),
+        ];
+        Outcome {
+            report,
+            result: Ok((0, ())),
+        }
+    }
+
+    fn export(
+        &self,
+        req: ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>> {
+        watch_support::SetApi::restore().export(req, network, io)
+    }
+}
+
+/// Not every seat tied, and a seat with no key plate at all: the sentence does
+/// not say that the key plates were checked, and the wallet's line names the seat.
+#[test]
+fn check_not_tied_names_the_seat_without_a_plate() {
+    let (mut node, sc) = connected(100);
+    let mut m = model(CARD, &[&format!("@0={PLATE0}")], &[]);
+    watch_support::check_at(&mut m, &mut node, &sc, &OnePlateApi, TIP_HEIGHT.into());
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::NotEveryTied);
+    assert_eq!(
+        s.text,
+        Some(
+            "mr checked the Refugium plate, but not every key plate and not every seat. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. The lines below name what was not compared."
+        )
+    );
+    let seats = s.seats.expect("the seat without a plate");
+    assert!(
+        seats.starts_with("Not checked: the key plate of seat @1 (SEED "),
+        "{seats}"
+    );
+    assert_eq!(
+        m.rail_status(&node, 3),
+        refugium_view::create::RailStatus::None
+    );
 }
 
 /// A line of mr's this wallet does not know is shown, once, and so is one that

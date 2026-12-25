@@ -3388,6 +3388,119 @@ fn grow_non_cosigners(m: &mut CreateModel) {
     }
 }
 
+/// The custody sentence counts what root 1's holder has on the path, however each seed is made:
+/// the seeds grown from the root, and the holder's own key when it is drawn or brought.
+#[test]
+fn path_row_counts_the_root_holders_own_key() {
+    use refugium_view::create::menu::seeds::Make;
+    const ALONE: &str = ", and Alice also holds Alice's own key. Once this path opens, Alice alone meets the threshold.";
+    let mut wrong = Vec::new();
+    for alice in Make::RADIOS {
+        for bob in Make::RADIOS {
+            let (mut m, a) = alice_only();
+            let b = person(&mut m, "Bob", &[Role::Cosigner]);
+            let r = m.add_refuge(Band::Vault).unwrap();
+            let p = add_path(&mut m, r, &[a, b], PathKind::Multisig);
+            assert!(m.path_summary(p).contains("Alice and Bob together"));
+            for s in m.build_seeds() {
+                let make = if s.person == a { alice } else { bob };
+                m.set_seed_make(s, make);
+                assert_eq!(m.seed_make(s), Some(make));
+            }
+            let row = m.path_row(p);
+            let want = match (alice, bob) {
+                (Make::Grown, Make::Grown) => {
+                    "can sign for Alice, Bob. Once this path opens, the root alone meets the threshold."
+                }
+                (_, Make::Grown) => ALONE,
+                (Make::Grown, _) => {
+                    "can sign for Alice. Once this path opens, one additional signature is needed."
+                }
+                // No key of the path comes from the root: no sentence about it.
+                _ => "any time",
+            };
+            if !row.ends_with(want) {
+                wrong.push(format!("{alice:?}, {bob:?}: {row}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // Three people, one of them grown: Alice's drawn key makes two of the three.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Cosigner]);
+    let r = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, r, &[a, b, c], PathKind::Multisig);
+    m.set_path_keys(p, 3);
+    for s in m.build_seeds() {
+        let make = if s.person == b {
+            Make::Grown
+        } else {
+            Make::Draws
+        };
+        m.set_seed_make(s, make);
+    }
+    assert!(
+        m.path_row(p).ends_with(
+            "root 1 (Alice) can sign for Bob, and Alice also holds Alice's own key. Once this path opens, one additional signature is needed."
+        ),
+        "{}",
+        m.path_row(p)
+    );
+}
+
+/// The root's own warning stays when the grown seeds alone are enough, at first and after the
+/// decay wait; the holder is named only when it takes the holder's own key too.
+#[test]
+fn path_row_says_the_root_alone_when_the_grown_seeds_are_enough() {
+    use refugium_view::create::menu::seeds::Make;
+    const BOTH: &str = "root 1 (Alice) can sign for Bob, Carol, and Alice also holds Alice's own key. Once this path opens, ";
+    // Alice's key is drawn, Bob's and Carol's grow from her root.
+    let row = |kind: PathKind, keys: u32, after: Option<u32>| {
+        let (mut m, a) = alice_only();
+        let b = person(&mut m, "Bob", &[Role::Cosigner]);
+        let c = person(&mut m, "Carol", &[Role::Cosigner]);
+        let r = m.add_refuge(Band::Vault).unwrap();
+        let p = add_path(&mut m, r, &[a, b, c], kind);
+        m.set_path_keys(p, keys);
+        if let Some(k) = after {
+            m.set_path_keys_after(p, k);
+        }
+        for s in m.build_seeds() {
+            let make = if s.person == a {
+                Make::Draws
+            } else {
+                Make::Grown
+            };
+            m.set_seed_make(s, make);
+        }
+        m.path_row(p)
+    };
+    for (kind, keys, after, end) in [
+        (
+            PathKind::Multisig,
+            2,
+            None,
+            "the root alone meets the threshold.",
+        ),
+        (
+            PathKind::Multisig,
+            3,
+            None,
+            "Alice alone meets the threshold.",
+        ),
+        (
+            PathKind::Decaying,
+            3,
+            Some(2),
+            "Alice alone meets the threshold. After the decay wait, the root alone meets the threshold.",
+        ),
+    ] {
+        let row = row(kind, keys, after);
+        assert!(row.ends_with(&format!("{BOTH}{end}")), "{keys}: {row}");
+    }
+}
+
 #[test]
 fn s2_second_refuge_rows_numbers_and_templates() {
     let ex = example();
@@ -8221,6 +8334,180 @@ fn offline_replacement_notice_names_a_preset_lock() {
     );
 }
 
+#[test]
+fn s2_bmo_rail_gates_pages_and_bar() {
+    let preset = CreateModel::new();
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
+    // Intros of steps 1 and 4 are today's steps 1 and 3.
+    assert_eq!(m.page_intro(1), preset.page_intro(1));
+    assert_eq!(m.page_intro(4), preset.page_intro(4));
+    assert!(!m.page_intro(1).is_empty() && !m.page_intro(4).is_empty());
+    // A fresh setup: no people gate, no step 3 to 6.
+    let node = connected(324_700).0;
+    let people_ok = m.people_gate().enabled;
+    assert_eq!(status(&m, 2) == RailStatus::Done, people_ok);
+    // Name the Creator and add a refuge with a path: the gates pass.
+    let (mut m, a) = alice_only();
+    assert!(m.people_gate().enabled);
+    assert_eq!(status(&m, 2), RailStatus::Done);
+    assert!(m.step_open(3) && !m.step_open(4) && !m.step_open(5) && !m.step_open(6));
+    assert_eq!(status(&m, 3), RailStatus::None, "no refuge yet");
+    assert_eq!(status(&m, 4), RailStatus::None);
+    assert_eq!(status(&m, 5), RailStatus::None);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    assert!(!m.refuges_gate().enabled);
+    assert_eq!(status(&m, 3), RailStatus::None);
+    assert!(!m.step_open(4) && !m.step_open(5));
+    // The bar at step 3 with the refuges gate failing.
+    assert!(m.open_step(3));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.unwrap();
+    assert_eq!(p.label, "Continue to Seeds");
+    assert_eq!(p.opens, Some(4));
+    assert!(!p.enabled);
+    assert_eq!(bar.reason, m.refuges_gate().reason);
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    assert!(m.refuges_gate().enabled);
+    assert_eq!(status(&m, 3), RailStatus::Done);
+    assert!(m.step_open(4) && !m.step_open(6));
+    assert!(m.open_step(4));
+    assert_eq!(status(&m, 4), RailStatus::None);
+    // Step 4's bar: Back to Refuges; with no record the sitting export is offered.
+    let bar = m.action_bar(&node);
+    let b = bar.back.unwrap();
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Refuges", Some(3), true)
+    );
+    let p = bar.primary.unwrap();
+    assert_eq!(
+        (p.label.as_str(), p.opens),
+        ("Export the plan and start the sitting", None)
+    );
+    assert!(p.enabled);
+    assert_eq!(bar.reason, None);
+    assert!(bar.mint_secondary.is_none());
+    // Records filled but the other-cards answer not given: still not done.
+    fill_keys(&mut m);
+    assert_eq!(status(&m, 4), RailStatus::None);
+    m.set_sibling_tick(true);
+    assert_eq!(status(&m, 4), RailStatus::Done);
+    // Step 5 before Mint.
+    assert!(m.open_step(5));
+    assert_eq!(status(&m, 5), RailStatus::None);
+    let bar = m.action_bar(&node);
+    let b = bar.back.unwrap();
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Seeds", Some(4), true)
+    );
+    let p = bar.primary.unwrap();
+    assert_eq!((p.label.as_str(), p.opens), ("Mint", None));
+    assert!(bar.mint_secondary.is_none());
+    // Minted.
+    mint_now(&mut m, &Rec::with(Fake::Card));
+    assert!(m.minted().is_some());
+    assert_eq!(status(&m, 5), RailStatus::Done);
+    assert!(m.step_open(6));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.unwrap();
+    assert_eq!((p.label.as_str(), p.opens), ("Continue to Open", Some(6)));
+    assert!(p.enabled);
+    assert_eq!(bar.mint_secondary.unwrap().label, "Minted");
+    // Step 6: Back goes to step 5.
+    assert!(m.open_step(6));
+    assert_eq!(m.current_step(), 6);
+    let bar = m.action_bar(&node);
+    let b = bar.back.unwrap();
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Sitting", Some(5), true)
+    );
+    assert_eq!(bar.primary.unwrap().label, "Open your Refugium");
+    assert!(bar.mint_secondary.is_none());
+    // A change clears the card: step 5 needs attention until the next Mint, 6 closes.
+    assert!(m.open_step(5));
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none());
+    assert_eq!(status(&m, 5), RailStatus::Attention);
+    assert!(!m.step_open(6));
+}
+
+#[test]
+fn named_preset_set_round_trips_and_mints_both_policies() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(m.seat_count(), 5);
+    // The plane gives every seat its seed by first use (SH-1a): no letter is chosen.
+    assert!(m.people_gate().enabled, "{:?}", m.people_gate().reason);
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(&m.to_draft()));
+    assert!(loaded.includes_extra_preset("2of3-heir"));
+    let shapes_of = |m: &CreateModel| {
+        let req = m.mint_request(G4_TIP);
+        let path = req.shapes.as_ref().unwrap();
+        let shapes = std::fs::read_to_string(path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        shapes
+    };
+    let shapes = shapes_of(&loaded);
+    assert_eq!(
+        shapes,
+        shapes_of(&m),
+        "the loaded set mints the saved shapes"
+    );
+    assert!(shapes.contains("thresh(2,pk(@2),s:pk(@3),s:pk(@4)),and_v(v:pkh(@1),after(1260000))"));
+    // A loaded draft holds no key fields until the next change (a finding, filed): rename a person
+    // to make the model size them.
+    let first = loaded.people()[0];
+    loaded.set_person_name(first, "Loaded");
+    ready(&mut loaded);
+    mint_now(&mut loaded, &RealApi);
+    let minted = loaded.minted().unwrap_or_else(|| {
+        panic!(
+            "mint refused: {:?}",
+            loaded.mint_shown().map(|s| s.panel().copy_all())
+        )
+    });
+    let output = minted.panel.copy_all();
+    // mr prints the plane's refuges as shapes, and names the catalog preset a shape follows.
+    assert!(output.contains("template preset owner-heir"), "{output}");
+    assert!(output.contains("shape 0 (id "), "{output}");
+    assert!(output.contains("shape 1 (id "), "{output}");
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(m.seat_count(), 2);
+    assert_eq!(m.mint_request(G4_TIP).template_preset, None);
+}
+
+#[test]
+fn shared_preset_sitting_mints_mixed_policies_with_the_same_named_holders() {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.select_preset_for_sitting("owner-heir"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert!(m.open_step(2));
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let minted = m.minted().unwrap_or_else(|| {
+        panic!(
+            "refused: {:?}",
+            m.mint_shown().map(|s| s.panel().copy_all())
+        )
+    });
+    let printed = minted.panel.copy_all();
+    assert!(printed.contains("template preset owner-heir"), "{printed}");
+    assert!(
+        printed.contains("shape 0 (id ") && printed.contains("shape 1 (id "),
+        "{printed}"
+    );
+    // The same named holders fill both policies: the heir-and-owner refuge's 2 seats and the
+    // 2-of-3's 3 seats make 5 seats of one Refugium.
+    assert_eq!(m.seat_count(), 5);
+}
+
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
@@ -8327,6 +8614,190 @@ fn pqp_w2_take_and_keep() {
     n.start_toggle_preset("2of3-heir").unwrap();
     assert_eq!(deadline(&n, n.refuges()[1]), 1_260_000);
     assert_eq!(n.start_date_note(live(324_700)), None);
+}
+
+/// Step 1's settings that a preset takes when its card is pressed give the same wallet pressed
+/// before the card and after it, and the screen shows what the shapes file holds.
+#[test]
+fn preset_settings_hold_in_either_order() {
+    use refugium_view::create::SlotTable;
+    type Press = fn(&mut CreateModel);
+    fn classic(m: &mut CreateModel) {
+        assert!(m.choose_slot_table(SlotTable::Classic));
+    }
+    fn none_again(m: &mut CreateModel) {
+        assert!(m.choose_slot_table(SlotTable::Classic));
+        assert!(m.choose_slot_table(SlotTable::None));
+    }
+    // The heir's date is asked for a preset on the list, so "before" is another preset's answer.
+    fn nearer_date(m: &mut CreateModel) {
+        let other = m.refuges().is_empty();
+        if other {
+            m.start_toggle_preset("2of3-heir").unwrap();
+        }
+        m.answer_start_date(live(324_700), true);
+        if other {
+            m.start_toggle_preset("2of3-heir").unwrap();
+        }
+    }
+    fn typed_name(m: &mut CreateModel) {
+        let first = m.people()[0];
+        m.set_person_name(first, "Carol");
+    }
+    fn guided_and_back(m: &mut CreateModel) {
+        m.set_level(Level::Guided);
+        m.set_level(Level::Advanced);
+    }
+    let settings: [(&str, Press); 5] = [
+        ("slot table classic", classic),
+        ("slot table none again", none_again),
+        ("the nearer heir date", nearer_date),
+        ("a typed name", typed_name),
+        ("Guided and back", guided_and_back),
+    ];
+    let mut wrong = Vec::new();
+    // Every card that can be pressed; the taproot ones only while Create offers them.
+    let pressable = |p: &&str| {
+        let mut m = CreateModel::new();
+        m.set_now(NOW);
+        m.set_level(Level::Advanced);
+        m.start_toggle_preset(p).is_ok()
+    };
+    let wsh = ["owner-heir", "2of3-heir", "3of5-2heirs"];
+    let tr = ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"];
+    assert!(wsh.iter().all(pressable));
+    for preset in wsh.into_iter().chain(tr.into_iter().filter(pressable)) {
+        for (what, press) in settings {
+            if what == "the nearer heir date" && preset == "2of3-heir" {
+                continue; // It is the other preset; `pqp_w2_take_and_keep` has its row.
+            }
+            let made = |before: bool| {
+                let mut m = CreateModel::new();
+                m.set_now(NOW);
+                m.set_level(Level::Advanced);
+                if before {
+                    press(&mut m);
+                }
+                m.start_toggle_preset(preset).unwrap();
+                if !before {
+                    press(&mut m);
+                }
+                let file = m.shapes_text(G4_TIP);
+                let line = format!("slots {}\n", m.slot_table().name());
+                if !file.contains(&line) {
+                    wrong_line(&mut m, preset, what, before, &file)
+                } else {
+                    (file, None)
+                }
+            };
+            let (first, a) = made(true);
+            let (after, b) = made(false);
+            wrong.extend(a);
+            wrong.extend(b);
+            if first != after {
+                wrong.push(format!(
+                    "{preset}, {what}: setting then card\n{first}card then setting\n{after}"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Every preset refuge has the slot table the pill shows, whenever each was added and whichever
+/// pill was pressed last; a refuge of the holder's own is never changed by it, and the screen
+/// says so by name.
+#[test]
+fn slot_table_pill_shows_what_the_preset_refuges_have() {
+    use refugium_view::create::SlotTable::{Classic, None as NoTable};
+    let slots = |m: &CreateModel| -> Vec<String> {
+        m.shapes_text(G4_TIP)
+            .lines()
+            .filter(|l| l.starts_with("slots "))
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.set_level(Level::Advanced);
+    // Classic, a card, then none: the refuge follows back.
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("owner-heir").unwrap();
+    assert!(m.choose_slot_table(NoTable));
+    assert_eq!(
+        (m.slot_table(), slots(&m)),
+        (NoTable, vec!["slots none".to_owned()])
+    );
+    // A second card added after the pill has the same table as the first.
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(slots(&m), ["slots classic", "slots classic"]);
+    assert_eq!(m.slot_table_note(), None);
+    // An own refuge is made without one, and the note names it.
+    let own = m.start_build_my_own().unwrap();
+    m.set_refuge_name(own, "Savings");
+    assert!(m.choose_slot_table(NoTable));
+    assert_eq!(m.slot_table_note(), None);
+    assert!(m.choose_slot_table(Classic));
+    assert!(!m.refuge_classic(own));
+    assert_eq!(
+        m.slot_table_note().as_deref(),
+        Some("The slot table is for the presets. Your own refuge Savings is made with none.")
+    );
+    // Guided takes it off every refuge.
+    m.set_level(Level::Guided);
+    m.set_level(Level::Advanced);
+    assert_eq!(m.slot_table(), NoTable);
+    assert_eq!(slots(&m), ["slots none", "slots none"]);
+}
+
+/// A draft saved by a program that let the pill and the refuge differ: the pill shows what the
+/// file will hold, a press makes them agree, and one more preset follows what is shown.
+#[test]
+fn slot_table_of_an_older_draft_shows_what_is_made() {
+    use refugium_view::create::SlotTable::{Classic, None as NoTable};
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(Classic));
+    m.start_toggle_preset("owner-heir").unwrap();
+    let r = m.refuges()[0];
+    m.set_refuge_classic(r, false);
+    let mut n = CreateModel::new();
+    n.set_now(NOW);
+    assert!(n.from_draft(&m.to_draft()));
+    assert_eq!(n.slot_table(), NoTable);
+    assert!(n.shapes_text(G4_TIP).contains("\nslots none\n"));
+    let mut two = CreateModel::new();
+    assert!(two.from_draft(&m.to_draft()));
+    two.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(two.shapes_text(G4_TIP).matches("slots none").count(), 2);
+    assert!(n.choose_slot_table(Classic));
+    assert_eq!(n.slot_table(), Classic);
+    assert!(n.shapes_text(G4_TIP).contains("\nslots classic\n"));
+}
+
+/// The screen's slot table against the file's, as one line.
+fn wrong_line(
+    m: &mut CreateModel,
+    preset: &str,
+    what: &str,
+    before: bool,
+    file: &str,
+) -> (String, Option<String>) {
+    let order = if before {
+        "setting then card"
+    } else {
+        "card then setting"
+    };
+    let line = format!(
+        "{preset}, {what}, {order}: the screen shows {}, the file holds {}",
+        m.slot_table().name(),
+        file.lines()
+            .find(|l| l.starts_with("slots "))
+            .unwrap_or("no slots line")
+    );
+    (file.to_owned(), Some(line))
 }
 
 #[test]
@@ -8469,4 +8940,43 @@ fn pqp_w20_a_dated_path_note_only_when_far() {
     m.set_field(p, Field::NotBefore, "2035-01-01");
     m.close_editor();
     assert!(m.path_date_note(p).is_some(), "a far date");
+}
+
+// ---- rw1-port: rows RW-1 deleted that guard something no other row guards ----------------------
+
+/// Step 4's explanation says, per refuge, whether the order of its keys changes its addresses:
+/// a holder rebuilds a refuge from these words.
+#[test]
+fn s5_order_explanation() {
+    let mut ex = example();
+    let a = ex.a;
+    let paragraphs = [
+        "Each seed has a letter, A to P. The letter is the block of 128 words in the English word list that the seed's first word falls in: B is the block from avoid to cable. You make each seed below so that its first word falls in its letter's block. The letter is engraved next to the seed's plate, so people can tell the plates apart.",
+        "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The Refugium plate records which seed fills each place (its seat map), so no one has to remember the order. Keep the Refugium plate: rebuilding a refuge needs the Refugium plate as well as the seeds.",
+        "Whether the order changes a refuge's addresses depends on the refuge:",
+    ];
+    let page = ex.m.step4_page().unwrap();
+    assert_eq!(page.explanation.paragraphs, paragraphs);
+    assert_eq!(
+        page.explanation.refuges,
+        [
+            "Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed"
+        ]
+    );
+    // Plane order: Vault, Middle (sorted), Everyday (one seat); a refuge with no path has no
+    // line.
+    let d = person(&mut ex.m, "Dan", &[Role::Cosigner]);
+    let mid = ex.m.add_refuge(Band::Middle).unwrap();
+    let day = ex.m.add_refuge(Band::Everyday).unwrap();
+    let _none = ex.m.add_refuge(Band::Middle).unwrap();
+    assert_eq!(ex.m.step4_page().unwrap().explanation.refuges.len(), 1);
+    add_path(&mut ex.m, mid, &[a, d], PathKind::Multisig);
+    add_path(&mut ex.m, day, &[a], PathKind::Multisig);
+    assert_eq!(
+        ex.m.step4_page().unwrap().explanation.refuges[1..],
+        [
+            "Middle: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the Refugium plate.",
+            "Everyday: one key, so there is no key order.",
+        ]
+    );
 }

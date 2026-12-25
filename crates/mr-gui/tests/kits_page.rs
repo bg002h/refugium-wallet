@@ -528,6 +528,14 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         "Look in your backup box. Is a SEED <L> plate still there too? [Yes, two plates exist] [No, this is the only one]",
     ),
     (
+        care::KP_60B,
+        "Look in your backup box. More than one seed has the title SEED <L>, so compare the words. Is a plate with the same words as the plate you just read still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
+        care::KP_60C,
+        "Take the next SEED <L> plate of <name>, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
         care::KP_60A,
         "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]",
     ),
@@ -737,7 +745,15 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     // Every constant of `words/kits.rs` has a row here: `kits_texts` reads the names.
     (
         words::KP_06,
-        "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed. [Start a new list] [Cancel]",
+        "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed, but a kit marked lost and a seal found open stay, for everyone who has one of those seeds. [Start a new list] [Cancel]",
+    ),
+    (
+        words::KP_06A,
+        "The list of the earlier card says that <name>'s kit was lost, and nobody here fits that. If someone here has that seed now, open their kit, choose This kit is gone and answer It was lost or stolen, or I am not sure. Until then nothing here stops a new kit with it.",
+    ),
+    (
+        words::KP_06B,
+        "The list of the earlier card says that the seal of <name>'s kit was found open, and nobody here fits that. If someone here has that seed now, open their kit, choose This kit is gone and answer It was lost or stolen, or I am not sure. Until then nothing here stops a new kit with it.",
     ),
     (
         words::KP_07,
@@ -1179,6 +1195,57 @@ fn fay_answered() -> Vec<Record> {
 }
 
 // ---- the rows --------------------------------------------------------------
+
+/// After [Start a new list]: a lost kit that fits nobody stands on the list, and a person who got
+/// only an opened seal from the old list has KP-74 in place of [Pack it].
+#[test]
+fn kits_new_list_shows_the_marks_it_kept() {
+    use refugium_view::kits::record::{Gone, Seal};
+    // The old list: bob (SEED F) and gus (SEED B) apart, zoe with no seat.
+    let mut old = support::model_of(&support::family_setup()).record().clone();
+    old.card = "1111111111111111".to_owned();
+    for p in &mut old.people {
+        if p.name == "bob" {
+            p.seals.push(Seal {
+                day: "2026-12-21".to_owned(),
+                ok: false,
+            });
+        }
+        if p.name == "cara" {
+            p.name = "zoe".to_owned();
+            p.seats.clear();
+            p.gone = Some(Gone {
+                day: "2026-12-21".to_owned(),
+                how: GoneHow::Lost,
+            });
+        }
+    }
+    let mut records = two_seeds();
+    records.push(support::record(support::KITS, old.to_bytes()));
+    let records = records_after(records, |m| {
+        support::do_move(m, Move::NewList);
+        let person = support::who(m, "bob");
+        for s in m.kit_seeds(person) {
+            support::do_move(
+                m,
+                Move::InBox {
+                    person,
+                    seat: s.seat(),
+                },
+            );
+        }
+    });
+    let w = kits_page("new-list-marks", records);
+    assert!(
+        warns(&w, &words::KP_06A.replace("<name>", "zoe")),
+        "{}",
+        page(&w)
+    );
+    open_person(&w, "bob");
+    assert!(warns(&w, care::KP_76), "{}", page(&w));
+    assert!(warns(&w, care::KP_74), "{}", page(&w));
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+}
 
 #[test]
 fn kits_names_saved() {
@@ -4048,7 +4115,7 @@ fn kits_pack_double_click_answers_one_question() {
             .replace("<other>", "dan")
             .replace("<NAME>", "BOB"),
     );
-    let second = body(&care::KP_60.replace("<L>", "A"));
+    let second = body(&care::KP_60B.replace("<L>", "A"));
     for held in [false, true] {
         let w = kits_page(&format!("pack-double-{held}"), records.clone());
         open_person(&w, "bob");

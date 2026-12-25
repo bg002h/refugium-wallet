@@ -249,6 +249,8 @@ pub struct SendModel {
     fee: GuardedText,
     /// `validateaddress` called Pay to invalid, until Pay to changes.
     pay_to_invalid: bool,
+    /// Pay to's address type is not one this version knows, until Pay to changes.
+    pay_to_unknown: bool,
     /// `getaddressinfo` called Pay to `ismine`, until Pay to changes.
     ismine: bool,
     /// Build's `listunspent` sum, below Amount (Amount's text with it).
@@ -558,6 +560,9 @@ impl SendModel {
         };
         let pay_refusal = match self.pay_to.refusal() {
             Some(r) => Some(r.to_owned()),
+            None if self.pay_to_unknown => {
+                Some(refugium_words::send::PAY_TO_UNKNOWN_TYPE.to_owned())
+            }
             None => self.pay_to_invalid.then(|| {
                 refugium_words::send::bitcoin_core_does_not_accept_this(
                     refugium_node::node::Network::session().chain(),
@@ -712,6 +717,7 @@ impl SendModel {
         self.fee = GuardedText::default();
         self.everything = false;
         self.pay_to_invalid = false;
+        self.pay_to_unknown = false;
         self.ismine = false;
         self.sum_short = None;
         self.fallback = None;
@@ -839,6 +845,7 @@ impl SendModel {
         let refused = self.pay_to.edit(raw);
         if self.pay_to.text() != before {
             self.pay_to_invalid = false;
+            self.pay_to_unknown = false;
             self.ismine = false;
             self.changed();
         }
@@ -1029,6 +1036,11 @@ impl SendModel {
             },
             (build::Outcome::PayToInvalid, None) => {
                 self.pay_to_invalid = true;
+                self.result = None;
+                return;
+            }
+            (build::Outcome::PayToUnknownType, None) => {
+                self.pay_to_unknown = true;
                 self.result = None;
                 return;
             }
