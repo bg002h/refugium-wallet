@@ -7060,11 +7060,19 @@ fn wait_page_names_who_can_spend_now() {
             "The oldest coins here open to Heir 2, {wait} after they confirm."
         )]
     );
-    // A label the plain rule cannot read is on the page unfolded: mr's own key names, no list.
+    // A label the plain rule cannot read: the list has mr's own key names.
     let s = Wal::new("@0 any time; @1 + 1 of @2, @3 any time; @4 each UTXO's confirmation + 26,280 blocks (164 to 201 days)")
         .coins(&[(150_000, 10)])
         .screen();
-    assert_eq!((s.plain, s.who), (None, vec![]));
+    assert_eq!(s.plain, None);
+    assert_eq!(
+        s.who,
+        pairs(&[
+            ("@0", "any time"),
+            ("@1 + 1 of @2, @3", "any time"),
+            ("@4", &format!("{wait} after each deposit")),
+        ])
+    );
     assert_eq!(
         s.card,
         [format!("The oldest coins here open to @4 at {at}.")]
@@ -7250,4 +7258,235 @@ fn wait_send_change_names_the_path_that_waits() {
     let before = t.clone();
     name_the_wait(&mut t, &fb_label(one), true);
     assert_eq!(t, before);
+}
+
+/// The label mr writes for `template`'s wallet at a tip of 1,000,000.
+fn label_paths_of(template: &str) -> String {
+    use mr_codec::eval::{EpochAxis, Evaluator, Tip};
+    use mr_codec::template::{Keys, parse_template};
+    let template = template.to_owned();
+    support::on_stack_bytes_worker(move || {
+        let t = parse_template(&template, Keys::Synthetic, mr_codec::Network::Signet).unwrap();
+        let axis = EpochAxis {
+            delta_height: None,
+            delta_time: None,
+            anchor_height: None,
+            anchor_time: None,
+        };
+        let ev = Evaluator::new(&t.descriptor, axis, vec![]).unwrap();
+        let tip = Tip {
+            height: 1_000_000,
+            time: i64::from(support::TIP_TIME),
+        };
+        let seats = mr_codec::paths::CardSeatMap::new((0..32).collect());
+        mr_codec::export::member_unlocks(&ev, 0, 0, Some(tip), &seats).unwrap()
+    })
+}
+
+/// Who can spend now and who later, for a fixed set of policies: worked out from each policy by
+/// hand, with a coin of 10 confirmations. A wallet nobody else can spend from has no list and keeps
+/// "Plenty of time"; any other lists every path and says "Funded".
+#[test]
+fn wait_page_who_can_spend_of_fixed_policies() {
+    const NOW: &str = "any time";
+    const EACH: &str = "any time, each key alone";
+    const WAIT: &str = "26,280 blocks (164 to 201 days) after each deposit";
+    // (policy, whose the wait is in the sentences, the list)
+    type Row = (
+        &'static str,
+        &'static str,
+        &'static [(&'static str, &'static str)],
+    );
+    let rows: &[Row] = &[
+        // Ordinary wallets: one path open now, for one key or for a quorum of two or more.
+        (
+            "wsh(or_d(pk(@0),and_v(v:pkh(@1),older(26280))))",
+            "your heirs",
+            &[],
+        ),
+        ("tr(@0,and_v(v:pk(@1),older(26280)))", "your heirs", &[]),
+        ("wsh(andor(pk(@0),older(26280),pk(@1)))", "your heirs", &[]),
+        (
+            "wsh(or_d(multi(2,@0,@1,@2),and_v(v:pkh(@3),older(26280))))",
+            "your heirs",
+            &[],
+        ),
+        (
+            "wsh(thresh(2,pk(@0),s:pk(@1),sln:older(26280)))",
+            "your heirs",
+            &[],
+        ),
+        // One path that each of several keys can use alone.
+        (
+            "wsh(or_d(multi(1,@0,@1,@2),and_v(v:pkh(@3),older(26280))))",
+            "your heirs",
+            &[("1-of-3", EACH), ("Your heirs", WAIT)],
+        ),
+        (
+            "wsh(or_i(thresh(1,pk(@0),a:multi(2,@1,@2)),and_v(v:pkh(@3),older(26280))))",
+            "@3",
+            &[("one of @0 or @1 + @2", NOW), ("@3", WAIT)],
+        ),
+        // Two paths open now.
+        (
+            "tr(@0,{pk(@1),and_v(v:pk(@2),older(26280))})",
+            "Heir 2",
+            &[
+                ("You, with your keys", NOW),
+                ("Heir 1", NOW),
+                ("Heir 2", WAIT),
+            ],
+        ),
+        (
+            "wsh(or_i(pk(@0),or_i(multi(2,@1,@2),and_v(v:pkh(@3),older(26280)))))",
+            "your heirs",
+            &[
+                ("You, with your keys", NOW),
+                ("2-of-2", NOW),
+                ("Your heirs", WAIT),
+            ],
+        ),
+        (
+            "wsh(or_i(pk(@0),or_i(and_v(v:pk(@1),multi(1,@2,@3)),and_v(v:pkh(@4),older(26280)))))",
+            "@4",
+            &[("@0", NOW), ("@1 + 1 of @2, @3", NOW), ("@4", WAIT)],
+        ),
+        // The wait is written first: it is not given to "you".
+        (
+            "wsh(or_i(and_v(v:pkh(@0),older(26280)),or_i(pk(@1),pk(@2))))",
+            "@0",
+            &[("@0", WAIT), ("@1", NOW), ("@2", NOW)],
+        ),
+        // Two paths wait alike.
+        (
+            "wsh(or_i(or_i(pk(@0),multi(2,@1,@2)),or_i(and_v(v:pkh(@3),older(26280)),and_v(v:multi(3,@4,@5,@6),older(26280)))))",
+            "your heirs and 3-of-3",
+            &[
+                ("You, with your keys", NOW),
+                ("2-of-2", NOW),
+                ("Your heirs", WAIT),
+                ("3-of-3", WAIT),
+            ],
+        ),
+    ];
+    for (policy, waits, who) in rows {
+        let paths = label_paths_of(policy);
+        let w = Wal::new(&paths).coins(&[(150_000, 10)]);
+        let s = w.screen();
+        assert_eq!(s.who, pairs(who), "{policy}\n{paths}");
+        assert_eq!(
+            s.card,
+            [format!(
+                "The oldest coins here open to {waits} at {}.",
+                w.when(1_026_271)
+            )],
+            "{policy}"
+        );
+        let f = act(
+            &e2_wallets(&paths),
+            (0, 0),
+            &[("0.00150000", 10)],
+            FirstEpoch::Epoch(0),
+            FirstEpoch::Epoch(0),
+            ActionKind::Refresh,
+        );
+        let v = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap().visual;
+        let ring = if who.is_empty() {
+            "Plenty of time"
+        } else {
+            "Funded"
+        };
+        assert_eq!(v.unwrap().state(), ring, "{policy}");
+    }
+}
+
+/// Two paths whose wait is over, one of them the lone heir's: the note starts with their names.
+#[test]
+fn wait_page_note_names_two_paths_whose_wait_is_past() {
+    let wait = "each UTXO's confirmation + 26,280 blocks (164 to 201 days)";
+    let note = |paths: &str| {
+        let s = Wal::new(paths).coins(&[(150_000, 30_000)]).screen();
+        s.note.expect("a note").body
+    };
+    let rest = " can spend the oldest coins here now: their wait has ended. Refresh the wait to start their wait again.";
+    assert_eq!(
+        note(&format!(
+            "@0 any time; @1, @2 any time; @3 {wait}; @4, @5, @6 {wait}"
+        )),
+        format!("Your heirs and 3-of-3{rest}")
+    );
+    assert_eq!(
+        note(&format!(
+            "@0 any time; @1, @2 any time; @3, @4, @5 {wait}; @6 {wait}"
+        )),
+        format!("3-of-3 and your heirs{rest}")
+    );
+}
+
+/// A wallet with dates and no wait lists every path as well when the plain rule cannot read its label.
+#[test]
+fn date_page_lists_the_paths_of_a_label_the_plain_rule_cannot_read() {
+    let w = Wal::new("@0 any time; @1 + 1 of @2, @3 any time; @4 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)")
+        .coins(&[(150_000, 10)]);
+    let s = w.screen();
+    assert_eq!(s.plain, None);
+    assert_eq!(
+        s.who[..2],
+        pairs(&[("@0", "any time"), ("@1 + 1 of @2, @3", "any time")])
+    );
+    assert_eq!(s.who[2].0, "@4");
+    assert!(
+        s.who[2].1.starts_with("from block 1,260,000, about "),
+        "{:?}",
+        s.who
+    );
+}
+
+/// An open epoch, where one path's date has passed and another's wait has not: the sentence on the
+/// date names its path in the list's words, also when the list has mr's key names.
+#[test]
+fn wait_page_names_the_opened_path_in_the_lists_words() {
+    let wait = "each UTXO's confirmation + 26,280 blocks (164 to 201 days)";
+    let card = |paths: &str| {
+        Wal::new(paths)
+            .coins(&[(150_000, 10)])
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(1))
+            .screen()
+            .card
+            .join(" ")
+    };
+    let from = "from height 900,000 (reached)";
+    let c = card(&format!(
+        "@0 any time; @1 + 1 of @2, @3 any time; @4, @5 {from}; @6 {wait}"
+    ));
+    assert!(c.contains("Origin itself opened to @4, @5 at "), "{c}");
+    let c = card(&format!(
+        "@0 any time; @1, @2 any time; @3 {from}; @4, @5, @6 {wait}"
+    ));
+    assert!(c.contains("Origin itself opened to your heirs at "), "{c}");
+}
+
+/// A group mr does not list, and a path without a key: nobody can say that only the heirs' wait
+/// counts.
+#[test]
+fn wait_picture_is_not_plenty_of_time_for_a_path_mr_does_not_list() {
+    for open in [
+        "a quorum over @0, @1, @2, @3 (too many signing sets to list)",
+        "no key",
+    ] {
+        let paths = format!(
+            "{open} any time; @4 each UTXO's confirmation + 26,280 blocks (164 to 201 days)"
+        );
+        let f = act(
+            &e2_wallets(&paths),
+            (0, 0),
+            &[("0.00150000", 10)],
+            FirstEpoch::Epoch(0),
+            FirstEpoch::Epoch(0),
+            ActionKind::Refresh,
+        );
+        let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap();
+        assert_eq!(s.visual.unwrap().state(), "Funded", "{open}");
+        assert_eq!(s.who.len(), 2, "{open}: {:?}", s.who);
+    }
 }

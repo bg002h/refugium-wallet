@@ -180,8 +180,6 @@ pub struct CellWho {
     pub next: String,
     /// Who the wait is for.
     pub wait: String,
-    /// Who the epoch's height is for.
-    pub height: String,
     /// Who the epoch's calendar date is for.
     pub calendar: String,
     /// Everyone who has to wait.
@@ -692,7 +690,6 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
             first: first_who.unwrap_or_default(),
             next: o.first(blocks + 1, open),
             wait: o.wait(),
-            height: o.height(),
             calendar: o.calendar(),
             later: o.later(),
         });

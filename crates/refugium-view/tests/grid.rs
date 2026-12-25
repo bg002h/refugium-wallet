@@ -2897,3 +2897,94 @@ fn grid_wait_cell_names_who_can_spend_now() {
         "This wallet holds no coins. Each deposit opens to Heir 2, 26,280 blocks (164 to 201 days) after it confirms"
     );
 }
+
+/// One open path that several keys can each use alone: the cell says so, as the wallet's page does.
+#[test]
+fn grid_wait_cell_says_each_key_alone() {
+    let mut fx = Fx::new();
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+    fx.paths(
+        2,
+        0,
+        0,
+        "1 of @0, @1, @2 any time; @3 each UTXO's confirmation + 26,280 blocks (164 to 201 days)",
+    );
+    fx.coin(2, 0, 0, TIP - 280, 10);
+    let hover = text_or_empty(&fx, 2, 0).hover;
+    assert_eq!(hover[2], "1-of-3: any time, each key alone");
+    assert_eq!(
+        hover[3],
+        format!(
+            "The oldest coins here open to your heirs at {}.",
+            when(TIP as i64 + 26_000, fx.dating())
+        )
+    );
+}
+
+/// The cell's other sentences on a wait (a floor, a date beside the wait, an ordered floor), each with
+/// the name of the path it is about.
+#[test]
+fn grid_wait_cell_names_the_path_in_every_sentence() {
+    let open = "@0, @1 any time; @2 any time";
+    let wait = "each UTXO's confirmation + 52,560 blocks";
+    let hover = |paths: String, coin: bool| {
+        let mut fx = Fx::at(1_060_000);
+        fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+        fx.paths(2, 0, 0, &paths);
+        if coin {
+            fx.coin(2, 0, 0, 1_059_900, 50);
+        }
+        text_or_empty(&fx, 2, 0).hover[4..].join(" | ")
+    };
+    let floor = format!("{open}; @3 from 2033-05-18 and {wait}; @4 from 2035-01-01");
+    let dated = format!("{open}; @3 {wait}; @4 from 2031-06-01");
+    let ordered = format!("{open}; @3 {wait} and from height 1,260,000");
+    let empty = "This wallet holds no coins.";
+    let oldest = "The oldest coins here open to";
+    let left = "estimated between 2030-12-13 and 2031-01-18";
+    let floor_at = "estimated between 2033-08-12 and 2033-12-29";
+    for (paths, coin, want) in [
+        (
+            &floor,
+            false,
+            format!(
+                "{empty} Each deposit opens to Heir 2, 52,560 blocks (328 to 402 days) after it confirms, or on 2033-05-18, whichever comes later"
+            ),
+        ),
+        (
+            &floor,
+            true,
+            format!(
+                "{oldest} Heir 2 at block 1,112,460, {left} or on 2033-05-18, whichever comes later."
+            ),
+        ),
+        (
+            &dated,
+            false,
+            format!(
+                "{empty} Each deposit opens to Heir 2 and Heir 3, 52,560 blocks (328 to 402 days) after it confirms, or on 2031-06-01 if that comes first"
+            ),
+        ),
+        (
+            &dated,
+            true,
+            format!(
+                "{oldest} Heir 2 at block 1,112,460, {left}. | Origin itself opens to Heir 3 on 2031-06-01, if that comes first."
+            ),
+        ),
+        (
+            &ordered,
+            false,
+            format!(
+                "{empty} A deposit confirmed in the next block opens to Heir 2 at block 1,260,000, {floor_at}."
+            ),
+        ),
+        (
+            &ordered,
+            true,
+            format!("{oldest} Heir 2 at block 1,260,000, {floor_at}."),
+        ),
+    ] {
+        assert_eq!(hover(paths.clone(), coin), format!("{want} | {CLICK}"));
+    }
+}

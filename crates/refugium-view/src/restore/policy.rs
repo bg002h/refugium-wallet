@@ -15,7 +15,7 @@ use crate::balance::BalanceModel;
 use crate::create::SaveResult;
 use crate::kits::page::{member, on_stack, refusal};
 use crate::mr_panel::WARNING_PREFIX;
-use crate::wallet::{others, read_label};
+use crate::wallet::read_label;
 pub use refugium_words::restore::{
     POLICY_COLDCARD, POLICY_HEADING, POLICY_HIDE, POLICY_OTHER_DEVICES, POLICY_PRIVACY,
     POLICY_SAVE, POLICY_SHOW, policy_intro, policy_not_saved, policy_other_variant, policy_saved,
@@ -63,7 +63,7 @@ pub fn policy_call(
         .wallets
         .iter()
         .find(|w| (w.k, w.e, w.s) == (k, e, 0))
-        .is_none_or(|w| others_hidden(&w.label, read.roles_known));
+        .is_none_or(|w| others_hidden(&w.label));
     Some(PolicyCall {
         inputs: inputs.clone(),
         amber: amber.to_vec(),
@@ -78,11 +78,10 @@ pub fn policy_call(
     })
 }
 
-/// Whether a second path of this wallet with a wait is open at any time and its page does not list
-/// who can spend: it lists them unless the plain rule cannot read the label. A label no one can read
-/// counts.
-fn others_hidden(label: &str, roles_known: bool) -> bool {
-    read_label(label).is_none() || others(label, roles_known).is_some_and(|o| !o.listed())
+/// Whether somebody else may be able to spend now and the wallet's page does not list who can: it
+/// lists every path of a label it can read.
+fn others_hidden(label: &str) -> bool {
+    read_label(label).is_none()
 }
 
 /// The variants of wallet (`k`, `e`) that hold money, which its policy is not for.
@@ -328,11 +327,11 @@ mod tests {
             )
         };
         let wait = "each UTXO's confirmation + 26,280 blocks (164 to 201 days)";
-        let hidden = |paths: &str| others_hidden(&label(paths), true);
+        let hidden = |paths: &str| others_hidden(&label(paths));
         // The page lists who can spend: the card does not say it again.
         assert!(!hidden(&format!("@0, @1 any time; @2 any time; @3 {wait}")));
-        // The page has no list where the plain rule cannot read the label.
-        assert!(hidden(&format!(
+        // Its list has mr's key names where the plain rule cannot read the label.
+        assert!(!hidden(&format!(
             "@0 any time; @1 + 1 of @2, @3 any time; @4 {wait}"
         )));
         // The owner's own key, and a wallet without a wait.
@@ -340,7 +339,7 @@ mod tests {
         assert!(!hidden(
             "@0, @1 any time; @2 any time; @3 from height 400,000"
         ));
-        assert!(others_hidden("a label no one can read", true));
+        assert!(others_hidden("a label no one can read"));
     }
 
     /// A policy mr gives to look at only makes no file: a device would hold a wallet it cannot sign for.

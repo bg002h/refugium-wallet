@@ -4,17 +4,62 @@
 
 use super::label::{Lock, Part, PartKind, Reading, read_label};
 use super::texts;
-use crate::balance::plain::{ANY_TIME, plain_paths};
+use crate::balance::plain::{ANY_TIME, plain_paths, when_words};
 
 /// A wallet with a wait that somebody else can spend from now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Others {
     reading: Reading,
-    /// Each path's "who", in label order: the plain line's, or mr's key names where the plain rule
-    /// cannot read the label.
-    names: Vec<String>,
-    /// Whether the names are the plain line's.
-    plain: bool,
+    /// Each path as (who, when), in label order ([`path_rows`]).
+    rows: Vec<(String, String)>,
+}
+
+/// Each path of `label` (read as `reading`) as (who, when), in label order: the plain line's words,
+/// or mr's key names ("@1 + 1 of @2, @3") where the plain rule cannot read the label. mr's names
+/// also stand where the first path is one key that has to wait while another path is open: the plain
+/// rule calls the first path the owner's, and here that would give an heir's wait to the owner.
+pub(crate) fn path_rows(
+    label: &str,
+    reading: &Reading,
+    roles_known: bool,
+) -> Vec<(String, String)> {
+    // mr writes `row: <row>` into a variant's label; it is not a path.
+    let paths: Vec<&str> = label
+        .split("; ")
+        .filter(|p| !p.starts_with("row: "))
+        .collect();
+    let owner_waits = |rows: &[(String, String, bool)]| {
+        rows.first()
+            .is_some_and(|(who, when, _)| who == "Owner" && when != ANY_TIME)
+            && rows.iter().any(|(_, when, _)| when == ANY_TIME)
+    };
+    let plain = plain_paths(&paths.join("; "), roles_known)
+        .filter(|rows| rows.len() == reading.parts.len() && !owner_waits(rows));
+    let rows: Vec<(String, String)> = match plain {
+        Some(rows) => rows.into_iter().map(|(who, when, _)| (who, when)).collect(),
+        None => reading
+            .parts
+            .iter()
+            .map(|p| {
+                let when = p.when();
+                let words = when_words(when).unwrap_or_else(|| when.to_owned());
+                (p.keys().to_owned(), words)
+            })
+            .collect(),
+    };
+    // "1-of-3" is one path; each of its keys can use it alone.
+    rows.into_iter()
+        .zip(&reading.parts)
+        .map(|((who, when), p)| {
+            let alone = when == ANY_TIME && p.one_key_of_several();
+            let when = if alone {
+                texts::WHEN_EACH_KEY_ALONE.to_owned()
+            } else {
+                when
+            };
+            (who, when)
+        })
+        .collect()
 }
 
 /// The one answer to "can anyone else spend now" for a wallet with a wait: `Some` when the policy
@@ -24,23 +69,8 @@ pub fn others(label: &str, roles_known: bool) -> Option<Others> {
     if !(reading.is_wait && reading.others_open_now()) {
         return None;
     }
-    // mr writes `row: <row>` into a variant's label; it is not a path.
-    let paths: Vec<&str> = label
-        .split("; ")
-        .filter(|p| !p.starts_with("row: "))
-        .collect();
-    let read =
-        plain_paths(&paths.join("; "), roles_known).filter(|p| p.len() == reading.parts.len());
-    let plain = read.is_some();
-    let names = match read {
-        Some(p) => p.into_iter().map(|(who, _, _)| who).collect(),
-        None => reading.parts.iter().map(|p| p.keys().to_owned()).collect(),
-    };
-    Some(Others {
-        reading,
-        names,
-        plain,
-    })
+    let rows = path_rows(label, &reading, roles_known);
+    Some(Others { reading, rows })
 }
 
 /// A path's "who" in the list "Who can spend, and from when" (board D4).
@@ -48,6 +78,15 @@ pub(crate) fn listed(who: &str) -> &str {
     match who {
         "Owner" => texts::WHO_YOU,
         "Heir" => texts::WHO_HEIRS,
+        other => other,
+    }
+}
+
+/// A path's "who" inside a sentence: "your heirs and 2-of-2", never "Heir and 2-of-2".
+pub(crate) fn in_sentence(who: &str) -> &str {
+    match who {
+        "Owner" => "you",
+        "Heir" => "your heirs",
         other => other,
     }
 }
@@ -64,30 +103,35 @@ pub(crate) fn named(text: &str, who: &str) -> String {
     if let Some(first) = start.get(..1).map(str::to_uppercase) {
         start.replace_range(..1, &first);
     }
-    let mut out = text.replace("Your heirs", &start);
-    // "Heir 2, 26,280 blocks": a comma keeps the name's number and the wait's apart.
-    if who.ends_with(|c: char| c.is_ascii_digit()) {
-        for digit in '0'..='9' {
-            out = out.replace(&format!("your heirs {digit}"), &format!("{who}, {digit}"));
+    // One pass each, so that a name with "your heirs" in it is not replaced again.
+    let mut pieces = text.split("your heirs");
+    let mut out = pieces.next().unwrap_or_default().to_owned();
+    for piece in pieces {
+        out.push_str(who);
+        // "Heir 2, 26,280 blocks": a comma keeps the name's number and the wait's apart.
+        let number = |c: Option<char>| c.is_some_and(|c| c.is_ascii_digit());
+        if number(who.chars().last())
+            && number(piece.strip_prefix(' ').and_then(|p| p.chars().next()))
+        {
+            out.push(',');
         }
+        out.push_str(piece);
     }
-    out.replace("your heirs", who)
+    if text.contains("Your heirs") {
+        out = out.replace("Your heirs", &start);
+    }
+    out
 }
 
 impl Others {
-    /// Whether the page's list names every path (else it shows mr's label unfolded).
-    pub fn listed(&self) -> bool {
-        self.plain
-    }
-
     /// One line per path open now, in the list's words: "Heir 1: any time".
     pub(crate) fn open_lines(&self) -> Vec<String> {
         self.reading
             .parts
             .iter()
-            .zip(&self.names)
+            .zip(&self.rows)
             .filter(|(p, _)| p.kind == PartKind::Open)
-            .map(|(_, who)| format!("{}: {ANY_TIME}", listed(who)))
+            .map(|(_, (who, when))| format!("{}: {when}", listed(who)))
             .collect()
     }
 
@@ -97,11 +141,15 @@ impl Others {
             .reading
             .parts
             .iter()
-            .zip(&self.names)
+            .zip(&self.rows)
             .filter(|(p, _)| p.kind != PartKind::Open && keep(p))
-            .map(|(_, who)| who.as_str())
+            .map(|(_, (who, _))| who.as_str())
             .collect();
-        join(&v)
+        match v.as_slice() {
+            // `named` keeps the sentence's own "your heirs" for a lone "Heir".
+            [one] => (*one).to_owned(),
+            v => join(&v.iter().map(|who| in_sentence(who)).collect::<Vec<_>>()),
+        }
     }
 
     /// Who the wallet's wait (`<WAIT>`, the shortest) is for.

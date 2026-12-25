@@ -258,6 +258,9 @@ pub const WHO_YOU: &str = "You, with your keys";
 /// The heir's row when the roles are known (board D4; the plain line's "Heir").
 pub const WHO_HEIRS: &str = "Your heirs";
 
+/// When, for a path that several keys can each use alone ("1-of-3").
+pub const WHEN_EACH_KEY_ALONE: &str = "any time, each key alone";
+
 /// The lead of that card (board D4).
 pub const WHO_LEAD: &str = "Every coin in this wallet shares one date.";
 

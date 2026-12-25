@@ -60,6 +60,26 @@ impl Part {
     pub(crate) fn keys(&self) -> &str {
         keys_end(&self.text).map_or(&self.text, |i| &self.text[..i])
     }
+
+    /// Its locks as mr wrote them ("from height 1,260,000 (reached)").
+    pub(crate) fn when(&self) -> &str {
+        keys_end(&self.text).map_or("", |i| &self.text[i + 1..])
+    }
+
+    /// Whether several keys can each use it alone ("1 of @0, @1, @2").
+    pub(crate) fn one_key_of_several(&self) -> bool {
+        self.keys().starts_with("1 of ")
+    }
+
+    /// Whether people who need nobody else's key can each use it: "1 of @0, @1", "one of @0 or
+    /// @1 + @2", a group mr does not list, or no key at all. One quorum of two or more ("2 of @0,
+    /// @1, @2") is not: that is the holders together.
+    fn several_can_use_it(&self) -> bool {
+        self.one_key_of_several()
+            || self.keys().starts_with("one of ")
+            || self.keys().starts_with("a quorum over ")
+            || self.keys() == "no key"
+    }
 }
 
 /// The floor of a wait wallet (every part with a wait also has a `from` lock).
@@ -409,10 +429,13 @@ pub fn wallet_open_height(
 
 impl Reading {
     /// Whether somebody besides the holder of one path can spend now: more than one path is open at
-    /// any time.
+    /// any time, or several people can each use the one that is.
     pub fn others_open_now(&self) -> bool {
-        let open = self.parts.iter().filter(|p| p.kind == PartKind::Open);
-        open.count() > 1
+        let mut open = self.parts.iter().filter(|p| p.kind == PartKind::Open);
+        match (open.next(), open.next()) {
+            (Some(only), None) => only.several_can_use_it(),
+            (_, second) => second.is_some(),
+        }
     }
 
     /// Whether a complete heir path with no relative wait has opened. Dates in a

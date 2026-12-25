@@ -5,7 +5,7 @@ use super::label::{
     Dates, Floor, Lock, PartKind, Subtitle, classes, days_to_date, read_label, wallet_open_height,
 };
 use super::texts;
-use super::who::{Others, join, listed, named, others};
+use super::who::{Others, in_sentence, join, listed, named, others, path_rows};
 use crate::balance::plain::plain_conditions;
 use crate::balance::{FirstEpoch, sbtc};
 use crate::dashboard::format::{self, Dating, Tip, epoch_title};
@@ -243,6 +243,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     let wait = r.wait_words.clone().unwrap_or_default();
     // Somebody else can spend now: the sentences on the wait and its dates name whose they are.
     let others = others(input.label, input.roles_known);
+    let rows = path_rows(input.label, &r, input.roles_known);
     let of = |t: String, who: &dyn Fn(&Others) -> String| match &others {
         Some(o) => named(&t, &who(o)),
         None => t,
@@ -403,14 +404,9 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             // opened once the oldest coin's own wait has ended; a date path once its own heights are reached and
             // its date is the label's reached calendar date. One heir is named alone, two as "A and B", three or
             // more as a list "A, B and C" (fold 8); no opened heir, or every heir open, keeps "your heirs".
-            let named = s.plain.as_deref().and_then(|plain| {
-                let entries: Vec<&str> = plain.split(crate::balance::plain::PLAIN_SEP).collect();
-                if entries.len() != r.parts.len() {
-                    return None;
-                }
+            let named = {
                 let (mut opened_who, mut waiting) = (Vec::new(), false);
-                for (part, entry) in r.parts.iter().zip(entries) {
-                    let who = entry.split_once(": ")?.0;
+                for (part, (who, _)) in r.parts.iter().zip(&rows) {
                     let open = part.kind != PartKind::Open
                         && part.locks.iter().all(|l| match l {
                             Lock::AnyTime => true,
@@ -427,7 +423,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                         continue;
                     }
                     if open {
-                        opened_who.push(who);
+                        opened_who.push(in_sentence(who));
                     } else {
                         waiting = true;
                     }
@@ -437,7 +433,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                     (true, who) => Some(Some(join(who))),
                     _ => None,
                 }
-            });
+            };
             // (An epoch already open is in the past: mr's date for it, `about`, is the board's, where `when`
             // would only say "reached".)
             let opened = r.epoch_date.filter(|_| height_reached).map(|d| {
@@ -612,75 +608,72 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             s.lanes_caption = texts::LANES_CAPTION.to_owned();
         }
     }
-    if let Some(plain) = s.plain.clone().filter(|_| !r.is_wait || others.is_some()) {
-        // The table: "who: when" pairs of the plain line, in the board's words (G2-W8).
+    if !r.is_wait || others.is_some() {
+        // The table: every path's who and when, in the board's words (G2-W8).
         let about_text = |h: i64| match format::about_when(h, Dating::Live(tip)) {
             Some(a) => format!("{}, {a}", format::block(h)),
             None => format::block(h),
         };
-        for (i, part) in plain.split(" · ").enumerate() {
-            if let Some((who, when)) = part.split_once(": ") {
-                // M-3: this row's own label part (the plain line has one entry per part, in label order).
-                let own = r.parts.get(i).filter(|p| p.kind == PartKind::Date);
-                let own_height = own.and_then(|p| {
-                    p.locks
-                        .iter()
-                        .filter_map(|l| match l {
-                            Lock::FromHeight(h) => Some(*h),
-                            _ => None,
-                        })
-                        .max()
-                });
-                let own_date = own.and_then(|p| {
-                    p.locks
-                        .iter()
-                        .filter_map(|l| match l {
-                            Lock::FromDate(d) => Some(d.as_str()),
-                            _ => None,
-                        })
-                        .max()
-                });
-                let who = listed(who);
-                // The heir's "from about A-B" becomes the board's "from block H, about <Mon YYYY>" when the
-                // epoch's own height is the only date; "since" once it is past.
-                let when = match (&c.dates, when.starts_with("from about ")) {
-                    // A wait with a floor: the epoch's date is not its own.
-                    _ if r.is_wait && own.is_none() => when.to_owned(),
-                    (Dates::Epoch(h), true) => {
-                        // This part's own height (a second heir part may open later than the epoch date).
-                        let own = own_height.unwrap_or(*h);
-                        let lead = if (own == *h && opened)
-                            || u64::try_from(own).is_ok_and(|o| o <= blocks)
-                        {
+        for (i, (who, when)) in rows.iter().enumerate() {
+            // M-3: this row's own label part (one row per part, in label order).
+            let own = r.parts.get(i).filter(|p| p.kind == PartKind::Date);
+            let own_height = own.and_then(|p| {
+                p.locks
+                    .iter()
+                    .filter_map(|l| match l {
+                        Lock::FromHeight(h) => Some(*h),
+                        _ => None,
+                    })
+                    .max()
+            });
+            let own_date = own.and_then(|p| {
+                p.locks
+                    .iter()
+                    .filter_map(|l| match l {
+                        Lock::FromDate(d) => Some(d.as_str()),
+                        _ => None,
+                    })
+                    .max()
+            });
+            let (who, when) = (listed(who), when.as_str());
+            // The heir's "from about A-B" becomes the board's "from block H, about <Mon YYYY>" when the
+            // epoch's own height is the only date; "since" once it is past.
+            let when = match (&c.dates, when.starts_with("from about ")) {
+                // A wait with a floor: the epoch's date is not its own.
+                _ if r.is_wait && own.is_none() => when.to_owned(),
+                (Dates::Epoch(h), true) => {
+                    // This part's own height (a second heir part may open later than the epoch date).
+                    let own = own_height.unwrap_or(*h);
+                    let lead =
+                        if (own == *h && opened) || u64::try_from(own).is_ok_and(|o| o <= blocks) {
                             "since"
                         } else {
                             "from"
                         };
-                        format!("{lead} {}", about_text(own))
+                    format!("{lead} {}", about_text(own))
+                }
+                (Dates::Both(..), true) if own_height.is_some() => {
+                    let h = own_height.unwrap_or_default();
+                    let lead = if u64::try_from(h).is_ok_and(|h| h <= blocks) {
+                        "since"
+                    } else {
+                        "from"
+                    };
+                    format!("{lead} {}", about_text(h))
+                }
+                (Dates::Calendar(_) | Dates::Both(..), false)
+                    if own_date.is_some_and(|d| when == format!("from {d}")) =>
+                {
+                    let d = own_date.unwrap_or_default();
+                    if calendar_reached && r.calendar_date.as_deref() == Some(d) {
+                        format!("since {d}")
+                    } else {
+                        when.to_owned()
                     }
-                    (Dates::Both(..), true) if own_height.is_some() => {
-                        let h = own_height.unwrap_or_default();
-                        let lead = if u64::try_from(h).is_ok_and(|h| h <= blocks) {
-                            "since"
-                        } else {
-                            "from"
-                        };
-                        format!("{lead} {}", about_text(h))
-                    }
-                    (Dates::Calendar(_) | Dates::Both(..), false)
-                        if own_date.is_some_and(|d| when == format!("from {d}")) =>
-                    {
-                        let d = own_date.unwrap_or_default();
-                        if calendar_reached && r.calendar_date.as_deref() == Some(d) {
-                            format!("since {d}")
-                        } else {
-                            when.to_owned()
-                        }
-                    }
-                    _ => when.to_owned(),
-                };
-                s.who.push((who.to_owned(), when));
-            }
+                }
+                _ => when.to_owned(),
+            };
+            s.who.push((who.to_owned(), when));
         }
         match &c.dates {
             _ if r.is_wait => {}

@@ -151,8 +151,13 @@ fn path_part(p: &str) -> Option<((usize, usize), String)> {
         r == "any time" || r.starts_with("from ") || r.starts_with("each UTXO's confirmation + ")
     })?;
     let keys = keys_of(&p[..cut])?;
-    let when: Option<Vec<String>> = locks(&p[cut + 1..]).into_iter().map(lock_words).collect();
-    Some((keys, when?.join(" and ")))
+    Some((keys, when_words(&p[cut + 1..])?))
+}
+
+/// mr's locks of one path in words.
+pub(crate) fn when_words(w: &str) -> Option<String> {
+    let when: Option<Vec<String>> = locks(w).into_iter().map(lock_words).collect();
+    Some(when?.join(" and "))
 }
 
 /// mr's member label in plain words (see the module's doc). `roles_known`:
