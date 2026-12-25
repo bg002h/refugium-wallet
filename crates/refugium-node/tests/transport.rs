@@ -775,6 +775,19 @@ fn cookie_size_limit_and_redaction() {
     );
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn cookie_socket_is_rejected_as_nonregular_before_open() {
+    use std::os::fd::AsRawFd;
+    // Short socket address even in deeply nested target directories.
+    let dir = std::fs::File::open(support::dir("cookie-socket")).unwrap();
+    let path = std::path::PathBuf::from(format!("/proc/self/fd/{}/.cookie", dir.as_raw_fd()));
+    let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let error = cookie::read(&path).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert_eq!(error.to_string(), "expected a regular cookie file");
+}
+
 #[cfg(unix)]
 #[test]
 fn cookie_fifo_refused_without_a_writer() {

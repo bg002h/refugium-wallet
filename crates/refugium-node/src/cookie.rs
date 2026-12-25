@@ -32,6 +32,18 @@ impl fmt::Debug for Cookie {
 
 /// Read the first line of a regular cookie file no larger than 4 KiB.
 pub fn read(path: &Path) -> io::Result<Cookie> {
+    // Avoid opening devices and waking FIFO writers. Still check the open
+    // handle below in case the path changes between metadata and open.
+    #[cfg(unix)]
+    {
+        let kind = std::fs::metadata(path)?.file_type();
+        if !kind.is_file() && !kind.is_dir() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a regular cookie file",
+            ));
+        }
+    }
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
