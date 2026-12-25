@@ -2888,6 +2888,12 @@ pub(crate) fn imported_preset() -> (
         run_until(&app, 60, |a| !a.global::<SaveLoadBridge>().get_running()),
         "the Mint's save job ends"
     );
+    use refugium_view::saveload::texts;
+    assert_eq!(
+        app.global::<SaveLoadBridge>().get_save_line().as_str(),
+        texts::fill(texts::T2, &[("file name", "w2-test.refugium")]),
+        "the Mint must be saved successfully"
+    );
     (app, create, path, guards)
 }
 
@@ -3390,6 +3396,10 @@ fn brought_after_approval_closes_step_5_until_undone() {
     assert!(b.invoke_open_step(4));
     settle(&r.app);
     assert!(
+        !f13_tick_on(&r.app),
+        "a ticked held approval hides the other-cards question"
+    );
+    assert!(
         !b.invoke_open_step(5),
         "step 5 opened on an approval the import refuses"
     );
@@ -3490,6 +3500,7 @@ fn moh_w_rcv_1_saved_work_path_reaches_kits() {
         Route::CreateSetup,
         "Continue shows Create"
     );
+    assert!(b.get_minted(), "Continue restored the minted wallet");
     assert!(!b.get_kits_open(), "Continue itself does not open Kits");
     common::by_label(&r.app, "Kits").invoke_accessible_default_action();
     settle(&r.app);
