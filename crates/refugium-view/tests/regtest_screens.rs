@@ -351,8 +351,8 @@ fn has(lines: &[String], i: usize, part: &str) {
 
 /// G1: the opening heights the wallet screen names (T-WS-07, T-WS-13, T-RC-12, T-WS-34, T-WS-09)
 /// match Core: the heir's spend uses the card's own lock values (the template's, never the height
-/// the screen printed), so a screen height is checked in both directions. On a 3of5-2heirs shaped card (a wait earliest, then a height earliest) and a
-/// Build-my-own style card (a height alone), the heir's signed spend is accepted with the tip at
+/// the screen printed), so a screen height is checked in both directions. On a 3of5-2heirs shaped card (a wait earliest,
+/// then a height earliest) and a Build-my-own style card (a height alone), the heir's signed spend is accepted with the tip at
 /// X - 1 and refused with it at X - 2 for a block wait (BIP 68: final in block h + N), and
 /// accepted at X and refused at X - 1 for a `from height` lock (`IsFinalTx`).
 #[test]

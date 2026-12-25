@@ -137,7 +137,7 @@ is always there: VM-4 shows no notice, so no button, without one.)
 |---|---|---|
 | 1 | a job runs (G3, walk-1118 Q5) | the running job's line |
 | 2 | d(k) refused | T-WS-19 and mr's panel (as SP-8) |
-| 3 | o(k) refused while e < d(k) (the kind of epoch e cannot be told; the built `block_text` answers none for it, `crates/refugium-view/src/action/block.rs@df590a4a:L36-41`) | mr's panel (as SP-8) |
+| 3 | o(k) refused while e < d(k) (`kind_of` classifies e as Open but the refused o(k) still prevents a move) | mr's panel (as SP-8) |
 | 4 | the variant has no confirmed counted output | T-VM-18 |
 | 5 | the variant's receive descriptor begins `tr(` | the built taproot text (`crates/refugium-view/src/send/texts.rs@df590a4a:L38`) |
 | 6 | the variant's receive descriptor does not begin `wsh(`, or V's label has no part ending ` any time` | the built no-any-time text (`send/texts.rs@df590a4a:L41`) |

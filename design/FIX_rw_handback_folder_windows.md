@@ -25,8 +25,8 @@ Correction to the routing note: the test did not arrive with fix/secmn-rw-5-1206
 (`git show 848edfc6b:crates/refugium-view/src/create/sitting.rs`, lines 1881-1893; FIX_cx1205_rw_create.md D6 decided that order
 "so a folder gets the same text on every platform, whatever an open of a folder does there"). The regression is d3863349
 ("Authorize offline wallet finalization ...", PR #257 feature/codex-preset-sitting-1206, merged as c25d96e8 inside
-848edfc6b..35c64c64): it replaced the pre-open check with `read_regular_bounded` (open with `O_NONBLOCK`, then check the opened
-file), which keeps the FIFO case on Unix but loses the folder case on Windows.
+848edfc6b..35c64c64): it changed `read_capped` to open with `O_NONBLOCK` and check the opened file. Commit 72a6494c then extracted
+`read_regular_bounded`. That order keeps the FIFO case on Unix but loses the folder case on Windows.
 
 ## 1. Decisions (binding on the build)
 
