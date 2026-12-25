@@ -6362,6 +6362,12 @@ fn rv_add_preset_after_own_refuge() {
         .add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
         .expect("the preset's refuge is added");
     assert_eq!(m.refuge_name(id), "Family");
+    let unchanged = m.to_draft();
+    assert!(
+        m.add_refuge_as("Another", StartFrom::Preset("2of3-heir"), Band::Vault)
+            .is_err()
+    );
+    assert_eq!(m.to_draft(), unchanged);
     assert!(m.refuge_is_preset(id));
     assert_eq!(m.refuge_band(id), Some(Band::Middle));
     let paths = m.paths(id);

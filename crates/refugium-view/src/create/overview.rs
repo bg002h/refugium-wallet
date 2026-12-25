@@ -303,7 +303,20 @@ impl CreateModel {
                 }
                 id
             }
-            StartFrom::Preset(p) => self.add_preset_refuge(p, band, name),
+            StartFrom::Preset(p) => {
+                if !self.presets_to_add().contains(&p) {
+                    return Err(
+                        "This preset is not available to add. Choose another preset.".into(),
+                    );
+                }
+                // A later path can fail after earlier paths and their people were added.
+                let before = self.clone();
+                let result = self.add_preset_refuge(p, band, name);
+                if result.is_none() {
+                    *self = before;
+                }
+                result
+            }
         };
         let id = id.ok_or_else(|| menu::CAP_REASON.to_owned())?;
         self.plane_changed();
