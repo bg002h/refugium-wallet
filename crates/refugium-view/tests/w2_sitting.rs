@@ -2094,10 +2094,6 @@ fn w2_draft_schema2() {
     give_anchor(&mut m2);
     let mut a = draft_json(&ex.m);
     let mut b = draft_json(&m2);
-    println!(
-        "PROBE step after import={} after reload={}",
-        a["step"], b["step"]
-    );
     assert_eq!(a["step"], json!(6), "the import moves to the step after it");
     a.as_object_mut().unwrap().remove("step");
     b.as_object_mut().unwrap().remove("step");
@@ -2378,7 +2374,7 @@ fn w2_receive_warns() {
     assert!(receive_warnings(&hot_body(json!("pass")), &card).is_empty());
 }
 
-/// PROBE s1 (review only): after a read no two seeds hold one letter.
+/// A hand-back must not reuse a letter assigned to a new heir after export.
 #[test]
 fn probe_s1_read_letter_unique() {
     let mut ex = example_at(EXPORT_T);
@@ -2397,12 +2393,11 @@ fn probe_s1_read_letter_unique() {
             .into_iter()
             .map(|s| (s, ex.m.seed_letter(s)))
             .collect();
-    eprintln!("PROBE out={out:?} dave={l} letters={all:?}");
     let mut held: Vec<char> = all.iter().filter_map(|(_, c)| *c).collect();
     let n = held.len();
     held.sort_unstable();
     held.dedup();
-    assert_eq!(held.len(), n, "two seeds share a letter");
+    assert_eq!(held.len(), n, "two seeds share a letter after {out:?}");
 }
 
 /// W2-HB-03 names `plan-id`, `plan-sha256` or `network`; `w2_handback_refusals` row (3) drives
