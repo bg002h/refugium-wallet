@@ -1628,3 +1628,21 @@ fn moh_restore_device_key_registers() {
         assert_eq!(run(own), want, "{own}");
     }
 }
+
+#[test]
+fn pre_unix_wallet_birth_scans_from_genesis() {
+    for date in ["0000-01-01", "1969-12-31", "1970-01-01"] {
+        let (mut node, sc) = node_at(TIP);
+        let code = format!("wallet birth: signet 301234 {date} Owner and Heir");
+        let mut m = read_and_check(Some(&code), &mut node, &sc);
+        assert_eq!(m.birth_code(), Some(code.as_str()));
+        sc.clear();
+        run_first(&mut m, &mut node, &sc, || {
+            assert_eq!(script_h(&sc, TIP, 0), 0);
+        });
+        let (stamps, passes) = import_stamps_and_passes(&sc);
+        assert!(!stamps.is_empty());
+        assert!(stamps.iter().all(|t| *t == json!(0)), "{date}: {stamps:?}");
+        assert_eq!(passes, vec![json!(0)], "{date}");
+    }
+}

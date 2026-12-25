@@ -223,7 +223,7 @@ impl RestoreModel {
             && let Some(date) =
                 chrono::NaiveDate::from_ymd_opt(i32::from(year), u32::from(month), u32::from(day))
                     .and_then(|d| d.and_hms_opt(0, 0, 0))
-                    .and_then(|t| u64::try_from(t.and_utc().timestamp()).ok())
+                    .map(|t| t.and_utc().timestamp().max(0) as u64)
         {
             return (StartPlan::Birth { height, date }, tip);
         }
