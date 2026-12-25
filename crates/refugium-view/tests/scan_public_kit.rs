@@ -370,3 +370,12 @@ fn a_card_alone_does_not_establish_the_network() {
         "{error}"
     );
 }
+
+#[test]
+fn repeated_birth_lines_share_the_scan_record_budget() {
+    let n = node();
+    let line = "wallet birth: signet 301234 2026-12-14 Owner and Heir\n";
+    let mut m = RestoreModel::new();
+    assert!(m.scan_public_records(&n, &line.repeat(2048)).is_ok());
+    assert!(m.scan_public_records(&n, &line.repeat(2049)).is_err());
+}
