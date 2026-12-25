@@ -8574,6 +8574,14 @@ fn deadline(m: &CreateModel, r: RefugeId) -> u32 {
 #[test]
 fn pqp_w1_far_note_texts() {
     let m = preset_model("owner-heir");
+    let refuge = m.refuges()[0];
+    assert!(m.refuge_is_preset(refuge));
+    let heir = *m.paths(refuge).last().unwrap();
+    assert_eq!(
+        m.path_date_note(heir),
+        None,
+        "no second question on a preset"
+    );
     let n = m.start_date_note(live(324_700)).unwrap();
     assert_eq!(
         n.text,
