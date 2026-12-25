@@ -129,7 +129,14 @@ run_personal_kits() {
         echo 'FAIL approved owner/heir personal-kit spending drill' >&2
         exit 1
     fi
-    [[ $(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log") == 5 ]]
+    local passed
+    passed=$(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log") || {
+        [[ $? == 1 ]] || { echo 'Could not read the heir results' >&2; return 1; }
+    }
+    if [[ $passed != 5 ]]; then
+        echo "Expected 5 matching heir outcomes, found $passed" >&2
+        return 1
+    fi
     grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log"
     grep -Ex 'PASS blind CLI: empty first window; Liz discovered change index 1[0-9]{3} and spent the issued outpoint' "$scratch/heir.log"
 }
