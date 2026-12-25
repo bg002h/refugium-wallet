@@ -166,9 +166,9 @@ fn red_damaged_key_part_refused() {
     let n = node();
     let mut m = RestoreModel::new();
     let first = PLATE0.split_whitespace().next().unwrap();
-    assert!(
-        m.scan_public_records(&n, &flip(first)).is_err(),
-        "damaged mk1 part accepted"
+    assert_eq!(
+        m.scan_public_records(&n, &flip(first)).unwrap_err(),
+        "Key part has a transcription error. Rescan the original copy."
     );
     assert!(m.plates().is_empty());
 }
@@ -177,9 +177,10 @@ fn red_two_set_ids_in_checks_refused() {
     let n = node();
     let mut m = RestoreModel::new();
     let other = SC1.replace("52f7710efc8c50c5", "d4b55973d663a7a1");
-    assert!(
+    assert_eq!(
         m.scan_public_records(&n, &format!("{SC0}\n{other}"))
-            .is_err()
+            .unwrap_err(),
+        "Seat checks name different Refugium sets."
     );
     assert!(m.seat_check_values().is_empty());
 }
@@ -198,7 +199,10 @@ fn red_check_for_absent_seat_refused() {
     let mut m = RestoreModel::new();
     m.scan_public_records(&n, CARD).unwrap();
     let absent = SC1.replace("@1", "@9");
-    assert!(m.scan_public_records(&n, &absent).is_err());
+    assert_eq!(
+        m.scan_public_records(&n, &absent).unwrap_err(),
+        "A seat check belongs to another set or names an absent seat."
+    );
 }
 #[test]
 fn red_two_digests_refused() {
@@ -206,9 +210,10 @@ fn red_two_digests_refused() {
     let mut m = RestoreModel::new();
     m.scan_public_records(&n, "card digest: 0af3092ecc3e776c")
         .unwrap();
-    assert!(
+    assert_eq!(
         m.scan_public_records(&n, "card digest: 0af3092ecc3e776d")
-            .is_err()
+            .unwrap_err(),
+        "This digest conflicts with the card digest already entered."
     );
 }
 #[test]
@@ -231,7 +236,10 @@ fn red_two_different_seat_lines_refused() {
         support::REC1.split_once(']').unwrap().1
     );
     m.scan_public_records(&n, &a).unwrap();
-    assert!(m.scan_public_records(&n, &b).is_err());
+    assert_eq!(
+        m.scan_public_records(&n, &b).unwrap_err(),
+        "Conflicting public key lines for the same seat."
+    );
 }
 
 /// The signet card of UI spec 8.3's example (preset `none`): another wallet's card over the
