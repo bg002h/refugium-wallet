@@ -1679,6 +1679,19 @@ fn w2_wire_autoread_reads_when_appears() {
 }
 
 #[test]
+fn w2_wire_autoread_waits_for_save_dialog() {
+    let (r, _d) = exported();
+    on_create(&r);
+    let sl = r.app.global::<SaveLoadBridge>();
+    sl.set_save_open(true);
+    put_hb(&r, HANDBACK_FIXTURE);
+    assert!(!run_until(&r.app, 3, read_shown), "read behind Save");
+    assert!(sl.get_save_open());
+    sl.set_save_open(false);
+    assert!(run_until(&r.app, 8, read_shown), "still armed after Save");
+}
+
+#[test]
 fn w2_wire_autoread_waits_while_guide_open() {
     // An export armed the watch (Continue), then an unchanged re-export opens the guide
     // again: no hand-back may be read before the helper is launched.

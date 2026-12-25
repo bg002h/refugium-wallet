@@ -953,6 +953,18 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
             ctl.sit.watch_timer.stop();
             return;
         }
+        // Leave the watch armed, but never import beneath a file decision.
+        let files = app.global::<crate::ui::SaveLoadBridge>();
+        if files.get_save_open()
+            || files.get_open_open()
+            || files.get_list_open()
+            || !files.get_delete_question().is_empty()
+            || !files.get_mint_question().is_empty()
+            || !files.get_open_question().is_empty()
+            || app.global::<CreateBridge>().get_close_asking()
+        {
+            return;
+        }
         // Away from Create the watch waits; it looks again on return.
         if app.global::<ShellBridge>().get_route() != Route::CreateSetup
             || (ctl.model.current_step() != ctl.model.seat_step()
