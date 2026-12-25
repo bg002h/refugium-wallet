@@ -2299,3 +2299,283 @@ fn taproot_preset_cards_greyed_on_screen() {
     settle(&app);
     assert_eq!(b.get_start_refuges().row_count(), 1);
 }
+
+// ---- rw1-port: rows RW-1 deleted that guard something no other row guards ----------------------
+
+/// UI §8.3 Minted: the close question shows whatever screen is open when the window is closed,
+/// over that screen, which stays as it was.
+#[test]
+fn fold_r1_i2_close_question_on_every_route() {
+    let sc = script();
+    let app = minted(&sc);
+    let shell = app.global::<ShellBridge>();
+    for (case, to) in [("start screen", Route::Start), ("Node screen", Route::Node)] {
+        shell.invoke_navigate(to);
+        assert_eq!(route(&app), to, "{case}");
+        request_close(&app);
+        assert!(app.window().is_visible(), "{case}: closed without asking");
+        assert!(has_label(&app, texts::T16), "{case}: no close question");
+        press(&app, "Go back");
+        assert!(!has_label(&app, texts::T16), "{case}");
+        assert!(app.window().is_visible(), "{case}");
+        assert_eq!(route(&app), to, "{case}: the screen changed");
+        assert!(app.global::<CreateBridge>().get_minted(), "{case}");
+    }
+    // "Close without saving", from the Node screen: Refugium closes.
+    request_close(&app);
+    assert!(has_label(&app, texts::T16));
+    press(&app, "Close without saving");
+    assert!(!app.window().is_visible(), "Close did not close");
+}
+
+/// UI §8.3 Gating: the seat step's path line waits for a Synced node, and is worked out once one
+/// comes while the step is already open.
+#[test]
+fn fold_r1_i3_path_line_once_synced() {
+    for case in [
+        "Connect from the Node screen",
+        "Connect while Create is shown",
+    ] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc);
+        let nb = app.global::<NodeBridge>();
+        assert_eq!(nb.get_state_name(), "Not connected", "{case}");
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+        common::blank_start(&app);
+        assert_eq!(route(&app), Route::CreateSetup, "{case}");
+        fill_steps_1_and_2(&app);
+        let b = app.global::<CreateBridge>();
+        assert!(b.invoke_open_step(4), "{case}");
+        settle(&app);
+        assert_eq!(b.get_path_state(), 0, "{case}");
+        assert_eq!(
+            b.get_path_text(),
+            "The path for each seat's key shows once your node is synced (Node: Not connected).",
+            "{case}"
+        );
+        if case == "Connect from the Node screen" {
+            app.global::<ShellBridge>().invoke_navigate(Route::Node);
+            by_label(&app, "Connect").invoke_accessible_default_action();
+            settle(&app);
+            assert_eq!(nb.get_state_name(), "Synced", "{case}");
+            app.global::<ShellBridge>()
+                .invoke_navigate(Route::CreateSetup);
+        } else {
+            shell::start_up_connect(&app);
+            settle(&app);
+            assert_eq!(nb.get_state_name(), "Synced", "{case}");
+        }
+        settle(&app);
+        assert_eq!(b.get_step(), 4, "{case}");
+        assert_eq!(b.get_path_state(), 1, "{case}: {}", b.get_path_text());
+    }
+}
+
+/// Every step of the guided Create (UI §8.3's example), at 1440 x 900 and 1440 x 700: the wheel
+/// brings the step's last control inside the page.
+#[test]
+fn create_every_step_last_control_reachable() {
+    let hs = [900.0f32, 700.0];
+    let mut errs = Vec::new();
+    let sc = script();
+    let app = open_create(&sc);
+    errs.extend(common::last_control_errors(&app, "step 1", &hs));
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    for n in [2, 3, 4] {
+        assert!(b.invoke_open_step(n), "step {n}");
+        settle(&app);
+        errs.extend(common::last_control_errors(&app, &format!("step {n}"), &hs));
+    }
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 4 with keys", &hs));
+    b.invoke_toggle_details("step3".into());
+    settle(&app);
+    errs.extend(common::last_control_errors(
+        &app,
+        "step 4, Show details open",
+        &hs,
+    ));
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 5", &hs));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    if let Some(n) = by_role(&app, AccessibleRole::Button, "Not now") {
+        n.invoke_accessible_default_action();
+        settle(&app);
+    }
+    errs.extend(common::last_control_errors(&app, "step 5 Minted", &hs));
+    assert!(b.invoke_open_step(6), "step 6");
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 6", &hs));
+    assert!(errs.is_empty(), "{errs:#?}");
+}
+
+#[test]
+fn create_step3_tick_keeps_card_on_screen() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_minted());
+    let id = b.get_set_id();
+    press(&app, "Back to Seeds");
+    settle(&app);
+    assert_eq!(b.get_step(), 4);
+    // What the tick's `toggled` calls; the box itself is drawn only with a Brought seed (DS-14).
+    b.invoke_set_sibling(!b.get_sibling());
+    settle(&app);
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_minted(), "the card cleared");
+    assert!(has_label(&app, &id));
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Save as text file…")
+            .and_then(|e| e.accessible_enabled()),
+        Some(true)
+    );
+    let label = |n: u32| {
+        let head = format!("Step {n}, ");
+        let mut found = None;
+        app.root_element().visit_descendants(|e| {
+            if found.is_none()
+                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
+                && matches!(
+                    e.accessible_role(),
+                    Some(AccessibleRole::Tab | AccessibleRole::Text)
+                )
+            {
+                found = e.accessible_label().map(|l| l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        found.unwrap_or_default()
+    };
+    assert_eq!(label(5), "Step 5, Sitting, current step, done");
+    assert_eq!(label(4), "Step 4, Seeds, reached");
+    let mint = by_role(&app, AccessibleRole::Button, "Minted").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(false));
+    assert_eq!(
+        mint.accessible_description().unwrap_or_default().as_str(),
+        // DS-14: with no Brought seed the question is not asked, so the tick is no wait.
+        "Minted. Change the setup to mint again."
+    );
+}
+
+#[test]
+fn h14_gui_minted_button_reads_minted_then_mint_again() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // Minted: disabled, with its reason; no button "Mint" any more.
+    let minted = by_role(&app, AccessibleRole::Button, "Minted").expect("Minted");
+    assert_eq!(minted.accessible_enabled(), Some(false));
+    assert_eq!(
+        minted.accessible_description().unwrap_or_default().as_str(),
+        "Minted. Change the setup to mint again."
+    );
+    assert!(by_role(&app, AccessibleRole::Button, "Mint").is_none());
+    // Show details keeps it.
+    press(&app, "Show details");
+    settle(&app);
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Minted")
+            .expect("Minted after details")
+            .accessible_enabled(),
+        Some(false)
+    );
+    // A change that clears the card: Mint again, enabled.
+    b.invoke_edit_key(1, "x".into());
+    b.invoke_edit_key(1, REC1.into());
+    settle(&app);
+    assert!(!b.get_minted());
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(true));
+    assert!(by_role(&app, AccessibleRole::Button, "Minted").is_none());
+}
+
+/// STOP 2 (Brian 2026-10-20, A′) on the screens: unticking `--same-seed` on
+/// a card minted under it keeps the card, and "Save as text file…" is
+/// disabled with "Tick the consent again to save this Refugium." beside and
+/// under it; the re-tick enables it again with no Core call.
+#[test]
+fn stop_2_save_waits_on_screen() {
+    const WAITS: &str = "Tick the consent again to save this Refugium.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    common::same_seed_ready(&app);
+    settle(&app);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(!b.get_minted(), "minted without the consent");
+    let tick = || {
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+            .unwrap_or_else(|| {
+                panic!(
+                    "no --same-seed tick: {:?}",
+                    common::text_items(app.window())
+                        .iter()
+                        .map(|t| t.text.clone())
+                        .filter(|t| t.contains("--") || t.contains("same") || t.contains("refus"))
+                        .collect::<Vec<_>>()
+                )
+            })
+            .invoke_accessible_default_action();
+    };
+    tick();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+    // The untick: the card stays, Save waits.
+    let core_calls = sc.calls().len();
+    tick();
+    assert!(b.get_minted(), "the card is cleared");
+    assert!(
+        !save().accessible_enabled().unwrap_or(true),
+        "Save enabled while the consent is unticked"
+    );
+    assert_eq!(save().accessible_description().unwrap(), WAITS);
+    assert!(has_label(&app, WAITS), "no gate text under Save");
+    // The re-tick: Save enabled, no job.
+    tick();
+    assert!(
+        !app.global::<NodeBridge>().get_job_running(),
+        "the re-tick started a job"
+    );
+    settle(&app);
+    assert_eq!(sc.calls().len(), core_calls, "the re-tick called Core");
+    assert!(b.get_minted());
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save still disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+}
