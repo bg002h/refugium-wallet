@@ -122,9 +122,8 @@ run_personal_kits() {
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
         grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log" || true
-        # Only the exception line and source locations: a failed screen dump holds signet test seeds.
-        grep -m3 -E '^(RuntimeError|AssertionError|CalledProcessError|subprocess|KeyError|TimeoutError|FileNotFoundError)' "$scratch/heir.log" | cut -c1-200 >&2 || true
-        grep -E '^  File "' "$scratch/heir.log" | tail -3 | cut -c1-200 >&2 || true
+        # Keep exception values and screen dumps in the private log.
+        sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/heir.log" | tail -3 >&2 || true
         sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/heir.log" | tail -4 >&2 || true
         echo 'FAIL approved owner/heir personal-kit spending drill' >&2
         exit 1
@@ -191,8 +190,7 @@ run_case() {
     if ! (cd "$wallet" && cargo nextest run --locked --offline -p mr-gui --test gui_tests \
             --run-ignored "$ignored" --no-tests=fail -E "test(=$case_name)") >"$scratch/gui.log" 2>&1; then
         echo "FAIL wallet GUI case $1 (build or assertion)" >&2
-        # Print the first panic (location and message lines) and source locations; signet-only test data.
-        grep -m1 -A2 -E "panicked at" "$scratch/gui.log" | sed -E 's/^/panic: /' >&2 || true
+        # Print locations only. Assertion messages can contain backup material.
         sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p; s/^[[:space:]]*--> ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/source \1/p" "$scratch/gui.log" | tail -4 >&2
         return 1
     fi
@@ -204,11 +202,8 @@ echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer th
 # the Rust case (one AppWindow) imports each result and writes the wallet-side files (PD-3).
 if ! python3 -u "$wallet/scripts/offline-sitting-journey.py" "$bin" ab --drill-dir "$RW_DRILL_DIR" >"$scratch/ab.log" 2>&1; then
     echo 'FAIL wallet GUI case fresh_root_wallets_same_window (PTY approval driver; build or assertion)' >&2
-    # The exception line, then the stuck screen: every seed in this drill is a disposable signet test seed.
-    grep -m3 -E '^(RuntimeError|AssertionError|CalledProcessError|subprocess)' "$scratch/ab.log" | cut -c1-200 >&2 || true
-    # The driver's last screen and the Rust case's panic, so a red run names the stuck prompt (rw#328).
-    sed -n '/^--- screen ---$/,$p' "$scratch/ab.log" | head -16 | cut -c1-200 >&2 || true
-    grep -m1 -A2 -E 'panicked at' "$scratch/ab.log" | cut -c1-200 | sed -E 's/^/panic: /' >&2 || true
+    sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/ab.log" | tail -3 >&2 || true
+    sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \\1/p" "$scratch/ab.log" | tail -4 >&2 || true
     exit 1
 fi
 echo 'PASS wallet GUI: interrupted helper left no hand-back; fresh A and B issued by the PTY approval driver and real mr-sitting (approval route)'
@@ -225,8 +220,6 @@ find "$scratch"/{kits,tmp,config,state,runtime} -depth -mindepth 1 -delete
 if ! "$here/public-restore.sh" "$wallet" "$RW_PUBLIC_KIT_DIR" >"$scratch/public-restore.log" 2>&1; then
     echo 'FAIL isolated wallet GUI public-plate restore' >&2
     sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/public-restore.log" >&2
-    grep -m1 -A2 -E 'panicked at' "$scratch/public-restore.log" | cut -c1-200 | sed -E 's/^/panic: /' >&2 || true
-    tail -5 "$scratch/public-restore.log" | cut -c1-200 >&2 || true
     exit 1
 fi
 if ! python3 "$here/compare_receipts.py" "$scratch/oracle.json" "$RW_PUBLIC_KIT_DIR/observed.json"; then
