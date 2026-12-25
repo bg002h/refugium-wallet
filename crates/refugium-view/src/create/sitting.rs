@@ -1493,6 +1493,16 @@ impl CreateModel {
                 *k = KeyField::default();
             }
         }
+        self.apply_verdict(v);
+        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
+            set.retain(|s| !seats.contains(s));
+            if set.is_empty() {
+                self.cleared = None;
+            }
+        }
+    }
+
+    fn apply_verdict(&mut self, v: Verdict) {
         match v {
             Verdict::Window => {}
             Verdict::Stale => {
@@ -1514,12 +1524,6 @@ impl CreateModel {
                 {
                     self.open_step(self.seat_step() + 1);
                 }
-            }
-        }
-        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
-            set.retain(|s| !seats.contains(s));
-            if set.is_empty() {
-                self.cleared = None;
             }
         }
     }
@@ -2168,6 +2172,29 @@ mod tests {
         let fresh = folder.path().join("fresh");
         publish_missing_copy(&fresh, b"this plan").unwrap();
         assert_eq!(std::fs::read(&fresh).unwrap(), b"this plan");
+    }
+
+    #[test]
+    fn pending_handback_advance_is_one_shot() {
+        let mut m = CreateModel::new();
+        m.current = m.seat_step();
+        m.sitting.advance_after_read = true;
+        m.apply_verdict(Verdict::Window);
+        assert!(m.sitting.advance_after_read);
+        m.apply_verdict(Verdict::Stale);
+        assert!(!m.sitting.advance_after_read);
+        assert!(m.sitting.stale);
+
+        m.sitting.advance_after_read = true;
+        assert!(m.open_step(1));
+        assert!(!m.sitting.advance_after_read);
+
+        m.current = m.seat_step();
+        m.sitting.advance_after_read = true;
+        assert!(!m.all_records());
+        m.apply_verdict(Verdict::Current);
+        assert!(!m.sitting.advance_after_read);
+        assert_eq!(m.current_step(), m.seat_step());
     }
 
     /// W2-X-02: a sitting seed with no letter is refused, naming the seed (row
