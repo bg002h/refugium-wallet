@@ -8980,3 +8980,54 @@ fn s5_order_explanation() {
         ]
     );
 }
+
+#[test]
+fn build_my_own_excessive_decaying_paths_are_refused() {
+    // Same resource-limit check as mr's m13a_create_core.
+    fn menu_create(m: &CreateModel) -> (u8, String) {
+        use bitcoin::bip32::{ChildNumber, DerivationPath, Xpriv, Xpub};
+        let mut req = m.mint_request(G4_TIP);
+        let letters: Vec<_> = m
+            .seat_map_text()
+            .chars()
+            .filter(char::is_ascii_uppercase)
+            .collect();
+        assert_eq!(letters.len(), m.seat_count());
+        let secp = bitcoin::secp256k1::Secp256k1::new();
+        req.keys.keys = letters
+            .iter()
+            .enumerate()
+            .map(|(j, l)| {
+                let seed = [u8::try_from(*l).unwrap(); 32];
+                let m = Xpriv::new_master(bitcoin::Network::Signet, &seed).unwrap();
+                let child = |n: u32| ChildNumber::from_hardened_idx(n).unwrap();
+                let j32 = u32::try_from(j).unwrap();
+                let path = DerivationPath::from(vec![child(270_028), child(1), child(j32)]);
+                let x = Xpub::from_priv(&secp, &m.derive_priv(&secp, &path).unwrap());
+                format!("@{j}=[{}/270028'/1'/{j}']{x}", m.fingerprint(&secp))
+            })
+            .collect();
+        let mut io = ScriptedIo::new("");
+        let result = mr_api::create(req, mr_api::Network::Signet, &mut io);
+        (result.code(), result.stderr().to_string())
+    }
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "P1", &[Role::Cosigner]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    for i in 0..16 {
+        let p = add_path(&mut m, v, &[a, b], PathKind::Decaying);
+        m.set_path_keys(p, 2);
+        m.set_path_keys_after(p, 1);
+        m.set_field(p, Field::DecayWait, "1000");
+        set_wait(&mut m, p, &(100 + i).to_string());
+        m.set_nb_on(p, true);
+        m.set_field(p, Field::NotBefore, &(105120 - i).to_string());
+        if i == 0 {
+            let (code, message) = menu_create(&m);
+            assert_eq!(code, 0, "{message}");
+        }
+    }
+    let (code, message) = menu_create(&m);
+    assert_eq!(code, 2, "{message}");
+    assert!(message.contains("exceeds the resource limits"), "{message}");
+}
