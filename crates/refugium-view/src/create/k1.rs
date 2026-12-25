@@ -241,7 +241,13 @@ impl CreateModel {
         let v = self.wallet_state_value()?;
         let b = &v["birth"];
         let chain = b["chain"].as_str()?;
-        let name = b["name"].as_str()?;
+        // Older records can contain the original, untrimmed participant names.
+        // Keep the page title and scanned Code 1 identical on a single line.
+        let single_line = b["name"].as_str()?.replace(char::is_control, " ");
+        let name = single_line.trim();
+        if name.is_empty() {
+            return None;
+        }
         let text = match (b["height"].as_u64(), b["date"].as_str()) {
             (Some(h), Some(d)) => format!("wallet birth: {chain} {h} {d} {name}"),
             _ => format!("wallet birth: {chain} unknown yet {name}"),
@@ -415,4 +421,30 @@ impl CreateModel {
             _ => false,
         }
     }
+}
+
+#[test]
+fn birth_line_preserves_internal_spaces_but_never_emits_extra_lines() -> Result<(), String> {
+    use crate::restore::birth::BirthCode;
+    let mut model = CreateModel::new();
+    for (height, date) in [(Some(301234), Some("2026-01-01")), (None, None)] {
+        for (name, expected) in [
+            ("  Owner  and Heir  ", "Owner  and Heir"),
+            ("\tOwner and Heir\r\n", "Owner and Heir"),
+            ("Owner\nand Heir", "Owner and Heir"),
+        ] {
+            model.sitting.wallet_state = Some(
+                serde_json::to_vec(&serde_json::json!({
+                    "birth": {"chain": "signet", "height":height, "date":date, "name":name}
+                }))
+                .map_err(|e| e.to_string())?,
+            );
+            let (text, title) = model.birth_code().ok_or("missing birth line")?;
+            assert_eq!(title, expected);
+            let parsed = BirthCode::parse(&text, "signet").map_err(|_| "unreadable birth line")?;
+            assert_eq!(parsed.name, expected);
+            assert_eq!(parsed.write(), text);
+        }
+    }
+    Ok(())
 }
