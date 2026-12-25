@@ -83,7 +83,7 @@ impl ActionCall {
 #[derive(Debug)]
 pub(crate) enum Outcome {
     /// The PSBT, built and decoded, mr's panel of the hand-out and the target wallet's name.
-    Built(Built, Shown, String),
+    Built(Box<Built>, Shown, String),
     /// The kind of wallet (k, e), or the target, differs from what step 1 showed.
     Changed,
     /// The action is off now (d(k) refused, or a Move forward with no target).
@@ -200,7 +200,7 @@ fn calls(
     match sweep(job, &call.wallet, &call.from, &address, call.fee) {
         // The move-in's check (bug hunt 2026-11-25 wallet#3): exactly the swept outputs, all
         // to the one address mr and Core agreed on.
-        Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(b, shown, name)),
+        Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(Box::new(b), shown, name)),
         Ok(_) => Ok(Outcome::Mismatch),
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
@@ -301,7 +301,7 @@ fn calls_move_in(
         _ => return Ok(Outcome::Refused { shown }),
     };
     match fund_set(job, &call.wallet, &set, &address, call.fee) {
-        Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(b, shown, name)),
+        Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(Box::new(b), shown, name)),
         Ok(_) => Ok(Outcome::Mismatch),
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),

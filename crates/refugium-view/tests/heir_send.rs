@@ -466,7 +466,7 @@ fn rp_build_none_left() {
         assert!(r.choose(1));
         r.fill();
         r.build(&list, &one(65_535), false);
-        assert_eq!(r.view().result, [line.clone()]);
+        assert_eq!(r.view().result, std::slice::from_ref(&line));
         assert!(r.view().review.is_none());
         assert!(!r.funded(), "{line}");
     }

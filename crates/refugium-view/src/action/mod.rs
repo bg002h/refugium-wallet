@@ -583,7 +583,7 @@ impl ActionModel {
                 }
                 .unwrap_or_default();
                 self.step2 = Some(Step2 {
-                    built,
+                    built: *built,
                     panel,
                     name,
                     any_time,
