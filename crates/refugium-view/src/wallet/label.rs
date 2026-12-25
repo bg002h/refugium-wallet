@@ -576,6 +576,8 @@ mod boundary_tests {
         let r = read_label(&lab(PATHS)).expect("label");
         // 2025-05-17 23:59:59 UTC: the lock's day is still ahead.
         assert_eq!(r.opening_at_tip(300_000, 1_747_526_399), Some(352_560));
+        // This label compares calendar days. It does not establish transaction finality.
+        assert_eq!(r.opening_at_tip(300_000, 1_747_526_400), None);
         // 2025-05-18 12:00 UTC: the lock's own day is reached.
         assert_eq!(r.opening_at_tip(300_000, 1_747_569_600), None);
         // 2025-05-19 00:00:01 UTC.
