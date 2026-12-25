@@ -23,10 +23,16 @@ passed=0; fails=0
 runbranch() {
     local body=$1; shift
     printf '%s\n' "$body" > "$work/wallet/scripts/offline-sitting-journey.py"
-    rm -f "$work/ran"
+    rm -f "$work/ran" "$work/scratch/built"
     OUT=$(env MS="$work/ok-tool" MR="$work/ok-tool" MNEMONIC="$work/ok-tool" "$@" \
-        bash -c 'set -euo pipefail; install_gui() { :; }; wallet=$1; bin=$2; scratch=$3; source "$4"' _ \
-        "$work/wallet" "$work/bin" "$work/scratch" "$work/branch.sh" 2>&1); RC=$?
+        bash -c 'set -euo pipefail; install_gui() { touch "$scratch/built"; }; wallet=$1; bin=$2; scratch=$3; source "$4"' _ \
+        "$work/wallet" "$work/bin" "$work/scratch" "$work/branch.sh" >"$work/stdout" 2>"$work/stderr"); RC=$?
+    OUT=$(cat "$work/stdout" "$work/stderr")
+    if [[ $RC == 2 && -e $work/scratch/built ]]; then
+        echo 'FAIL signing-tool check ran after the build' >&2
+        fails=$((fails+1))
+    fi
+    rm -f "$work/scratch/built"
 }
 has() { grep -qxF -- "$1" <<<"$OUT"; }   # has LINE: OUT holds exactly that line
 # check NAME CONDITION...: passes when the condition command succeeds
@@ -42,6 +48,12 @@ marker_stub='open("'"$work"'/ran", "w").close()'
 runbranch "$canary_stub"
 t1() { [[ $RC == 1 ]] && has 'stage offline-sitting-journey.py line 3' && has 'stage offline-sitting-journey.py line 2' && has "$fail_line" && [[ $OUT != *CANARY* && $OUT != *abandon* ]]; }
 check visible_wallet_diag_prints_stage t1
+diagnostic_streams() {
+    ! grep -Eq '^(FAIL |stage )' "$work/stdout" &&
+        grep -qxF "$fail_line" "$work/stderr" &&
+        grep -qxF 'stage offline-sitting-journey.py line 3' "$work/stderr"
+}
+check visible_wallet_diag_streams diagnostic_streams
 t1b() { local s f; s=$(grep -nxF 'stage offline-sitting-journey.py line 3' <<<"$OUT" | cut -d: -f1); f=$(grep -nxF "$fail_line" <<<"$OUT" | cut -d: -f1); [[ -n $s && -n $f && $s -lt $f ]]; }
 check visible_wallet_diag_stage_before_fail t1b
 
