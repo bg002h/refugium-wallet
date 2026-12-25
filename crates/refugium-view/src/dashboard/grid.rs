@@ -343,7 +343,7 @@ impl Grid {
                 .collect();
             let total = cells.iter().fold(0u64, |t, c| t.saturating_add(c.amount));
             let axis = axis_of(read, k);
-            let d = read.epochs.d.get(k).cloned().unwrap_or(FirstEpoch::None);
+            let d = d_k;
             let o = read.epochs.o.get(k).cloned().unwrap_or(FirstEpoch::None);
             let refused =
                 matches!(d, FirstEpoch::Refused(_)) || matches!(o, FirstEpoch::Refused(_));
