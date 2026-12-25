@@ -295,8 +295,8 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    close button at the top right (an × icon, accessible name "Close", T-NV-02). Below them comes the three-panel intro
    (walk intro, Brian 2026-11-22, replacing the one T-NV-01 of STOP-11): three equal panels side by side, all shown at
    once (canvas C3d ruling 1, 2026-11-25; the one-panel-at-a-time stepper is gone), each a rounded card with a short
-   title, one sentence and a drawing (`ui/intro.slint` `IntroPanels`, `IntroPanel`). There is no step mark, no Skip,
-   Back, Next or Done, and no arrow-key navigation. The dialog is 980 px wide (`ui/help.slint:419`). Then come three buttons in a row, "Finding your way", "Recovery manual" and "Glossary" `[STOP-12]`, a 1 px
+   title, one sentence and a drawing (`crates/mr-gui-ui/ui/intro.slint` `IntroPanels`, `IntroPanel`). There is no step mark, no Skip,
+   Back, Next or Done, and no arrow-key navigation. The dialog is 980 px wide (`crates/mr-gui-ui/ui/help.slint:419`). Then come three buttons in a row, "Finding your way", "Recovery manual" and "Glossary" `[STOP-12]`, a 1 px
    `line` separator, then the sliders icon and the line B-14, shown always, whether definitions are on or off.
 2. **Shown by itself** once, on the Start screen, the first time the app launches on this computer (`intro_seen` in
    `app-settings`, C9-11; never in a `.refugium` file); it is recorded as shown when it opens. The dashboard
@@ -304,7 +304,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    time.
 3. **From the header.** The dashboard's "How Refugium works" button opens it at any time. Route::Tour's page (SP-13's
    T-NV-01 page) is replaced by this modal.
-4. **Keyboard and focus.** Focus moves to Close (the × button) when it opens (`ui/help.slint:420`), and Tab cycles
+4. **Keyboard and focus.** Focus moves to Close (the × button) when it opens (`crates/mr-gui-ui/ui/help.slint:420`), and Tab cycles
    inside the modal: Close, Finding your way, Recovery manual, Glossary. Close or Esc closes it. Focus then returns to the
    button it opened from (the dashboard's or Start's "How Refugium works"); after the automatic showing it goes to
    Start's first action, "Create a Refugium". Each panel has the accessible name of its title, "<title>" (a group; `ui/intro.slint`
@@ -760,7 +760,7 @@ D7 frame 4 draws outlined buttons. HoverDefsRuledV2 draws underlined text links.
 
 ### STOP-13 The board's short forms against the built ones
 The board's kicker reads "Create a Refugium · step 9 of 9" and its bar's left button "Back". The built forms are
-"STEP 9 OF 9" and "Back to Register signers".
+"STEP 9 OF 9" and "Back to Register signers". C3d item 5 below supersedes the kicker with "CREATE A REFUGIUM · STEP 9 OF 9".
 - (a) Keep the built forms (this spec). (b) Change every Create and Restore step to the board's forms (a
   wizard-wide change, its own spec).
 - Recommendation (a).
