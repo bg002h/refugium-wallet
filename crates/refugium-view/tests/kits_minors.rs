@@ -6,7 +6,9 @@ mod support {
     pub mod family;
     pub mod kits;
 }
-use refugium_view::kits::record::{KitsRecord, PersonState, Role};
+use refugium_view::kits::moves::Move;
+use refugium_view::kits::record::{GoneHow, KitsRecord, PersonState, Role};
+use refugium_view::kits::states::State;
 use refugium_view::saveload::format::Record;
 use support::kits::*;
 
@@ -83,4 +85,76 @@ fn saved_kit_progress_follows_the_seats_when_names_swap() {
         .find(|p| p.seats == seats)
         .unwrap();
     assert_eq!(kept.oldbag, Some(true));
+}
+
+/// A list written before the answers of a former seat were cleared: bob's name changed after his
+/// seed was answered "in my box", so his old state is nobody's and still holds the answer.
+#[test]
+fn kits_list_of_an_earlier_version_stays_writable() {
+    let mut m = family_model();
+    let person = who(&m, "bob");
+    do_move(&mut m, Move::InBox { person, seat: 2 });
+    let text = String::from_utf8(m.record().to_bytes()).unwrap();
+    let old = text.replace(r#""seats":[2]"#, r#""seats":[]"#);
+    assert_ne!(old, text);
+    assert!(old.contains(r#""where":{"2":"box"}"#));
+    let mut records = family_setup();
+    records.push(record(KITS, old));
+    let mut m = model_of(&records);
+    assert_eq!(m.notice(), None);
+    let person = who(&m, "bob");
+    do_move(&mut m, Move::InBox { person, seat: 2 });
+}
+
+/// A kit marked lost stays lost for its person when the notes give that person other seats, or
+/// when the state had none.
+#[test]
+fn kits_lost_kit_stays_with_its_person_when_seats_change() {
+    let mut m = family_model();
+    let person = who(&m, "bob");
+    do_move(&mut m, Move::InBox { person, seat: 2 });
+    let how = GoneHow::Lost;
+    do_move(&mut m, Move::Gone { person, how });
+    for seats in [vec![2, 3], vec![]] {
+        let mut stored = m.record().clone();
+        for p in &mut stored.people {
+            if p.name == "bob" {
+                p.seats = seats.clone();
+            } else {
+                p.seats.retain(|s| !seats.contains(s));
+            }
+        }
+        let mut records = family_setup();
+        records.push(record(KITS, stored.to_bytes()));
+        let after = model_of(&records);
+        assert_eq!(
+            after.state(who(&after, "bob")),
+            Some(State::Gone),
+            "{seats:?}"
+        );
+        assert!(after.marks_of_nobody().is_empty(), "{seats:?}");
+    }
+}
+
+/// The same name on a state of other seats is another person's: nothing is taken over.
+#[test]
+fn kits_state_of_other_seats_is_not_taken_by_name() {
+    let mut stored = family_model().record().clone();
+    stored
+        .people
+        .retain(|p| p.name != "bob" && p.name != "cara");
+    let mut other = PersonState::new(
+        "bob".to_owned(),
+        Role::CoSigner,
+        vec![3],
+        "list".to_owned(),
+        0,
+    );
+    other.oldbag = Some(true);
+    stored.people.push(other);
+    let mut records = family_setup();
+    records.push(record(KITS, stored.to_bytes()));
+    let m = model_of(&records);
+    assert_eq!(m.record().people[who(&m, "bob")].oldbag, None);
+    assert_eq!(m.record().people[who(&m, "cara")].oldbag, Some(true));
 }

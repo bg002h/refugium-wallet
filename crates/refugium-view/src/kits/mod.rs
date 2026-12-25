@@ -421,14 +421,12 @@ impl KitsModel {
                 .collect();
             let found = match matches.as_slice() {
                 [(i, _)] if !seats.is_empty() => Some(*i),
-                // The notes can split an heir's already delivered kit. Keep
-                // the yearly seal reminder for the same heir only if the old
-                // kit covered every seat still assigned to that heir.
-                [] if person.role == Role::Heir && !seats.is_empty() => old.iter().position(|s| {
-                    s.role == Role::Heir
-                        && s.given.is_some()
-                        && people::same_form(&s.name) == form
-                        && seats.iter().all(|seat| s.seats.contains(seat))
+                // No state has these very seats: the notes split a kit or joined two, or the
+                // state has no seats. The name decides, for a state that shares a seat or has
+                // none, so a lost kit, an open seal and a delivered kit stay with their person.
+                [] => old.iter().position(|s| {
+                    people::same_form(&s.name) == form
+                        && (s.seats.is_empty() || s.seats.iter().any(|seat| seats.contains(seat)))
                 }),
                 _ => matches
                     .iter()

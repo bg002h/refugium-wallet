@@ -482,9 +482,14 @@ fn person(v: &Value) -> Option<PersonState> {
     for (k, w) in m.get("where")?.as_object()? {
         // A seat in decimal, without a leading zero.
         let s: u8 = k.parse().ok()?;
-        if !seats.contains(&s) || s.to_string() != *k || wheres.insert(s, Where::read(w)?).is_some()
-        {
+        let place = Where::read(w)?;
+        if s.to_string() != *k {
             return None;
+        }
+        // Earlier versions of this program left the answer of a seat the person no longer has.
+        // It says nothing now, so it is left out: refusing it would lock the page for good.
+        if seats.contains(&s) {
+            wheres.insert(s, place);
         }
     }
     Some(PersonState {

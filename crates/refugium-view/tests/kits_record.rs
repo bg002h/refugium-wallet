@@ -394,12 +394,20 @@ fn kits_record_spec_example() {
         r#""form":"steel","list":"c36b517a9273f5f4","ticks":"111100000000000000000","#,
         r#""page":null,"arranged":null,"packed":null,"given":null,"gone":null,"seals":[]}]}"#,
     );
-    for invalid in [r#""2":"box","2":"box""#, r#""3":"box""#] {
+    for invalid in [
+        r#""2":"box","2":"box""#,
+        r#""02":"box""#,
+        r#""x":"box""#,
+        r#""3":"shelf""#,
+    ] {
         let bad = example.replace(r#""2":"box""#, invalid);
         assert_ne!(bad, example);
         assert!(KitsRecord::read(bad.as_bytes()).is_none(), "{invalid}");
     }
     let read = KitsRecord::read(example.as_bytes()).expect("the spec's example reads");
+    // An answer of a seat the person no longer has, as earlier versions left it, is left out.
+    let left = example.replace(r#""2":"box""#, r#""2":"box","3":"box""#);
+    assert_eq!(KitsRecord::read(left.as_bytes()).as_ref(), Some(&read));
     let json = |b: &[u8]| serde_json::from_slice::<serde_json::Value>(b).unwrap();
     assert_eq!(json(&read.to_bytes()), json(example.as_bytes()));
 }
