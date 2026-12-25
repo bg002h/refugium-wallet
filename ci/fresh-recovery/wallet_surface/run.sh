@@ -65,7 +65,7 @@ build_wallet_bin() {
     (flock -x 9 && cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name" "${wallet_features[@]}" &&
         cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$dest/$name") \
         9>"$(dirname -- "$CARGO_TARGET_DIR")/.wallet-target-$(basename -- "$CARGO_TARGET_DIR").lock" || return 1
-    if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$dest" "$name"; fi
+    if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$dest" "$name" || echo "Binary cache write failed. Using the built files." >&2; fi
 }
 # mr-gui looks for mr-sitting and x-terminal-emulator first in its own executable's directory
 # (sitting_spawn.rs, "paired install"). Keep it in a directory of its own and link it into $bin,

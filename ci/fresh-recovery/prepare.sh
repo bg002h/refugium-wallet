@@ -89,7 +89,7 @@ for i in "${!targets[@]}"; do
             for o in "${outs[@]}"; do echo "built $o ${label:-uncacheable}"; done
             cargo build --offline --locked --target-dir "$target" "${opts[@]}" &&
             for o in "${outs[@]}"; do cp --reflink=auto "$target/debug/$o" "$src/bin/$o"; done &&
-            if [[ -n $key ]]; then bin_cache_store "$build/bin-cache" "$key" "$src/bin" "${outs[@]}"; fi
+            if [[ -n $key ]]; then bin_cache_store "$build/bin-cache" "$key" "$src/bin" "${outs[@]}" || echo "Binary cache write failed. Using the built files." >&2; fi
         fi) 9>"$build/.five-tool-${targets[i]}.lock"
     printf 'export %s=%q\n' "${vars[i]}" "$src/bin/${names[i]}" >> "$manifest"
 done
