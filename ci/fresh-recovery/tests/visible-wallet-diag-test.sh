@@ -98,7 +98,7 @@ printf 'pass\n' > "$work/wallet/scripts/test_mature_climb.py"
 mature='import sys
 assert sys.argv[-1] == "--visible-wallet-mature"
 for role, items in [("spending", 2), ("heir", 4)]:
-    print(f"EVIDENCE visible-wallet-mature {role} txid={chr(97)*64} locktime=33000 witness-items={items} testmempoolaccept-allowed=true broadcast=none")'
+    print(f"EVIDENCE visible-wallet-mature {role} txid={chr(97)*64} locktime=1260000 witness-items={items} testmempoolaccept-allowed=true broadcast=none")'
 runbranch "$mature" "here=$here/../wallet_surface"
 t9() { [[ $RC == 0 ]] && [[ $OUT == *"EVIDENCE visible-wallet-mature spending txid="* && $OUT == *"EVIDENCE visible-wallet-mature heir txid="* ]] && [[ -s $work/scratch/visible-mature.log ]]; }
 check mature_prints_both_roles t9

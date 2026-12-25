@@ -5,10 +5,18 @@
 # usage: mature-evidence-check.sh <journey log>
 set -u
 log=${1:?usage: mature-evidence-check.sh <journey log>}
-evidence='^EVIDENCE visible-wallet-mature (spending|heir) txid=[0-9a-f]{64} locktime=[0-9]+ witness-items=[0-9]+ testmempoolaccept-allowed=true broadcast=none$'
+# Both native P2WSH spends sign one unsigned payment at the fixture's heir deadline.
 fail() { echo 'FAIL visible wallet mature evidence'; exit 1; }
-[[ -r $log ]] || fail
-roles=$(grep -E -- "$evidence" "$log" | cut -d' ' -f3 | sort | tr '\n' ' ')
-[[ $roles == 'heir spending ' ]] || fail
-if grep -q -- '^FAIL visible-wallet ' "$log"; then fail; fi
-exit 0
+[[ -f $log && -r $log ]] || fail
+LC_ALL=C awk '
+    /^FAIL visible-wallet / { bad=1 }
+    /^EVIDENCE visible-wallet-mature([[:space:]]|$)/ {
+        if ($0 !~ /^EVIDENCE visible-wallet-mature (spending|heir) txid=[0-9a-f]{64} locktime=1260000 witness-items=[24] testmempoolaccept-allowed=true broadcast=none$/) bad=1
+        if (tx && tx != $4) bad=1
+        tx=$4
+        if ($3=="spending" && $6=="witness-items=2") spending++
+        else if ($3=="heir" && $6=="witness-items=4") heir++
+        else bad=1
+    }
+    END { if (bad || spending!=1 || heir!=1) exit 1 }
+' < "$log" 2>/dev/null || fail
