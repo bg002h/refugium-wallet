@@ -1077,6 +1077,9 @@ fn w2_spawn_requires_matching_format_before_passing_plan() {
         "echo refugium-offline-sitting-3; exit 2",
         "echo refugium-offline-sitting-4",
         "echo refugium-offline-sitting-30",
+        "echo refugium-offline-sitting-3-extra",
+        "echo refugium-offline-sitting-3; echo extra",
+        "exit 0",
     ] {
         let d = stubs();
         let env = snapshot(&search(&d), &[]);
@@ -1099,4 +1102,37 @@ exit 0"#
         assert!(output.ends_with(&format!("{W2_SI_09}{PROMPT}")));
         assert!(output.ends_with(PROMPT));
     }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn w2_spawn_format_probe_is_private_quiet_and_sit_only() {
+    let d = stubs();
+    let env = snapshot(&search(&d), &[]);
+    script(
+        &d.0,
+        "x-terminal-emulator",
+        &TERMINAL
+            .replace("export TERM=stub", "export PROBE_SENTINEL=1 TERM=stub")
+            .replace("2>/dev/null", "2>\"$d/terminal.err\""),
+    );
+    script(
+        &d.0,
+        "mr-sitting",
+        r#"d=$(dirname "$0")
+printf '%s\n' "$1" >> "$d/calls"
+if [ "$1" = --sitting-format ]; then
+    [ -z "$PROBE_SENTINEL" ] || exit 1
+    [ "$(readlink /proc/$$/fd/0)" = /dev/null ] || exit 1
+    [ "$(readlink /proc/$$/fd/2)" = /dev/null ] || exit 1
+    echo refugium-offline-sitting-3
+fi"#,
+    );
+    assert_eq!(sitting_spawn::launch(&env, &command()), Launch::Started);
+    let args = ["verify", "--plan", "/x/plan.txt", "--hot"].map(str::to_owned);
+    assert_eq!(sitting_spawn::launch_args(&env, &args), Launch::Started);
+    assert_eq!(
+        lines(&d.0.join("calls")),
+        ["--sitting-format", "sit", "verify"]
+    );
 }
