@@ -197,8 +197,9 @@ fn wf2_read_label_takes_mr_day_range() {
     let label = format!(
         "member (0, 0) [card 433b1845]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + {wait}; shape 0 (id c4456e04)"
     );
-    assert!(
-        refugium_view::wallet::label::read_label(&label).is_some(),
+    assert_eq!(
+        refugium_view::wallet::label::read_label(&label).and_then(|r| r.wait_blocks),
+        Some(26_280),
         "{label}"
     );
 }
