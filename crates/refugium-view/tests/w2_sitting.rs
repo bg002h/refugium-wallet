@@ -5207,6 +5207,8 @@ fn rv_finalizer_returns_refuges_and_executors() {
     let second = ex.m.add_refuge(Band::Vault).unwrap();
     ex.m.set_refuge_name(second, "Vault two");
     add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    let guide = ex.m.sitting_refuge_seats();
+    let kits = ex.m.sitting_public_kits();
     let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
     let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
     let refuges = r["refuges"].as_array().unwrap();
@@ -5214,6 +5216,27 @@ fn rv_finalizer_returns_refuges_and_executors() {
     assert_eq!(refuges[0]["shape"], 0);
     assert_eq!(refuges[0]["name"], "Vault one");
     assert_eq!(refuges[1]["name"], "Vault two");
+    assert_eq!(guide.len(), refuges.len());
+    for ((title, seats), rf) in guide.iter().zip(refuges) {
+        assert_eq!(title, rf["name"].as_str().unwrap());
+        let exported: std::collections::BTreeSet<_> = rf["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|path| path["seats"].as_array().unwrap())
+            .map(|seat| usize::try_from(seat.as_u64().unwrap()).unwrap())
+            .collect();
+        assert_eq!(*seats, exported.into_iter().collect::<Vec<_>>());
+    }
+    // The same two signers are reused. A second refuge does not add kits.
+    assert_eq!(
+        kits,
+        [
+            ("Alice".to_owned(), vec![1, 2]),
+            ("Bob".to_owned(), vec![0, 2]),
+            ("Eve".to_owned(), vec![0, 1, 2]),
+        ]
+    );
     for rf in refuges {
         assert!(rf["epoch"].is_u64());
         let paths = rf["paths"].as_array().unwrap();
