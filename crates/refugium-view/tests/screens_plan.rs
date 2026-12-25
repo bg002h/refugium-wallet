@@ -7490,3 +7490,20 @@ fn wait_picture_is_not_plenty_of_time_for_a_path_mr_does_not_list() {
         assert_eq!(s.who.len(), 2, "{open}: {:?}", s.who);
     }
 }
+
+#[test]
+fn open_date_note_counts_unconfirmed_coins_but_does_not_recommend_moving_them() {
+    for inputs in [&[][..], &[(100_000, 0)]] {
+        let note = Wal::new(DATE_H)
+            .coins(inputs)
+            .target()
+            .at(1_300_000)
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+            .screen()
+            .note
+            .unwrap();
+        assert_eq!(note.solid, !inputs.is_empty());
+        assert_eq!(note.heading.is_some(), !inputs.is_empty());
+        assert!(!note.body.contains("Move them forward"));
+    }
+}

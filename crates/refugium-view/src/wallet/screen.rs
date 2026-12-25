@@ -282,11 +282,12 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         .collect();
     let oldest = confirmed.iter().copied().max();
     let has_confirmed = oldest.is_some();
+    let has_coins = !input.coins.is_empty();
     let advise_move = has_confirmed && input.move_target && matches!(input.d, FirstEpoch::Epoch(_));
     let open_note = |body| Note {
-        heading: has_confirmed.then(|| texts::OPEN_HEADING.to_owned()),
+        heading: has_coins.then(|| texts::OPEN_HEADING.to_owned()),
         body,
-        solid: has_confirmed,
+        solid: has_coins,
     };
     // A reached calendar date no longer holds a coin: the ordinary opening (SP-2) shows.
     let wallet_open = r.coin_open_height_reached(
