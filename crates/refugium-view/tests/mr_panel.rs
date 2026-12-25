@@ -582,3 +582,14 @@ fn seed_rule_list_layouts_refused() {
     ));
     assert!(!refused("mr1qqms1qq"));
 }
+
+#[test]
+fn seed_rule_digits_glued_to_a_word_stay() {
+    assert!(!refused("bacon flag gas 4slice summer they"));
+    assert!(refused("bacon flag gas 4 slice summer they"));
+}
+
+#[test]
+fn seed_rule_semicolon_separator() {
+    assert!(refused("bacon;flag;gas;slice;summer;they"));
+}
