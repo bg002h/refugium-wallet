@@ -1080,6 +1080,7 @@ fn w2_spawn_requires_matching_format_before_passing_plan() {
         "echo refugium-offline-sitting-4",
         "echo refugium-offline-sitting-30",
         "echo refugium-offline-sitting-3-extra",
+        r"printf 'refugium-offline-sitting-3\r\n'",
         "echo refugium-offline-sitting-3; echo extra",
         "exit 0",
     ] {

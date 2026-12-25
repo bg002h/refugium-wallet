@@ -251,7 +251,7 @@ mr-sitting is Linux only):
   mr-gui cannot empty. `env` finds `mr-sitting` on the search path mr-gui searched, so the program that runs is the
   one mr-gui found. `env` gets the name, not a path, because it reads any argument holding `=` before the command
   as an assignment. The shell does not `exec`. For `sit` only, the script first runs the same `mr-sitting` with the one argument `--sitting-format` (stdin and stderr
-  `/dev/null`); unless that run exits 0 and prints exactly `refugium-offline-sitting-3` (trailing line ends ignored), it does not run `sit`, prints W2-SI-09
+  `/dev/null`); unless that run exits 0 and prints exactly `refugium-offline-sitting-3` (trailing LF characters ignored, a CR is not stripped), it does not run `sit`, prints W2-SI-09
   and then W2-SI-06, waits for Enter and exits 64 (FIX_daybreak_rw01_sitting_format). After `mr-sitting` exits, the window prints W2-SI-06,
   `Press Enter to close this window.`, and waits for Enter, unless the subcommand was `sit` and it exited 0. So a
   refusal, and `verify`'s result and code, stay readable. The shell exits with `mr-sitting`'s status.
@@ -1244,7 +1244,7 @@ section of this spec describes. Where it differs from W2-10 or W2-9, this sectio
    approval cannot be imported into the new wallet. "Keep the earlier approval" takes the action
    back while no new approval is accepted and the plan was not exported again. Nothing prompts
    the creator to take the action.
-4. **Edits at steps 1 to 3 keep a launched approval that is not imported.** `changed` no
+4. **Edits at steps 1 to 4 keep a launched approval that is not imported.** `changed` no
    longer deletes it. The import refuses with "The local wallet settings changed after approval."
    until the edit is undone; a preview or approval refuses with "The wallet settings changed
    after the approval was made. Undo the change to use that approval again, or set the approval
