@@ -607,12 +607,14 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             return false;
         };
         let n = u8::try_from(n).unwrap_or(0);
-        c.borrow_mut().sit.drop_chooser_answers();
         let ok = {
             let mut ctl = c.borrow_mut();
             let ctl = &mut *ctl;
             let from = ctl.model.current_step();
             let ok = ctl.model.open_step(n);
+            if ok && n != from {
+                ctl.sit.drop_chooser_answers();
+            }
             // Leaving a page that shows the note is its answer "keep".
             if ok && n != from && (from == 1 || from == ctl.model.seat_step()) {
                 let d = ctl.node.with_ref(create::cards::dating);
