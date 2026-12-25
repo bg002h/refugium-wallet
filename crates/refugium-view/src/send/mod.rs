@@ -379,7 +379,7 @@ pub(crate) fn built_rate(built: &build::Built, any_time_parts: usize) -> Option<
     )
 }
 
-fn review_of(built: &build::Built, any_time: &[String]) -> Review {
+fn review_of(built: &build::Built, any_time: &[String], everything: &str) -> Review {
     let paid: u64 = built
         .outputs
         .iter()
@@ -407,7 +407,12 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
     }
     if let Some(block) = &built.relock {
         let change = built.outputs.iter().filter(|o| o.change).map(|o| o.sats);
-        lines.push(heir_change_line(built.lock_height, change.sum(), block));
+        lines.push(heir_change_line(
+            built.lock_height,
+            change.sum(),
+            block,
+            everything,
+        ));
     }
     match built.rest {
         Some(w) => {
@@ -811,6 +816,13 @@ impl SendModel {
             everything: self.everything,
             everything_label: if self.rest.is_some() {
                 EVERYTHING_RESTED_LABEL
+            } else if chosen.is_some_and(|(_, item)| {
+                !item.title.is_empty()
+                    && from
+                        .iter()
+                        .any(|other| other.title == item.title && other.label != item.label)
+            }) {
+                EVERYTHING_MEMBER_LABEL
             } else {
                 EVERYTHING_LABEL
             },
@@ -860,7 +872,7 @@ impl SendModel {
                     v.result = failed.clone();
                     v.review = Some(Review {
                         above: self.undone(built, *read, balance, restore, node),
-                        ..review_of(built, &r.any_time)
+                        ..review_of(built, &r.any_time, v.everything_label)
                     });
                     v.save_label = Some(SAVE_LABEL);
                     if let Some(p) = saved {

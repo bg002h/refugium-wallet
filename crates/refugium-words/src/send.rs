@@ -19,6 +19,8 @@ pub const FROM_NOTE: &str =
 /// Fee rate.
 pub const FEE_LABEL: &str = "Fee rate";
 
+/// When two listed members have the same wallet title.
+pub const EVERYTHING_MEMBER_LABEL: &str = "Send everything from this member";
 /// Amount's other choice.
 pub const EVERYTHING_LABEL: &str = "Send everything from this wallet";
 
@@ -236,9 +238,10 @@ pub fn if_you_are_the_heir_whose_lock(
     p1: impl std::fmt::Display,
     p2: impl std::fmt::Display,
     block: impl std::fmt::Display,
+    everything: &str,
 ) -> String {
     format!(
-        "If you are the heir whose lock at {} is reached: you cannot spend the change, {}, alone before {block}. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"{EVERYTHING_LABEL}\" and build again.",
+        "If you are the heir whose lock at {} is reached: you cannot spend the change, {}, alone before {block}. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"{everything}\" and build again.",
         p1, p2
     )
 }

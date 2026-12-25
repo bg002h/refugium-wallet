@@ -338,6 +338,10 @@ fn send_from_list() {
     assert_eq!(v.from_none, None);
     assert!(s.choose_from(&b, &m, &node, 1));
     assert_eq!(view(&s, &b, &m, &node).chosen, Some(1));
+    assert_eq!(
+        view(&s, &b, &m, &node).everything_label,
+        "Send everything from this member"
+    );
     assert!(
         events_from(&sc, n).is_empty(),
         "opening Send and choosing From make no Core call: {:?}",

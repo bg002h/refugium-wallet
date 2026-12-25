@@ -276,7 +276,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-SD-03 | From card | <W>, Main wallet: <CONFIRMED> | pass 2 W-R1-2 |
 | T-SD-04 | under the From card | Send spends only from this wallet. To send from another one, open it from the dashboard. | pass 2 W-R1-2 |
 | T-SD-05 | stays line, per variant with coins | Variant <s>'s <AMOUNT> in this epoch stays where it is. | pass 2 W-R1-3, Q3 |
-| T-SD-06 | the everything choice | Send everything from this wallet | pass 2 Q3 |
+| T-SD-06 | the everything choice | Send everything from this wallet. When another listed member shares the chosen title, use "Send everything from this member" here and in the change warning. The rested choice still takes precedence. | pass 2 Q3 |
 | T-SD-07 | after a save | A PSBT you build before this one confirms spends the same coins: only one of them can confirm. | pass 1 Q18 (a) |
 | T-SD-08 | coins gone | Balance's latest read no longer shows every coin this PSBT spends as confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, is refused by Bitcoin Core; build a new one. | pass 1 Q18 (a) |
 | T-SD-09 | change fallback heading | No epoch of <R> takes deposits now, so the change goes back to <E> | architect P4 (a), STOP-3 ruling, 11-18 |
