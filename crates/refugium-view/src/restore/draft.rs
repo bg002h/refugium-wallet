@@ -95,6 +95,7 @@ impl RestoreModel {
         // A new input replaces what Create's finish held (SP-4 item 3).
         self.saved_reference = None;
         self.parked = None;
+        self.held_born = None;
         self.finish_note = None;
         self.card = card;
         self.kit_notes = None;
