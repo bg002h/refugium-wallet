@@ -2988,3 +2988,18 @@ fn grid_wait_cell_names_the_path_in_every_sentence() {
         assert_eq!(hover(paths.clone(), coin), format!("{want} | {CLICK}"));
     }
 }
+
+#[test]
+fn a_missing_outpoint_never_hides_another_arrival() {
+    let mut fx = Fx::new();
+    fx.coin(0, 0, 0, TIP - 5, 10_000);
+    fx.coin(0, 0, 0, TIP - 3, 5_000);
+    for coin in fx.read.wallets.iter_mut().flat_map(|w| &mut w.coins) {
+        coin.txid.clear();
+        coin.vout = 0;
+    }
+    let banner = banners(&fx.read, &[]).main.expect("both shown");
+    let set = dismiss(&fx.read, &[], &banner);
+    assert!(set.is_empty());
+    assert_eq!(banners(&fx.read, &set).main, Some(banner));
+}

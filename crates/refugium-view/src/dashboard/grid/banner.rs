@@ -174,7 +174,10 @@ fn banner(read: &GridRead, coins: &[&Arrived], variant: bool) -> Option<Banner> 
 pub fn banners(read: &GridRead, dismissed: &[String]) -> Banners {
     let shown: Vec<Arrived> = arrived(read)
         .into_iter()
-        .filter(|c| !dismissed.contains(&dismissed_entry(&read.set_id, &c.txid, c.vout)))
+        .filter(|c| {
+            c.txid.is_empty()
+                || !dismissed.contains(&dismissed_entry(&read.set_id, &c.txid, c.vout))
+        })
         .collect();
     let main: Vec<&Arrived> = shown.iter().filter(|c| c.s == 0).collect();
     let variant: Vec<&Arrived> = shown.iter().filter(|c| c.s > 0).collect();
@@ -187,18 +190,12 @@ pub fn banners(read: &GridRead, dismissed: &[String]) -> Banners {
 /// The dismissed set after `Dismiss` on `banner` of `read`: the old entries still listed by the read, plus the
 /// banner's coins (a spent coin leaves the set at the next read that does not list it, GR-12.3).
 pub fn dismiss(read: &GridRead, dismissed: &[String], banner: &Banner) -> Vec<String> {
-    let listed: Vec<String> = read
-        .wallets
-        .iter()
-        .flat_map(|w| w.coins.iter())
-        .map(|c| dismissed_entry(&read.set_id, &c.txid, c.vout))
-        .collect();
-    let mut out: Vec<String> = dismissed
-        .iter()
-        .filter(|d| listed.contains(d))
-        .cloned()
-        .collect();
+    let mut out = prune(read, dismissed);
     for (txid, vout) in &banner.coins {
+        // An absent outpoint cannot identify a coin on the next read.
+        if txid.is_empty() {
+            continue;
+        }
         let e = dismissed_entry(&read.set_id, txid, *vout);
         if !out.contains(&e) {
             out.push(e);
@@ -213,6 +210,7 @@ pub fn prune(read: &GridRead, dismissed: &[String]) -> Vec<String> {
         .wallets
         .iter()
         .flat_map(|w| w.coins.iter())
+        .filter(|c| !c.txid.is_empty())
         .map(|c| dismissed_entry(&read.set_id, &c.txid, c.vout))
         .collect();
     dismissed
