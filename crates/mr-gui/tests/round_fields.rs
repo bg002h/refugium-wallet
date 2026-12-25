@@ -160,3 +160,18 @@ fn gui_private_key_refusal() {
     assert!(b.get_scan_feedback() == RS_04, "the scan panel's status");
     assert!(clip.text.borrow().is_none(), "the clipboard");
 }
+
+#[test]
+fn public_record_over_the_byte_cap_is_cleared_before_inspection() {
+    use crate::restore_behaviour::HeldClip;
+    use mr_gui::round_fields::guard_public_record;
+    use refugium_view::{field_guard::FieldClass, restore::MAX_SCAN_BYTES};
+    let clip = HeldClip::default();
+    let pasted = "z".repeat(MAX_SCAN_BYTES + 1);
+    *clip.text.borrow_mut() = Some(pasted.clone());
+    let edit = guard_public_record(&pasted, FieldClass::Block, false, &clip);
+    assert!(!edit.accepted && edit.text.is_empty() && edit.latch);
+    assert!(clip.text.borrow().is_none());
+    let short = "z".repeat(16_384);
+    assert!(guard_public_record(&short, FieldClass::Block, false, &clip).accepted);
+}
