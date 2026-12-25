@@ -14,6 +14,7 @@ use super::check::{Inputs, prepared, session_network};
 use crate::balance::BalanceModel;
 use crate::create::SaveResult;
 use crate::kits::page::{member, on_stack, refusal};
+use crate::mr_panel::WARNING_PREFIX;
 pub use refugium_words::restore::{
     POLICY_COLDCARD, POLICY_HEADING, POLICY_HIDE, POLICY_OTHER_DEVICES, POLICY_PRIVACY,
     POLICY_SAVE, POLICY_SHOW, policy_intro, policy_not_saved, policy_other_variant, policy_saved,
@@ -23,6 +24,8 @@ pub use refugium_words::restore::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PolicyCall {
     inputs: Inputs,
+    /// mr's lines the Check showed in amber.
+    amber: Vec<String>,
     tip: Tip,
     set_id: String,
     k: usize,
@@ -36,6 +39,8 @@ pub struct Policy {
     pub text: String,
     /// The file's name, as Create names its registration file.
     pub file_name: String,
+    /// What stands above it in amber, each line once: the Check's lines, then `mr`'s warnings.
+    pub amber: Vec<String>,
     /// The Coldcard file, or `mr`'s warning when it gives the policy to look at only.
     pub file: Result<Vec<u8>, String>,
 }
@@ -49,9 +54,10 @@ pub fn policy_call(
     (k, e): (usize, u64),
 ) -> Option<PolicyCall> {
     let read = balance.grid_read(restore, node)?;
-    let (inputs, _) = restore.kept_inputs(node)?;
+    let (inputs, amber) = restore.kept_inputs(node)?;
     Some(PolicyCall {
         inputs: inputs.clone(),
+        amber: amber.to_vec(),
         tip: Tip {
             blocks: read.epochs.blocks,
             mediantime: read.epochs.mediantime,
@@ -98,6 +104,12 @@ fn make(call: &PolicyCall) -> Result<Policy, String> {
     let id: String = call.set_id.chars().take(8).collect();
     let name = format!("{id}-r{}e{}s0", call.k, call.e);
     let text = o.stdout().to_string();
+    let mut amber = call.amber.clone();
+    for line in o.stderr().lines().filter(|l| l.starts_with(WARNING_PREFIX)) {
+        if !of_the_dates(line) && !amber.iter().any(|a| a == line) {
+            amber.push(line.to_owned());
+        }
+    }
     let file = match &o.result {
         Ok((_, Some(p))) => serde_json::to_vec_pretty(&serde_json::json!({
             "name": name,
@@ -110,15 +122,27 @@ fn make(call: &PolicyCall) -> Result<Policy, String> {
     Ok(Policy {
         text,
         file_name: format!("{name}.json"),
+        amber,
         file,
     })
+}
+
+/// Whether mr's warning is one a wallet with nothing amber gives too, for its dates alone: a guardrail
+/// that `--for-spend` skips, or from when a key spends alone. Every other warning is shown.
+fn of_the_dates(line: &str) -> bool {
+    let line = line.strip_prefix(WARNING_PREFIX).unwrap_or(line);
+    line.starts_with("--for-spend skips the ")
+        || line
+            .strip_prefix("key @")
+            .and_then(|l| l.split_once(" alone spends "))
+            .is_some_and(|(i, _)| i.parse::<u8>().is_ok())
 }
 
 /// Why `mr` gave a policy to look at only: its warning, else the heading of its text.
 fn look_only(stderr: &str, text: &str) -> String {
     stderr
         .lines()
-        .filter_map(|l| l.strip_prefix("warning: "))
+        .filter_map(|l| l.strip_prefix(WARNING_PREFIX))
         .find(|l| l.contains("display only"))
         .or_else(|| text.lines().next())
         .unwrap_or_default()
@@ -163,6 +187,7 @@ mod tests {
                     .map(|c| mr_codec::seatcheck::parse(c).unwrap())
                     .collect(),
             },
+            amber: Vec::new(),
             tip: Tip {
                 blocks: 331_300,
                 mediantime: 1_797_805_524,
@@ -187,6 +212,7 @@ mod tests {
         assert_eq!(policy.text, golden);
         assert_eq!(policy.file_name, "7158f72c-r1e1s0.json");
         assert!(policy.file.is_ok());
+        assert_eq!(policy.amber, Vec::<String>::new());
         // Another epoch and another shape are other policies.
         assert_ne!(of_family((1, 0)).unwrap().text, golden);
         assert_ne!(of_family((0, 0)).unwrap().text, golden);
@@ -195,6 +221,25 @@ mod tests {
             of_family((3, 0)),
             Err("this card has 3 shapes: give `--shape` 0 … 2".to_owned())
         );
+    }
+
+    /// Only mr's two known warnings about dates are left out.
+    #[test]
+    fn policy_leaves_out_only_the_warnings_of_the_dates() {
+        for line in [
+            "warning: key @0 alone spends now",
+            "warning: key @11 alone spends after 30 days",
+            "warning: --for-spend skips the deadline guardrail, which would refuse here: already past",
+        ] {
+            assert!(of_the_dates(line), "{line}");
+        }
+        for line in [
+            "warning: seat 2 is fingerprint-disputed: the policy is offered for display only",
+            "warning: key @1 is not tied",
+            "warning: a form no one knows alone spends now",
+        ] {
+            assert!(!of_the_dates(line), "{line}");
+        }
     }
 
     /// A policy mr gives to look at only makes no file: a device would hold a wallet it cannot sign for.
@@ -224,6 +269,19 @@ mod tests {
                 .starts_with("policy (for display only: never register it on a signer):\n"),
             "{}",
             policy.text
+        );
+        // Every warning is kept, after the Check's lines, and none twice.
+        let lines = [
+            "warning: plate 8 carries fingerprint 00000001, which no seat at m/270028'/1'/2' declares: it is seated by origin path only",
+            "warning: seat 2: plate 8 carries fingerprint 00000001, but the card declares 0d9dbf98: the card's fingerprint is used",
+            "warning: seat 2 is fingerprint-disputed: the policy is offered for display only",
+        ];
+        assert_eq!(policy.amber, lines);
+        let mut checked = differs.clone();
+        checked.amber = vec!["verify: passed, but".to_owned(), lines[2].to_owned()];
+        assert_eq!(
+            run_policy(&checked).unwrap().amber,
+            ["verify: passed, but", lines[2], lines[0], lines[1]]
         );
         let why = policy.file.as_ref().unwrap_err();
         assert!(

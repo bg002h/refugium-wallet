@@ -278,6 +278,7 @@ pub(super) fn draw(
             (policy.text.as_str(), true, policy.file.is_ok())
         }
     };
+    b.set_amber(strings(p.policy().map_or(&[][..], |m| &m.amber)));
     b.set_open(p.open);
     b.set_toggle_label(
         if p.open {

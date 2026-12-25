@@ -89,9 +89,14 @@ fn money_in(sc: &ScriptedCore, at: &[(u64, usize)]) {
 /// A wallet restored at the late tip, at Watching: epoch 2 takes deposits there.
 fn late(name: &str) -> Rig {
     let r = rig_in(name, watch_script_at(LATE, LATE_TIME));
+    read_all_but_code_1(&r.app);
+    settle(&r.app);
+    watch(r)
+}
+
+/// "Watch this Refugium" after the Check, to Watching.
+fn watch(r: Rig) -> Rig {
     let app = &r.app;
-    read_all_but_code_1(app);
-    settle(app);
     press_button(app, "Watch this Refugium");
     settle(app);
     app.global::<SaveLoadBridge>().invoke_save_press();
@@ -164,6 +169,77 @@ fn restored_wallets_show_the_policy_of_their_epoch() {
     assert_eq!(policies(app), [E2]);
     assert!(shows_line(app, &intro(2)));
     assert!(!shows_line(app, variant));
+}
+
+/// The texts on the screen by which mr says "but", with their top edge.
+fn buts(app: &AppWindow) -> Vec<(String, f32)> {
+    common::dump(app)
+        .into_iter()
+        .map(|n| (if n.value.is_empty() { n.label } else { n.value }, n.y))
+        .filter(|(t, _)| t.starts_with("verify: passed, but ") || t.starts_with("warning: "))
+        .collect()
+}
+
+/// What the Check said in amber stands on the card too, above the buttons and the policy, however
+/// often the card is closed; a green Check leaves nothing there.
+#[test]
+fn restored_wallets_policy_keeps_the_checks_amber_lines() {
+    let r = rig_in("policy-amber", watch_script_at(LATE, LATE_TIME));
+    let rb = r.app.global::<RestoreBridge>();
+    rb.invoke_edit_card(CARD.into());
+    for plate in [format!("@0={PLATE0}"), format!("@1={PLATE1}")] {
+        let i = rb.invoke_add_plate();
+        rb.invoke_edit_plate(i, plate.into());
+    }
+    // Seat @1's check is missing: nothing ties its key to this wallet.
+    let i = rb.invoke_add_seat_check();
+    rb.invoke_edit_seat_check(i, SC0.into());
+    rb.invoke_check();
+    settle(&r.app);
+    assert!(rb.get_s5_amber());
+    let tie = rb.get_s5_tie().to_string();
+    assert!(tie.starts_with("verify: passed, but "), "{tie}");
+    let r = watch(r);
+    let app = &r.app;
+    money_in(&r.sc, &[(0, 0)]);
+    press_button(app, "Open your Refugium");
+    settle(app);
+    let on_the_card = |when: &str| {
+        let lines = buts(app);
+        assert!(
+            lines.iter().any(|(t, _)| *t == tie),
+            "{when}: {tie:?} is not on the card: {lines:?}"
+        );
+        let copy = common::dump(app)
+            .into_iter()
+            .filter(|n| n.role == AccessibleRole::Button && n.label == SAVE)
+            .map(|n| n.y)
+            .next()
+            .unwrap();
+        assert!(lines.iter().all(|(_, y)| *y < copy), "{when}: {lines:?}");
+    };
+    for (e, golden) in [(0, E0), (2, E2)] {
+        page(app, e);
+        on_the_card("closed");
+        press_button(app, SHOW);
+        assert_eq!(policies(app), [golden]);
+        on_the_card("open");
+        press_button(app, "Hide the policy");
+        on_the_card("closed again");
+        press_button(app, SHOW);
+        on_the_card("open again");
+        let b = app.global::<PolicyBridge>();
+        assert!(b.get_copy_enabled() && b.get_save_enabled());
+    }
+
+    // A green Check.
+    let r = late("policy-green");
+    money_in(&r.sc, &[(0, 0)]);
+    press_button(&r.app, "Open your Refugium");
+    settle(&r.app);
+    page(&r.app, 0);
+    press_button(&r.app, SHOW);
+    assert_eq!(buts(&r.app), Vec::<(String, f32)>::new());
 }
 
 /// A clipboard that keeps what was put on it, and whether it stays out of the history.

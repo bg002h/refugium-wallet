@@ -13,6 +13,8 @@ export global PolicyBridge {
     in property <string> toggle-label;
     in property <string> copy-label;
     in property <string> save-label;
+    // The Check's amber lines and mr's warnings, above the buttons whether the text shows or not.
+    in property <[string]> amber;
     // Each button and why it is off.
     in property <bool> show-enabled;
     in property <bool> copy-enabled;
@@ -60,6 +62,7 @@ export component PolicyBody inherits VerticalLayout {
         wrap: word-wrap;
     }
     Line { text: PolicyBridge.intro; }
+    for l in PolicyBridge.amber: SelectableNotice { text: l; }
     HorizontalLayout {
         alignment: start;
         GridLayout {
