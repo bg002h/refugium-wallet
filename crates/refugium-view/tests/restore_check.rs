@@ -2834,7 +2834,18 @@ fn check_names_the_seats_no_plate_was_compared_for() {
         }
         check(&mut m, &mut node, &sc, &api);
         let s = m.step5(&node);
-        assert_eq!(verify_last_line(&m, &node), "verify: passed", "{what}");
+        // mr 0.1.0-alpha.7 says it too: its last line names the seats, and
+        // step 5 keeps to its own words for them.
+        let last = verify_last_line(&m, &node);
+        match named {
+            None => assert_eq!(last, "verify: passed", "{what}"),
+            Some(_) => assert!(
+                last.starts_with(
+                    "verify: passed, but no plate, record or seed was compared at seat"
+                ),
+                "{what}: {last}"
+            ),
+        }
         let (want, text, mark) = match named {
             None => (
                 Step5State::Checked,
@@ -3323,6 +3334,10 @@ fn check_every_passed_but_ending_has_its_state() {
         ),
         (
             "the md1 card was compared at seat @0 by fingerprint only: this card's xpub there",
+            NotEverythingCompared,
+        ),
+        (
+            "no plate, record or seed was compared at seats @0, @1: a wrong or missing key plate",
             NotEverythingCompared,
         ),
         (
