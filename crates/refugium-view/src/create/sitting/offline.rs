@@ -1597,3 +1597,17 @@ impl CreateModel {
         Ok(())
     }
 }
+
+#[test]
+fn approval_comparison_includes_consent_even_when_the_plan_is_unchanged() -> Result<(), String> {
+    let mut model = CreateModel::new();
+    assert!(model.start_toggle_preset("owner-heir").is_ok());
+    let approved = json!({
+        "configuration": model.approval_configuration()?,
+        "consents": model.consents,
+    });
+    assert_eq!(model.settings_differ(&approved), Ok(false));
+    model.consents[0] = true;
+    assert_eq!(model.settings_differ(&approved), Ok(true));
+    Ok(())
+}
