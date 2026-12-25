@@ -6052,6 +6052,24 @@ fn u10_export_reconstructs_each_recipient_from_saved_mint_notes() {
     let notes = model.save_text().unwrap();
     let saved = PublicKit::from_saved(&notes, &held);
     assert_eq!(saved.len(), cards.len());
+    // F-M01: the heir copy has no card or key plates. The executor has both.
+    for (i, has_card) in [(2, false), (3, true)] {
+        for prefix in ["mr1", "mk1", "card digest: "] {
+            assert_eq!(
+                saved[i].records.iter().any(|r| r.value.starts_with(prefix)),
+                has_card,
+                "recipient {i}, {prefix}"
+            );
+        }
+    }
+    let header = "kit creator (creator):";
+    assert!(notes.contains(header));
+    let duplicate = notes.replacen(header, &format!("{header}\n{header}"), 1);
+    assert!(PublicKit::from_saved(&duplicate, &held).is_empty());
+    let keys = "  mk1 plates: seats @0, @1, @2, @3";
+    assert!(notes.contains(keys));
+    let plain = notes.replacen(keys, "  mk1 plates: unreadable", 1);
+    assert!(PublicKit::from_saved(&plain, &held).is_empty());
     let dir = s6_scratch("public-kits");
     for (i, kit) in saved.iter().enumerate() {
         let live = model.public_kit(i).unwrap();
