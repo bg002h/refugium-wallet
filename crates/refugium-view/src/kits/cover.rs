@@ -1047,6 +1047,17 @@ pub(super) fn seeds_said(seeds: &[(char, u8)]) -> String {
     )
 }
 
+fn root_plates(roots: &[(char, u8)]) -> String {
+    let added = if roots.len() == 1 {
+        words::ROOT_PLATE
+    } else {
+        words::ROOT_PLATES
+    };
+    added
+        .replace("<r>", &roots.len().to_string())
+        .replace("SEED <L>", &seeds_said(roots))
+}
+
 /// The box's page, one paragraph per item, and the letters of its seeds not in `checked`, seats
 /// rising. `answers`, `passphrase` and `checked` go by the seed's first seat.
 pub(super) fn box_cover(
@@ -1056,7 +1067,7 @@ pub(super) fn box_cover(
     checked: &BTreeSet<u8>,
 ) -> (Vec<String>, Vec<(char, u8)>) {
     let mut plates: Vec<String> = Vec::new();
-    let mut roots: Vec<String> = Vec::new();
+    let mut roots: Vec<(char, u8)> = Vec::new();
     let mut here: BTreeSet<u8> = BTreeSet::new();
     let mut absent: Vec<String> = Vec::new();
     let mut cards = 0usize;
@@ -1072,7 +1083,7 @@ pub(super) fn box_cover(
                     here.extend(seed.seats.iter().copied());
                 }
                 Some(InBox::Root) => {
-                    roots.push(seed.letter.to_string());
+                    roots.push((seed.letter, seed.seat()));
                     here.extend(seed.seats.iter().copied());
                 }
                 Some(InBox::No { card: true }) => cards += 1,
@@ -1101,17 +1112,8 @@ pub(super) fn box_cover(
             },
         );
     if !roots.is_empty() {
-        let added = if roots.len() == 1 {
-            words::ROOT_PLATE
-        } else {
-            words::ROOT_PLATES
-        };
         what.push(' ');
-        what.push_str(
-            &added
-                .replace("<r>", &roots.len().to_string())
-                .replace("SEED <L>", &format!("SEED {}", roots.join(", "))),
-        );
+        what.push_str(&root_plates(&roots));
     }
     let mut can = if absent.is_empty() {
         let said = said(facts, &here, &BTreeMap::new());
@@ -1252,6 +1254,18 @@ mod tests {
 
 #[cfg(test)]
 mod seeds_said_tests {
+    #[test]
+    fn kits_root_plates_of_one_letter_show_seats() {
+        assert_eq!(
+            super::root_plates(&[('E', 0), ('E', 1)]),
+            "2 root plates, from which SEED E, seat @0 and SEED E, seat @1 grow."
+        );
+        assert_eq!(
+            super::root_plates(&[('F', 2)]),
+            "1 root plate, from which SEED F grows."
+        );
+    }
+
     #[test]
     fn kits_unchecked_seeds_of_one_letter_show_seats() {
         assert_eq!(
