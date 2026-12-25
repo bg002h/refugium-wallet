@@ -278,7 +278,14 @@ pub(super) fn draw(
             (policy.text.as_str(), true, policy.file.is_ok())
         }
     };
-    b.set_amber(strings(p.policy().map_or(&[][..], |m| &m.amber)));
+    // Above the buttons: what someone must know before the policy is copied.
+    let mut amber: Vec<String> = seen
+        .variants
+        .iter()
+        .map(words::policy_other_variant)
+        .collect();
+    amber.extend(p.policy().into_iter().flat_map(|m| m.amber.iter().cloned()));
+    b.set_amber(strings(&amber));
     b.set_open(p.open);
     b.set_toggle_label(
         if p.open {
@@ -294,13 +301,11 @@ pub(super) fn draw(
     b.set_reason(reason.as_str().into());
     b.set_text(if p.open { text } else { "" }.into());
     b.set_saved(p.saved.as_str().into());
-    let mut notes = vec![
+    b.set_notes(strings(&[
         words::POLICY_COLDCARD.to_owned(),
         words::POLICY_OTHER_DEVICES.to_owned(),
         words::POLICY_PRIVACY.to_owned(),
-    ];
-    notes.extend(seen.variants.iter().map(words::policy_other_variant));
-    b.set_notes(strings(&notes));
+    ]));
 }
 
 fn start(app: &AppWindow, tx: Sender<Made>, call: PolicyCall) -> bool {

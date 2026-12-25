@@ -15,6 +15,7 @@ use crate::balance::BalanceModel;
 use crate::create::SaveResult;
 use crate::kits::page::{member, on_stack, refusal};
 use crate::mr_panel::WARNING_PREFIX;
+use crate::wallet::label::{PartKind, read_label};
 pub use refugium_words::restore::{
     POLICY_COLDCARD, POLICY_HEADING, POLICY_HIDE, POLICY_OTHER_DEVICES, POLICY_PRIVACY,
     POLICY_SAVE, POLICY_SHOW, policy_intro, policy_not_saved, policy_other_variant, policy_saved,
@@ -30,6 +31,9 @@ pub struct PolicyCall {
     set_id: String,
     k: usize,
     e: u64,
+    /// The wallet's page does not say that somebody besides its owner can spend now, so `mr`'s
+    /// lines about a key that spends alone are shown.
+    others_now: bool,
 }
 
 /// A wallet's policy as `mr` gave it.
@@ -55,6 +59,11 @@ pub fn policy_call(
 ) -> Option<PolicyCall> {
     let read = balance.grid_read(restore, node)?;
     let (inputs, amber) = restore.kept_inputs(node)?;
+    let others_now = read
+        .wallets
+        .iter()
+        .find(|w| (w.k, w.e, w.s) == (k, e, 0))
+        .is_none_or(|w| others_spend_now(&w.label));
     Some(PolicyCall {
         inputs: inputs.clone(),
         amber: amber.to_vec(),
@@ -65,6 +74,16 @@ pub fn policy_call(
         set_id: read.set_id,
         k,
         e,
+        others_now,
+    })
+}
+
+/// Whether a second path of this wallet is open at any time and its page does not say so: the page
+/// of a wallet with a wait has no "Who can spend, and from when". A label no one can read counts.
+fn others_spend_now(label: &str) -> bool {
+    read_label(label).is_none_or(|r| {
+        let open = r.parts.iter().filter(|p| p.kind == PartKind::Open).count();
+        r.is_wait && open > 1
     })
 }
 
@@ -106,7 +125,7 @@ fn make(call: &PolicyCall) -> Result<Policy, String> {
     let text = o.stdout().to_string();
     let mut amber = call.amber.clone();
     for line in o.stderr().lines().filter(|l| l.starts_with(WARNING_PREFIX)) {
-        if !of_the_dates(line) && !amber.iter().any(|a| a == line) {
+        if !of_the_dates(line, call.others_now) && !amber.iter().any(|a| a == line) {
             amber.push(line.to_owned());
         }
     }
@@ -127,15 +146,40 @@ fn make(call: &PolicyCall) -> Result<Policy, String> {
     })
 }
 
-/// Whether mr's warning is one a wallet with nothing amber gives too, for its dates alone: a guardrail
-/// that `--for-spend` skips, or from when a key spends alone. Every other warning is shown.
-fn of_the_dates(line: &str) -> bool {
+/// Whether the wallet's page already says what mr's warning says: that its date is past or close (the
+/// deadline guardrail, which `--for-spend` skips), or from when a key spends alone (not when
+/// `others_now`). Only these exact forms are left out: every other warning is shown, also of another
+/// guardrail, and also when mr changes a word.
+fn of_the_dates(line: &str, others_now: bool) -> bool {
     let line = line.strip_prefix(WARNING_PREFIX).unwrap_or(line);
-    line.starts_with("--for-spend skips the ")
-        || line
-            .strip_prefix("key @")
-            .and_then(|l| l.split_once(" alone spends "))
-            .is_some_and(|(i, _)| i.parse::<u8>().is_ok())
+    line.starts_with("--for-spend skips the deadline guardrail, which would refuse here: ")
+        || !others_now
+            && line
+                .strip_prefix("key @")
+                .and_then(|l| l.split_once(" alone spends "))
+                .is_some_and(|(i, when)| i.parse::<u8>().is_ok() && is_when(when))
+}
+
+/// mr's words for when a key spends alone: `now`, `after <n> days` (or hours), `after less than 1 hour`
+/// or `after <n> blocks (<range>)`, and nothing after them but the note on a taproot card's key numbers.
+fn is_when(when: &str) -> bool {
+    let when = when
+        .split_once(" (seat @")
+        .map_or(when, |(before, _)| before);
+    if when == "now" || when == "after less than 1 hour" {
+        return true;
+    }
+    let Some((n, unit)) = when.strip_prefix("after ").and_then(|w| w.split_once(' ')) else {
+        return false;
+    };
+    let n = n.replace(',', "");
+    let known = matches!(unit, "day" | "days" | "hour" | "hours")
+        || unit
+            .strip_prefix("blocks (")
+            .or_else(|| unit.strip_prefix("block ("))
+            .and_then(|range| range.strip_suffix(')'))
+            .is_some_and(|range| !range.contains(')'));
+    known && n.parse::<u64>().is_ok()
 }
 
 /// Why `mr` gave a policy to look at only: its warning, else the heading of its text.
@@ -195,6 +239,7 @@ mod tests {
             set_id: "7158f72c1db9fe83".to_owned(),
             k,
             e,
+            others_now: false,
         }
     }
 
@@ -212,7 +257,12 @@ mod tests {
         assert_eq!(policy.text, golden);
         assert_eq!(policy.file_name, "7158f72c-r1e1s0.json");
         assert!(policy.file.is_ok());
-        assert_eq!(policy.amber, Vec::<String>::new());
+        // The guardrail of the heir's scan is shown: the wallet's page does not say it.
+        assert_eq!(policy.amber.len(), 1, "{:?}", policy.amber);
+        assert!(policy.amber[0].starts_with(
+            "warning: --for-spend skips the beyond horizon guardrail, which would refuse here: epoch 1 is beyond the heir's default scan"
+        ));
+        assert_eq!(of_family((1, 0)).unwrap().amber, Vec::<String>::new());
         // Another epoch and another shape are other policies.
         assert_ne!(of_family((1, 0)).unwrap().text, golden);
         assert_ne!(of_family((0, 0)).unwrap().text, golden);
@@ -223,23 +273,71 @@ mod tests {
         );
     }
 
-    /// Only mr's two known warnings about dates are left out.
+    /// Only what the page says itself is left out; another guardrail, and any other form, is shown.
     #[test]
     fn policy_leaves_out_only_the_warnings_of_the_dates() {
-        for line in [
+        let alone = [
             "warning: key @0 alone spends now",
             "warning: key @11 alone spends after 30 days",
-            "warning: --for-spend skips the deadline guardrail, which would refuse here: already past",
-        ] {
-            assert!(of_the_dates(line), "{line}");
+            "warning: key @2 alone spends after 144 blocks (21 to 27 hours)",
+            "warning: key @0 alone spends now (seat @0 of the card; the policy's key numbers differ: `mr member --as policy` prints the map of policy keys)",
+        ];
+        for line in alone {
+            assert!(of_the_dates(line, false), "{line}");
+            assert!(!of_the_dates(line, true), "{line}");
         }
+        let deadline = "warning: --for-spend skips the deadline guardrail, which would refuse here: already past";
+        assert!(of_the_dates(deadline, false));
+        assert!(of_the_dates(deadline, true));
         for line in [
+            "warning: --for-spend skips the clamped guardrail, which would refuse here: slot 1, epoch 0: the @1 path has a lock clamped at its minimum",
+            "warning: --for-spend skips the beyond horizon guardrail, which would refuse here: epoch 1 is beyond the heir's default scan",
+            "warning: --for-spend skips the deadline and the open guardrail: already past",
+            "warning: key @1 alone spends now; its seed is also at seat @2",
+            "warning: key @1 alone spends after 144 blocks (21 to 27 hours) and is not tied (seat 1)",
+            "warning: key @1 alone spends any time",
             "warning: seat 2 is fingerprint-disputed: the policy is offered for display only",
             "warning: key @1 is not tied",
             "warning: a form no one knows alone spends now",
         ] {
-            assert!(!of_the_dates(line), "{line}");
+            assert!(!of_the_dates(line, false), "{line}");
         }
+    }
+
+    /// A second path open at any time in a wallet with a wait: its page tells only of the wait, so
+    /// the card shows mr's line. Card: 2-of-2 now, or key @2 alone now, or key @3 after 26280 blocks.
+    #[test]
+    fn policy_says_who_else_spends_now_when_the_page_does_not() {
+        let checks = [
+            "be5581c0f2229f11:@0=sc:f95c-cb45-65cc-86b7-d945-36b9-2d2f-545b",
+            "be5581c0f2229f11:@1=sc:2091-db03-518f-d755-3e20-7cbc-4a6f-158b",
+            "be5581c0f2229f11:@2=sc:c5de-47e6-fb5d-dc7f-34d2-4d28-91b9-9413",
+            "be5581c0f2229f11:@3=sc:f5be-f06b-c62c-5544-ec21-2080-2856-299a",
+        ];
+        let card = [
+            "mr1pp2pqppc86hkvspqcgqpsfjcrqs39exd9acqqqv65qc3qcazfyut32rq0gcxem0ucmdfg9c7djm4wqduargq5",
+        ];
+        let mut c = call(&card, &checks, (0, 0));
+        c.inputs.keys.truncate(4);
+        c.others_now = true;
+        assert_eq!(
+            run_policy(&c).unwrap().amber,
+            ["warning: key @2 alone spends now"]
+        );
+        let label = |paths: &str| {
+            format!(
+                "member (0, 0) [card d174ec6c]: chain 0, change chain 1; {paths}; shape 0 (id a2ac5ae1)"
+            )
+        };
+        let wait = "each UTXO's confirmation + 26,280 blocks (164 to 201 days)";
+        let others = |paths: &str| others_spend_now(&label(paths));
+        assert!(others(&format!("@0, @1 any time; @2 any time; @3 {wait}")));
+        // The owner's own key, and a page that lists who can spend.
+        assert!(!others(&format!("@0 any time; @1 {wait}")));
+        assert!(!others(
+            "@0, @1 any time; @2 any time; @3 from height 400,000"
+        ));
+        assert!(others_spend_now("a label no one can read"));
     }
 
     /// A policy mr gives to look at only makes no file: a device would hold a wallet it cannot sign for.

@@ -155,6 +155,15 @@ fn restored_wallets_show_the_policy_of_their_epoch() {
     assert!(shows_line(app, "The policy for a signing device"));
     assert!(shows_line(app, &intro(0)));
     assert!(shows_line(app, variant));
+    // Above the buttons: it is read before the policy is copied.
+    let top = |text: &str| {
+        common::dump(app)
+            .into_iter()
+            .find(|n| n.label == text || n.value == text)
+            .unwrap_or_else(|| panic!("{text}"))
+            .y
+    };
+    assert!(top(variant) < top(SHOW));
     assert_eq!(policies(app), Vec::<String>::new(), "hidden at first");
     press_button(app, SHOW);
     assert_eq!(policies(app), [E0]);
@@ -169,6 +178,22 @@ fn restored_wallets_show_the_policy_of_their_epoch() {
     assert_eq!(policies(app), [E2]);
     assert!(shows_line(app, &intro(2)));
     assert!(!shows_line(app, variant));
+}
+
+/// The page changes while mr still makes the first page's policy: the late answer is not shown there.
+#[test]
+fn restored_wallets_late_policy_is_not_shown_for_another_epoch() {
+    let r = late("policy-late");
+    let app = &r.app;
+    money_in(&r.sc, &[(0, 0), (2, 0)]);
+    press_button(app, "Open your Refugium");
+    settle(app);
+    let sb = app.global::<ShellBridge>();
+    sb.invoke_open_wallet(0, 0, "Savings".into());
+    assert!(!app.global::<PolicyBridge>().get_show_enabled());
+    page(app, 2);
+    press_button(app, SHOW);
+    assert_eq!(policies(app), [E2]);
 }
 
 /// The texts on the screen by which mr says "but", with their top edge.
