@@ -3256,7 +3256,7 @@ fn mint_gate_order() {
     sc.clear();
     // No job, the tick unticked.
     assert_eq!(reason(&m, &node).as_deref(), Some(OTHER_CARDS_WAIT));
-    // Ticked, seat 1's key field empty.
+    // Once ticked, the empty key field leaves the Mint waiting for handback.
     m.set_sibling_tick(true);
     edit_typed(&mut m, 1, "");
     assert_eq!(reason(&m, &node).as_deref(), Some(HANDBACK_WAIT));
