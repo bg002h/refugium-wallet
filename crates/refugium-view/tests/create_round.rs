@@ -2101,7 +2101,7 @@ fn seat_key_line_of_another_wallet_seat_or_network_does_not_check() {
     assert!(
         refusal
             .as_deref()
-            .is_some_and(|r| r.contains("seat key is for another network")),
+            .is_some_and(|r| r.contains("it is a key for Bitcoin's main network")),
         "{refusal:?}"
     );
     assert_ne!(state, Step5State::Checked, "another network");

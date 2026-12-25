@@ -200,7 +200,9 @@ run_case w2_sitting_wiring::fresh::fresh_approved_sitting_reaches_real_helper on
 echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer through the production launcher; the helper refused the line terminal before any draw'
 # The -2 route refuses a line terminal: the PTY approval driver types the helper's screens while
 # the Rust case (one AppWindow) imports each result and writes the wallet-side files (PD-3).
-if ! python3 -u "$wallet/scripts/offline-sitting-journey.py" "$bin" ab --drill-dir "$RW_DRILL_DIR" >"$scratch/ab.log" 2>&1; then
+# The driver takes only an empty private runtime folder, and the case above left its files in the shared one.
+mkdir -m700 "$scratch/ab-runtime"
+if ! XDG_RUNTIME_DIR="$scratch/ab-runtime" python3 -u "$wallet/scripts/offline-sitting-journey.py" "$bin" ab --drill-dir "$RW_DRILL_DIR" >"$scratch/ab.log" 2>&1; then
     echo 'FAIL wallet GUI case fresh_root_wallets_same_window (PTY approval driver; build or assertion)' >&2
     sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/ab.log" | tail -3 >&2 || true
     sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \\1/p" "$scratch/ab.log" | tail -4 >&2 || true
@@ -216,7 +218,7 @@ cp "$scratch/kits/a/issued.json" "$scratch/oracle.json"
 cp "$scratch/kits/a/alice/public-kit.txt" "$RW_PUBLIC_KIT_DIR/alice.txt"
 cp "$scratch/kits/a/bob/public-kit.txt" "$RW_PUBLIC_KIT_DIR/bob.txt"
 # Delete private test copies before the clean-profile public restore.
-find "$scratch"/{kits,tmp,config,state,runtime} -depth -mindepth 1 -delete
+find "$scratch"/{kits,tmp,config,state,runtime,ab-runtime} -depth -mindepth 1 -delete
 if ! "$here/public-restore.sh" "$wallet" "$RW_PUBLIC_KIT_DIR" >"$scratch/public-restore.log" 2>&1; then
     echo 'FAIL isolated wallet GUI public-plate restore' >&2
     sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/public-restore.log" >&2

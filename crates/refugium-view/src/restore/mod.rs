@@ -399,7 +399,7 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
         {
             return PlateCheck::Refused(refugium_words::restore::key_entry(
                 n,
-                refugium_words::restore::SEAT_KEY_OTHER_NETWORK,
+                refugium_words::restore::DEVICE_KEY_MAIN_NETWORK,
             ));
         }
         match mr_codec::seatkey::as_record(&v, None, false, None) {
@@ -471,6 +471,10 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
         let rest = rest.trim_start();
         if device_shape(after_seat_label(rest).unwrap_or(rest)) {
             return Some(words::DEVICE_KEY_MULTIPLE.into());
+        }
+        // The key itself is whole: a name or a note stands behind it.
+        if first.parse::<miniscript::bitcoin::bip32::Xpub>().is_ok() && !rest.is_empty() {
+            return Some(words::DEVICE_KEY_TEXT_AFTER.into());
         }
         if !rest.is_empty()
             && rest

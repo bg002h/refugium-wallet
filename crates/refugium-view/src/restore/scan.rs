@@ -333,7 +333,10 @@ impl Kit {
                 .ok_or(refugium_words::restore::UNREADABLE_PUBLIC_SEAT_KEY_LINE)?;
             let network = miniscript::bitcoin::NetworkKind::from(session_network().to_bitcoin());
             if first.xpub.network != network {
-                return Err(refugium_words::restore::SEAT_KEY_OTHER_NETWORK.into());
+                return Err(refugium_words::restore::unreadable_seat_key_line(
+                    refugium_words::restore::DEVICE_KEY_MAIN_NETWORK,
+                )
+                .into());
             }
             let seat = first.seat;
             self.last_label = refugium_words::restore::public_key_seat(seat);

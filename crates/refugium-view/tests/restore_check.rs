@@ -2372,7 +2372,12 @@ fn restore_device_key_main_network() {
     let before = m.plate_values();
     assert_eq!(
         m.scan_public_records(&node, &seat_key_line(&xpub, 2, 'F')),
-        Err("This seat key is for another network.".to_owned())
+        Err(format!("Unreadable public seat-key line: {MAIN_NETWORK}."))
+    );
+    let typed = model(&family_card(), &[&seat_key_line(&xpub, 2, 'F')], &[]);
+    assert_eq!(
+        typed.plate_refusal(0),
+        Some(format!("Key entry 1: {MAIN_NETWORK}"))
     );
     assert_eq!(m.plate_values(), before);
     accepted(m.scan_public_records(&node, &seat_key_line(bob(), 2, 'F')));
@@ -3415,6 +3420,14 @@ fn restore_device_key_separates_a_second_key_from_a_broken_line() {
     let (origin, body) = key.split_once(']').unwrap();
     let (left, right) = body.split_at(25);
     for (input, why) in [
+        (
+            format!("{key} Bob"),
+            "there is something after the key: leave it out",
+        ),
+        (
+            format!("{key} Bob's phone"),
+            "there is something after the key: leave it out",
+        ),
         (
             format!("{key} {key}"),
             "this entry holds more than one key: put each key in its own entry",

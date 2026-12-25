@@ -695,12 +695,16 @@ pub fn device_key_does_not_fit_seat(j: impl std::fmt::Display) -> String {
     )
 }
 
-/// A valid seat-key line whose extended public key is for a different network.
-pub const SEAT_KEY_OTHER_NETWORK: &str = "This seat key is for another network.";
+/// A scanned `seat key:` line that is refused for `reason`.
+pub fn unreadable_seat_key_line(reason: impl std::fmt::Display) -> String {
+    format!("Unreadable public seat-key line: {reason}.")
+}
 
 /// Two device keys pasted into one field.
 pub const DEVICE_KEY_MULTIPLE: &str =
     "this entry holds more than one key: put each key in its own entry";
+/// A name or a note behind a key that is whole.
+pub const DEVICE_KEY_TEXT_AFTER: &str = "there is something after the key: leave it out";
 /// A break inside the encoded key, not a gap after the origin.
 pub const DEVICE_KEY_SPACE: &str =
     "there is a space inside the key: copy it again without spaces or line breaks";

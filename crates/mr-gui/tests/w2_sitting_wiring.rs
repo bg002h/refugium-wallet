@@ -1692,6 +1692,55 @@ fn w2_wire_autoread_waits_for_save_dialog() {
     assert!(run_until(&r.app, 8, read_shown), "still armed after Save");
 }
 
+/// Each file decision holds the read back, and none of them ends the watch: the result is read
+/// once, after the last one is answered.
+#[test]
+fn w2_wire_autoread_waits_for_every_file_decision() {
+    type Set = fn(&AppWindow, bool);
+    fn text(on: bool) -> slint::SharedString {
+        if on { "asked" } else { "" }.into()
+    }
+    let decisions: [(&str, Set); 7] = [
+        ("Save", |a, on| {
+            a.global::<SaveLoadBridge>().set_save_open(on);
+        }),
+        ("Open", |a, on| {
+            a.global::<SaveLoadBridge>().set_open_open(on);
+        }),
+        ("the list", |a, on| {
+            a.global::<SaveLoadBridge>().set_list_open(on);
+        }),
+        ("Delete", |a, on| {
+            a.global::<SaveLoadBridge>().set_delete_question(text(on));
+        }),
+        ("Mint", |a, on| {
+            a.global::<SaveLoadBridge>().set_mint_question(text(on));
+        }),
+        ("the open question", |a, on| {
+            a.global::<SaveLoadBridge>().set_open_question(text(on));
+        }),
+        ("Close", |a, on| {
+            a.global::<CreateBridge>().set_close_asking(on);
+        }),
+    ];
+    let (r, _d) = exported();
+    on_create(&r);
+    decisions[0].1(&r.app, true);
+    put_hb(&r, HANDBACK_FIXTURE);
+    for (i, (name, set)) in decisions.iter().enumerate() {
+        set(&r.app, true);
+        if i > 0 {
+            decisions[i - 1].1(&r.app, false);
+        }
+        assert!(!run_until(&r.app, 3, read_shown), "read behind {name}");
+    }
+    decisions[6].1(&r.app, false);
+    assert!(
+        run_until(&r.app, 8, read_shown),
+        "the watch ended behind a decision"
+    );
+}
+
 #[test]
 fn w2_wire_autoread_waits_while_guide_open() {
     // An export armed the watch (Continue), then an unchanged re-export opens the guide
