@@ -22,4 +22,4 @@ The CLI nightly covers all 40 pairs of five entropy lengths and thresholds 2–9
 
 The BIP39 English word list in this directory is the standard 2,048-word list. The oracle checks its SHA-256 before use. The test-only implementation supports English, empty passphrases and the hardened BIP48 regtest account path.
 
-The suite prints public case parameters and regtest receipts. Child diagnostics carrying private material are captured in private scratch. Core dumps are disabled in the acceptance runner. Native GPU rendering, hardware camera/engraver acceptance and process-memory erasure have separate acceptance requirements.
+The suite prints public case parameters and regtest receipts. Child diagnostics carrying private material are captured in private scratch. When a tool call ends the holder's recovery, the log names the tool and its exit code, and adds the tool's text only for a call that carries no private material. Core dumps are disabled in the acceptance runner. Native GPU rendering, hardware camera/engraver acceptance and process-memory erasure have separate acceptance requirements.

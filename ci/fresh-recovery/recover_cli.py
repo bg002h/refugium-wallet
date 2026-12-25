@@ -59,6 +59,40 @@ def rpc(method, *args, wallet=None):
         return value
 
 
+def archive_round_trip(broadcast_hex, mt="/tools/mt"):
+    # The offline archive is a bearer artifact. Keep every stage on stdin.
+    # mt reads only this regtest transaction, never a key, so its refusal may be logged.
+    plates = command(
+        [mt, "encode", "--offline", "--quiet"], broadcast_hex + "\n", public_error=True
+    )
+    records = plates.splitlines()
+    require(
+        len(records) > 1
+        and all(
+            re.fullmatch(r"mt1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]+", r) for r in records
+        ),
+        "mt did not produce the expected multi-plate transaction archive",
+    )
+    incomplete = subprocess.run(
+        [mt, "decode", "--offline", "--quiet"],
+        input="\n".join(records[1:]) + "\n",
+        text=True,
+        capture_output=True,
+    )
+    require(
+        incomplete.returncode != 0 and not incomplete.stdout.strip(),
+        "mt emitted a transaction from an incomplete archive",
+    )
+    restored = command(
+        [mt, "decode", "--offline", "--quiet"], plates + "\n", public_error=True
+    )
+    require(
+        bytes.fromhex(restored) == bytes.fromhex(broadcast_hex),
+        "mt archive changed transaction bytes",
+    )
+    return restored
+
+
 def wallet_spend(descs, holders, output, flow):
     require(rpc("getblockchaininfo")["chain"] == "regtest", "Only regtest is supported")
     single_only = os.environ.get("SINGLE_HOLDER") == "1"
@@ -217,38 +251,7 @@ def wallet_spend(descs, holders, output, flow):
     require(check["allowed"], f"Signed spend rejected: {check.get('reject-reason')}")
     broadcast_hex = signed["hex"]
     if Path("/tools/mt").is_file():
-        # The offline archive is a bearer artifact. Keep every stage on stdin.
-        plates = command(
-            ["/tools/mt", "encode", "--offline", "--quiet", "--group-size", "0"],
-            broadcast_hex + "\n",
-        )
-        records = plates.splitlines()
-        require(
-            len(records) > 1
-            and all(
-                re.fullmatch(r"mt1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]+", r)
-                for r in records
-            ),
-            "mt did not produce the expected multi-plate transaction archive",
-        )
-        incomplete = subprocess.run(
-            ["/tools/mt", "decode", "--offline", "--quiet"],
-            input="\n".join(records[1:]) + "\n",
-            text=True,
-            capture_output=True,
-        )
-        require(
-            incomplete.returncode != 0 and not incomplete.stdout.strip(),
-            "mt emitted a transaction from an incomplete archive",
-        )
-        restored = command(
-            ["/tools/mt", "decode", "--offline", "--quiet"], plates + "\n"
-        )
-        require(
-            bytes.fromhex(restored) == bytes.fromhex(broadcast_hex),
-            "mt archive changed transaction bytes",
-        )
-        broadcast_hex = restored
+        broadcast_hex = archive_round_trip(broadcast_hex)
     txid = rpc("sendrawtransaction", broadcast_hex)
     require(txid == check["txid"], "Broadcast txid changed")
     require(txid in rpc("getrawmempool"), "Broadcast absent from regtest mempool")
