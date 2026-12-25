@@ -3,7 +3,7 @@
 // component shows it and forwards the holder's actions. Send reads nothing
 // until "Build PSBT" (MD24-10), and nothing runs by itself (ruling S1).
 import { Theme } from "../theme.slint";
-import { SectionSurface, ActionNotice, Heading, IceButton, PageKey } from "../widgets.slint";
+import { SectionSurface, ActionNotice, FocusRing, Heading, IceButton, PageKey } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { PageTitle } from "parts.slint";
@@ -25,6 +25,15 @@ export struct SdFrom {
     sum: string,
     selectable: bool,
     reason: string,
+    chosen: bool,
+}
+
+// One answer to "Who will sign?" (heir spec 3.2): its label, the lines under it joined with line
+// breaks, and why it cannot be chosen now.
+export struct SdSigner {
+    label: string,
+    lines: string,
+    off: string,
     chosen: bool,
 }
 
@@ -70,6 +79,10 @@ export global SendBridge {
     in property <string> card-note;
     in property <[string]> card-stays;
 
+    // "Who will sign?" under the From card; empty in a wallet with no heir whose money must rest.
+    in property <string> signers-heading;
+    in property <[SdSigner]> signers;
+
     // The fields.
     in property <[SdFrom]> from;
     in property <string> from-none;
@@ -112,6 +125,8 @@ export global SendBridge {
     // The Review's lines joined with line breaks: one selectable text.
     in property <string> review-text;
     in property <bool> has-review;
+    // Above the Review: a coin it spends has not rested long enough any more (T-RP-14).
+    in property <string> review-above;
     in property <[string]> saved;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> saved-text;
@@ -134,6 +149,7 @@ export global SendBridge {
     // Back, Esc and the crumb leave Send: what it built is dropped (SP-5), as a field change drops it.
     callback drop-result();
     callback choose(int);
+    callback choose-signer(int);
     callback pay-to-edited(string);
     callback amount-edited(string);
     callback everything-toggled();
@@ -160,6 +176,94 @@ component Body inherits Text {
     font-size: Theme.body-size;
     color: Theme.text;
     wrap: word-wrap;
+}
+
+// One answer to "Who will sign?": a radio button whose label wraps at the width it has.
+component SignerButton inherits Rectangle {
+    in property <SdSigner> signer;
+    in property <bool> read-only;
+    callback picked;
+    property <bool> on: root.signer.off == "" && !root.read-only;
+    property <length> mark: 20px;
+    function pick() { if (root.on && !root.signer.chosen) { root.picked(); } }
+    min-height: max(Theme.min-target, name.preferred-height);
+    preferred-height: self.min-height;
+    accessible-role: radio-button;
+    accessible-label: root.signer.label;
+    accessible-checkable: true;
+    accessible-checked: root.signer.chosen;
+    accessible-enabled: root.on;
+    accessible-description: root.signer.off;
+    accessible-action-default => { root.pick(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.pick();
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        clicked => { focus.focus(); root.pick(); }
+        mouse-cursor: root.on ? pointer : not-allowed;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: root.mark;
+        height: root.mark;
+        border-radius: self.height / 2;
+        border-width: 1px;
+        border-color: root.signer.chosen ? Theme.ice : Theme.control-edge;
+        opacity: root.on || root.signer.chosen ? 1 : 0.5;
+        if root.signer.chosen: Rectangle {
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background: Theme.ice;
+        }
+    }
+    name := Text {
+        x: root.mark + Theme.sp-10;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - self.x;
+        height: self.preferred-height;
+        text: root.signer.label;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        opacity: root.on || root.signer.chosen ? 1 : 0.5;
+        wrap: word-wrap;
+        accessible-role: none;
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 6px;
+    }
+}
+
+component SendSigners inherits VerticalLayout {
+    spacing: Theme.sp-8;
+    Muted { text: SendBridge.signers-heading; }
+    for g[i] in SendBridge.signers: VerticalLayout {
+        spacing: Theme.sp-4;
+        SignerButton {
+            signer: g;
+            read-only: SendBridge.read-only;
+            picked => { SendBridge.choose-signer(i); }
+        }
+        if g.lines != "": send-signer-lines := SelectableText {
+            min-height: self.text-height;
+            preferred-height: self.text-height;
+            text: g.lines;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+    }
 }
 
 // The three cards of Send (board R1, boards win): From, then Pay to / Amount / Fee rate / Build at the left, and
@@ -266,6 +370,7 @@ component SendFromCard inherits SectionSurface {
             color: Theme.text-muted;
         }
     }
+    if SendBridge.signers.length > 0: SendSigners { }
     }
 }
 
@@ -390,6 +495,7 @@ component SendPsbtCard inherits SectionSurface {
         }
         for l in SendBridge.lead: send-lead := SelectableNotice { text: l; }
         if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
+        if SendBridge.review-above != "": send-review-above := SelectableNotice { text: SendBridge.review-above; }
         // One selectable text, one Tab stop (walk1 I-1).
         send-review := SelectableText { text: SendBridge.review-text; }
         HorizontalLayout {

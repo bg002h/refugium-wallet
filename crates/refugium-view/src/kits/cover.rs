@@ -46,6 +46,8 @@ impl Way {
 pub(super) struct WalletFacts {
     pub(super) name: String,
     pub(super) ways: Vec<Way>,
+    /// [`super::Wallet`]'s `taproot`.
+    pub(super) taproot: bool,
 }
 
 impl WalletFacts {
@@ -124,7 +126,7 @@ impl Facts<'_> {
     pub(super) fn kinds(&self, own: &BTreeSet<u8>) -> Vec<Vec<(usize, Kind)>> {
         self.wallets
             .iter()
-            .map(|w| paths::kinds(&w.spends(), own))
+            .map(|w| paths::kinds(&w.spends(), own, w.taproot))
             .collect()
     }
 
@@ -600,27 +602,45 @@ pub(super) struct Holder<'a> {
 struct Blocks {
     date: Vec<usize>,
     rest: Vec<usize>,
-    waits: Vec<i64>,
+    /// Smallest first.
+    waits: Vec<u32>,
 }
 
 fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
     let date = facts.with_kind(own, Kind::Date);
     let rest = facts.with_kind(own, Kind::Rest);
     let kinds = facts.kinds(own);
-    let mut waits: Vec<i64> = Vec::new();
+    let mut waits: BTreeSet<u32> = BTreeSet::new();
     for (wallet, kinds) in facts.wallets.iter().zip(&kinds) {
         for (i, kind) in kinds {
             if *kind != Kind::Rest {
                 continue;
             }
-            if let Some((_, w)) = wallet.ways.get(*i).and_then(|w| w.wait)
-                && !waits.contains(&w)
-            {
-                waits.push(w);
-            }
+            let wait = wallet.ways.get(*i).and_then(|w| w.wait);
+            waits.extend(wait.and_then(|(_, w)| u32::try_from(w).ok()));
         }
     }
-    Blocks { date, rest, waits }
+    Blocks {
+        date,
+        rest,
+        waits: waits.into_iter().collect(),
+    }
+}
+
+/// The answers in Send that step 5 of the rest block quotes, one for each of `waits`.
+fn rest_choices(waits: &[u32]) -> String {
+    let quoted: Vec<String> = waits
+        .iter()
+        .map(|w| {
+            let wait = crate::dashboard::format::wait_text(*w);
+            format!("\"{}\"", crate::send::an_heir_whose_money_must_rest(wait))
+        })
+        .collect();
+    let mut out = quoted.join(" or ");
+    if quoted.len() > 1 {
+        out.push_str(words::AS_YOUR_LINE_SAYS);
+    }
+    out
 }
 
 fn wallet_names(facts: &Facts<'_>, at: &[usize]) -> String {
@@ -726,7 +746,10 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     }
 
     let cards = words::THE_CARDS.to_owned();
-    let look = words::TO_LOOK.replace("<plate>", plate);
+    let open = refugium_words::shell::OPEN_FROM_PLATES;
+    let look = words::TO_LOOK
+        .replace("<open>", open)
+        .replace("<plate>", plate);
     let to_spend = if holder.no_notes {
         words::TO_SPEND_BARE
     } else {
@@ -746,6 +769,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     let both = !blocks.date.is_empty() && !blocks.rest.is_empty();
     let with_others = in_open || both;
     let mut money: Vec<String> = Vec::new();
+    let sign = words::SIGN_AND_SEND.replace("<card>", crate::restore::policy::POLICY_HEADING);
     if !blocks.date.is_empty() {
         let names = wallet_names(facts, &blocks.date);
         let head = if in_open {
@@ -753,41 +777,37 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         } else {
             words::DATE_HEAD.to_owned()
         };
-        let seven = if with_others {
-            words::STEP_SEVEN_DATES.replace("<w>", &names)
+        let eight = if with_others {
+            words::STEP_EIGHT_DATES.replace("<w>", &names)
         } else {
-            words::STEP_SEVEN_ALL.to_owned()
+            words::STEP_EIGHT_ALL.to_owned()
         };
         money.push(format!(
-            "{head}{}{seven}{}",
-            words::DATE_STEPS.replace("<address>", &holder.address),
-            words::STEP_SEVEN_END
+            "{head}{}{sign}{eight}{}",
+            words::DATE_STEPS
+                .replace("<open>", open)
+                .replace("<everything>", crate::send::EVERYTHING_LABEL)
+                .replace("<address>", &holder.address),
+            words::STEP_EIGHT_END
         ));
     }
     if !blocks.rest.is_empty() {
         let names = wallet_names(facts, &blocks.rest);
-        let (head, five) = if with_others {
-            (
-                words::REST_HEAD_IN.replace("<w>", &names),
-                words::STEP_FIVE_FOR.replace("<w>", &names),
-            )
+        let head = if with_others {
+            words::REST_HEAD_IN.replace("<w>", &names)
         } else {
-            (words::REST_HEAD.to_owned(), words::STEP_FIVE.to_owned())
+            words::REST_HEAD.to_owned()
         };
-        let six: String = blocks
-            .waits
-            .iter()
-            .map(|w| {
-                words::STEP_SIX
-                    .replace("<n>", &w.to_string())
-                    .replace("<w>", &mr_codec::tip::fmt_int(i128::from(*w)))
-            })
-            .collect();
+        let five = words::REST_STEP_FIVE
+            .replace("<who>", crate::send::WHO_WILL_SIGN)
+            .replace("<everything>", crate::send::EVERYTHING_RESTED_LABEL)
+            .replace("<choice>", &rest_choices(&blocks.waits));
         money.push(format!(
-            "{head}{}{five}{}{six}{}",
-            words::REST_STEPS.replace("<address>", &holder.address),
-            words::STEP_FIVE_END.replace("<plate>", plate),
-            words::STEP_SEVEN_REST
+            "{head}{}{five}{sign}{}",
+            words::REST_STEPS
+                .replace("<open>", open)
+                .replace("<address>", &holder.address),
+            words::REST_STEP_EIGHT
         ));
     }
 
@@ -1187,6 +1207,7 @@ mod tests {
             wallets: vec![WalletFacts {
                 name: "W".to_owned(),
                 ways: Vec::new(),
+                taproot: false,
             }],
             people: &people,
             creator: String::new(),
@@ -1232,6 +1253,24 @@ mod seeds_said_tests {
         assert_eq!(
             super::seeds_said(&[('E', 0), ('E', 1), ('F', 2)]),
             "SEED E, seat @0, SEED E, seat @1 and SEED F"
+        );
+    }
+
+    /// Step 5 of the rest block with one waiting time and with two (heir spec K2).
+    #[test]
+    fn kits_rest_step_quotes_every_wait() {
+        let of = |w| {
+            let wait = crate::dashboard::format::wait_text(w);
+            format!("\"An heir whose money must rest {wait}, alone\"")
+        };
+        assert_eq!(super::rest_choices(&[65_535]), of(65_535));
+        assert_eq!(
+            super::rest_choices(&[9, 20]),
+            format!(
+                "{} or {}, as your line for that wallet above says",
+                of(9),
+                of(20)
+            )
         );
     }
 }

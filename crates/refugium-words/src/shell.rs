@@ -26,6 +26,9 @@ pub const CONTINUE_START: &str = "Continue to the start screen";
 /// The place Create (UI §8.3).
 pub const CONTINUE_CREATE: &str = "Continue to Create a Refugium";
 
+/// The label of Start's button that opens a Refugium from its plates.
+pub const OPEN_FROM_PLATES: &str = "Open a Refugium from its plates";
+
 /// The place Restore (UI §12.1).
 pub const CONTINUE_RESTORE: &str = "Continue to Open a Refugium from its plates";
 

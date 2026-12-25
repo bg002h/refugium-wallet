@@ -58,6 +58,11 @@ pub struct BuildCall {
     pub(crate) amount: Option<u64>,
     /// Fee rate in thousandths of a sat/vB.
     pub(crate) fee: u64,
+    /// The rest choice W the holder made (heir spec 3.4): only coins with W or more confirmations,
+    /// each with sequence W. `None` is today's payment.
+    pub(crate) rest: Option<u32>,
+    /// The From member's waiting times for one key alone ([`super::rest::rest_waits`]).
+    pub(crate) waits: Vec<u32>,
     pub(crate) stamp: WatchStamp,
     /// Balance's read count when "Build PSBT" was pressed.
     pub(crate) read: u64,
@@ -121,6 +126,10 @@ pub(crate) struct Built {
     /// With a `lock_height` and change: the block, with its dates, before which the heir cannot
     /// spend the change alone. `None` when the change is open to the heir too.
     pub(crate) relock: Option<String>,
+    /// The waiting time every input's sequence was asked for and has, in blocks (heir spec 3.4).
+    pub(crate) rest: Option<u32>,
+    /// [`BuildCall`]'s `waits`; empty for a sweep.
+    pub(crate) waits: Vec<u32>,
 }
 
 impl Built {
@@ -193,6 +202,9 @@ pub(crate) enum Outcome {
     PayToUnknownType,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
     SumShort(u64),
+    /// Under a rest choice, none of From's outputs in Build's `listunspent` has rested (T-RP-06),
+    /// or it holds none with 1 or more confirmations (T-RP-13): the line. Nothing was built.
+    NothingRested(String),
     /// PMD-7b: no receive descriptor of wallet (k, c) (or no change descriptor after it); `name`
     /// is the wallet's name (T-RH-06).
     NoMember { name: String },
@@ -444,14 +456,33 @@ fn same_address(a: &str, b: &str) -> bool {
     matches!((script_of(a), script_of(b)), (Some(x), Some(y)) if x == y)
 }
 
+/// The locks a PSBT is asked for, and then checked for: its `locktime` (0 for none) and the
+/// waiting time of every input, in blocks.
+#[derive(Clone, Copy, Debug, Default)]
+struct Locks {
+    height: u32,
+    rest: Option<u32>,
+}
+
+impl Locks {
+    /// Every input's sequence: the rest choice's blocks, else 0xfffffffd.
+    fn sequence(self) -> miniscript::bitcoin::Sequence {
+        self.rest.map_or(
+            miniscript::bitcoin::Sequence::ENABLE_RBF_NO_LOCKTIME,
+            miniscript::bitcoin::Sequence,
+        )
+    }
+}
+
 /// Bug hunt 2026-11-25 fix review r3 F1: whether `psbt`, the bytes Core's
 /// `walletcreatefundedpsbt` returned (kept, saved and handed to the signer), are the
 /// transaction `decodepsbt` described in `raw` and `outputs`, so that no check reads only the
 /// node's account of them. The bytes must parse as a PSBT whose unsigned transaction has
-/// the exact requested lock height (`lock_height`, 0 for no lock) and spends `decodepsbt`'s
-/// `tx.vin` in order; every input's sequence is 0xfffffffd (replaceable, no relative lock, so
-/// no `older()` path is satisfiable; a reached height can satisfy `after()`, never a
-/// timestamp); each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
+/// the exact requested lock height (`locks.height`, 0 for no lock) and spends `decodepsbt`'s
+/// `tx.vin` in order; every input's sequence is the one asked for ([`Locks::sequence`]:
+/// 0xfffffffd, replaceable, no relative lock, so no `older()` path is satisfiable; or exactly the
+/// rest choice's blocks, and then the transaction's version is 2, since in version 1 no waiting
+/// time counts; a reached height can satisfy `after()`, never a timestamp); each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
 /// which is `listunspent`'s for that output among `mine`, and whose script is `listunspent`'s
 /// `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the
 /// transaction it spends (its txid), whose output at the input's vout is exactly `witness_utxo`
@@ -463,9 +494,9 @@ fn bytes_agree(
     raw: &RawValue,
     outputs: &[ReviewOutput],
     mine: &[&Unspent],
-    lock_height: u32,
+    locks: Locks,
 ) -> bool {
-    bytes_agree_at(psbt, raw, outputs, mine, lock_height).is_some()
+    bytes_agree_at(psbt, raw, outputs, mine, locks).is_some()
 }
 
 fn bytes_agree_at(
@@ -473,11 +504,13 @@ fn bytes_agree_at(
     raw: &RawValue,
     outputs: &[ReviewOutput],
     mine: &[&Unspent],
-    lock_height: u32,
+    locks: Locks,
 ) -> Option<()> {
     let p = Psbt::deserialize(psbt).ok()?;
     let tx = &p.unsigned_tx;
-    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::from_height(lock_height).ok()?)
+    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::from_height(locks.height).ok()?)
+        .then_some(())?;
+    (locks.rest.is_none() || tx.version == miniscript::bitcoin::transaction::Version::TWO)
         .then_some(())?;
     let vin = decoded_vin(raw)?;
     let amounts = decoded_amounts(raw)?;
@@ -502,7 +535,7 @@ fn bytes_agree_at(
         let coin = mine.iter().find(|o| o.txid == *txid && o.vout == *vout)?;
         (utxo.value.to_sat() == *amount && *amount == coin.sats).then_some(())?;
         (utxo.script_pubkey == coin.spk).then_some(())?;
-        (txin.sequence == miniscript::bitcoin::Sequence::ENABLE_RBF_NO_LOCKTIME).then_some(())?;
+        (txin.sequence == locks.sequence()).then_some(())?;
         if let Some(prev) = &input.non_witness_utxo {
             (prev.compute_txid() == at.txid).then_some(())?;
             (prev.output.get(usize::try_from(at.vout).ok()?) == Some(utxo)).then_some(())?;
@@ -642,10 +675,20 @@ fn calls(
         .call(n, Method::ListUnspent, vec![json!(1)])
         .map_err(|_| Stop::Reply)?;
     let outs = unspent(&raw).ok_or(unreadable(Method::ListUnspent))?;
-    let mine: Vec<&Unspent> = outs
+    let mut mine: Vec<&Unspent> = outs
         .iter()
         .filter(|o| o.confirmations >= 1 && o.parents.iter().any(|p| call.from.contains(p)))
         .collect();
+    if let Some(w) = call.rest {
+        let coins: Vec<super::rest::Coin> =
+            mine.iter().map(|o| (o.sats, o.confirmations)).collect();
+        mine.retain(|o| super::rest::rested(o.confirmations, w));
+        if mine.is_empty() {
+            let line = super::rest::none_rested(&coins, w, tip.blocks, tip.mediantime)
+                .unwrap_or_else(|| super::texts::NO_CONFIRMED_MONEY_NOW.to_owned());
+            return Ok(Outcome::NothingRested(line));
+        }
+    }
     let sum = mine
         .iter()
         .try_fold(0u64, |s, o| s.checked_add(o.sats))
@@ -666,7 +709,14 @@ fn calls(
         call.fee,
         change.as_deref(),
         call.amount.is_none(),
-        reached_height(&call.from, tip.blocks),
+        Locks {
+            // A sequence of W opens no date, so a rest choice has no height (heir spec 3.4).
+            height: match call.rest {
+                Some(_) => 0,
+                None => reached_height(&call.from, tip.blocks),
+            },
+            rest: call.rest,
+        },
     )
     .map(|mut b| {
         // The paid output is bound to the Pay to typed, by script (a bech32 address typed in
@@ -676,6 +726,7 @@ fn calls(
             return Outcome::Mismatch;
         }
         b.change_name = change_name;
+        b.waits.clone_from(&call.waits);
         if b.lock_height > 0 && b.outputs.iter().any(|o| o.change) {
             b.relock = change_at.and_then(|at| relock(&call.descriptors, at, tip));
         }
@@ -719,7 +770,18 @@ pub(crate) fn sweep(
         .iter()
         .try_fold(0u64, |s, o| s.checked_add(o.sats))
         .ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
-    fund(job, n, &mine, pay_to, sum, fee_rate, None, true, 0).map_err(part)
+    fund(
+        job,
+        n,
+        &mine,
+        pay_to,
+        sum,
+        fee_rate,
+        None,
+        true,
+        Locks::default(),
+    )
+    .map_err(part)
 }
 
 /// The move-in's move set (VM-7 step 3): every `listunspent` entry (`minconf` 1) of wallet `wallet`
@@ -767,7 +829,7 @@ pub(crate) fn fund_set(
         fee_rate,
         None,
         true,
-        0,
+        Locks::default(),
     )
     .map_err(part)
 }
@@ -785,7 +847,7 @@ fn fund(
     fee_rate: u64,
     change: Option<&str>,
     subtract_fee: bool,
-    lock_height: u32,
+    locks: Locks,
 ) -> Result<Built, Stop> {
     let n = wallet;
     let mut options = Map::new();
@@ -803,12 +865,15 @@ fn fund(
         "inputs".into(),
         Value::Array(
             mine.iter()
-                .map(|o| json!({ "txid": o.txid, "vout": o.vout }))
+                .map(|o| match locks.rest {
+                    Some(w) => json!({ "txid": o.txid, "vout": o.vout, "sequence": w }),
+                    None => json!({ "txid": o.txid, "vout": o.vout }),
+                })
                 .collect(),
         ),
     );
     params.insert("outputs".into(), json!([{ pay_to: amount_string(amount) }]));
-    params.insert("locktime".into(), json!(lock_height));
+    params.insert("locktime".into(), json!(locks.height));
     params.insert("options".into(), Value::Object(options));
     params.insert("bip32derivs".into(), json!(true));
     let raw = job
@@ -851,8 +916,8 @@ fn fund(
     let local_weight = Psbt::deserialize(&psbt)
         .ok()
         .map(|p| p.unsigned_tx.weight().to_wu());
-    let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs, lock_height));
-    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, lock_height);
+    let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs, locks.height, locks.rest));
+    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, locks);
     Ok(Built {
         psbt,
         outputs,
@@ -871,8 +936,10 @@ fn fund(
         selected_sum,
         bytes_agree,
         change_name: None,
-        lock_height,
+        lock_height: locks.height,
         relock: None,
+        rest: locks.rest,
+        waits: Vec::new(),
     })
 }
 
@@ -964,7 +1031,7 @@ fn heir_height(descs: &[String]) -> Option<u32> {
 
 /// The `locktime` of a Send from the member `from`: its heir's height once the tip has reached
 /// it, else 0. Every other path signs at that locktime too. No change to sweeps.
-fn reached_height(from: &[String], tip: u64) -> u32 {
+pub(crate) fn reached_height(from: &[String], tip: u64) -> u32 {
     heir_height(from)
         .filter(|h| u64::from(*h) <= tip)
         .unwrap_or(0)

@@ -50,8 +50,6 @@ pub const DOWNLOAD_ADDRESS: Option<&str> = None;
 pub const KIT_SEED_COMMAND: &str = "mr-sitting kit-seed --request refugium-kit-request-<set8>.txt --check refugium-kit-check-<L><seat>-<req4>.txt";
 /// The command of KP-22.
 pub const KIT_WRITE_COMMAND: &str = "mr-sitting kit-write --kit <file>";
-/// The import file CV-22 names.
-pub const IMPORT_FILE: &str = "import.json";
 
 /// What the page knows of the node.
 #[derive(Clone, Debug, Default)]
@@ -156,6 +154,8 @@ pub struct Wallet {
     pub paths: Vec<Spend>,
     /// The epoch in use, or `first_epoch`'s refusal (KP-50a).
     pub epoch: Result<u64, String>,
+    /// Its descriptors begin `tr(`.
+    pub taproot: bool,
 }
 
 /// What the card and the records hold.
@@ -529,7 +529,7 @@ impl KitsModel {
         self.read
             .wallets
             .iter()
-            .map(|w| paths::kinds(&w.paths, &own))
+            .map(|w| paths::kinds(&w.paths, &own, w.taproot))
             .collect()
     }
 
@@ -980,7 +980,12 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
             .iter()
             .map(|(p, q)| Spend::new(p, q, &seats))
             .collect();
-        wallets.push(Wallet { paths, epoch });
+        let template = mr_codec::describe::template_text(shape.evaluator().walk());
+        wallets.push(Wallet {
+            paths,
+            epoch,
+            taproot: template.starts_with("tr("),
+        });
     }
 
     Some(Read {

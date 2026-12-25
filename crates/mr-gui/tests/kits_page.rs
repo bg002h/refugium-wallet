@@ -5212,3 +5212,6 @@ fn kits_gone_page_says_the_amount() {
         );
     }
 }
+
+#[path = "heir_send_screen.rs"]
+mod heir_send_screen;

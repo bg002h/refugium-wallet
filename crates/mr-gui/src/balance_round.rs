@@ -34,14 +34,14 @@ use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::saveload::file::{self, StdOps};
 use refugium_view::send::{self as send_model, BuildCall, BuildDone, SendModel, SendView};
 use refugium_view::wallet::ReceiveEntry;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model as _, ModelRc, SharedString, VecModel};
 
 use crate::clock::MonotonicClock;
 use crate::node_screen::NodeHandle;
 use crate::restore_round::RestoreHandle;
 use crate::round_fields::panel_view;
 use crate::ui::{
-    ActionBridge, AppWindow, BalanceBridge, PanelView, RoundBridge, SdFrom, SendBridge,
+    ActionBridge, AppWindow, BalanceBridge, PanelView, RoundBridge, SdFrom, SdSigner, SendBridge,
 };
 use crate::{diag, worker};
 
@@ -833,7 +833,6 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
     s.set_from_label(send_model::FROM_LABEL.into());
     s.set_pay_to_label(send_model::PAY_TO_LABEL.into());
     s.set_amount_label(send_model::AMOUNT_LABEL.into());
-    s.set_everything_label(send_model::EVERYTHING_LABEL.into());
     s.set_fee_label(send_model::FEE_LABEL.into());
     s.set_build_label(send_model::BUILD_LABEL.into());
     s.set_save_label(send_model::SAVE_LABEL.into());
@@ -883,6 +882,17 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
             let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
             ctl.restore
                 .with_model(|r| node.with_ref(|n| send.choose_from(model, r, n, i)));
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_choose_signer(move |i| {
+        if let Ok(i) = usize::try_from(i) {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
+            ctl.restore
+                .with_model(|r| node.with_ref(|n| send.choose_signer(model, r, n, i)));
         }
         redraw(&w, &c);
     });
@@ -1113,6 +1123,33 @@ fn froms(v: &SendView) -> ModelRc<SdFrom> {
     ModelRc::new(VecModel::from(rows))
 }
 
+/// The answers to "Who will sign?". The rows that stand are changed in place, so that the answer
+/// pressed keeps the keyboard's focus.
+fn draw_signers(s: &SendBridge, v: &SendView) {
+    let rows: Vec<SdSigner> = v
+        .signers
+        .iter()
+        .flat_map(|g| &g.choices)
+        .map(|c| SdSigner {
+            label: c.label.as_str().into(),
+            lines: c.lines.join("\n").into(),
+            off: c.off.clone().unwrap_or_default().into(),
+            chosen: c.chosen,
+        })
+        .collect();
+    s.set_signers_heading(v.signers.as_ref().map_or("", |g| g.heading).into());
+    let shown = s.get_signers();
+    if shown.row_count() != rows.len() {
+        s.set_signers(ModelRc::new(VecModel::from(rows)));
+        return;
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        if shown.row_data(i).as_ref() != Some(&row) {
+            shown.set_row_data(i, row);
+        }
+    }
+}
+
 /// Push Send's view into `SendBridge` (and the Send button into
 /// `BalanceBridge`).
 fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
@@ -1131,6 +1168,7 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     } else {
         froms(v)
     });
+    draw_signers(&s, v);
     s.set_from_none(v.from_none.unwrap_or_default().into());
     s.set_has_card(v.from_card.is_some());
     let card = v.from_card.clone().unwrap_or_default();
@@ -1155,6 +1193,7 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_fee_refusal(v.fee.refusal.clone().unwrap_or_default().into());
     s.set_ismine(v.ismine.unwrap_or_default().into());
     s.set_everything(v.everything);
+    s.set_everything_label(v.everything_label.into());
     // SP-10's change fallback block.
     s.set_has_fallback(v.fallback.is_some());
     let fb = v.fallback.clone();
@@ -1196,6 +1235,8 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
         .map(|r| r.lines.as_slice())
         .unwrap_or_default();
     s.set_review(strings(review));
+    let above = v.review.as_ref().and_then(|r| r.above.clone());
+    s.set_review_above(above.unwrap_or_default().into());
     s.set_review_text(review.join("\n").into());
     s.set_saved(strings(&v.saved));
     // R1 board (G4-R1-10): the same-coins line is the amber notice, the other saved lines one plain block.

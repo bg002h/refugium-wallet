@@ -1,0 +1,924 @@
+//! Send for an heir whose money must rest (`SPEC_heir_send_restore.md` sections 3 and 5; rows
+//! `rp_*` of its section 8.1). The wallets are the kits' published test family (signet) at tip
+//! 331,300: Estate (3-of-5, one heir after 65,535 blocks, one at block 1,260,000) and Family 2of3.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod balance_support;
+mod send_support;
+mod watch_support;
+mod support {
+    #[allow(dead_code)]
+    pub mod family;
+}
+
+use std::path::Path;
+use std::str::FromStr;
+use std::sync::OnceLock;
+
+use balance_support::*;
+use mr_codec::api::WatchDescriptor;
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::Node;
+use refugium_view::balance::BalanceModel;
+use refugium_view::create::SaveResult;
+use refugium_view::dashboard::format::{Dating, Tip, wait_text, when};
+use refugium_view::restore::RestoreModel;
+use refugium_view::send::{SendModel, SendView, SignerChoice};
+use send_support::*;
+use serde_json::{Value, json};
+use support::family::LINES;
+use watch_support::*;
+
+const TIP: u64 = 331_300;
+const W: u64 = 65_535;
+const ESTATE: usize = 2;
+const FAMILY: usize = 1;
+const W_TEXT: &str = "65,535 blocks (409 to 501 days)";
+const REST: &str = "An heir whose money must rest 65,535 blocks (409 to 501 days), alone";
+const EVERYTHING: &str = "Send everything from this wallet";
+const EVERYTHING_RESTED: &str = "Send everything that has rested";
+const NO_MONEY: &str = "This wallet holds no confirmed money now. Nothing was built.";
+const CANNOT_SIGN: &str = "An heir whose money must rest cannot sign this PSBT alone. If you are that heir, do not save it: find the line with your waiting time under \"Who will sign?\". If you can choose it, choose it and build again. If it is off, no sum has rested long enough yet, and the line says from when you can pay.";
+const ISMINE_RESTED: &str = "This address belongs to this Refugium. Money you pay there follows the rules of the wallet it goes to: a waiting time there starts from the beginning, and a date there that has not come still holds. To have the money for yourself, pay an address of a new wallet that is only yours.";
+/// What Send's check of the PSBT's bytes says (T-VM-35).
+const CHECK_FAILED: &str = refugium_view::variants::PSBT_CHECK_FAILED;
+
+/// What `mr export` gives of the family's card at tip 331,300.
+fn family() -> Vec<WatchDescriptor> {
+    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
+    static ALL: OnceLock<Vec<WatchDescriptor>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        big(|| {
+            let req = ExportRequest {
+                card: LINES[8..12].iter().map(|l| (*l).to_owned()).collect(),
+                keys: KeyRequest {
+                    keys: (0..8).map(|i| format!("@{i}={}", LINES[i])).collect(),
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: LINES[13..21]
+                        .iter()
+                        .map(|c| mr_codec::seatcheck::parse(c).unwrap())
+                        .collect(),
+                },
+                height: Some(u32::try_from(TIP).unwrap()),
+                time: Some(1_797_805_524),
+                ..Default::default()
+            };
+            mr_codec::api::export(req, mr_codec::Network::Signet, &mut ScriptedIo::new(""))
+                .result
+                .unwrap()
+                .1
+        })
+    })
+    .clone()
+}
+
+/// The receive descriptor of wallet (`k`, 0) in `all`.
+fn receive(all: &[WatchDescriptor], k: usize) -> String {
+    let shape = format!("; shape {k} (id ");
+    all.iter()
+        .find(|w| !w.change && w.label.starts_with("member (0, 0) ") && w.label.contains(&shape))
+        .unwrap()
+        .descriptor
+        .clone()
+}
+
+fn when_block(block: u64, tip: u64) -> String {
+    let tip = Tip {
+        height: i64::try_from(tip).unwrap(),
+        time: i64::try_from(TIP_TIME).unwrap(),
+    };
+    when(i64::try_from(block).unwrap(), Dating::Live(tip))
+}
+
+fn none_rested(block: u64) -> String {
+    let when = when_block(block, TIP);
+    format!("No sum has rested long enough yet. The first one can be paid from {when}.")
+}
+
+/// A coin of the From wallet: its number, amount and confirmations.
+type Coin = (u64, &'static str, u64);
+
+struct Rig {
+    s: SendModel,
+    b: BalanceModel,
+    m: RestoreModel,
+    node: Node,
+    sc: ScriptedCore,
+    tip: u64,
+}
+
+fn outs(parent: &str, coins: &[Coin]) -> Vec<String> {
+    coins
+        .iter()
+        .map(|(n, amount, conf)| out(*n, 0, amount, *conf, &[parent]))
+        .collect()
+}
+
+impl Rig {
+    fn new(descs: Vec<WatchDescriptor>, outputs: &[String]) -> Rig {
+        let (s, b, m, node, sc) = watching_set(descs, outputs);
+        let mut r = Rig {
+            s,
+            b,
+            m,
+            node,
+            sc,
+            tip: TIP,
+        };
+        r.read(outputs);
+        r
+    }
+
+    /// Estate's wallet of epoch 0 with `coins`, chosen in From.
+    fn estate(coins: &[Coin]) -> Rig {
+        let all = family();
+        let parent = receive(&all, ESTATE);
+        let mut r = Rig::new(all, &outs(&parent, coins));
+        r.from(ESTATE);
+        r
+    }
+
+    /// A Balance read at the rig's tip that finds `outputs`.
+    fn read(&mut self, outputs: &[String]) {
+        script_read(
+            &self.sc,
+            self.tip,
+            &unspent(outputs),
+            &balances("0.00000000", "0.00000000"),
+        );
+        read(&mut self.b, &self.m, &mut self.node, &self.sc).unwrap();
+        self.sc.clear();
+    }
+
+    fn read_estate(&mut self, coins: &[Coin]) {
+        self.read(&outs(&receive(&family(), ESTATE), coins));
+    }
+
+    fn from(&mut self, k: usize) {
+        let shape = format!("; shape {k} (id ");
+        let v = self.view();
+        let i = v
+            .from
+            .iter()
+            .position(|f| f.label.contains(&shape))
+            .unwrap_or_else(|| panic!("{v:#?}"));
+        assert!(self.s.choose_from(&self.b, &self.m, &self.node, i));
+    }
+
+    fn view(&self) -> SendView {
+        view(&self.s, &self.b, &self.m, &self.node)
+    }
+
+    fn choices(&self) -> Vec<SignerChoice> {
+        self.view().signers.expect("Who will sign?").choices
+    }
+
+    fn choose(&mut self, i: usize) -> bool {
+        self.s.choose_signer(&self.b, &self.m, &self.node, i)
+    }
+
+    /// Pay to and Fee rate, and everything.
+    fn fill(&mut self) {
+        assert!(!self.s.edit_pay_to(PAY));
+        assert!(!self.s.edit_fee("2"));
+        self.s.set_everything(true);
+    }
+
+    /// Script a Build whose `listunspent` is `list` and whose PSBT is `p`, and run it.
+    fn build(&mut self, list: &[String], p: &Psbt, ismine: bool) {
+        self.sc
+            .reply(Method::GetBlockchainInfo, tip_reply(self.tip, TIP_TIME));
+        script_validate(&self.sc, PAY, true);
+        script_addressinfo(&self.sc, PAY, ismine);
+        if p.change.is_some() {
+            script_change(&self.sc, 0);
+        }
+        script_unspent(&self.sc, list);
+        p.script(&self.sc);
+        self.press();
+    }
+
+    fn press(&mut self) {
+        build(
+            &mut self.s,
+            &self.b,
+            &self.m,
+            &mut self.node,
+            &self.sc,
+            &change_api(),
+        )
+        .unwrap();
+    }
+
+    fn funded(&self) -> bool {
+        self.sc.events().iter().any(|e| {
+            matches!(
+                e,
+                refugium_node::fake::Event::NamedCall {
+                    method: Method::WalletCreateFundedPsbt,
+                    ..
+                }
+            )
+        })
+    }
+}
+
+/// Core's PSBT: its inputs (number, amount, sequence), Pay to's amount, the change, the
+/// transaction's version and locktime. The fee is what is left.
+#[derive(Clone)]
+struct Psbt {
+    inputs: Vec<(u64, &'static str, u32)>,
+    paid: &'static str,
+    change: Option<&'static str>,
+    version: i32,
+    locktime: u32,
+    /// The inputs' script, when it is not [`coin_script`].
+    script: Option<bitcoin::ScriptBuf>,
+}
+
+/// One input of 0.30000000 sBTC, all of it paid, 402 satoshis of fee.
+fn one(sequence: u32) -> Psbt {
+    Psbt {
+        inputs: vec![(1, "0.30000000", sequence)],
+        paid: "0.29999598",
+        change: None,
+        version: 2,
+        locktime: 0,
+        script: None,
+    }
+}
+
+const TODAY: u32 = 0xffff_fffd;
+
+impl Psbt {
+    fn script(&self, sc: &ScriptedCore) {
+        self.script_to(sc, PAY);
+    }
+
+    fn script_to(&self, sc: &ScriptedCore, to: &str) {
+        let change = addr(1, 0);
+        let mut outputs = vec![(to, self.paid)];
+        outputs.extend(self.change.map(|c| (change.as_str(), c)));
+        let amounts: Vec<&str> = self.inputs.iter().map(|i| i.1).collect();
+        let vin: Vec<(String, u32)> = self.inputs.iter().map(|i| (txid(i.0), 0)).collect();
+        let sum = |v: &[&str]| -> u64 { v.iter().map(|a| sats_of(a)).sum() };
+        let out: Vec<&str> = outputs.iter().map(|o| o.1).collect();
+        let fee = refugium_view::send::amount_string(sum(&amounts) - sum(&out));
+        let ins: Vec<u64> = amounts.iter().map(|a| sats_of(a)).collect();
+        let pay: Vec<(&str, u64)> = outputs.iter().map(|(a, v)| (*a, sats_of(v))).collect();
+        let mut p = bitcoin::Psbt::deserialize(&psbt_bytes(&vin, &ins, &pay, &[])).unwrap();
+        p.unsigned_tx.version = bitcoin::transaction::Version(self.version);
+        p.unsigned_tx.lock_time = bitcoin::absolute::LockTime::from_consensus(self.locktime);
+        for ((txin, input), i) in p
+            .unsigned_tx
+            .input
+            .iter_mut()
+            .zip(&mut p.inputs)
+            .zip(&self.inputs)
+        {
+            txin.sequence = bitcoin::Sequence(i.2);
+            if let Some(s) = &self.script {
+                input.witness_utxo.as_mut().unwrap().script_pubkey = s.clone();
+            }
+        }
+        let changepos = if self.change.is_some() { 1 } else { -1 };
+        script_funded_psbt(sc, &fee, changepos, &p.serialize());
+        script_decode_vin(sc, &vin, &outputs, &amounts, &fee, None);
+    }
+}
+
+fn estate_outs(coins: &[Coin]) -> Vec<String> {
+    outs(&receive(&family(), ESTATE), coins)
+}
+
+/// A wallet of one owner and two heirs, after 9 and after 20 blocks.
+fn two_waits(coins: &[Coin]) -> (Rig, String) {
+    let key = |i: usize| LINES[21 + i].split_once('=').unwrap().1;
+    let desc = |chain: u32| {
+        format!(
+            "wsh(or_d(pk({}/{chain}/*),or_i(and_v(v:pkh({}/{chain}/*),older(9)),and_v(v:pkh({}/{chain}/*),older(20)))))",
+            key(0),
+            key(1),
+            key(2)
+        )
+    };
+    let label = "member (0, 0) [card 0af3092e]: chain 0, change chain 1; @0 any time; @1 after 9 blocks; @2 after 20 blocks; shape 0 (id 41a87051)";
+    let descs = vec![wd(label, &desc(0), false), wd("", &desc(1), true)];
+    let list = outs(&desc(0), coins);
+    let mut r = Rig::new(descs, &list);
+    assert!(r.s.choose_from(&r.b, &r.m, &r.node, 0));
+    (r, desc(0))
+}
+
+#[test]
+fn rp_chooser_shown_only_with_rest_path() {
+    let r = Rig::estate(&[(1, "0.30000000", W)]);
+    let signers = r.view().signers.expect("Estate has a rest path");
+    assert_eq!(signers.heading, "Who will sign?");
+    let labels: Vec<&str> = signers.choices.iter().map(|c| c.label.as_str()).collect();
+    assert_eq!(labels, ["Those who can spend at any time: 3-of-5", REST]);
+    assert!(signers.choices[0].chosen && !signers.choices[1].chosen);
+    assert_eq!(signers.choices[0].off, None);
+    assert!(signers.choices[0].lines.is_empty());
+
+    let all = family();
+    let list = outs(&receive(&all, FAMILY), &[(1, "0.30000000", W)]);
+    let mut r = Rig::new(all, &list);
+    assert_eq!(r.view().signers, None, "no wallet chosen");
+    r.from(FAMILY);
+    assert_eq!(r.view().signers, None);
+    assert!(!r.choose(0) && !r.choose(1));
+}
+
+/// The date heir's height is reached: today's payment names her too.
+#[test]
+fn rp_chooser_names_a_reached_date() {
+    let mut r = Rig::estate(&[(1, "0.30000000", W)]);
+    for (tip, label) in [
+        (1_259_999, "Those who can spend at any time: 3-of-5"),
+        (
+            1_260_000,
+            "Those who can spend at any time: 3-of-5, or the heir whose lock at block 1,260,000 is reached",
+        ),
+    ] {
+        r.tip = tip;
+        r.read_estate(&[(1, "0.30000000", W)]);
+        assert_eq!(r.choices()[0].label, label);
+    }
+}
+
+#[test]
+fn rp_chooser_lines() {
+    let r = Rig::estate(&[
+        (1, "0.10000000", 10),
+        (2, "0.30000000", W),
+        (3, "0.20000000", W - 1),
+        (4, "0.50000000", 0),
+    ]);
+    let rest = &r.choices()[1];
+    assert_eq!(rest.off, None);
+    assert_eq!(
+        rest.lines,
+        [
+            "Rested long enough: 1 of 3 sums, 0.30000000 sBTC.".to_owned(),
+            format!("0.20000000 sBTC rests until {}.", when_block(331_302, TIP)),
+            format!("0.10000000 sBTC rests until {}.", when_block(396_826, TIP)),
+        ]
+    );
+    assert!(rest.lines[1].contains("block 331,302, estimated between "));
+}
+
+#[test]
+fn rp_chooser_many() {
+    // Coin 0 has rested; the others open one block after another, one opening block twice.
+    let coins = |n: u64| -> Vec<Coin> {
+        let mut v = vec![(100, "0.30000000", W), (101, "0.01000000", W - 1)];
+        v.extend((1..=n).map(|i| (i, "0.01000000", W - i)));
+        v
+    };
+    let lines = |n: u64| Rig::estate(&coins(n)).choices()[1].lines.clone();
+    let eleven = lines(11);
+    assert_eq!(eleven.len(), 12, "{eleven:#?}");
+    assert!(eleven[1].starts_with("0.02000000 sBTC rests until block 331,302, "));
+    assert!(eleven[11].starts_with("0.01000000 sBTC rests until block 331,312, "));
+    let twelve = lines(12);
+    assert_eq!(twelve.len(), 12, "{twelve:#?}");
+    assert!(twelve[10].starts_with("0.01000000 sBTC rests until block 331,311, "));
+    assert_eq!(
+        twelve[11],
+        format!(
+            "2 more sums, 0.02000000 sBTC together, rest longer. The last one rests until {}.",
+            when_block(331_313, TIP)
+        )
+    );
+}
+
+#[test]
+fn rp_none_rested_not_choosable() {
+    let mut r = Rig::estate(&[(1, "0.30000000", W - 1)]);
+    let line = none_rested(331_302);
+    let rest = r.choices()[1].clone();
+    assert_eq!(rest.off, Some(line.clone()));
+    assert_eq!(rest.lines[0], line);
+    assert!(!r.choose(1));
+    assert!(r.choices()[0].chosen);
+    assert!(!r.choose(2), "no such choice");
+}
+
+#[test]
+fn rp_amount_is_the_rested_sum() {
+    let mut r = Rig::estate(&[(1, "0.30000000", W), (2, "0.10000000", 5)]);
+    assert!(!r.s.edit_pay_to(PAY));
+    assert!(!r.s.edit_fee("2"));
+    assert!(!r.s.edit_amount("0.35"));
+    assert_eq!(r.view().amount.refusal, None);
+    assert!(r.view().build.enabled);
+    assert_eq!(r.view().everything_label, EVERYTHING);
+    assert!(r.choose(1));
+    let v = r.view();
+    assert_eq!(v.amount.refusal, Some(amount_refused("0.30000000")));
+    assert!(!v.build.enabled);
+    assert_eq!(v.everything_label, EVERYTHING_RESTED);
+    assert!(!r.s.edit_amount("0.3"));
+    assert_eq!(r.view().amount.refusal, None);
+    assert!(r.view().build.enabled);
+}
+
+#[test]
+fn rp_build_call() {
+    let coins = [(1, "0.30000000", W), (2, "0.10000000", W - 1)];
+    for tip in [TIP, 1_260_000] {
+        let mut r = Rig::estate(&coins);
+        r.tip = tip;
+        r.read_estate(&coins);
+        assert!(r.choose(1));
+        r.fill();
+        r.build(&estate_outs(&coins), &one(65_535), false);
+        let (_, params) = funded_call(&r.sc);
+        assert_eq!(
+            params["inputs"],
+            json!([{ "txid": txid(1), "vout": 0, "sequence": 65_535 }])
+        );
+        assert_eq!(params["locktime"], json!(0), "tip {tip}");
+        assert_eq!(params["outputs"], json!([{ PAY: "0.30000000" }]));
+        assert_eq!(params["options"]["replaceable"], json!(true));
+        assert!(r.view().review.is_some(), "{:#?}", r.view().result);
+    }
+}
+
+#[test]
+fn rp_build_none_left() {
+    let family = family();
+    let other = out(9, 0, "0.90000000", W, &[&receive(&family, FAMILY)]);
+    let young = estate_outs(&[(2, "0.10000000", 7), (3, "0.10000000", 90)]);
+    let mut young_and_other = young.clone();
+    young_and_other.push(other.clone());
+    for (list, line) in [
+        (young, none_rested(TIP - 90 + 1 + W)),
+        (young_and_other, none_rested(TIP - 90 + 1 + W)),
+        (Vec::new(), NO_MONEY.to_owned()),
+        (vec![other], NO_MONEY.to_owned()),
+    ] {
+        let mut r = Rig::estate(&[(1, "0.30000000", W)]);
+        assert!(r.choose(1));
+        r.fill();
+        r.build(&list, &one(65_535), false);
+        assert_eq!(r.view().result, std::slice::from_ref(&line));
+        assert!(r.view().review.is_none());
+        assert!(!r.funded(), "{line}");
+    }
+}
+
+/// Build finds less rested money than Amount: Amount's refusal with that sum.
+#[test]
+fn rp_build_sum_changed() {
+    let mut r = Rig::estate(&[(1, "0.30000000", W), (2, "0.10000000", W)]);
+    assert!(r.choose(1));
+    assert!(!r.s.edit_pay_to(PAY));
+    assert!(!r.s.edit_fee("2"));
+    assert!(!r.s.edit_amount("0.35"));
+    let p = Psbt {
+        change: Some("0.00000001"),
+        ..one(65_535)
+    };
+    let now = estate_outs(&[(1, "0.30000000", W), (2, "0.10000000", 3)]);
+    r.build(&now, &p, false);
+    assert_eq!(r.view().amount.refusal, Some(amount_refused("0.30000000")));
+    assert!(!r.funded());
+    // Under today's payment that sum does not bind.
+    assert!(r.choose(0));
+    assert_eq!(r.view().amount.refusal, None);
+}
+
+#[test]
+fn rp_bytes_check_sequence() {
+    let coins = [(1, "0.30000000", W), (2, "0.10000000", W + 5)];
+    let two = |a: u32, b: u32| Psbt {
+        inputs: vec![(1, "0.30000000", a), (2, "0.10000000", b)],
+        paid: "0.39999598",
+        ..one(0)
+    };
+    let run = |choice: usize, p: &Psbt| -> Vec<String> {
+        let mut r = Rig::estate(&coins);
+        assert!(r.choose(choice));
+        r.fill();
+        r.build(&estate_outs(&coins), p, false);
+        let v = r.view();
+        assert_eq!(v.review.is_none(), v.save_label.is_none());
+        assert_eq!(v.review.is_none(), r.s.psbt(&r.b, &r.m, &r.node).is_none());
+        v.result
+    };
+    let version = |version: i32, p: Psbt| Psbt { version, ..p };
+    let failed = [CHECK_FAILED.to_owned()];
+    assert!(run(1, &two(65_535, 65_535)).is_empty());
+    assert_eq!(run(1, &two(65_534, 65_534)), failed);
+    assert_eq!(run(1, &two(TODAY, TODAY)), failed);
+    assert_eq!(run(1, &two(65_535, TODAY)), failed);
+    assert_eq!(run(1, &two(65_535, 65_534)), failed);
+    assert_eq!(run(1, &version(1, two(65_535, 65_535))), failed);
+    let locktime = Psbt {
+        locktime: 5,
+        ..two(65_535, 65_535)
+    };
+    assert_eq!(run(1, &locktime), failed);
+    assert!(run(0, &two(TODAY, TODAY)).is_empty());
+    assert_eq!(run(0, &two(65_535, 65_535)), failed);
+    assert_eq!(run(0, &two(TODAY, 65_535)), failed);
+}
+
+fn part() -> Psbt {
+    Psbt {
+        paid: "0.10000000",
+        change: Some("0.19999598"),
+        ..one(65_535)
+    }
+}
+
+/// The Review's lines, with the coin's own descriptor, so that the paid rate can be planned.
+#[test]
+fn rp_review_lines() {
+    let parent = receive(&family(), ESTATE);
+    let definite = miniscript::Descriptor::<miniscript::DescriptorPublicKey>::from_str(&parent)
+        .unwrap()
+        .derive_at_index(0)
+        .unwrap();
+    let script = definite.script_pubkey();
+    let list = [out_desc(
+        1,
+        0,
+        "0.30000000",
+        W,
+        &[&parent],
+        Some(&definite.to_string()),
+    )
+    .replace(&coin_script().to_hex_string(), &script.to_hex_string())];
+    let mut r = Rig::new(family(), &list);
+    r.from(ESTATE);
+    assert!(r.choose(1));
+    r.fill();
+    r.s.set_everything(false);
+    assert!(!r.s.edit_amount("0.1"));
+    let p = Psbt {
+        script: Some(script.clone()),
+        change: Some("0.19999500"),
+        ..part()
+    };
+    r.build(&list, &p, false);
+    let lines = r
+        .view()
+        .review
+        .unwrap_or_else(|| panic!("{:#?}", r.view()))
+        .lines;
+    assert_eq!(lines.len(), 6, "{lines:#?}");
+    assert_eq!(lines[0], "Inputs: 1, 0.30000000 sBTC");
+    assert_eq!(lines[1], format!("{PAY}: 0.10000000 sBTC"));
+    assert!(lines[2].starts_with(&format!("{}: 0.19999500 sBTC (Change, ", addr(1, 0))));
+    assert!(
+        lines[3].starts_with("Fee: 0.00000500 sBTC (2.000 to 2.")
+            && lines[3].ends_with(" sat/vB, by the path that signs)"),
+        "{}",
+        lines[3]
+    );
+    assert_eq!(
+        lines[4],
+        format!(
+            "If you sign as the heir whose money must rest {W_TEXT}: the change, 0.19999500 sBTC, starts to rest again when this payment confirms. You cannot spend it alone for {W_TEXT} from then. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"{EVERYTHING_RESTED}\" and build again."
+        )
+    );
+    assert_eq!(
+        lines[5],
+        format!(
+            "Not signed. This PSBT can be signed by an heir whose money must rest {W_TEXT}, alone, or by a path that spends at any time: 3-of-5. Refugium Wallet cannot sign or broadcast in this version."
+        )
+    );
+    // Everything: no change, no such line. A fee above a tenth is said before it.
+    r.sc.clear();
+    r.s.set_everything(true);
+    let p = Psbt {
+        paid: "0.20000000",
+        script: Some(script),
+        ..one(65_535)
+    };
+    r.build(&list, &p, false);
+    let lines = r.view().review.unwrap().lines;
+    assert_eq!(lines.len(), 5, "{lines:#?}");
+    assert_eq!(lines[3], FEE_WARNING);
+    assert!(lines[4].starts_with("Not signed. This PSBT can be signed by an heir "));
+}
+
+#[test]
+fn rp_review_names_every_rest_heir() {
+    let (nine, twenty) = (wait_text(9), wait_text(20));
+    let by = |w: &str| format!("by an heir whose money must rest {w}, alone, or ");
+    let new_wallet = format!(
+        "To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"{EVERYTHING_RESTED}\" and build again."
+    );
+    for (choice, sequence, rests, change) in [
+        (
+            1,
+            9,
+            by(&nine),
+            format!(
+                "If you sign as the heir whose money must rest {nine}: the change, 0.19999598 sBTC, starts to rest again when this payment confirms. You cannot spend it alone for {nine} from then. {new_wallet}"
+            ),
+        ),
+        (
+            2,
+            20,
+            format!("{}{}", by(&nine), by(&twenty)),
+            format!(
+                "If you sign as an heir whose money must rest {nine}, or {twenty}: the change, 0.19999598 sBTC, starts to rest again when this payment confirms. You cannot spend it alone until it has rested that long again. {new_wallet}"
+            ),
+        ),
+    ] {
+        let (mut r, parent) = two_waits(&[(1, "0.30000000", 20)]);
+        let labels: Vec<String> = r.choices().into_iter().map(|c| c.label).collect();
+        assert_eq!(
+            labels[1..],
+            [&nine, &twenty].map(|w| format!("An heir whose money must rest {w}, alone"))
+        );
+        assert!(r.choose(choice));
+        r.fill();
+        r.s.set_everything(false);
+        assert!(!r.s.edit_amount("0.1"));
+        let p = Psbt {
+            inputs: vec![(1, "0.30000000", sequence)],
+            ..part()
+        };
+        r.build(&outs(&parent, &[(1, "0.30000000", 20)]), &p, false);
+        let lines = r
+            .view()
+            .review
+            .unwrap_or_else(|| panic!("{:#?}", r.view()))
+            .lines;
+        assert_eq!(lines[lines.len() - 2], change);
+        assert_eq!(
+            lines[lines.len() - 1],
+            format!(
+                "Not signed. This PSBT can be signed {rests}by a path that spends at any time: @0 any time. Refugium Wallet cannot sign or broadcast in this version."
+            )
+        );
+    }
+}
+
+#[test]
+fn rp_review_choice1_warns_rest_heir() {
+    for confirmations in [W, W - 1] {
+        let coins = [(1, "0.30000000", confirmations)];
+        let mut r = Rig::estate(&coins);
+        r.fill();
+        r.build(&estate_outs(&coins), &one(TODAY), false);
+        let lines = r.view().review.unwrap().lines;
+        assert_eq!(lines[lines.len() - 2], CANNOT_SIGN);
+        assert_eq!(lines[lines.len() - 1], not_signed("3-of-5"));
+        let off = (confirmations < W).then(|| none_rested(331_302));
+        assert_eq!(r.choices()[1].off, off);
+    }
+    let all = family();
+    let list = outs(&receive(&all, FAMILY), &[(1, "0.30000000", W)]);
+    let mut r = Rig::new(all, &list);
+    r.from(FAMILY);
+    r.fill();
+    r.build(&list, &one(TODAY), false);
+    let lines = r.view().review.unwrap().lines;
+    assert!(!lines.contains(&CANNOT_SIGN.to_owned()), "{lines:#?}");
+}
+
+/// Estate with one rested coin, everything built for the heir.
+fn built_rest() -> Rig {
+    let coins = [(1, "0.30000000", W)];
+    let mut r = Rig::estate(&coins);
+    assert!(r.choose(1));
+    r.fill();
+    r.build(&estate_outs(&coins), &one(65_535), false);
+    assert!(r.view().review.is_some(), "{:#?}", r.view().result);
+    r.sc.clear();
+    r
+}
+
+#[test]
+fn rp_choice_change_drops_review() {
+    let mut r = built_rest();
+    assert!(!r.s.edit_amount("0.2"));
+    r.s.set_everything(false);
+    r.build(
+        &estate_outs(&[(1, "0.30000000", W)]),
+        &Psbt {
+            paid: "0.20000000",
+            change: Some("0.09999598"),
+            ..one(65_535)
+        },
+        false,
+    );
+    assert!(r.view().review.is_some());
+    assert!(r.choose(1), "the same answer again");
+    assert!(r.view().review.is_some(), "nothing changed");
+    assert!(r.choose(0));
+    let v = r.view();
+    assert!(v.review.is_none() && v.save_label.is_none());
+    assert!(r.s.psbt(&r.b, &r.m, &r.node).is_none());
+    assert_eq!(
+        (&*v.pay_to.text, &*v.amount.text, &*v.fee.text, v.everything),
+        (PAY, "0.2", "2", false)
+    );
+    r.s.set_everything(true);
+    assert!(r.choose(1));
+    assert!(r.view().everything, "the tick stays");
+}
+
+#[test]
+fn rp_choice_stays() {
+    let mut r = built_rest();
+    r.read_estate(&[(1, "0.30000000", W - 1)]);
+    let v = r.view();
+    let choices = v.signers.unwrap().choices;
+    assert!(choices[1].chosen && !choices[0].chosen);
+    assert_eq!(choices[1].off, Some(none_rested(331_302)));
+    assert!(!v.build.enabled);
+    assert_eq!(v.build.reason, Some(none_rested(331_302)));
+    r.read_estate(&[(1, "0.30000000", W)]);
+    assert!(r.choices()[1].chosen);
+    assert!(r.view().build.enabled);
+    // Another From wallet: today's payment; and back: still today's payment.
+    let all = family();
+    let mut both = estate_outs(&[(1, "0.30000000", W)]);
+    both.push(out(2, 0, "0.10000000", W, &[&receive(&all, FAMILY)]));
+    r.read(&both);
+    r.from(ESTATE);
+    assert!(r.choices()[1].chosen, "the same wallet again");
+    r.from(FAMILY);
+    r.from(ESTATE);
+    assert!(r.choices()[0].chosen);
+    assert_eq!(r.view().everything_label, EVERYTHING);
+    // Send opened again: today's payment.
+    assert!(r.choose(1));
+    r.s.open_wallet(&r.b, &r.m, &r.node, ESTATE, 0);
+    assert!(r.choices()[0].chosen);
+}
+
+#[test]
+fn rp_undone_blocks() {
+    let mut r = built_rest();
+    assert_eq!(r.view().review.unwrap().above, None);
+    r.read_estate(&[(1, "0.30000000", W - 1), (2, "0.10000000", 1)]);
+    let v = r.view();
+    assert_eq!(
+        v.review.unwrap().above,
+        Some(format!(
+            "Bitcoin Core undid blocks after this PSBT was built: not every sum it spends has rested long enough now. Bitcoin Core refuses this payment before {}. After that the same PSBT works.",
+            when_block(331_302, TIP)
+        ))
+    );
+    assert!(v.save_label.is_some());
+    assert!(r.s.psbt(&r.b, &r.m, &r.node).is_some());
+    r.read_estate(&[(1, "0.30000000", W)]);
+    assert_eq!(r.view().review.unwrap().above, None);
+    // A coin that is not confirmed any more: today's text.
+    r.read_estate(&[(1, "0.30000000", 0), (2, "0.10000000", 1)]);
+    let v = r.view();
+    assert!(v.review.is_none());
+    assert!(v.result[0].starts_with("Balance's latest read no longer shows every coin"));
+}
+
+/// T-RP-14 names the latest opening block among the inputs.
+#[test]
+fn rp_undone_blocks_names_the_last() {
+    let (mut r, parent) = two_waits(&[(1, "0.30000000", 9), (2, "0.10000000", 9)]);
+    assert!(r.choose(1));
+    r.fill();
+    let p = Psbt {
+        inputs: vec![(1, "0.30000000", 9), (2, "0.10000000", 9)],
+        paid: "0.39999598",
+        ..one(0)
+    };
+    let coins = |a, b| outs(&parent, &[(1, "0.30000000", a), (2, "0.10000000", b)]);
+    r.build(&coins(9, 9), &p, false);
+    r.sc.clear();
+    r.read(&coins(5, 8));
+    let above = r.view().review.unwrap().above.unwrap();
+    assert!(above.contains(&when_block(TIP + 5, TIP)), "{above}");
+}
+
+#[test]
+fn rp_own_address() {
+    let coins = [(1, "0.30000000", W)];
+    for (choice, sequence, text) in [(1, 65_535, ISMINE_RESTED), (0, TODAY, ISMINE)] {
+        let mut r = Rig::estate(&coins);
+        assert!(r.choose(choice));
+        r.fill();
+        r.build(&estate_outs(&coins), &one(sequence), true);
+        assert_eq!(r.view().ismine, Some(text));
+        assert!(!text.contains("blocks"));
+        // The text goes with the answer.
+        assert!(r.choose(1 - choice));
+        let other = if choice == 1 { ISMINE } else { ISMINE_RESTED };
+        assert_eq!(r.view().ismine, Some(other));
+    }
+}
+
+#[test]
+fn rp_save_name() {
+    let home = Path::new("/home/holder");
+    let mut r = built_rest();
+    assert_eq!(
+        r.s.save_dialog_path(home),
+        home.join("unsigned-rested-65535-blocks.psbt")
+    );
+    assert!(r.choose(0));
+    r.build(&estate_outs(&[(1, "0.30000000", W)]), &one(TODAY), false);
+    assert_eq!(r.s.save_dialog_path(home), home.join("unsigned.psbt"));
+    let dir =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("rp-save-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = r.s.save_dialog_path(&dir);
+    assert_eq!(
+        r.s.save(&r.b, &r.m, &r.node, &path, false),
+        SaveResult::Saved
+    );
+}
+
+/// A Build that Core answers with another wallet's rule in mind never reaches the holder: the
+/// request itself names no sequence under today's payment.
+#[test]
+fn rp_today_asks_no_sequence() {
+    let coins = [(1, "0.30000000", W)];
+    let mut r = Rig::estate(&coins);
+    r.fill();
+    r.build(&estate_outs(&coins), &one(TODAY), false);
+    let (_, params) = funded_call(&r.sc);
+    let expected: Value = json!([{ "txid": txid(1), "vout": 0 }]);
+    assert_eq!(params["inputs"], expected);
+}
+
+/// "Refresh the wait" and "Move forward" on a wallet with a rest path ask for no sequence, and
+/// take only a PSBT whose inputs have today's.
+#[test]
+fn rp_sweeps_unchanged() {
+    use refugium_view::action::{ActionKind, ActionModel};
+    use refugium_view::balance::FirstEpoch;
+    const TARGET: &str = "tb1qvnvlycx3rjm64kg3p9npmnhj7vv2mp0v9wxj9je9zq2wm0ynncuqgmt5dk";
+    // Estate's wallets alone, as the first refuge of the set.
+    let mut descs = Vec::new();
+    let mut keep = false;
+    for mut w in family() {
+        keep = if w.change {
+            keep
+        } else {
+            w.label.contains("; shape 2 (id ")
+        };
+        if keep {
+            w.label = w.label.replace("; shape 2 (id ", "; shape 0 (id ");
+            descs.push(w);
+        }
+    }
+    // The epoch money moves forward to: the date moves, the wait does not.
+    let next: Vec<WatchDescriptor> = descs
+        .iter()
+        .map(|w| WatchDescriptor {
+            label: w.label.replace("member (0, 0) ", "member (1, 0) "),
+            descriptor: w
+                .descriptor
+                .split('#')
+                .next()
+                .unwrap()
+                .replace("1260000", "1312560"),
+            ..w.clone()
+        })
+        .collect();
+    descs.extend(next);
+    let list = estate_outs(&[(1, "0.30000000", W)]);
+    for (kind, deposits) in [(ActionKind::Refresh, 0), (ActionKind::Move, 1)] {
+        for (sequence, held) in [(TODAY, true), (65_535, false)] {
+            let mut r = Rig::new(descs.clone(), &list);
+            let api = Constructed::address(TARGET).first(FirstEpoch::Epoch(deposits));
+            script_read(
+                &r.sc,
+                TIP,
+                &unspent(&list),
+                &balances("0.00000000", "0.00000000"),
+            );
+            let mut core = r.sc.clone();
+            r.b.read(&r.m, &mut r.node, &mut core, &CLOCK, AT, &api)
+                .unwrap();
+            r.sc.clear();
+            let mut a = ActionModel::new();
+            a.open(kind, 0, 0);
+            assert!(!a.edit_fee("2"));
+            r.sc.reply(Method::GetBlockchainInfo, tip_reply(TIP, TIP_TIME));
+            r.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            r.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+            script_unspent(&r.sc, &list);
+            one(sequence).script_to(&r.sc, TARGET);
+            big(|| a.continue_run(&mut r.b, &r.m, &mut r.node, &mut core, &CLOCK, &api))
+                .unwrap_or_else(|g| panic!("{kind:?}: {g:?}"));
+            assert!(r.funded(), "{kind:?}: {:#?}", a.view(&r.b, &r.m, &r.node));
+            let (_, params) = funded_call(&r.sc);
+            assert_eq!(params["inputs"], json!([{ "txid": txid(1), "vout": 0 }]));
+            assert_eq!(params["locktime"], json!(0));
+            assert_eq!(a.at_step2(), held, "{kind:?} {sequence}");
+        }
+    }
+}
