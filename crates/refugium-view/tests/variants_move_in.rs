@@ -1612,7 +1612,7 @@ fn vm_inside_lead_no_date_text() {
 #[test]
 fn vm_cannot_tell_block() {
     const HEAD: &str = "Review when your heirs could spend coins moved into Epoch I";
-    const BODY: &str = "Refugium cannot determine the exact opening from these locks. Moving the coins could give your heirs access sooner.";
+    const BODY: &str = "Refugium cannot determine the exact opening from these locks. Your heirs may be able to spend the coins as soon as the move confirms.";
     let h30 = fmt::int((TIP + 30_000) as i64);
     let mains: Vec<(String, bool)> = vec![
         (VAR_SECONDS.to_owned(), false),

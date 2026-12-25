@@ -433,7 +433,7 @@ pub fn holds_no_confirmed_coins_to_move(p1: impl std::fmt::Display) -> String {
 pub const TO_MOVE_THEM_ANYWAY_TYPE_THIS: &str = "To move them anyway, type this sentence:";
 pub const I_HAVE_REVIEWED_WHEN_MY_HEIRS_2: &str =
     "I have reviewed when my heirs could spend the moved coins";
-pub const CANNOT_TELL_BODY: &str = "Refugium cannot determine the exact opening from these locks. Moving the coins could give your heirs access sooner.";
+pub const CANNOT_TELL_BODY: &str = "Refugium cannot determine the exact opening from these locks. Your heirs may be able to spend the coins as soon as the move confirms.";
 pub const CANNOT_TELL_TICK: &str = "I understand this move could give my heirs access sooner.";
 pub const REFUGIUM_CANNOT_TELL_WHEN_THESE_COINS: &str =
     "Refugium cannot tell when these coins open to your heirs.";
