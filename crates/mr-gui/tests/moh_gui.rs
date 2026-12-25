@@ -1089,7 +1089,7 @@ fn moh_k1_print_during_save_uses_last_known_folder() {
         crate::w2_sitting_wiring::run_until(&app, 60, |a| !a
             .global::<SaveLoadBridge>()
             .get_running()),
-        "no save is running yet"
+        "timed out waiting for the preceding save to finish"
     );
     sl.invoke_header_save();
     assert!(sl.get_running(), "the save job holds the file");
