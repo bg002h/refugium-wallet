@@ -136,7 +136,7 @@ pub struct Cell {
     pub funded: bool,
     /// The cell's first coins; none for an empty cell, a calendar cell or no opening.
     pub first: Option<First>,
-    /// The SP-2 kind; none when d(k) is refused.
+    /// The SP-2 kind; none when d(k) or o(k) is refused.
     pub kind: Option<Kind>,
     /// The epoch date H of wallet (k, e).
     pub epoch_date: Option<i64>,
