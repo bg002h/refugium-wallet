@@ -339,6 +339,8 @@ jobs:
       - run: bash scripts/check-unwrap-deny-plant-target-test.sh
       - name: Test the run decision (ci/run-decision.sh)
         run: bash ci/run-decision-test.sh
+      - name: Test fresh recovery alerts with the local GitHub stub
+        run: bash ci/fresh-recovery/tests/alert-test.sh
       - name: No code reads a docs file the run decision skips
         run: bash ci/code-docs-check.sh
       - name: Enter the devShell once (realises it; fails early without Nix)
