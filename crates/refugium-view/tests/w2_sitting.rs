@@ -7333,3 +7333,24 @@ fn printed_banner_separates_both_public_items() {
         "{banner}"
     );
 }
+
+#[test]
+fn f10_equal_height_compares_median_time() {
+    for (delta, expected) in [(0, NOW - 300 - 86_400), (1, 0)] {
+        let tip = Tip {
+            blocks: 200_000,
+            mediantime: NOW - 300 + delta,
+        };
+        let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
+            tip,
+            node: Some(tip),
+            typing_confirmed: false,
+        });
+        let stamps = f10_stamps(&m, tip.blocks);
+        assert!(!stamps.is_empty());
+        assert!(
+            stamps.iter().all(|t| *t == serde_json::json!(expected)),
+            "{delta} {stamps:?}"
+        );
+    }
+}
