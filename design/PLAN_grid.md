@@ -230,7 +230,7 @@ goldens do not change: GR-21 item 11). The two SEAM rows keep their assertions a
 `<W>` button to the cell's accessible name T-GR-56 (rewritten in the RED commit).
 
 **1.6: the hover card.** Pointer and focus open the 320 px card below the cell (above in the last row), kept inside the
-panel, role `tooltip`, not focusable; Esc closes, focus stays; the latest event wins; the selected look eases by pointer
+panel, accessible role `text` in Slint, not focusable; Esc closes, focus stays; the latest event wins; the selected look eases by pointer
 over 180 ms (M10 recipe) and at once by focus.
 
 | row | step | expected | RED fails because | catches |
@@ -239,7 +239,7 @@ over 180 ms (M10 recipe) and at once by focus.
 | grid_hover_card_above_in_last_row (gui) | 1.6 | TRACE | card has no position | always below |
 | grid_hover_card_selected_look_eases_on_pointer (gui) | 1.6 | TRACE | no eased look | easing the focus path; animating the card |
 | grid_hover_latest_event_wins (gui) | 1.6 | TRACE | no card | two cards at once |
-| grp_hover_card_look_and_stays (gui) | 1.6 | a 320 px bubble, 12 px point on the cell's centre (kept when the card shifts), `surface-300`, role `tooltip`; stays open while the pointer is on the cell or the card, closes when the pointer leaves both, when focus leaves, and when a read ends; with focus on cell A, the pointer entering then leaving cell B shows A's card again, and after Esc on A it does not (Q6); no animation on the card | no card look | a card that closes when the pointer moves onto it |
+| grp_hover_card_look_and_stays (gui) | 1.6 | a 320 px bubble, 12 px point on the cell's centre (kept when the card shifts), `surface-300`, accessible role `text` in Slint; stays open while the pointer is on the cell or the card, closes when the pointer leaves both, when focus leaves, and when a read ends; with focus on cell A, the pointer entering then leaving cell B shows A's card again, and after Esc on A it does not (Q6); no animation on the card | no card look | a card that closes when the pointer moves onto it |
 
 FILTER 1.6 mr-gui grid_behaviour 5 grid_hover_card_opens_on_focus_and_esc_closes grid_hover_card_above_in_last_row grid_hover_card_selected_look_eases_on_pointer grid_hover_latest_event_wins grp_hover_card_look_and_stays
 
