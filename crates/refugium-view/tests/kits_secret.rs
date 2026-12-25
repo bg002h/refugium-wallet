@@ -149,6 +149,34 @@ fn page_leg() {
     let drawn = |_: &str| Some(String::new());
     let page = make_page(&records, &model, who(&model, "Bob"), &press, &drawn).unwrap();
     assert!(page.html.contains(&planted));
+    let mut clean = pages(&page_records(notes));
+    let mut sample = clean.pop().unwrap();
+    let out = scratch("kits_secret_public_page");
+    sample.save_to(&out.join("public.html")).unwrap();
+    for (i, value) in [
+        "bacon flag gas slice summer they",
+        "xprv123456789012345678901234",
+        &format!("ms1 {}", "qqqq ".repeat(12)),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let path = out.join(format!("held-{i}.html"));
+        let original = sample.html.clone();
+        sample.html.push_str(&format!("<p>{value}</p>"));
+        assert!(
+            matches!(sample.save_to(&path), Err(WriteError::Secret)),
+            "body {i}"
+        );
+        sample.html = original;
+        sample.squares.push(value.to_string());
+        assert!(
+            matches!(sample.save_to(&path), Err(WriteError::Secret)),
+            "square {i}"
+        );
+        sample.squares.pop();
+        assert!(!path.exists());
+    }
     let out = scratch("kits_secret_page");
     assert!(matches!(page.save(&out), Err(WriteError::Secret)));
     assert_eq!(fs::read_dir(&out).unwrap().count(), 0, "nothing written");

@@ -154,7 +154,7 @@ pub fn check(text: &str) -> Result<(), Refused> {
 
 /// The seed rule: `Err` when the text holds a run of [`SEED_RUN`] or more
 /// English list words, or a token beginning `ms1`.
-fn check_seed(text: &str) -> Result<(), Refused> {
+pub(crate) fn check_seed(text: &str) -> Result<(), Refused> {
     if formatted_seed(text) {
         return Err(Refused::Seed);
     }
@@ -255,7 +255,7 @@ const EXTENDED_KEY_CHARS: usize = 111;
 const WIF_FORMS: [(usize, &[u8]); 2] = [(51, b"59"), (52, b"KLc")];
 
 /// RS-04: `Err` when the text holds a private key, by either rule below.
-fn check_private_key(text: &str) -> Result<(), Refused> {
+pub(crate) fn check_private_key(text: &str) -> Result<(), Refused> {
     if has_private_key_beginning(text) || holds_checked_private_key(text) {
         return Err(Refused::PrivateKey);
     }

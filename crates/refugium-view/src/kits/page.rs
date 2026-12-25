@@ -144,7 +144,29 @@ impl Page {
     /// Write the file at `path`, replacing one that is there (the window asks first). Refused,
     /// with nothing written, when its text or a square holds what looks like a seed.
     pub fn save_to(&self, path: &Path) -> Result<(), WriteError> {
-        if request::holds_seed(&self.html) || self.squares.iter().any(|s| request::holds_seed(s)) {
+        let secret = |text: &str| {
+            // Instructions say "type the ms1 line". Check the actual code
+            // below after removing scan whitespace.
+            crate::field_guard::check_private_key(text).is_err()
+                || text
+                    .split("ms1")
+                    .any(|part| crate::field_guard::check_seed(part).is_err())
+                || {
+                    let mut joined = zeroize::Zeroizing::new(String::with_capacity(text.len()));
+                    joined.extend(text.chars().filter(|c| !c.is_whitespace()));
+                    request::holds_seed(&joined)
+                }
+        };
+        // Check each text node of this renderer separately. Concatenating
+        // unrelated labels could manufacture a phrase from public copy.
+        if request::holds_seed(&self.html)
+            || self
+                .html
+                .split('<')
+                .map(|p| p.split_once('>').map_or(p, |(_, body)| body))
+                .any(secret)
+            || self.squares.iter().any(|s| secret(s))
+        {
             return Err(WriteError::Secret);
         }
         crate::saveload::file::write_private(path, self.html.as_bytes()).map_err(WriteError::Io)
