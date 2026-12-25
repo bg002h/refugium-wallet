@@ -1949,6 +1949,8 @@ fn with_live_preview_marker(mut title: String, live: bool) -> String {
 
 #[cfg(test)]
 mod live_preview_title_tests {
+    // These tests cover the formatter and the normal build. They do not exercise
+    // build.rs setting MR_GUI_LIVE_PREVIEW or the window title binding in a live build.
     use super::with_live_preview_marker;
 
     /// The normal build carries no marker, and its title is byte-identical.
