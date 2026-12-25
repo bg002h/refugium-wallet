@@ -627,6 +627,22 @@ fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
     }
 }
 
+/// The answers in Send that step 5 of the rest block quotes, one for each of `waits`.
+fn rest_choices(waits: &[u32]) -> String {
+    let quoted: Vec<String> = waits
+        .iter()
+        .map(|w| {
+            let wait = crate::dashboard::format::wait_text(*w);
+            format!("\"{}\"", crate::send::an_heir_whose_money_must_rest(wait))
+        })
+        .collect();
+    let mut out = quoted.join(" or ");
+    if quoted.len() > 1 {
+        out.push_str(words::AS_YOUR_LINE_SAYS);
+    }
+    out
+}
+
 fn wallet_names(facts: &Facts<'_>, at: &[usize]) -> String {
     and_list(
         &at.iter()
@@ -782,22 +798,10 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         } else {
             words::REST_HEAD.to_owned()
         };
-        let choices: Vec<String> = blocks
-            .waits
-            .iter()
-            .map(|w| {
-                let wait = crate::dashboard::format::wait_text(*w);
-                format!("\"{}\"", crate::send::an_heir_whose_money_must_rest(wait))
-            })
-            .collect();
-        let mut choice = choices.join(" or ");
-        if choices.len() > 1 {
-            choice.push_str(words::AS_YOUR_LINE_SAYS);
-        }
         let five = words::REST_STEP_FIVE
             .replace("<who>", crate::send::WHO_WILL_SIGN)
             .replace("<everything>", crate::send::EVERYTHING_RESTED_LABEL)
-            .replace("<choice>", &choice);
+            .replace("<choice>", &rest_choices(&blocks.waits));
         money.push(format!(
             "{head}{}{five}{sign}{}",
             words::REST_STEPS
@@ -1249,6 +1253,24 @@ mod seeds_said_tests {
         assert_eq!(
             super::seeds_said(&[('E', 0), ('E', 1), ('F', 2)]),
             "SEED E, seat @0, SEED E, seat @1 and SEED F"
+        );
+    }
+
+    /// Step 5 of the rest block with one waiting time and with two (heir spec K2).
+    #[test]
+    fn kits_rest_step_quotes_every_wait() {
+        let of = |w| {
+            let wait = crate::dashboard::format::wait_text(w);
+            format!("\"An heir whose money must rest {wait}, alone\"")
+        };
+        assert_eq!(super::rest_choices(&[65_535]), of(65_535));
+        assert_eq!(
+            super::rest_choices(&[9, 20]),
+            format!(
+                "{} or {}, as your line for that wallet above says",
+                of(9),
+                of(20)
+            )
         );
     }
 }
