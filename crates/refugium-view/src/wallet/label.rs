@@ -598,3 +598,19 @@ mod boundary_tests {
         assert!(!r.independent_path_open(5_000_000, 4_000_000_000));
     }
 }
+
+#[test]
+fn change_requires_the_immediate_successor_to_be_change() {
+    let receive = WatchDescriptor {
+        label: "member (2, 0) [card 7cd98b1f]: chain 0, change chain 1; shape 1 (id 4452bccb)"
+            .into(),
+        descriptor: "receive".into(),
+        change: false,
+        discovery: false,
+    };
+    let mut pair = [receive.clone(), receive];
+    assert!(wallet_descriptor(&pair, 1, 2).is_some());
+    assert!(change_descriptor(&pair, 1, 2).is_none());
+    pair[1].change = true;
+    assert!(change_descriptor(&pair, 1, 2).is_some_and(|w| std::ptr::eq(w, &pair[1])));
+}
