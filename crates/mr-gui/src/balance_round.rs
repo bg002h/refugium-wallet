@@ -1569,7 +1569,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             let card = r.card_values();
             let theme = app.global::<crate::ui::Theme>();
             let owner_heir = r.is_owner_heir();
-            if owner_heir && theme.get_dashboard_view() != "Map" {
+            if owner_heir && !theme.get_owner_heir() {
                 // No view switcher on this route. Keep the saved choice for other wallets.
                 theme.set_dashboard_view("Map".into());
             } else if !owner_heir && theme.get_owner_heir() {
