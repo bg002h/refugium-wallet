@@ -412,8 +412,7 @@ impl KitsModel {
             let list = people::list_hash(&cards);
             let codes = people::codes(&cards).len();
             let form = people::same_form(&person.name);
-            // Names can change, even by swapping. Only carry progress for the
-            // same seat set. Prefer the same name if a stale row also claims it.
+            // Names can change, even by swapping. Prefer exact seats to a name.
             let seats: Vec<_> = person.seats().into_iter().collect();
             let matches: Vec<_> = old
                 .iter()
@@ -422,6 +421,15 @@ impl KitsModel {
                 .collect();
             let found = match matches.as_slice() {
                 [(i, _)] if !seats.is_empty() => Some(*i),
+                // The notes can split an heir's already delivered kit. Keep
+                // the yearly seal reminder for the same heir only if the old
+                // kit covered every seat still assigned to that heir.
+                [] if person.role == Role::Heir && !seats.is_empty() => old.iter().position(|s| {
+                    s.role == Role::Heir
+                        && s.given.is_some()
+                        && people::same_form(&s.name) == form
+                        && seats.iter().all(|seat| s.seats.contains(seat))
+                }),
                 _ => matches
                     .iter()
                     .find_map(|(i, s)| (people::same_form(&s.name) == form).then_some(*i)),
@@ -438,6 +446,10 @@ impl KitsModel {
             };
             state.name = person.name.clone();
             state.role = person.role;
+            if state.seats != seats {
+                state.wheres.retain(|seat, _| seats.contains(seat));
+                state.seeds.retain(|entry| seats.contains(&entry.seat));
+            }
             state.seats = seats;
             let kit = self.person_kit(person);
             if (state.list != list || state.ticks.len() != codes)
