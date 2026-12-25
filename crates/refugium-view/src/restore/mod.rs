@@ -309,6 +309,9 @@ pub struct RestoreModel {
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
 #[derive(Debug, Default)]
 struct Parked {
+    current: u8,
+    kit_notes: Option<String>,
+    roles_known: bool,
     card: GuardedText,
     digest: GuardedText,
     plates: Vec<Entry>,
@@ -681,6 +684,9 @@ impl RestoreModel {
     pub fn hold(&mut self, h: HeldInputs) {
         if self.parked.is_none() {
             self.parked = Some(Box::new(Parked {
+                current: self.current,
+                kit_notes: self.kit_notes.take(),
+                roles_known: self.roles_known,
                 card: std::mem::take(&mut self.card),
                 digest: std::mem::take(&mut self.digest),
                 plates: std::mem::take(&mut self.plates),
@@ -727,6 +733,9 @@ impl RestoreModel {
             self.plates = p.plates;
             self.seat_checks = p.seat_checks;
             self.birth_line = p.birth_line;
+            self.current = p.current;
+            self.kit_notes = p.kit_notes;
+            self.roles_known = p.roles_known;
             self.generation += 1;
             self.results = None;
             self.interrupted = None;
@@ -1213,4 +1222,28 @@ impl RestoreModel {
             },
         }
     }
+}
+
+#[test]
+fn release_restores_the_original_step_notes_and_roles_after_two_holds() {
+    let mut model = RestoreModel::new();
+    model.current = 3;
+    model.kit_notes = Some("previous kit".to_owned());
+    model.roles_known = true;
+    for label in ["first", "replacement"] {
+        model.hold(HeldInputs {
+            card: vec![label.to_owned()],
+            digest: String::new(),
+            plates: vec![],
+            seat_checks: vec![],
+            born: None,
+        });
+        assert!(model.kit_notes.is_none());
+        assert!(!model.roles_known);
+        model.current = 6;
+    }
+    model.release_held();
+    assert_eq!(model.current_step(), 3);
+    assert_eq!(model.kit_notes.as_deref(), Some("previous kit"));
+    assert!(model.roles_known);
 }
