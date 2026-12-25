@@ -989,3 +989,16 @@ fn c69p_e_settings_rows_and_keys() {
         "Esc returns to the dashboard"
     );
 }
+
+#[test]
+fn settings_list_rows_accept_space_and_return() {
+    use slint::platform::Key;
+    let (app, _i, _id, _sc) = dashboard("rows_keyboard", true);
+    open_settings(&app);
+    for k in [Key::Space, Key::Return] {
+        tab_to(&app, "Glossary");
+        key(&app, k);
+        assert_eq!(route(&app), Route::GlossaryPage);
+        key(&app, Key::Escape);
+    }
+}
