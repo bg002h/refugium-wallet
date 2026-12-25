@@ -10961,7 +10961,7 @@ fn sl5_reopen_list_row() {
         let step = "Step 6: Open";
         assert_eq!(
             (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
-            ("Minted Refugium, engraving not recorded", Some(step), false),
+            ("Minted Refugium, can continue", Some(step), false),
             "{label}"
         );
         assert_eq!(rows[1].kind, "Create draft", "{label}");
@@ -10983,7 +10983,7 @@ fn sl5_reopen_list_row() {
         assert_eq!(
             session.reopen_question(),
             Some(format!(
-                "{} is minted, and no engraving is recorded. Continue at {at}, or open it in Restore to watch its wallet?",
+                "{} is minted. Continue at {at}, or open it in Restore to watch its wallet?",
                 rows[0].name
             )),
             "{label}"

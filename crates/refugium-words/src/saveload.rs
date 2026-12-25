@@ -109,15 +109,15 @@ pub const T20B: &str =
 /// T8b: Save on a screen while the open item is the other screen's (SL-10).
 pub const T8B: &str = "Close the work open in this window first (Close, beside Save).";
 
-/// T30: the question on opening a minted setup with no engraving recorded (SL-11); `<name>` is
+/// T30: the question on opening a minted setup that can continue (SL-11); `<name>` is
 /// the item's name.
-pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue at <step>, or open it in Restore to watch its wallet?";
+pub const T30: &str = "<name> is minted. Continue at <step>, or open it in Restore to watch its wallet?";
 
 /// T31: the replay did not give the card the file holds (SL-11).
 pub const T31: &str = "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet.";
 
 /// The list's kind word of a finished setup that can continue (SL-9).
-pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, engraving not recorded";
+pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, can continue";
 
 /// T32: Open saved work while saved work is open (SL-5, SL-E35); `<file name>` is the open file.
 pub const T32: &str = "Close <file name> and open another file? All your work is saved in it: there is no unsaved work.";
