@@ -4496,8 +4496,8 @@ roles", "Back to Seeds and keys", "Back to Check and mint"), a secondary button 
 that step. Right: the primary button, which is, on steps 1 to 3, "Continue to <the next
 step's rail title>" ("Continue to People and roles", "Continue to Seeds and keys",
 "Continue to Check and mint"), opening that step; on step 4 before Minted, Mint; on step 4
-once Minted, "Continue to Plate plan", with Mint as a secondary button to its left (a Mint
-can be pressed again, [D24-E2]); on step 5, "Save as text file…", the same save as step 4's
+once Minted, "Continue to Plate plan", with a disabled "Minted" button to its left until
+a change clears the card, a consent is unticked or a repeat Mint is refused. On step 5, "Save as text file…", the same save as step 4's
 "Keep a copy" (its dialog, replace question and gate) [D24-E28]. When the primary button or
 Mint is disabled, its reason is shown in the bar to its left, in the hint role (§5.2), wrapping in
 the room between the two buttons; when that room is narrower than 160 px, the reason
@@ -4509,7 +4509,7 @@ The bar's reason is not a selectable block
 (§5.5: a reason under or beside a disabled control; the button speaks it as its
 description). Keyboard order: the page's controls first, then Back, then the bar's right
 buttons from left to right. The in-page "Continue" buttons and step 4's in-page Mint are
-gone. "Back to start" stays in the header and keeps every entry (below).
+gone. "Back to start" stays in the header and keeps every entry.
 
 **The rail** [D24-E21] (W-23, W-28; P-19 closed 2026-11-24: the rail draws no note, as the board D7 frame 3 draws none; erratum, G5-N4). Each reached step's row
 (steps 1 to 5 that can be opened) shows its status after its title, also while it is the
