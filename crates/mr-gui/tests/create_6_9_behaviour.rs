@@ -2,8 +2,7 @@
 //! backend over a scripted Core and the real `api::create`. Each test function carries its
 //! TRACE row name.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-// Most rows build their wallet through `common::imported` (unix only, see common/mod.rs); on
-// other targets their helpers and imports are unused, and gating each one would only churn the file.
+// Only the imported sitting fixture uses Unix-only helpers. Keep the independent rows portable.
 #![cfg_attr(not(unix), allow(dead_code, unused_imports))]
 
 use crate::common;
@@ -109,7 +108,6 @@ fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<Element
 }
 
 /// UI §8.3's example, minted through the screens' callbacks.
-#[cfg(unix)]
 fn minted_preset(sc: &ScriptedCore) -> (AppWindow, Installed) {
     let (app, installed) = open_create(sc);
     common::plane_preset_example(&app, &installed.create);
@@ -271,7 +269,6 @@ fn c69p_e_settings_file_io() {
     assert!(!blocker.join("inside").exists());
 }
 
-#[cfg(unix)]
 #[test]
 fn s2_red_kit_qr_encodes_the_record_text() {
     use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
@@ -318,7 +315,6 @@ fn s2_red_kit_qr_encodes_the_record_text() {
     }
 }
 
-#[cfg(unix)]
 #[test]
 fn s2_red_leaving_create_closes_the_open_kit_and_its_readback() {
     use mr_gui::ui::KitReadbackBridge;
@@ -345,7 +341,6 @@ fn s2_red_leaving_create_closes_the_open_kit_and_its_readback() {
     assert_eq!(b.get_public_kit_text().as_str(), "");
 }
 
-#[cfg(unix)]
 #[test]
 fn s2_red_editing_the_wallet_closes_the_open_kit() {
     let sc = script();
@@ -365,7 +360,6 @@ fn s2_red_editing_the_wallet_closes_the_open_kit() {
     assert_eq!(b.get_public_kit_text().as_str(), "");
 }
 
-#[cfg(unix)]
 #[test]
 fn walk1205_p2_kit_file_name_drops_the_repeated_token() {
     let sc = script();
@@ -391,7 +385,6 @@ fn walk1205_p2_kit_file_name_drops_the_repeated_token() {
 
 /// Pw43 (DS-22, 3.3.3): every walk screen carries Skip; each of a seed's screens carries Back
 /// and Skip. The buttons are the page's own, pressed through the real `walk-press` callback.
-#[cfg(unix)]
 #[test]
 fn open_walk_screens_have_skip_and_back() {
     let sc = script();
@@ -466,7 +459,6 @@ fn walk_texts(app: &AppWindow) -> (String, Vec<String>) {
 /// Gap 2a: connected, OP-ADDR asks the node and epoch path for the first address (a tip read
 /// reaches the node) and shows its answer, an address or the line the read ended with, in
 /// place of "Reading this address from your node."
-#[cfg(unix)]
 #[test]
 fn rw2_gap2a_gui_op_addr_reads_the_address_through_the_node() {
     let sc = script();
@@ -536,7 +528,6 @@ fn rw2_gap2a_gui_op_addr_reads_the_address_through_the_node() {
 /// Review s1 I-4 / s2 I-1: OP-REG's two controls. "Save the registration file…" opens the save
 /// dialog at `<name>.json` and writes mr's policy file (byte-equal to the model's file for the
 /// refuge); "Show it as a QR code" shows a QR that decodes to the same bytes.
-#[cfg(unix)]
 #[test]
 fn rw2_op_reg_gui_saves_the_file_and_shows_its_qr() {
     use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
