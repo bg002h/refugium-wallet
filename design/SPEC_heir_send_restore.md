@@ -389,14 +389,15 @@ W 65,535) at tip 331,300 unless they say otherwise.
 
 ### 8.2 Regtest rows, Bitcoin Core 31.1
 
-In `tests/regtest_heir_send.rs`, wallet ESTATE (W 144). `EXPECT_310100` in `scripts/regtest.sh` goes from 29 to 33.
+In `tests/regtest_heir_send.rs`, wallet ESTATE (W 144). `EXPECT_310100` in `scripts/regtest.sh` goes from 29 to 34.
 
 | Row | Expected |
 |---|---|
 | `regtest_rest_heir_pays` | one coin at 143 confirmations: choice off. At 144: build with T-RP-09, seat 5 alone signs, `testmempoolaccept` accepts, it confirms, the whole sum less the fee is at Pay to. The three co-signers can sign the same PSBT; seat 6 cannot. The Review's fee line for fee rate 2.000 is "Fee: 0.00000402 sBTC (2.000 to 2.310 sat/vB, by the path that signs)" |
 | `regtest_rest_heir_young_coin_stays` | coins at 144 and 1: the payment has one input and is accepted; the second coin is still there |
 | `regtest_rest_heir_undone_block` | built at 144, one block undone: refused `non-BIP68-final` and T-RP-14 after a read; block back: accepted |
-| `regtest_rest_heir_change_and_moved` | part of the sum with change: accepted, T-RP-11 shown, the change has 1 confirmation and is not rested. Then a co-signers' payment moves a rested coin first: the heir's payment of it is refused, `bad-txns-inputs-missingorspent` |
+| `regtest_rest_heir_change_and_moved` | part of the sum with change: accepted, T-RP-11 shown, the change has 1 confirmation and is not rested. Then a co-signers' payment moves a rested coin first: the heir's payment of it is refused, `bad-txns-inputs-missingorspent` (`testmempoolaccept`: `missing-inputs`) |
+| `regtest_rest_two_heirs_and_a_date` | one owner, heirs of 9 and of 20 blocks, a date heir whose date is reached: choice 9 is signed by the first heir alone, choice 20 by either, today's payment by the date heir and by neither of them; choice 20 is mined in the block the screen named and in none before |
 
 The date paths keep their rows (`regtest_heir_pays_solo`, `_2of3`, `_3of5`).
 
