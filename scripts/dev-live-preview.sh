@@ -14,6 +14,14 @@
 #
 # Own target directory, so the normal build is not recompiled on each switch.
 set -euo pipefail
+for arg in "$@"; do
+    case "$arg" in
+        --) break ;;
+        --release|-r)
+            echo "Do not pass $arg to scripts/dev-live-preview.sh. Live preview is for debug builds only." >&2
+            exit 2 ;;
+    esac
+done
 cd "$(dirname "$0")/.."
 export SLINT_LIVE_PREVIEW=1
 export CARGO_TARGET_DIR=target/live-preview
