@@ -24,7 +24,7 @@ fn varint(n: usize) -> u64 {
 /// and at age `rest` in blocks (0 and `None`: an any-time path): the plan's stack
 /// (72-byte signatures, the stack's item count included) plus the witness script's length prefix
 /// and bytes. This counts only native WSH. Other forms can have a scriptSig
-/// or a different witness layout.
+/// or a different witness layout. Return `None` for a non-WSH descriptor.
 pub(crate) fn input_weight(desc: &str, lock_height: u32, rest: Option<u32>) -> Option<u64> {
     let d = Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?;
     if !matches!(d, Descriptor::Wsh(_)) {
@@ -62,7 +62,8 @@ fn input_weight_of(
 
 /// The virtual size of the signed transaction: `tx_weight` (the unsigned weight) + 2 (marker and
 /// flag) + every input's witness, divided by 4 and rounded up. `None` when an input has no
-/// readable `desc` or no eligible path.
+/// readable native WSH `desc` or no eligible path. The builder also withholds the rate when
+/// the descriptor does not produce the input coin’s script.
 pub(crate) fn vsize(
     tx_weight: u64,
     descs: &[Option<&str>],
@@ -87,7 +88,7 @@ pub(crate) fn rate_milli(fee_sats: u64, vsize: u64) -> Option<u64> {
 /// sign too), and the
 /// rate is above the typed one (which part signs decides the paid rate; no path pays less than
 /// typed), one value for a known single path or equal rates. Without a readable
-/// any-time path the fee remains visible, but the rate could require a range.
+/// any-time path (`any_time_parts == 0`) the fee remains visible and this returns `None`.
 pub(crate) fn shown(
     fee_sats: u64,
     vsize: Option<u64>,

@@ -20,7 +20,7 @@ const RESULT_FORMAT_V1: &str = "refugium-offline-result-1";
 /// The prefix every result format of mr-sitting begins with: one not named above is a later
 /// mr-sitting's (RF-G4u).
 const RESULT_FORMAT_FAMILY: &str = "refugium-offline-result-";
-/// A file that is not a sitting result: not JSON, or JSON with no result `format`.
+/// A file that is not a sitting result: invalid JSON or a missing or unrelated format tag.
 pub(super) const NOT_A_RESULT: &str =
     refugium_words::create::EXPECTED_THE_COMPLETE_OFFLINE_RESULT_JSON;
 /// RF-G2: a v1 file, or a v2 file with no receipt or core.
@@ -230,6 +230,7 @@ pub(super) fn digest(value: &Value) -> String {
 /// `<runtime>/refugium-result-<approval>.sha256` holds the result's SHA-256, in a folder of this
 /// user that no other user can write. A result that crossed from another computer has no such
 /// mark here, whatever terminal mr-gui launched (architect-handback-c1-1208).
+/// macOS follows this Unix check, but the Linux helper writes no local marker there.
 #[cfg(unix)]
 fn delivered_here(runtime: Option<&Path>, approval: &str, id: &str) -> bool {
     use std::os::unix::fs::MetadataExt;
