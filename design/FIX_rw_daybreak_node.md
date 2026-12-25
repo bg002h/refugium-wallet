@@ -76,7 +76,7 @@ The grade's class is "B computed; B+A". The A lens covers the two new detail tex
    - the When cell: "reading it fails with any other error [D24-E15]" becomes "reading it fails with any other error, or the
      path is not a regular file, or the file holds more than 4096 bytes [D24-E15]";
    - the text cell: "(<the error's text, as the system gives it>)" becomes "(<the error's text, as the system gives it;
-     Refugium's own texts are `expected a regular cookie file` for a path that is neither a regular file nor a folder, and
+     Refugium's own texts are `expected a regular cookie file` for a path that opens successfully but is neither a regular file nor a folder (an open failure keeps the OS error), and
      `cookie file exceeds 4096 bytes` for a file of more than 4096 bytes>)". The rest of the cell (the three endings) is
      unchanged.
 3. Replies table, row R3 (line 1844), the Calls cell: "every call" becomes "every call except a run's `loadwallet` (row R8)"
