@@ -2,7 +2,7 @@
 //! times a wallet has for one key alone, which of its coins have rested, and what Send says about
 //! them. Read from the descriptors, never from a label or the word heir. Pure.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
 use miniscript::policy::{Liftable, Semantic};
@@ -88,6 +88,90 @@ pub(crate) fn rest_waits(descs: &[String]) -> Vec<u32> {
     } else {
         Vec::new()
     }
+}
+
+/// What a set of keys can make of a part of a policy when a coin's age goes from under `w` to `w`.
+#[derive(Clone, Copy, Debug, Default)]
+struct Turns {
+    /// It stays closed.
+    shut: bool,
+    /// It opens at `w`.
+    opens: bool,
+    /// It was open before.
+    open: bool,
+}
+
+/// What the sets of the keys `who` can make of `p` at the wait `w`, closed locks as in [`opens`].
+fn turns(p: &Policy, who: &dyn Fn(&DescriptorPublicKey) -> bool, w: u32) -> Turns {
+    let shut = Turns {
+        shut: true,
+        ..Turns::default()
+    };
+    let open = Turns {
+        open: true,
+        ..Turns::default()
+    };
+    match p {
+        Semantic::Trivial => open,
+        Semantic::Key(k) => Turns {
+            open: who(k),
+            ..shut
+        },
+        Semantic::Older(l) => match blocks(l) {
+            Some(n) if n < w => open,
+            Some(n) if n == w => Turns {
+                opens: true,
+                ..Turns::default()
+            },
+            _ => shut,
+        },
+        Semantic::Thresh(t) => {
+            // How many parts are open before `w`, and how many at it.
+            let mut counts = BTreeSet::from([(0, 0)]);
+            for s in t.iter() {
+                let s = turns(s, who, w);
+                counts = counts
+                    .iter()
+                    .flat_map(|(a, b)| {
+                        [
+                            s.shut.then_some((*a, *b)),
+                            s.opens.then_some((*a, b + 1)),
+                            s.open.then_some((a + 1, b + 1)),
+                        ]
+                    })
+                    .flatten()
+                    .collect();
+            }
+            let k = t.k();
+            Turns {
+                shut: counts.iter().any(|(_, b)| *b < k),
+                opens: counts.iter().any(|(a, b)| *a < k && *b >= k),
+                open: counts.iter().any(|(a, _)| *a >= k),
+            }
+        }
+        _ => shut,
+    }
+}
+
+/// The waiting times in blocks, smallest first, after which several keys together spend the wallet
+/// of `descs`, when none of them can alone: no choice in Send, but a sequence opens them too.
+pub(crate) fn group_waits(descs: &[String]) -> Vec<u32> {
+    let mut found = Vec::new();
+    for d in descs {
+        let Ok(d) = Descriptor::<DescriptorPublicKey>::from_str(d) else {
+            continue;
+        };
+        let Ok(policy) = d.lift() else {
+            continue;
+        };
+        found.extend(waits(&policy).into_iter().filter(|w| {
+            let not_alone = |k: &DescriptorPublicKey| !opens(&policy, &|x| x == k, *w);
+            turns(&policy, &not_alone, *w).opens
+        }));
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// A confirmed coin: its amount in satoshis and its confirmations.
@@ -190,10 +274,12 @@ fn signing(waits: &[u32], wait: u32) -> impl Iterator<Item = String> + '_ {
         .map(wait_text)
 }
 
-/// T-RP-10, `parts` as in [`texts::not_signed`].
-pub(crate) fn not_signed(waits: &[u32], wait: u32, parts: &[String]) -> String {
+/// T-RP-10 of the heirs' `waits` and the `groups` of [`group_waits`], `parts` as in
+/// [`texts::not_signed`].
+pub(crate) fn not_signed(waits: &[u32], groups: &[u32], wait: u32, parts: &[String]) -> String {
     let rests: Vec<String> = signing(waits, wait)
         .map(texts::by_an_heir_whose_money_must_rest)
+        .chain(signing(groups, wait).map(texts::by_several_together_after_the_money))
         .collect();
     texts::not_signed_this_psbt_can_be_3(rests.join(", or "), parts.join(" or "))
 }
@@ -294,6 +380,41 @@ mod tests {
                 "wsh(or_d(thresh(2,pk(@0),s:pk(@1),s:pk(@2)),and_v(v:pkh(@0),older(9))))"
             )),
             [9]
+        );
+        // A group is no choice, but it is named: its own wait, and only when nobody in it is alone.
+        let groups = |t: &str| super::group_waits(&[d(t)]);
+        let beside = |group: &str| {
+            format!("wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(20)),and_v({group},older(9)))))")
+        };
+        assert_eq!(groups(&beside("v:multi(2,@2,@3,@4)")), [9]);
+        assert_eq!(waits(&d(&beside("v:multi(2,@2,@3,@4)"))), [20]);
+        assert!(groups(&beside("v:pkh(@2)")).is_empty());
+        assert!(groups(&beside("v:multi(1,@2,@3)")).is_empty());
+        assert!(groups(&two("@2")).is_empty());
+        assert_eq!(
+            groups(
+                "wsh(or_i(thresh(3,pk(@0),s:pk(@1),s:pk(@2),sln:older(9)),and_v(v:pkh(@3),older(20))))"
+            ),
+            [9]
+        );
+        // Two waits in one path: the longer counts.
+        assert_eq!(
+            groups("wsh(or_i(pk(@0),and_v(v:multi(2,@2,@3),and_v(v:older(9),older(20)))))"),
+            [20]
+        );
+        // The same count in units of 512 seconds: a wait in blocks does not open it.
+        assert!(
+            groups("wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(20)),and_v(v:multi(2,@2,@3),older(4194313)))))")
+                .is_empty()
+        );
+        let owner = ["Owner".to_owned()];
+        assert_eq!(
+            super::not_signed(&[20], &[9, 21], 20, &owner),
+            format!(
+                "Not signed. This PSBT can be signed by an heir whose money must rest {}, alone, or by several together, after the money has rested {}, or by a path that spends at any time: Owner. Refugium Wallet cannot sign or broadcast in this version.",
+                super::wait_text(20),
+                super::wait_text(9)
+            )
         );
         // The set must be the same in every descriptor of the wallet, and each must be readable.
         let w = |w: u32| estate(w, 100);

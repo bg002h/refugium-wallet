@@ -242,7 +242,7 @@ pub struct SendView {
 #[derive(Clone, Debug)]
 enum Shows {
     Built {
-        built: build::Built,
+        built: Box<build::Built>,
         saved: Option<PathBuf>,
         /// A later Build's row R10 or R14 text (or an unreadable result's),
         /// shown beside the kept Review until the next Build starts (D23-7
@@ -387,7 +387,7 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
         .fold(0u64, |s, o| s.saturating_add(o.sats));
     let fee_warning = (u128::from(built.fee) * 10 > u128::from(paid)).then_some(FEE_WARNING_TEXT);
     let not_signed = if let Some(w) = built.rest {
-        rest::not_signed(&built.waits, w, any_time)
+        rest::not_signed(&built.waits, &built.groups, w, any_time)
     } else if built.lock_height > 0 {
         not_signed_at(any_time, built.lock_height)
     } else {
@@ -704,9 +704,10 @@ impl SendModel {
             Vec::new()
         };
         let chosen = self.chosen(&from);
-        let sum = chosen
-            .and_then(|(_, f)| self.payable(f, balance, restore, node))
-            .map(|(sum, _)| sum);
+        let payable = chosen.and_then(|(_, f)| self.payable(f, balance, restore, node));
+        // With nothing rested the Build gate says so, and there is no sum to name.
+        let none_rested = matches!(payable, Some((_, Some(_))));
+        let sum = payable.map(|(sum, _)| sum);
         let signers = chosen
             .and_then(|(_, f)| self.signers(f, balance, restore, node))
             .map(|(s, _)| s);
@@ -718,6 +719,7 @@ impl SendModel {
         } else if let Some(s) = self.sum_short {
             Some(amount_refused(s))
         } else if let Some(s) = sum
+            && !none_rested
             && !self.amount.text().is_empty()
             && amount_value.is_none()
         {
@@ -1145,7 +1147,7 @@ impl SendModel {
         if from.is_empty() {
             return Err(gate);
         }
-        let waits = rest::rest_waits(&from);
+        let (waits, groups) = (rest::rest_waits(&from), rest::group_waits(&from));
         // Change goes to wallet (k, c) of the From member's own refuge k (SP-10): its shape is the
         // label's last part, `shape k (id ...)`, its epoch e the label's `member (e, s)`.
         let at = crate::balance::title::member_of(&item.label)
@@ -1188,6 +1190,7 @@ impl SendModel {
             fee,
             rest: self.rest,
             waits,
+            groups,
             stamp,
             read: balance.reads(),
             opened: self.opened,
@@ -1249,7 +1252,7 @@ impl SendModel {
             }
             (_, Some(r)) => Shows::Text(r.text().into_iter().collect()),
             (build::Outcome::Built(built), None) => Shows::Built {
-                built: *built,
+                built,
                 saved: None,
                 failed: Vec::new(),
                 read,

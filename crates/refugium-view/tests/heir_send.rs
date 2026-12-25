@@ -427,6 +427,22 @@ fn rp_amount_is_the_rested_sum() {
     assert!(r.view().build.enabled);
 }
 
+/// Blocks undone after the choice was made: nothing has rested, and Amount names no sum of zero.
+#[test]
+fn rp_amount_with_nothing_rested() {
+    let mut r = Rig::estate(&[(1, "0.30000000", W)]);
+    assert!(r.choose(1));
+    assert!(!r.s.edit_pay_to(PAY));
+    assert!(!r.s.edit_fee("2"));
+    assert!(!r.s.edit_amount("0.1"));
+    assert!(r.view().build.enabled);
+    r.read_estate(&[(1, "0.30000000", W - 1)]);
+    let v = r.view();
+    assert_eq!(v.amount.refusal, None);
+    assert!(!v.build.enabled);
+    assert_eq!(v.build.reason, Some(none_rested(331_302)));
+}
+
 #[test]
 fn rp_build_call() {
     let coins = [(1, "0.30000000", W), (2, "0.10000000", W - 1)];
@@ -527,6 +543,150 @@ fn rp_bytes_check_sequence() {
     assert!(run(0, &two(TODAY, TODAY)).is_empty());
     assert_eq!(run(0, &two(65_535, 65_535)), failed);
     assert_eq!(run(0, &two(TODAY, 65_535)), failed);
+}
+
+/// Every fault put into the PSBT alone, and then into Core's account of it too, is refused: the check
+/// judges the bytes that are saved, against what was asked.
+#[test]
+fn rp_bytes_check_every_fault() {
+    use bitcoin::{Amount, Psbt as Bytes, Sequence, absolute::LockTime, transaction::Version};
+    type Fault = fn(&mut Bytes);
+    let coins = [
+        (1, "0.30000000", W),
+        (2, "0.10000000", W + 5),
+        (3, "0.20000000", W - 1),
+    ];
+    let run = |fault: Fault, both: bool| {
+        let mut r = Rig::estate(&coins);
+        assert!(r.choose(1));
+        r.fill();
+        r.s.set_everything(false);
+        assert!(!r.s.edit_amount("0.1"));
+        r.sc.reply(Method::GetBlockchainInfo, tip_reply(TIP, TIP_TIME));
+        script_validate(&r.sc, PAY, true);
+        script_addressinfo(&r.sc, PAY, false);
+        script_change(&r.sc, 0);
+        script_unspent(&r.sc, &estate_outs(&coins));
+        let honest = |sequence| {
+            let vin = [(txid(1), 0), (txid(2), 0)];
+            let pay = [(PAY, 10_000_000), (&addr(1, 0) as &str, 29_999_598)];
+            let bytes = psbt_bytes(&vin, &[30_000_000, 10_000_000], &pay, &[]);
+            let mut p = Bytes::deserialize(&bytes).unwrap();
+            for i in &mut p.unsigned_tx.input {
+                i.sequence = Sequence(sequence);
+            }
+            p
+        };
+        let mut p = honest(65_535);
+        fault(&mut p);
+        let told = if both { p.clone() } else { honest(65_535) };
+        let vin: Vec<(String, u32)> = told
+            .unsigned_tx
+            .input
+            .iter()
+            .map(|i| (i.previous_output.txid.to_string(), i.previous_output.vout))
+            .collect();
+        let name = |s: &bitcoin::Script| {
+            bitcoin::Address::from_script(s, bitcoin::Network::Signet)
+                .unwrap()
+                .to_string()
+        };
+        let text = refugium_view::send::amount_string;
+        let outputs: Vec<(String, String)> = told
+            .unsigned_tx
+            .output
+            .iter()
+            .map(|o| (name(&o.script_pubkey), text(o.value.to_sat())))
+            .collect();
+        let outputs: Vec<(&str, &str)> = outputs.iter().map(|(a, v)| (&a[..], &v[..])).collect();
+        let sats: Vec<u64> = told
+            .inputs
+            .iter()
+            .map(|i| i.witness_utxo.as_ref().unwrap().value.to_sat())
+            .collect();
+        let paid: u64 = told
+            .unsigned_tx
+            .output
+            .iter()
+            .map(|o| o.value.to_sat())
+            .sum();
+        let fee = text(sats.iter().sum::<u64>().saturating_sub(paid));
+        let amounts: Vec<String> = sats.iter().map(|a| text(*a)).collect();
+        let amounts: Vec<&str> = amounts.iter().map(String::as_str).collect();
+        let change = if outputs.len() > 1 { 1 } else { -1 };
+        script_funded_psbt(&r.sc, &fee, change, &p.serialize());
+        script_decode_vin(&r.sc, &vin, &outputs, &amounts, &fee, None);
+        r.press();
+        let v = r.view();
+        let kept = r.s.psbt(&r.b, &r.m, &r.node).map(<[u8]>::to_vec);
+        assert_eq!(v.review.is_some(), kept.is_some());
+        assert_eq!(v.review.is_some(), v.save_label.is_some());
+        (v.result, kept, p.serialize())
+    };
+    let (result, kept, bytes) = run(|_| {}, true);
+    assert_eq!((result, kept), (Vec::new(), Some(bytes)));
+    let faults: [(&str, Fault); 14] = [
+        ("version 1", |p| p.unsigned_tx.version = Version::ONE),
+        ("version 3", |p| p.unsigned_tx.version = Version(3)),
+        ("first sequence", |p| {
+            p.unsigned_tx.input[0].sequence = Sequence(TODAY);
+        }),
+        ("last sequence", |p| {
+            p.unsigned_tx.input[1].sequence = Sequence(65_534);
+        }),
+        // BIP 68: the same count in units of 512 seconds, and with the lock turned off.
+        ("time units", |p| {
+            p.unsigned_tx.input[1].sequence = Sequence(1 << 22 | 65_535);
+        }),
+        ("lock off", |p| {
+            p.unsigned_tx.input[1].sequence = Sequence(1 << 31 | 65_535);
+        }),
+        ("locktime", |p| {
+            p.unsigned_tx.lock_time = LockTime::from_consensus(u32::try_from(TIP).unwrap());
+        }),
+        ("a coin that has not rested", |p| {
+            p.unsigned_tx.input[1].previous_output.txid = txid(3).parse().unwrap();
+            p.inputs[1].witness_utxo.as_mut().unwrap().value = Amount::from_sat(20_000_000);
+            p.unsigned_tx.output[1].value = Amount::from_sat(39_999_598);
+        }),
+        ("a coin left out", |p| {
+            p.unsigned_tx.input.pop();
+            p.inputs.pop();
+            p.unsigned_tx.output[1].value = Amount::from_sat(19_999_598);
+        }),
+        ("an input's amount", |p| {
+            p.inputs[0].witness_utxo.as_mut().unwrap().value = Amount::from_sat(30_000_001);
+        }),
+        ("the amount paid", |p| {
+            p.unsigned_tx.output[0].value = Amount::from_sat(9_999_999);
+        }),
+        ("the address paid", |p| {
+            p.unsigned_tx.output[0].script_pubkey = p.unsigned_tx.output[1].script_pubkey.clone();
+        }),
+        ("the change's address", |p| {
+            p.unsigned_tx.output[1].script_pubkey = p.unsigned_tx.output[0].script_pubkey.clone();
+        }),
+        ("a third output", |p| {
+            let mut more = p.unsigned_tx.output[1].clone();
+            more.value = Amount::from_sat(1_000);
+            p.unsigned_tx.output[1].value -= Amount::from_sat(1_000);
+            p.unsigned_tx.output.push(more);
+            p.outputs.push(Default::default());
+        }),
+    ];
+    let failed = (vec![CHECK_FAILED.to_owned()], None);
+    for (name, fault) in faults {
+        for both in [false, true] {
+            let (result, kept, _) = run(fault, both);
+            assert_eq!((result, kept), failed, "{name}, told: {both}");
+        }
+    }
+    // The change is less by what the fee is more: only Core's account can show it, so the bytes
+    // alone are refused, and an account that agrees is shown as the fee it is.
+    let fee: Fault = |p| p.unsigned_tx.output[1].value = Amount::from_sat(19_999_598);
+    let (result, kept, _) = run(fee, false);
+    assert_eq!((result, kept), failed);
+    assert!(run(fee, true).1.is_some());
 }
 
 fn part() -> Psbt {

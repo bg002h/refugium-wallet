@@ -170,7 +170,9 @@ Order of the lines: inputs, outputs, fee, fee warning, T-RP-11 when there is cha
 - The date heir's change line never shows: she cannot sign this PSBT (P9).
 - **T-RP-10 names every waiting time that can sign.** A sequence of W also opens every shorter wait. So `<rests>` is one
   "by an heir whose money must rest <W' text>, alone" for each W' of the wallet's rest choices that is at most W,
-  smallest first, joined by ", or ". With one rest heir that is the one choice made.
+  smallest first, joined by ", or ". With one rest heir that is the one choice made. A group of keys whose own wait is
+  at most W can sign too, though it gets no choice (section 12). Each such wait follows the heirs in the same list as
+  T-RP-10b.
 
 ### 3.6 The Review under choice 1 in a wallet with a rest path
 
@@ -274,6 +276,7 @@ filled as in "Not signed" today ("3-of-5"), joined by " or ".
 | T-RP-08 | under it, more than ten | <count> more sums, <sum> sBTC together, rest longer. The last one rests until <when H>. |
 | T-RP-09 | tick box | Send everything that has rested |
 | T-RP-10 | Review | Not signed. This PSBT can be signed <rests>, or by a path that spends at any time: <parts>. Refugium Wallet cannot sign or broadcast in this version. |
+| T-RP-10b | Review, in <rests>, a group whose wait is over | by several together, after the money has rested <W text> |
 | T-RP-11 | Review, change | If you sign as the heir whose money must rest <W text>: the change, <sum> sBTC, starts to rest again when this payment confirms. You cannot spend it alone for <W text> from then. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick "Send everything that has rested" and build again. |
 | T-RP-11b | Review, change, more than one waiting time can sign | If you sign as an heir whose money must rest <W text>, or <W text>: the change, <sum> sBTC, starts to rest again when this payment confirms. You cannot spend it alone until it has rested that long again. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick "Send everything that has rested" and build again. |
 | T-RP-12 | Review, choice 1 | An heir whose money must rest cannot sign this PSBT alone. If you are that heir, do not save it: find the line with your waiting time under "Who will sign?". If you can choose it, choose it and build again. If it is off, no sum has rested long enough yet, and the line says from when you can pay. |

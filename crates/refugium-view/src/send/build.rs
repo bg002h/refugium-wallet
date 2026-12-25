@@ -63,6 +63,8 @@ pub struct BuildCall {
     pub(crate) rest: Option<u32>,
     /// The From member's waiting times for one key alone ([`super::rest::rest_waits`]).
     pub(crate) waits: Vec<u32>,
+    /// Its waiting times for several keys together ([`super::rest::group_waits`]).
+    pub(crate) groups: Vec<u32>,
     pub(crate) stamp: WatchStamp,
     /// Balance's read count when "Build PSBT" was pressed.
     pub(crate) read: u64,
@@ -130,6 +132,8 @@ pub(crate) struct Built {
     pub(crate) rest: Option<u32>,
     /// [`BuildCall`]'s `waits`; empty for a sweep.
     pub(crate) waits: Vec<u32>,
+    /// [`BuildCall`]'s `groups`; empty for a sweep.
+    pub(crate) groups: Vec<u32>,
 }
 
 impl Built {
@@ -727,6 +731,7 @@ fn calls(
         }
         b.change_name = change_name;
         b.waits.clone_from(&call.waits);
+        b.groups.clone_from(&call.groups);
         if b.lock_height > 0 && b.outputs.iter().any(|o| o.change) {
             b.relock = change_at.and_then(|at| relock(&call.descriptors, at, tip));
         }
@@ -940,6 +945,7 @@ fn fund(
         relock: None,
         rest: locks.rest,
         waits: Vec::new(),
+        groups: Vec::new(),
     })
 }
 

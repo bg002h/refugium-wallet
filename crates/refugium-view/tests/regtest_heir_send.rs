@@ -203,6 +203,11 @@ impl Fx {
     /// A signer wallet that holds the private keys of `seats` only: whether it completes `psbt`,
     /// and the transaction when it does.
     fn sign(&self, psbt: &str, seats: &[usize], name: &str) -> Option<String> {
+        self.signer(seats, name);
+        self.signed_by(name, psbt)
+    }
+    /// A wallet `name` with the private keys of `seats`, for [`Fx::signed_by`].
+    fn signer(&self, seats: &[usize], name: &str) {
         self.r.cli(&[
             "-named",
             "createwallet",
@@ -237,6 +242,10 @@ impl Fx {
                 .all(|x| x["success"] == json!(true)),
             "{res}"
         );
+    }
+    /// The transaction, when the wallet `name` completes `psbt`.
+    fn signed_by(&self, name: &str, psbt: &str) -> Option<String> {
+        let wallet = format!("-rpcwallet={name}");
         let out: Value =
             serde_json::from_str(&self.r.cli(&[&wallet, "walletprocesspsbt", psbt])).unwrap();
         let fin: Value =
@@ -701,4 +710,341 @@ fn regtest_rest_two_heirs_and_a_date() {
     f.r.cli(&["reconsiderblock", &tip]);
     f.mine_it(&hex).unwrap();
     assert_eq!(f.tip(), confirmed + 20);
+}
+
+/// The kinds of wallet [`regtest_rest_random_wallets`] draws: a template with `{a}` and `{b}` for its
+/// waits (`{a}` is the shorter), and the seats that sign alone once their wait has passed.
+struct Kind {
+    name: &'static str,
+    template: &'static str,
+    seats: usize,
+    /// A seat that signs alone after a wait: `false` for `{a}`, `true` for `{b}`.
+    heirs: &'static [(usize, bool)],
+    /// Seats that sign together after `{a}`, and none of them alone.
+    group: Option<&'static [usize]>,
+    /// Seats that sign together at any time.
+    open: &'static [usize],
+}
+
+const KINDS: [Kind; 9] = [
+    Kind {
+        name: "estate",
+        template: "wsh(or_d(thresh(3,pk(@0),s:pk(@1),s:pk(@2),s:pk(@3),s:pk(@4)),or_i(and_v(v:pkh(@5),older({a})),and_v(v:pkh(@6),after({H})))))",
+        seats: 7,
+        heirs: &[(5, false)],
+        group: None,
+        open: &[0, 2, 4],
+    },
+    Kind {
+        name: "solo",
+        template: "wsh(or_d(pk(@0),and_v(v:pkh(@1),older({a}))))",
+        seats: 2,
+        heirs: &[(1, false)],
+        group: None,
+        open: &[0],
+    },
+    Kind {
+        name: "family",
+        template: "wsh(or_d(thresh(2,pk(@0),s:pk(@1),s:pk(@2)),and_v(v:pkh(@3),older({a}))))",
+        seats: 4,
+        heirs: &[(3, false)],
+        group: None,
+        open: &[1, 2],
+    },
+    Kind {
+        name: "two-waits",
+        template: "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older({a})),and_v(v:pkh(@2),older({b})))))",
+        seats: 3,
+        heirs: &[(1, false), (2, true)],
+        group: None,
+        open: &[0],
+    },
+    Kind {
+        name: "one-wait-twice",
+        template: "wsh(or_d(thresh(2,pk(@0),s:pk(@1),s:pk(@2)),or_i(and_v(v:pkh(@3),older({a})),and_v(v:pkh(@4),older({a})))))",
+        seats: 5,
+        heirs: &[(3, false), (4, false)],
+        group: None,
+        open: &[0, 1],
+    },
+    Kind {
+        name: "waits-and-date",
+        template: "wsh(or_d(thresh(2,pk(@0),s:pk(@1),s:pk(@2)),or_i(and_v(v:pkh(@3),older({b})),or_i(and_v(v:pkh(@4),older({a})),and_v(v:pkh(@5),after({H}))))))",
+        seats: 6,
+        heirs: &[(4, false), (3, true)],
+        group: None,
+        open: &[0, 2],
+    },
+    // Create's own forms: `or_i`, `multi`, a decaying multisig.
+    Kind {
+        name: "create-menu",
+        template: "wsh(or_i(multi(2,@0,@1,@2),or_i(and_v(v:pkh(@3),older({a})),and_v(v:pkh(@4),older({b})))))",
+        seats: 5,
+        heirs: &[(3, false), (4, true)],
+        group: None,
+        open: &[0, 1],
+    },
+    Kind {
+        name: "decaying",
+        template: "wsh(or_i(thresh(3,pk(@0),s:pk(@1),s:pk(@2),sln:older({a})),and_v(v:pkh(@3),older({b}))))",
+        seats: 4,
+        heirs: &[(3, true)],
+        group: Some(&[0, 2]),
+        open: &[0, 1, 2],
+    },
+    Kind {
+        name: "group-waits",
+        template: "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older({b})),and_v(v:multi(2,@2,@3,@4),older({a})))))",
+        seats: 5,
+        heirs: &[(1, true)],
+        group: Some(&[2, 4]),
+        open: &[0],
+    },
+];
+
+/// xorshift64: the same wallets, coins and choices at every run.
+struct Rng(u64);
+
+impl Rng {
+    fn below(&mut self, n: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % n
+    }
+}
+
+impl Fx {
+    /// The confirmations of an unspent output, from the chain and not from a wallet.
+    fn age(&self, txid: &str, vout: u64) -> Option<u64> {
+        let text = self.r.cli(&["gettxout", txid, &vout.to_string(), "false"]);
+        let v: Value = serde_json::from_str(&text).ok()?;
+        v["confirmations"].as_u64()
+    }
+}
+
+/// One wallet of `kind` through `rounds` random steps; how many payments Core judged.
+fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
+    let mut rng = Rng(seed);
+    let a = 2 + rng.below(12);
+    let b = a + 1 + rng.below(12);
+    let template = kind
+        .template
+        .replace("{a}", &a.to_string())
+        .replace("{b}", &b.to_string());
+    let delta = if template.contains("{H}") {
+        Delta::Blocks(DELTA)
+    } else {
+        Delta::None
+    };
+    let Some(mut f) = Fx::new(&format!("rnd-{}", kind.name), &template, kind.seats, delta) else {
+        return 0;
+    };
+    let wait_of = |later: bool| if later { b } else { a };
+    for seat in 0..kind.seats {
+        f.signer(&[seat], &format!("seat{seat}"));
+    }
+    f.signer(kind.open, "open");
+    if let Some(group) = kind.group {
+        f.signer(group, "group");
+    }
+    let dated = template.contains("after(");
+    let mut waits: Vec<u64> = kind.heirs.iter().map(|h| wait_of(h.1)).collect();
+    waits.sort_unstable();
+    waits.dedup();
+    let member: Vec<usize> = (0..f.descs().len())
+        .filter(|i| [0, 1].contains(i))
+        .collect();
+    // Every coin ever paid to the wallet: (txid, vout).
+    let mut coins: Vec<(String, u64)> = Vec::new();
+    let mut judged = 0;
+    for round in 0..rounds {
+        let at = format!("{} round {round}, waits {waits:?}", kind.name);
+        for part in 0..=rng.below(3) {
+            let to = f.addr(member[rng.below(2) as usize], rng.below(20));
+            let sats = 20_000 + rng.below(180_000);
+            let txid = f.r.cli(&[
+                "-rpcwallet=funder",
+                "sendtoaddress",
+                &to,
+                &send::amount_string(sats),
+            ]);
+            let tx: Value = serde_json::from_str(&f.r.cli(&[
+                "-rpcwallet=funder",
+                "gettransaction",
+                &txid,
+                "false",
+                "true",
+            ]))
+            .unwrap();
+            let out = tx["decoded"]["vout"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|o| o["scriptPubKey"]["address"] == json!(to))
+                .unwrap();
+            coins.push((txid, out["n"].as_u64().unwrap()));
+            if part == 0 || rng.below(2) == 0 {
+                f.mine(1 + rng.below(4) as u32);
+            }
+        }
+        f.read();
+        let tip = f.tip();
+        let ages: Vec<((String, u64), u64)> = coins
+            .iter()
+            .filter_map(|c| Some((c.clone(), f.age(&c.0, c.1)?)))
+            .collect();
+        let probe = {
+            let mut s = SendModel::new();
+            let from = f.view(&s).from;
+            let i = from.iter().position(|m| m.label.starts_with(ALL)).unwrap();
+            assert!(s.choose_from(&f.b, &f.s.m, &f.s.node, i));
+            f.view(&s).signers.unwrap().choices
+        };
+        assert_eq!(probe.len(), waits.len() + 1, "{at}");
+        for (choice, offered) in probe.iter().enumerate() {
+            let wait = choice.checked_sub(1).map(|i| waits[i]);
+            let mut want: Vec<(String, u64)> = ages
+                .iter()
+                .filter(|(_, age)| *age >= wait.unwrap_or(1))
+                .map(|(c, _)| c.clone())
+                .collect();
+            if want.is_empty() {
+                // The block it names is the first in which the oldest coin has rested.
+                let oldest = ages.iter().map(|(_, age)| *age).max().unwrap();
+                let line = offered.off.as_deref().unwrap();
+                assert_eq!(Fx::block_in(line), tip + 1 + wait.unwrap() - oldest, "{at}");
+                continue;
+            }
+            assert_eq!(offered.off, None, "{at}");
+            let sum: u64 = ages
+                .iter()
+                .filter(|(c, _)| want.contains(c))
+                .map(|(c, _)| {
+                    let v: Value =
+                        serde_json::from_str(&f.r.cli(&["gettxout", &c.0, &c.1.to_string()]))
+                            .unwrap();
+                    send::parse_amount(&format!("{:.8}", v["value"].as_f64().unwrap())).unwrap()
+                })
+                .sum();
+            let amount =
+                (rng.below(2) == 0).then(|| send::amount_string(sum * (10 + rng.below(50)) / 100));
+            let (mut s, v) = f.send_as(ALL, choice, amount.as_deref());
+            let review = v.review.clone().unwrap_or_else(|| panic!("{at}: {v:#?}"));
+            assert_eq!(review.inputs_sum, sum, "{at}");
+            let d = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+                "th-rnd-{}-{}",
+                kind.name,
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&d).unwrap();
+            let p = d.join("unsigned.psbt");
+            let saved = s.save(&f.b, &f.s.m, &f.s.node, &p, true);
+            assert_eq!(saved, SaveResult::Saved);
+            let psbt = base64::engine::general_purpose::STANDARD.encode(std::fs::read(p).unwrap());
+
+            // Exactly the coins that have rested, by the chain's own count.
+            let tx = f.decode(&psbt)["tx"].clone();
+            let mut spent: Vec<(String, u64)> = tx["vin"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| {
+                    (
+                        i["txid"].as_str().unwrap().to_owned(),
+                        i["vout"].as_u64().unwrap(),
+                    )
+                })
+                .collect();
+            spent.sort();
+            want.sort();
+            assert_eq!(spent, want, "{at}");
+
+            // Who signs alone, and that the Review names them.
+            let mut heirs = Vec::new();
+            for seat in 0..kind.seats {
+                let hex = f.signed_by(&format!("seat{seat}"), &psbt);
+                let waits_for = kind
+                    .heirs
+                    .iter()
+                    .find(|h| h.0 == seat)
+                    .map(|h| wait_of(h.1));
+                let dates = dated && seat == kind.seats - 1 && tip >= u64::from(f.h0);
+                let may = match wait {
+                    Some(w) => waits_for.is_some_and(|x| x <= w),
+                    None => dates,
+                } || kind.open == [seat];
+                assert_eq!(hex.is_some(), may, "{at}, choice {choice}, seat {seat}");
+                if let (Some(hex), Some(x)) = (hex, waits_for.filter(|_| wait.is_some())) {
+                    let named = format::wait_text(u32::try_from(x).unwrap());
+                    assert!(review.not_signed.contains(&named), "{at}: {review:#?}");
+                    heirs.push(hex);
+                }
+            }
+            if kind.group.is_some() {
+                let hex = f.signed_by("group", &psbt);
+                assert_eq!(hex.is_some(), wait.is_some(), "{at}");
+                let named = format!(
+                    "by several together, after the money has rested {}",
+                    format::wait_text(u32::try_from(a).unwrap())
+                );
+                assert_eq!(
+                    review.not_signed.contains(&named),
+                    wait.is_some(),
+                    "{at}: {}",
+                    review.not_signed
+                );
+                heirs.extend(hex);
+            }
+            let open = f.signed_by("open", &psbt).unwrap();
+            assert_eq!(f.refused(&open), None, "{at}");
+            let Some(wait) = wait else {
+                assert!(heirs.is_empty(), "{at}");
+                continue;
+            };
+            assert!(!heirs.is_empty(), "{at}");
+            for hex in &heirs {
+                assert_eq!(f.refused(hex), None, "{at}, choice {choice}");
+            }
+            // One block before the last of its coins had rested.
+            let youngest = ages
+                .iter()
+                .filter(|(c, _)| want.contains(c))
+                .map(|(_, age)| *age)
+                .min()
+                .unwrap();
+            let undone = youngest - wait + 1;
+            let from = f.r.cli(&["getblockhash", &(tip + 1 - undone).to_string()]);
+            f.r.cli(&["invalidateblock", &from]);
+            for hex in &heirs {
+                assert_eq!(f.refused(hex).as_deref(), Some("non-BIP68-final"), "{at}");
+            }
+            f.r.cli(&["reconsiderblock", &from]);
+            assert_eq!(f.tip(), tip, "{at}");
+            judged += 1;
+        }
+    }
+    eprintln!("{}, waits {waits:?}: {judged}", kind.name);
+    judged
+}
+
+/// Random wallets of the kinds in [`KINDS`], random waits, coins and ages, unconfirmed coins among
+/// them: every payment of a rest choice spends exactly the rested coins, is signed alone by the heirs
+/// the Review names and by nobody else, is accepted in the block named and refused one block before.
+/// Not drawn: waits in units of 512 seconds and taproot (no choice), and waits above 25 blocks.
+#[test]
+#[ignore = "needs Bitcoin Core"]
+fn regtest_rest_random_wallets() {
+    let judged: usize = std::thread::scope(|t| {
+        let rows: Vec<_> = KINDS
+            .iter()
+            .zip(1u64..)
+            .map(|(kind, n)| t.spawn(move || random_wallet(kind, n * 0x9e37_79b9, 30)))
+            .collect();
+        rows.into_iter().map(|r| r.join().unwrap()).sum()
+    });
+    eprintln!("judged: {judged}");
+    if std::env::var_os("RW_BITCOIN_BIN").is_some() {
+        assert!(judged >= 300, "{judged}");
+    }
 }

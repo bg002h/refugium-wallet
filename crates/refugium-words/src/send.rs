@@ -321,6 +321,11 @@ pub fn by_an_heir_whose_money_must_rest(wait: impl std::fmt::Display) -> String 
     format!("by an heir whose money must rest {wait}, alone")
 }
 
+/// T-RP-10b: one group of its list, after the heirs.
+pub fn by_several_together_after_the_money(wait: impl std::fmt::Display) -> String {
+    format!("by several together, after the money has rested {wait}")
+}
+
 /// T-RP-10.
 pub fn not_signed_this_psbt_can_be_3(
     rests: impl std::fmt::Display,
