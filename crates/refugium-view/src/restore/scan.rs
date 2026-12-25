@@ -842,3 +842,18 @@ mod tests {
         assert!(!same_key(&main, &test));
     }
 }
+
+#[test]
+fn only_a_change_of_card_discards_kit_names() {
+    let mut model = RestoreModel::new();
+    model.card.edit("first");
+    model.kit_notes = Some("first kit".to_owned());
+    model.roles_known = true;
+    for (card, keep) in [("first", true), ("second", false)] {
+        let mut kit = Kit::default();
+        kit.card.rows.insert(1, card.to_owned());
+        kit.commit(&mut model);
+        assert_eq!(model.kit_notes.as_deref(), keep.then_some("first kit"));
+        assert_eq!(model.roles_known, keep);
+    }
+}
