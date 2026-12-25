@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Development only. The live-preview dependencies (including notify and the
+# Slint interpreter) are not pinned in the normal workspace lock. A locked
+# invocation may refuse rather than modifying the shipping dependency set.
 # Runs the wallet with Slint's live preview: the UI is read from crates/mr-gui-ui/ui
 # at run time and reloads when a .slint file is saved, so a UI edit costs no
 # rebuild.
