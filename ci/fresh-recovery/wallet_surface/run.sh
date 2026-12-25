@@ -83,7 +83,7 @@ fi
 grep -E '^(reused|built) ' "$scratch/finalizer.log" || true
 install -m700 "$helper" "$bin/mr-sitting"
 chmod 700 "$bin/mr-finalize-sitting"
-# Q0 (architect-rw2-drivers-1209): prove this mr-sitting speaks approval route -2 before any
+# Q0 (architect-rw2-drivers-1209): prove this mr-sitting speaks approval route -3 before any
 # driver walks it. RF-M12 ("hand-back exists") exists only on route -2 and is checked after the
 # approval loads and before any terminal check, so it needs no PTY and writes nothing.
 route2_probe() {
@@ -108,10 +108,10 @@ route2_probe() {
     if [[ $out != 8 ]] ||
             [[ $(grep -c "is the hand-back of an earlier sitting of this approval that reached delivery, and mr-sitting never overwrites one" "$t/out") != 1 ]] ||
             [[ -n $(ls -A "$t/state") ]]; then
-        echo 'FAIL mr-sitting does not speak approval route -2' >&2
+        echo 'FAIL mr-sitting does not speak approval route -3' >&2
         exit 1
     fi
-    echo "PASS mr-sitting speaks approval route -2 (RF-M12 on the hand-back probe)"
+    echo "PASS mr-sitting speaks approval route -3 (RF-M12 on the hand-back probe)"
     rm -rf -- "$t"
 }
 route2_probe

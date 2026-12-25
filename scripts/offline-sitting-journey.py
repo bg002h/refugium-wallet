@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive a fresh signet sitting on a real pty (approval route -2, SI-1 to SI-10) and a desktop import.
+"""Drive a fresh signet sitting on a real pty (approval route -3, SI-1 to SI-10) and a desktop import.
 
 Usage: offline-sitting-journey.py /path/to/paired/linux/bin [brian-liz|ab] [--gui] [--spend-kits]
        [--visible-wallet | --visible-wallet-mature] [--drill-dir DIR]

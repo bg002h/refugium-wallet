@@ -45,7 +45,7 @@ The default RPC port is 48332. The default cookie is in Core's
 
 ### Check custody (test wallets)
 
-The creation summary shows how many signatures each spending path requires and which seats derive from root 1. Someone holding the root words and applicable passphrases can regenerate those children's keys. An independently held child passphrase changes who can sign. Rehearse both loss and recovery using the backups that each holder will actually keep.
+The creation summary shows how many signatures each spending path requires and whose keys derive from root 1. Someone holding the root words and applicable passphrases can regenerate those children's keys. An independently held child passphrase changes who can sign. Rehearse both loss and recovery using the backups that each holder will actually keep.
 
 Compare the full registered policy and the receive address at a recorded index on an independent signer. Keep the plan and hand-back private: their public keys, paths and labels link people to wallets. Enter test root words, test child words and test passphrases only in the offline sitting helper.
 
@@ -130,9 +130,9 @@ This block lists the scripts a contributor runs to check a change; `scripts/` al
 
 Windows: `crates/mr-gui/tests/launcher_windows.rs` drives the real `MessageBoxW` (read back
 through a debug-only hook) and G-5a's three console cases. CI runs it natively on
-the `x86_64-pc-windows-gnu` host toolchain. Locally it cross-builds in the devShell
+the `x86_64-pc-windows-gnu` host toolchain. Locally the entire gui_tests target cross-builds in the devShell
 (`cargo test --target x86_64-pc-windows-gnu -p mr-gui --test gui_tests
---no-run`) and runs under Wine with an X server (an approximation of Windows).
+--no-run`). The launcher cases run under Wine with an X server (an approximation of Windows).
 
 Reproducible release builds come from the flake: `nix build .#linux-portable`
 (the shipped Linux binary: zig, glibc 2.28 baseline) and `nix build .#windows`

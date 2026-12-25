@@ -3,7 +3,7 @@
 
 Line mode (default): the helper's stdin and stderr are a socket the test reads and writes.
 PTY mode (REFUGIUM_TERMINAL=pty, or the file $XDG_RUNTIME_DIR/terminal-pty, which survives the launcher's
-environment): the approval route -2 refuses a line terminal, so the helper
+environment): the approval route -3 refuses a line terminal, so the helper
 runs on a real pty inside `tmux new-session -d -s walk` (socket $XDG_RUNTIME_DIR/tmux) and a
 Python driver (scripts/offline-sitting-journey.py) reads and types its screens.
 """
