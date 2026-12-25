@@ -440,8 +440,8 @@ impl Reading {
 
     /// Whether a complete heir path with no relative wait has opened. Dates in a
     /// descriptor label have day precision. The tip's own UTC day counts as
-    /// reached: mr's exact verdict is the median time past against the lock time,
-    /// so a warning is dropped only once the whole day is surely not ahead.
+    /// reached for this label. Only mr compares median time past with the exact
+    /// lock time, which may still be later on that day.
     pub(crate) fn independent_path_open(&self, blocks: u64, mediantime: u64) -> bool {
         let date = super::texts::block_date(mediantime);
         self.parts.iter().any(|p| {
