@@ -20,7 +20,7 @@ use support::{CARD, PLATE0, PLATE1, SC0, SC1};
 mod support;
 
 const NOW: u64 = 1_790_986_000;
-const SIGNET_GENESIS: &str = "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6";
+const SIGNET_BLOCK_1: &str = "00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53";
 
 struct FixedClock;
 impl Clock for FixedClock {
@@ -41,10 +41,10 @@ fn cand(folder: &str, port: u16) -> Candidate {
     }
 }
 
-/// A fake node: its chain, its genesis block, and whether it is synced.
+/// A fake node: its chain, its block 1, and whether it is synced.
 struct Fake {
     chain: &'static str,
-    genesis: &'static str,
+    block_1: &'static str,
     synced: bool,
 }
 
@@ -65,8 +65,8 @@ fn script(f: &Fake) -> ScriptedCore {
     if f.synced && f.chain == "signet" {
         sc.reply(Method::ListWallets, serde_json::json!([]));
     }
-    // Every chain answers getblockhash 0, so a drop by chain is not hidden by the genesis drop.
-    sc.reply(Method::GetBlockHash, serde_json::json!(f.genesis));
+    // Every chain answers getblockhash 1, so a drop by chain is not hidden by the block 1 drop.
+    sc.reply(Method::GetBlockHash, serde_json::json!(f.block_1));
     sc
 }
 
@@ -87,7 +87,7 @@ fn fleet(nodes: &[(&Candidate, Fake)]) -> Box<CoreFactory> {
 fn good() -> Fake {
     Fake {
         chain: "signet",
-        genesis: SIGNET_GENESIS,
+        block_1: SIGNET_BLOCK_1,
         synced: true,
     }
 }
@@ -133,14 +133,14 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
     assert_eq!(m.current_step(), 1);
     assert_eq!(m.r2_page(&node), R2Page::Connected);
 
-    // A testnet4 node, a custom signet (chain signet, another genesis) and a
+    // A testnet4 node, a custom signet (chain signet, another block 1) and a
     // node that does not answer are dropped: the one good node is connected alone.
     let make = fleet(&[
         (
             &a,
             Fake {
                 chain: "testnet4",
-                genesis: SIGNET_GENESIS,
+                block_1: SIGNET_BLOCK_1,
                 synced: true,
             },
         ),
@@ -148,7 +148,7 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
             &b,
             Fake {
                 chain: "signet",
-                genesis: "00000000000000000000000000000000000000000000000000000000000000aa",
+                block_1: "00000000000000000000000000000000000000000000000000000000000000aa",
                 synced: true,
             },
         ),
@@ -1437,7 +1437,7 @@ fn moh_p_r2_one_unsynced_node_shows_syncing() {
         &a,
         Fake {
             chain: "signet",
-            genesis: SIGNET_GENESIS,
+            block_1: SIGNET_BLOCK_1,
             synced: false,
         },
     )]);

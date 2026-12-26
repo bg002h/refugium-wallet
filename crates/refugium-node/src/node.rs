@@ -102,6 +102,18 @@ impl Network {
     pub fn genesis(self) -> &'static str {
         self.genesis
     }
+
+    /// A block that only this network has: its height and hash. Every signet has the same genesis
+    /// block (BIP 325), so signet is told apart by the public signet's block 1.
+    pub(crate) fn known_block(self) -> (u64, &'static str) {
+        match self.chain {
+            "signet" => (
+                1,
+                "00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53",
+            ),
+            _ => (0, self.genesis),
+        }
+    }
 }
 
 /// This computer's wall clock, in seconds since 1970 (check 7, row R14).

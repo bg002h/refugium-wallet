@@ -183,8 +183,8 @@ impl ScriptedCore {
                 Err(f) => self.fail(m, f),
             };
         }
-        // R2's genesis check (`getblockhash 0`) comes after the Connect's calls; with no such step
-        // next, the fake answers the signet genesis ([`Self::answer`]).
+        // R2's known-block check (`getblockhash 1` on signet) comes after the Connect's calls; with no such step
+        // next, the fake answers the public signet's block 1 ([`Self::answer`]).
         if method == Method::GetBlockHash {
             match swap.take() {
                 Some(Ok(v)) => self.reply(method, v),
@@ -282,7 +282,7 @@ impl ScriptedCore {
     /// Record `event`, wait at a hold, then answer `method` from the script.
     fn answer(&mut self, event: Event, method: Method) -> CallResult {
         let genesis_call = matches!(&event, Event::Call { params, .. }
-            if method == Method::GetBlockHash && params.as_slice() == [serde_json::json!(0)]);
+            if method == Method::GetBlockHash && params.as_slice() == [serde_json::json!(Network::signet().known_block().0)]);
         let hold = {
             let mut s = self.script();
             s.events.push(event);
@@ -293,12 +293,12 @@ impl ScriptedCore {
             {
                 return Err(Failure::NoReply);
             }
-            // R2's genesis check: with no step of its own next, it answers the signet genesis
+            // R2's known-block check: with no step of its own next, it answers signet's block 1
             // and takes no hold meant for a call after it.
             if genesis_call && !matches!(s.steps.front(), Some(Step::Answer(m, _)) if *m == method)
             {
                 return RawValue::from_string(
-                    serde_json::json!(Network::signet().genesis()).to_string(),
+                    serde_json::json!(Network::signet().known_block().1).to_string(),
                 )
                 .map_err(|_| Failure::Http { status: 200 });
             }

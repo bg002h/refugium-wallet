@@ -703,6 +703,7 @@ impl BalanceModel {
                         .max(1);
                 }
             }
+            c.blocks = tip.blocks;
             c.epochs.blocks = tip.blocks;
             c.epochs.mediantime = tip.mediantime;
             if let Some(x) = c.epochs.d.get_mut(k) {

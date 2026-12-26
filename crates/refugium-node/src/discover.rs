@@ -356,8 +356,8 @@ fn chain_matches(state: &NodeState) -> bool {
 }
 
 /// Try each candidate with today's checks; one counts only when its chain is
-/// the session's and `getblockhash 0` is the session network's genesis (a
-/// custom signet keeps chain "signet" with another genesis, and is dropped).
+/// the session's and it has the session network's known block (a custom
+/// signet has the same genesis block and another block 1, and is dropped).
 pub fn discover(
     network: Network,
     candidates: &[Candidate],
@@ -376,11 +376,7 @@ pub fn discover(
         if !chain_matches(&outcome.state) {
             continue;
         }
-        let genesis = core
-            .getblockhash(vec![serde_json::json!(0)])
-            .ok()
-            .and_then(|raw| serde_json::from_str::<String>(raw.get()).ok());
-        if genesis.as_deref() != Some(network.genesis()) {
+        if !checks::has_known_block(core.as_mut(), network) {
             continue;
         }
         counted.push(Found {

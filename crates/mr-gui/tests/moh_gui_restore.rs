@@ -768,7 +768,7 @@ fn moh_p_w1s_line_and_w1g_more() {
     )));
 }
 
-const OTHER_GENESIS: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
+const OTHER_BLOCK_1: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 
 fn connects(app: &AppWindow) -> usize {
     i_slint_backend_testing::ElementHandle::find_by_accessible_label(app, "Connect").count()
@@ -795,23 +795,23 @@ fn settle_until(app: &AppWindow, done: fn(&AppWindow) -> bool) {
     assert!(done(app), "the wait did not end");
 }
 
-// rw#323 fold, s1 I-1: the start-up try goes through R2's genesis check.
+// rw#323 fold, s1 I-1: the start-up try goes through R2's check of the known block.
 #[test]
 fn moh_r2_startup_connect_drops_custom_genesis() {
-    // A custom signet: chain "signet", another genesis block.
+    // A custom signet: chain "signet", the same genesis block, another block 1.
     let sc = ScriptedCore::new().synced_but(
         SystemClock.now(),
         Method::GetBlockHash,
-        serde_json::json!(OTHER_GENESIS),
+        serde_json::json!(OTHER_BLOCK_1),
     );
     let app = app_with(&sc);
     shell::start_up_connect(&app);
     settle(&app);
     assert!(
         !app.global::<NodeBridge>().get_synced(),
-        "a custom-genesis signet was connected by the start-up try"
+        "a custom signet was connected by the start-up try"
     );
-    // The same node with the signet genesis is connected.
+    // The same node with the public signet's block 1 is connected.
     let sc = ScriptedCore::new().synced(SystemClock.now());
     let app = app_with(&sc);
     shell::start_up_connect(&app);

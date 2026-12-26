@@ -1082,3 +1082,143 @@ fn rp_sweeps_unchanged() {
         }
     }
 }
+
+/// Deep read rw-send, S-1: a later read of the tip alone (a Receive or a Continue whose d(k)
+/// moved) keeps the block and the dates at which a sum has rested.
+#[test]
+fn rp_chooser_keeps_the_opening_after_a_later_tip() {
+    const LATER: u64 = TIP + 1_000;
+    let coins = [(1, "0.30000000", W - 2_000)];
+    let mut r = Rig::estate(&coins);
+    let before = r.choices()[1].lines.clone();
+    assert!(
+        before[1].contains("rests until block 333,301, "),
+        "{before:#?}"
+    );
+
+    // Receive for this wallet at a later tip, where new money goes to epoch 1.
+    r.sc.reply(Method::GetBlockchainInfo, tip_reply(LATER, TIP_TIME));
+    receive_read_wallet(
+        &mut r.b,
+        &r.m,
+        &mut r.node,
+        &r.sc,
+        &Constructed::none().first(refugium_view::balance::FirstEpoch::Epoch(1)),
+        (ESTATE, 0),
+        refugium_view::balance::ReceiveStart::ShowNext,
+    )
+    .unwrap();
+    r.sc.clear();
+    let after = r.choices()[1].lines.clone();
+
+    // What a Balance read at that tip says of the same coin.
+    r.tip = LATER;
+    r.read_estate(&[(1, "0.30000000", W - 1_000)]);
+    let fresh = r.choices()[1].lines.clone();
+    assert!(
+        fresh[1].contains("rests until block 333,301, "),
+        "{fresh:#?}"
+    );
+    assert_eq!(after, fresh);
+}
+
+/// Another wallet is opened while an heir's Build runs: its end shows no Review there, and the
+/// node is free.
+#[test]
+fn left_wallet_heir_send() {
+    let coins = [(1, "0.30000000", W)];
+    for left in [false, true] {
+        let mut r = Rig::estate(&coins);
+        assert!(r.choose(1));
+        r.fill();
+        r.sc.reply(Method::GetBlockchainInfo, tip_reply(r.tip, TIP_TIME));
+        script_validate(&r.sc, PAY, true);
+        script_addressinfo(&r.sc, PAY, false);
+        script_unspent(&r.sc, &estate_outs(&coins));
+        one(65_535).script(&r.sc);
+        let call = r.s.begin_build(&r.b, &r.m, &mut r.node).unwrap();
+        if left {
+            assert!(r.m.from_draft(&restore_set().to_draft()));
+        }
+        let api = change_api();
+        let done = big(|| refugium_view::send::run_build(call, &mut r.sc.clone(), &CLOCK, &api));
+        r.s.finish_build(&mut r.node, done);
+        assert_eq!(r.view().review.is_some(), !left, "{:#?}", r.view().result);
+        assert_eq!(r.node.running(), None);
+    }
+}
+
+/// 500 random coins, tips and later tips against the rule itself (BIP 68): a coin of block B can
+/// be spent after a wait of W by a payment in block B + W, and in none before it. It holds after
+/// the Balance read, and after a Receive that met a later tip.
+#[test]
+fn rp_openings_match_the_rule_500() {
+    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = |below: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % below
+    };
+    let grouped = |n: u64| format!("{},{:03}", n / 1_000, n % 1_000);
+    // What the choice's lines must say of coins in these blocks when `tip` is the last block.
+    let check = |lines: &[String], blocks: &[u64], tip: u64, what: &str| {
+        let mut waiting = Vec::new();
+        for (block, amount) in blocks.iter().zip(["0.30000000", "0.20000000"]) {
+            // The first block after the tip that is W or more after the coin's own block.
+            let first = (block + W).max(tip + 1);
+            let line = format!(
+                "{amount} sBTC rests until block {},",
+                grouped(first)
+            );
+            let resting = first > tip + 1;
+            assert_eq!(
+                lines.iter().any(|l| l.starts_with(&line)),
+                resting,
+                "{what}: {line} {lines:#?}"
+            );
+            if resting {
+                waiting.push(first);
+            }
+        }
+        let none = waiting.len() == blocks.len();
+        assert_eq!(lines[0].starts_with("No sum has rested"), none, "{lines:#?}");
+        if none {
+            let first = format!("can be paid from block {},", grouped(*waiting.iter().min().unwrap()));
+            assert!(lines[0].contains(&first), "{what}: {first} {lines:#?}");
+        }
+    };
+    let mut r = Rig::estate(&[(1, "0.30000000", 1)]);
+    let mut turned = 0;
+    for i in 0..500 {
+        let tip = TIP + next(100_000);
+        let later = tip + 1 + next(5_000);
+        // Around the wait's end, where a block more or less counts; two sums never open together.
+        let a = tip + 1 - (W - 6_000 + next(7_000));
+        let b = a - 1 - next(3_000);
+        r.tip = tip;
+        r.read_estate(&[
+            (1, "0.30000000", tip - a + 1),
+            (2, "0.20000000", tip - b + 1),
+        ]);
+        let before = r.choices()[1].lines.clone();
+        check(&before, &[a, b], tip, &format!("{i}, the read at {tip}"));
+
+        r.sc.reply(Method::GetBlockchainInfo, tip_reply(later, TIP_TIME));
+        receive_read_wallet(
+            &mut r.b,
+            &r.m,
+            &mut r.node,
+            &r.sc,
+            &Constructed::none().first(refugium_view::balance::FirstEpoch::Epoch(1)),
+            (ESTATE, 0),
+            refugium_view::balance::ReceiveStart::ShowNext,
+        )
+        .unwrap();
+        r.sc.clear();
+        let after = r.choices()[1].lines.clone();
+        check(&after, &[a, b], later, &format!("{i}, a Receive at {later}"));
+        turned += usize::from(before[0] != after[0]);
+    }
+    assert!(turned > 50, "sums came to rest between the two: {turned}");
+}
