@@ -17,6 +17,14 @@ the crates still take version 0.1.0-alpha.1.
 - The wallet links `mr-codec` at `ebb553d1` (mnemonic-refugium
   `master`, `mr` 0.1.0-alpha.8), pinned in `Cargo.lock`. The pin has moved
   several times since the release, first to `93643997` on 2026-11-05.
+- Key plates (mk1) are of card format version 1: a plate that Create makes
+  carries the 4-byte name of each wallet its key signs in, or names none. An
+  mk1 plate of format 0 is refused, and `mk` 0.24.0 or newer makes the plates
+  that the kit notes print. Restore compares the plates once every key is
+  there. If they name another wallet than the keys make, it stops: "These key
+  plates are not of one Refugium. A plate of another wallet may be among
+  them." If they name none, it warns: "These key plates name no wallet.
+  Compare the first two addresses with ones you know."
 - Create refuses a key that gives the fingerprint of its own xpub as its
   master fingerprint, and "What mr printed" now says, for each seat it has
   not checked against a seed, that nothing checked the fingerprint its key

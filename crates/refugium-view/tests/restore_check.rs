@@ -70,11 +70,11 @@ const MISTYPED: &str =
 /// card's declared fingerprint for seat @1 (`5d388376`): bacon's key at
 /// m/270028'/1'/1' (`m15_offline::record("bacon", 1)`, mnemonic-refugium
 /// 922027fe, `crates/mr-cli/tests/m15_offline.rs`: the word's 24-word seed,
-/// no passphrase, `xpub_at(m/270028'/1'/1')` on Signet), made with mk 0.13.0:
+/// no passphrase, `xpub_at(m/270028'/1'/1')` on Signet), made with mk 0.24.0:
 /// `mk encode --xpub tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn
 /// --origin-fingerprint 5d388376 --origin-path "m/270028'/1'/1'"
-/// --policy-id-stub 0aeaa2ea` (the stub the restore set's kit notes give;
-/// the same command with zebra's key and fingerprint gives `PLATE1`). Its
+/// --untied` (`PLATE1` is zebra's key and fingerprint with `--tie 55269b14`,
+/// as the restore set's kit notes give it). Its
 /// seat check at seat @1 is sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c, not
 /// `SC1`'s. FOLLOWUPS `gui-plan-d23-r1-deferred-minors` tests M-5; D23-4
 /// STOP 1.
@@ -2926,7 +2926,7 @@ fn check_one_plate_of_a_card_without_keys_is_never_checked() {
 }
 
 /// Seat @2's plate, which only the parent uses too, and a plate at a path of
-/// no seat (both carry the addendum's stub).
+/// no seat (both name no wallet).
 const SECOND_PARENT_PLATE: &str = "mk1ppd54vpqpnqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2f0nmkndqw75nslz6fq92683 mk1ppd54vpp3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x62kvz5kv243f33vvw48yj";
 const NO_SEAT_PLATE: &str = "mk1ppds00pqp3tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatfj0zzsg867ms8gxmhkj6ux4x mk1ppds00ppz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hkc8h5fq9dky7aj7635570w";
 const UNUSED_SEAT_1: &str = "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it";
