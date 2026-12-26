@@ -1307,7 +1307,7 @@ impl SaveSession {
             }
             (Some(id), Shape::SetupCreate) => {
                 if let Some((set_id, bytes, records)) = setup {
-                    // The same card with another step record: only that record is written.
+                    // The same card with another step, walk or kit record: only those are written.
                     let held = self.last_written.as_deref().map(Vec::as_slice);
                     if held.is_some_and(|h| stamp_card(h) == stamp_card(&bytes)) {
                         let record: Vec<Record> = records
@@ -1315,6 +1315,8 @@ impl SaveSession {
                             .filter(|r| {
                                 [
                                     KIND_STEP_RECORD,
+                                    super::format::KIND_WALK_INPUT,
+                                    super::format::KIND_WALK_RECORD,
                                     super::format::KIND_BACKUP_STATUS,
                                     super::format::KIND_WALLET_STATE,
                                 ]
@@ -2326,6 +2328,8 @@ fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<R
                 KIND_CREATE_DRAFT,
                 KIND_MINT_REPLAY,
                 KIND_STEP_RECORD,
+                super::format::KIND_WALK_INPUT,
+                super::format::KIND_WALK_RECORD,
                 super::format::KIND_BACKUP_STATUS,
                 super::format::KIND_WALLET_STATE,
             ]
@@ -2348,9 +2352,16 @@ fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<R
     stamp.extend_from_slice(&card);
     stamp.extend_from_slice(&minted);
     stamp.extend_from_slice(record);
-    // MOH A8/A10: the status records change with the holder's kit edits and are saved with them.
+    // MOH A8/A10: the status records change with the holder's kit edits and are saved with them;
+    // so do the Open walk's records with its answers.
     for r in &records {
-        if r.kind == super::format::KIND_BACKUP_STATUS || r.kind == super::format::KIND_WALLET_STATE
+        if [
+            super::format::KIND_WALK_INPUT,
+            super::format::KIND_WALK_RECORD,
+            super::format::KIND_BACKUP_STATUS,
+            super::format::KIND_WALLET_STATE,
+        ]
+        .contains(&r.kind)
         {
             stamp.extend_from_slice(&r.data);
         }
@@ -2609,7 +2620,20 @@ fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) ->
             let name = items::setup_name(set_id).into_bytes();
             Write::Add(ITEM_KIND_SETUP, with_name(records, name))
         }
-        Action::SaveInputs(item) | Action::SaveStepRecord(item) => Write::Inputs(*item, records),
+        Action::SaveInputs(item) => Write::Inputs(*item, records),
+        Action::SaveStepRecord(item) => {
+            // `set_inputs` takes the item's plates and seat checks out: Create holds none, so
+            // the item's own go back in.
+            let mut records = records;
+            records.extend(
+                held(item)
+                    .iter()
+                    .flat_map(|i| &i.records)
+                    .filter(|r| r.kind == KIND_PLATE || r.kind == KIND_SEAT_CHECK)
+                    .cloned(),
+            );
+            Write::Inputs(*item, records)
+        }
         Action::SaveKits(item) => Write::Kits(*item, records),
     }
 }

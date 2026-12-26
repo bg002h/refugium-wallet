@@ -2620,6 +2620,78 @@ fn sl1_close_and_open() {
     assert!(!lock_held(&dir, &path), "the file stayed locked");
 }
 
+/// The Open walk's own buttons: every answer is in the wallet's file at the next autosave, with
+/// no word of a new Refugium, and the save line stays the saved one.
+#[test]
+fn walk_answers_reach_the_file() {
+    use refugium_view::saveload::format::{KIND_CARD_TEXT, KIND_WALK_INPUT, KIND_WALK_RECORD};
+    use slint::Model;
+    let dir = root("walk_answers");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    let create = common::kept_create();
+    // The finish run would take the scripted replies; this row is about the walk's answers.
+    create.hold_finish(&app, true);
+    minted(&app);
+    let (input, record) = common::walk_bytes(&refugium_view::create::walk::Walk::new(
+        common::walk_test_input(),
+    ));
+    create.with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+
+    let in_file = || -> Vec<Vec<u8>> {
+        let svc = services(&dir, &Arc::new(Knobs::default()), false);
+        let file = OpenFile::open(&svc, &path, Password::new(PW)).expect("the file opens");
+        assert_eq!(file.body().items.len(), 1, "one Refugium in the file");
+        [KIND_CARD_TEXT, KIND_WALK_INPUT, KIND_WALK_RECORD]
+            .iter()
+            .map(|k| {
+                let r = file.body().items[0].records.iter().find(|r| r.kind == *k);
+                r.expect("the record is in the file").data.clone()
+            })
+            .collect()
+    };
+    let held = || -> Vec<Vec<u8>> {
+        create.with_model(&app, |m| {
+            let (_, records) = refugium_view::saveload::items::setup_records(m).unwrap();
+            [KIND_CARD_TEXT, KIND_WALK_INPUT, KIND_WALK_RECORD]
+                .iter()
+                .map(|k| {
+                    let r = records.iter().find(|r| r.kind == *k);
+                    r.expect("the model has the record").data.clone()
+                })
+                .collect()
+        })
+    };
+    let b = app.global::<CreateBridge>();
+    let press_walk = |label: &str| {
+        let row = Model::iter(&b.get_walk_buttons()).position(|l| l == label);
+        if let Some(i) = row {
+            b.invoke_walk_press(-1, i32::try_from(i).unwrap());
+        } else {
+            let first = Model::iter(&b.get_walk_rows()).next().expect("a row");
+            let i = Model::iter(&first.buttons).position(|l| l == label);
+            let i = i.unwrap_or_else(|| panic!("no {label} in the walk"));
+            b.invoke_walk_press(0, i32::try_from(i).unwrap());
+        }
+    };
+    let mut last = in_file();
+    let mut changed = 0;
+    for label in ["Load and register", "Skip", "Skip", "Skip"] {
+        press_walk(label);
+        mock_elapsed_time(Duration::from_millis(2000));
+        settle(&app);
+        let line = app.global::<SaveLoadBridge>().get_save_line();
+        assert_eq!(line.as_str(), t2("work.dat"), "after {label}");
+        let now = in_file();
+        assert_eq!(now, held(), "{label}: the walk in the file");
+        changed += usize::from(now != last);
+        last = now;
+    }
+    assert!(changed > 0, "no button of the walk changed its record");
+}
+
 /// A Mint runs while another file is opened: the question says that this stops it; Go back lets
 /// it run; "Close and open" frees the node at once, and the card the stopped Mint gives later is
 /// nowhere, not in the window and not in either file.
