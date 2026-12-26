@@ -3633,7 +3633,7 @@ fn deep_read_a_reached_height_that_lies_ahead_again_is_told() {
         view(s, b, &m, node).review.expect("the Review stays").above
     };
     assert_eq!(above(&s, &b, &node), None);
-    let mut read_at = |b: &mut BalanceModel, node: &mut Node, tip: u64| {
+    let read_at = |b: &mut BalanceModel, node: &mut Node, tip: u64| {
         sc.clear();
         script_read(
             &sc,
