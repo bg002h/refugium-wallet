@@ -21,6 +21,7 @@ use super::request::{self, WriteError};
 use super::{KitsModel, NodeView, Read};
 use crate::balance::FirstEpoch;
 use crate::balance::receive::{self, RealAddressApi};
+use crate::field_guard;
 use crate::restore::check::{Inputs, prepared};
 use crate::saveload::format::{KIND_KIT_NOTES, Record};
 
@@ -118,6 +119,8 @@ pub struct Page {
     pub squares: Vec<String>,
     /// The whole file.
     pub html: String,
+    /// The names somebody typed that the page can print: the people's and the wallets'.
+    pub names: Vec<String>,
     /// The box's seeds not checked when the box's page was made, as (letter, first seat), seats
     /// rising; empty on a person's page.
     pub unchecked: Vec<(char, u8)>,
@@ -144,22 +147,19 @@ impl Page {
     /// Write the file at `path`, replacing one that is there (the window asks first). Refused,
     /// with nothing written, when its text or a square holds what looks like a seed.
     pub fn save_to(&self, path: &Path) -> Result<(), WriteError> {
+        // A name is held to the rule of every field. The page's own sentences and tables are
+        // not: with a person called Grace or Will they hold six list words in a row. There only
+        // a whole phrase counts.
         let secret = |text: &str| {
-            // Instructions say "type the ms1 line". Check the actual code
-            // below after removing scan whitespace.
-            crate::field_guard::check_private_key(text).is_err()
-                || text
-                    .split("ms1")
-                    .any(|part| crate::field_guard::check_seed(part).is_err())
-                || {
-                    let mut joined = zeroize::Zeroizing::new(String::with_capacity(text.len()));
-                    joined.extend(text.chars().filter(|c| !c.is_whitespace()));
-                    request::holds_seed(&joined)
-                }
+            field_guard::check_private_key(text).is_err() || field_guard::holds_phrase(text) || {
+                let mut joined = zeroize::Zeroizing::new(String::with_capacity(text.len()));
+                joined.extend(text.chars().filter(|c| !c.is_whitespace()));
+                request::holds_seed(&joined)
+            }
         };
-        // Check each text node of this renderer separately. Concatenating
-        // unrelated labels could manufacture a phrase from public copy.
+        // Each text node alone: joined labels could make a phrase of public text.
         if request::holds_seed(&self.html)
+            || self.names.iter().any(|n| field_guard::check(n).is_err())
             || self
                 .html
                 .split('<')
@@ -1047,8 +1047,14 @@ pub fn page_of(
         table: parts.table,
         squares,
         html,
+        names: typed_names(model),
         unchecked: Vec::new(),
     })
+}
+
+fn typed_names(model: &KitsModel) -> Vec<String> {
+    let people = model.people().iter().map(|p| p.name.clone());
+    people.chain(model.read.names.iter().cloned()).collect()
 }
 
 /// [Make <name>'s page].
@@ -1131,6 +1137,7 @@ pub fn box_page(
         table: Vec::new(),
         squares: Vec::new(),
         html,
+        names: typed_names(model),
         unchecked,
     })
 }

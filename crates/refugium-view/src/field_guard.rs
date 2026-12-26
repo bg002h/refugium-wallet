@@ -5,9 +5,10 @@
 //! The seed rule: a field refuses and clears text holding a run of 6 or more
 //! BIP-39 words (the English list, any case), or a word with the prefix
 //! `ms1` (either case, as BIP-93 writes it), whatever the checksum. Words:
-//! the text splits on whitespace (ruling PMD-7r), then on `,` `;` `:` `=` `|`,
-//! and each word loses the punctuation around it (`"bacon",` is `bacon`); a
-//! list number (including `(1)`, `[2]`, `#3`, `4-`, `5 -`) neither counts nor
+//! the text splits on whitespace (ruling PMD-7r), then on `,` `;` `:` `=` `|`
+//! and, for list words, on the characters of [`JOINTS`] (in a path only within
+//! one folder or file name), and each word loses the punctuation around it
+//! (`"bacon",` is `bacon`); a list number (including `(1)`, `[2]`, `#3`, `4-`, `5 -`) neither counts nor
 //! breaks a run. Other standalone punctuation breaks it
 //! (architect-secmn-stops-rw-1206 E6). A refusal clears the field and says what already happened
 //! ([`SEED_RULE_TEXT`]). It runs on the field's whole text, so a run split
@@ -154,10 +155,33 @@ pub fn check(text: &str) -> Result<(), Refused> {
 
 /// The seed rule: `Err` when the text holds a run of [`SEED_RUN`] or more
 /// English list words, or a token beginning `ms1`.
-pub(crate) fn check_seed(text: &str) -> Result<(), Refused> {
-    if formatted_seed(text) {
+fn check_seed(text: &str) -> Result<(), Refused> {
+    let ms1 = || text.split_whitespace().flat_map(tokens).any(has_ms1_prefix);
+    if holds_run(text, SEED_RUN) || formatted_seed(text) || ms1() {
         return Err(Refused::Seed);
     }
+    Ok(())
+}
+
+/// The words of the shortest seed phrase.
+const PHRASE: usize = 12;
+
+/// Whether the text holds as many list words in a row as a whole phrase has. For text the
+/// program wrote itself, where [`SEED_RUN`] words in a row can be a sentence.
+pub(crate) fn holds_phrase(text: &str) -> bool {
+    holds_run(text, PHRASE)
+}
+
+/// The words of one whitespace piece, without a list number or punctuation around them.
+fn tokens(piece: &str) -> impl Iterator<Item = &str> {
+    piece
+        .split([',', ';', ':', '=', '|'])
+        .map(|part| after_list_number(part).trim_matches(|c: char| !c.is_alphanumeric()))
+        .filter(|token| !token.is_empty())
+}
+
+/// Whether the text holds `least` English list words in a row.
+fn holds_run(text: &str, least: usize) -> bool {
     let mut run = 0;
     let mut after_number = false;
     for piece in text.split_whitespace() {
@@ -171,38 +195,76 @@ pub(crate) fn check_seed(text: &str) -> Result<(), Refused> {
             run = 0;
             continue;
         }
-        for part in piece.split([',', ';', ':', '=', '|']) {
-            let token = after_list_number(part).trim_matches(|c: char| !c.is_alphanumeric());
-            if token.is_empty() {
-                continue;
-            }
-            if has_ms1_prefix(token) {
-                return Err(Refused::Seed);
-            }
-            if is_list_word(token) {
-                run += 1;
-                if run >= SEED_RUN {
-                    return Err(Refused::Seed);
-                }
-            } else {
-                run = 0;
+        for token in tokens(piece) {
+            run = if is_list_word(token) { run + 1 } else { 0 };
+            if run >= least {
+                return true;
             }
         }
     }
-    Ok(())
+    false
 }
 
-// An additional pass for numbered printouts and separator-delimited scans.
-// Keep the original token and ms1 checks as well. Do not split a bare digit
-// from a word or treat a seat such as @3 as a list number.
+/// The characters that can stand between the words of one piece in [`formatted_seed`].
+const JOINTS: [char; 15] = [
+    '|', '\u{ff5c}', '.', '+', '_', '-', '\u{2013}', '\u{2014}', '(', ')', ',', ';', ':', '=', '/',
+];
+
+/// The list words of `piece` between [`JOINTS`], added to `run`; whether it reached
+/// [`SEED_RUN`]. A bare digit stays with its word, and a seat such as `@3` is no list number.
+fn joined_run(piece: &str, run: &mut usize) -> bool {
+    piece.split(JOINTS).any(|part| {
+        let word = match part.strip_prefix('#') {
+            Some(rest) => rest.trim_start_matches(|c: char| c.is_ascii_digit()),
+            None => after_list_number(part),
+        }
+        .trim_matches(|c: char| !c.is_alphanumeric());
+        if !word.is_empty() {
+            *run = if is_list_word(word) { *run + 1 } else { 0 };
+        }
+        *run >= SEED_RUN
+    })
+}
+
+/// Whether the text is one path from a root, a home, a drive or a share.
+fn is_path(text: &str) -> bool {
+    let b = text.as_bytes();
+    let drive = b.first().is_some_and(u8::is_ascii_alphabetic)
+        && b.get(1) == Some(&b':')
+        && matches!(b.get(2), Some(b'/' | b'\\'));
+    !text.contains(['\n', '\r'])
+        && (drive
+            || ["/", "~/", "./", "../", "\\\\", "file://"]
+                .iter()
+                .any(|r| text.starts_with(r)))
+}
+
+/// Numbered printouts and words with separators between them, beside [`holds_run`].
 fn formatted_seed(text: &str) -> bool {
-    if !text.contains(['–', '—', '-', '.', ':', ')', '#', '/', '|', '｜', '+', '_']) {
-        return false;
-    }
+    let text = text.trim();
     let mut run = 0;
+    if is_path(text) {
+        // Each folder and file name alone, and the names that are one word each in a row: words
+        // of neighbouring folder names are no phrase, and a folder name can hold a space.
+        let mut single = 0;
+        return text.split(['/', '\\']).map(str::trim).any(|name| {
+            run = 0;
+            single = match name {
+                "" => single,
+                _ if is_list_word(name) => single + 1,
+                _ => 0,
+            };
+            single >= SEED_RUN || name.split_whitespace().any(|p| joined_run(p, &mut run))
+        });
+    }
     let mut marker = false;
     for piece in text.split_whitespace() {
-        if marker && matches!(piece, "-" | "--" | "–" | "—" | "." | ":" | ")") {
+        if marker
+            && matches!(
+                piece,
+                "-" | "--" | "\u{2013}" | "\u{2014}" | "." | ":" | ")"
+            )
+        {
             marker = false;
             continue;
         }
@@ -210,48 +272,13 @@ fn formatted_seed(text: &str) -> bool {
             .trim_start_matches(['(', '#'])
             .trim_end_matches(['.', ')', '/', ':']);
         marker = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
-        if marker || matches!(piece, "|" | "/" | "｜") {
+        if marker || matches!(piece, "|" | "/" | "\u{ff5c}") {
             continue;
         }
         if !piece.chars().any(char::is_alphanumeric) {
             run = 0;
-            continue;
-        }
-        // For absolute paths check the file names individually, as well
-        // as consecutive single-word path components. Combining runs
-        // across unrelated folder names can reject an ordinary Save path.
-        let path = piece.starts_with('/') && piece.contains(['_', '.', '+']);
-        let mut components = 0;
-        for segment in piece.split('/').filter(|s| !s.is_empty()) {
-            if path {
-                if is_list_word(segment) {
-                    components += 1;
-                    if components >= SEED_RUN {
-                        return true;
-                    }
-                } else {
-                    components = 0;
-                }
-                run = 0;
-            }
-            for part in segment.split(['|', '｜', '.', '+', '_', '(', ')', ',', ';', ':', '=']) {
-                let word = match part.strip_prefix('#') {
-                    Some(rest) => rest.trim_start_matches(|c: char| c.is_ascii_digit()),
-                    None => after_list_number(part),
-                }
-                .trim_matches(|c: char| !c.is_alphanumeric());
-                if word.is_empty() {
-                    continue;
-                }
-                if is_list_word(word) {
-                    run += 1;
-                    if run >= SEED_RUN {
-                        return true;
-                    }
-                } else {
-                    run = 0;
-                }
-            }
+        } else if joined_run(piece, &mut run) {
+            return true;
         }
     }
     false

@@ -223,9 +223,13 @@ impl Kit {
         }
         // A corrected origin can carry an explicit zero fingerprint. Keep
         // any previous seat mark and recheck the replacement against the
-        // card in verify_and_describe before committing the scan.
+        // card in verify_and_describe before committing the scan. With no card
+        // yet to ask, a zero fingerprint takes no known one's place.
+        let known = key.fingerprint.is_some_and(|f| f.as_bytes() != &[0; 4]);
+        let may_correct = known || self.card.complete();
         for (marked, text) in &mut self.records {
-            if let Some(old) = record(text)
+            if may_correct
+                && let Some(old) = record(text)
                 && old.xpub == key.xpub
                 && old.path == key.path
                 && old.fingerprint != key.fingerprint
@@ -547,18 +551,25 @@ impl Kit {
                 if let [seat] = seats.as_slice() {
                     cover(*seat, &key.xpub)?;
                     // Check sets aside a plate of another network. Keep
-                    // the device record only when it independently fits
-                    // this seat and names the same key and chain code.
+                    // the device record or the `seat key:` line only when it
+                    // independently fits this seat and names the same key and
+                    // chain code.
+                    let same = |xpub: &Xpub| {
+                        xpub.network == network
+                            && mr_codec::render::seat_key(xpub)
+                                == mr_codec::render::seat_key(&key.xpub)
+                    };
                     if key.xpub.network != network
-                        && self.records.iter().any(|(i, text)| {
+                        && (self.records.iter().any(|(i, text)| {
                             *i == Some(*seat)
                                 && record(text).is_some_and(|r| {
-                                    r.xpub.network == network
-                                        && r.fingerprint == key.fingerprint
-                                        && mr_codec::render::seat_key(&r.xpub)
-                                            == mr_codec::render::seat_key(&key.xpub)
+                                    r.fingerprint == key.fingerprint && same(&r.xpub)
                                 })
-                        })
+                        }) || self
+                            .lines
+                            .get(seat)
+                            .and_then(|l| seatkey::parse(l).ok())
+                            .is_some_and(|l| same(&l[0].xpub)))
                     {
                         aliases.push(id.clone());
                         continue;

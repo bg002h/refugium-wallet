@@ -597,6 +597,30 @@ fn seed_rule_list_layouts_refused() {
     assert!(refused("/tmp/bacon_flag_gas_slice_summer_they.txt"));
     assert!(refused("/tmp/bacon/flag/gas/slice/summer/they"));
     assert!(refused("bacon/flag_gas.slice+summer/they"));
+    // Every kind of path, and folder names that hold a space.
+    for path in [
+        "/media/ann/USB Stick/family gift/save again/home work.dat",
+        "~/family_gift/save_again/home_work.dat",
+        "C:/Users/ann/family_gift/save_again/home_work.dat",
+        "C:\\Users\\ann\\family gift\\save again\\home work.dat",
+    ] {
+        assert!(!refused(path), "{path}");
+    }
+    for path in [
+        "/media/ann/USB Stick/bacon flag gas slice summer they.txt",
+        "~/bacon-flag-gas-slice-summer-they.txt",
+        "C:/bacon/flag/gas/slice/summer/they",
+        "C:\\bacon_flag_gas_slice_summer_they.txt",
+    ] {
+        assert!(refused(path), "{path}");
+    }
+    let words = ["bacon", "flag", "gas", "slice", "summer", "they"];
+    for sep in ["-", "\u{2013}", "\u{2014}"] {
+        assert!(refused(&words.join(sep)), "{sep:?}");
+    }
+    assert!(refused(
+        "1\u{2013}bacon 2\u{2013}flag 3\u{2013}gas 4\u{2013}slice 5\u{2013}summer 6\u{2013}they"
+    ));
     // A path is one word: `/`, `_`, `-` and `.` inside a word do not split it.
     assert!(!refused(
         "/home/ann/other_save_again/home/work-save-again.dat"

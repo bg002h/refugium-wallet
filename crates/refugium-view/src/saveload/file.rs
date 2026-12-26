@@ -1372,13 +1372,29 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_KITS,
 ];
 
-/// Write a device registration file in the wallet configuration directory.
-pub fn write_new_registration(path: &Path, bytes: &[u8]) -> io::Result<()> {
+/// Write a device registration file in the wallet configuration directory, whole and private.
+/// A registration file of its name is replaced: a second device takes the same file, and later
+/// dates need a new one. Anything else there stays, and so does the target of a link.
+pub fn write_registration(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let ours = |old: &[u8]| {
+        serde_json::from_slice::<serde_json::Value>(old)
+            .is_ok_and(|v| v.get("desc_template").is_some() && v.get("keys_info").is_some())
+    };
+    match fs::symlink_metadata(path) {
+        Ok(m) if !m.is_file() || !ours(&fs::read(path)?) => {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "another file of that name is there",
+            ));
+        }
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
     let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
     let mut file = tempfile::NamedTempFile::new_in(parent)?;
     std::io::Write::write_all(&mut file, bytes)?;
-    file.as_file().sync_all()?;
-    file.persist_noclobber(path).map_err(|e| e.error)?;
+    sync_export(file.as_file())?;
+    file.persist(path).map_err(|e| e.error)?;
     Ok(())
 }
 
@@ -1394,17 +1410,33 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn registration_is_private_and_does_not_replace_another_file() {
+    fn registration_is_private_and_replaces_only_a_registration() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("wallet.json");
-        write_new_registration(&path, b"first").unwrap();
+        let file =
+            |lock: &str| format!(r#"{{"name":"w","desc_template":"{lock}","keys_info":[]}}"#);
+        write_registration(&path, file("first").as_bytes()).unwrap();
         assert_eq!(mode_of(&path), 0o600);
-        assert!(write_new_registration(&path, b"other").is_err());
-        assert_eq!(fs::read(&path).unwrap(), b"first");
-        let link = dir.path().join("link");
+        // A second device, then a later date over a file made before with other rights.
+        write_registration(&path, file("first").as_bytes()).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        write_registration(&path, file("later").as_bytes()).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), file("later"));
+        assert_eq!(mode_of(&path), 0o600);
+        let link = dir.path().join("link.json");
         std::os::unix::fs::symlink(&path, &link).unwrap();
-        assert!(write_new_registration(&link, b"replacement").is_err());
-        assert_eq!(fs::read(&path).unwrap(), b"first");
+        assert!(write_registration(&link, file("x").as_bytes()).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), file("later"));
+        let other = dir.path().join("other.json");
+        fs::write(&other, b"mine").unwrap();
+        assert!(write_registration(&other, file("x").as_bytes()).is_err());
+        assert_eq!(fs::read(&other).unwrap(), b"mine");
+        assert_eq!(
+            fs::read_dir(dir.path()).unwrap().count(),
+            3,
+            "no part is left"
+        );
     }
 
     #[cfg(unix)]

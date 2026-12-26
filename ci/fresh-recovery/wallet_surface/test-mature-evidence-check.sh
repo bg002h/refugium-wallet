@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rows E1-E13 for ci/fresh-recovery/wallet_surface/mature-evidence-check.sh (the rw-7 FIX document,
 # section 5). Each row writes a canned log with printf, runs the check on it, and compares its output and exit code.
-# Run by hand (no CI job runs it). Exits nonzero, naming the row, on any failure.
+# CI runs it (ci.yml, linux). Exits nonzero, naming the row, on any failure.
 # usage: bash ci/fresh-recovery/wallet_surface/test-mature-evidence-check.sh   (from the repository root)
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

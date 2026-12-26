@@ -154,7 +154,7 @@ fn page_leg() {
     let out = scratch("kits_secret_public_page");
     sample.save_to(&out.join("public.html")).unwrap();
     for (i, value) in [
-        "bacon flag gas slice summer they",
+        "bacon flag gas slice summer they bacon flag gas slice summer they",
         "xprv123456789012345678901234",
         &format!("ms1 {}", "qqqq ".repeat(12)),
     ]
@@ -180,4 +180,29 @@ fn page_leg() {
     let out = scratch("kits_secret_page");
     assert!(matches!(page.save(&out), Err(WriteError::Secret)));
     assert_eq!(fs::read_dir(&out).unwrap().count(), 0, "nothing written");
+}
+
+/// The page's own sentences beside a name that is a list word are no seed words: every page of
+/// a family with a Grace or a Will is saved. A name that holds six list words is not printed.
+#[test]
+fn page_saves_with_list_word_names() {
+    let notes = include_str!("goldens/kits/family_create.txt");
+    let out = scratch("kits_secret_names");
+    for old in ["Alice", "Bob", "Cara", "Dan", "Eve", "Fay", "Gus", "Hal"] {
+        for new in ["Grace", "Will"] {
+            let all = pages(&page_records(&notes.replace(old, new)));
+            assert_eq!(all.len(), 8);
+            for p in all {
+                assert!(p.html.contains(new) || p.names.iter().all(|n| n != new));
+                p.save_to(&out.join("p.html"))
+                    .unwrap_or_else(|e| panic!("{old} as {new}, {}: {e:?}", p.file));
+            }
+        }
+    }
+    let words = "bacon flag gas slice summer they";
+    for p in pages(&page_records(&notes.replace("Bob", words))) {
+        let path = out.join("held.html");
+        assert!(matches!(p.save_to(&path), Err(WriteError::Secret)));
+        assert!(!path.exists());
+    }
 }

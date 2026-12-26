@@ -5347,3 +5347,21 @@ fn kits_same_person_keeps_ending() {
     assert_eq!(row(&w, "end").value.as_str(), "abcd");
     assert_eq!(value(&w, &label), "abcd");
 }
+
+/// The check file of another person than the one shown: what was typed for the first one is gone.
+#[test]
+fn kits_other_person_drops_ending() {
+    let records = records_after(fay_answered(), |m| {
+        let person = support::who(m, "bob");
+        support::do_move(m, Move::InBox { person, seat: 2 });
+    });
+    let w = kits_page("other-ending", records);
+    let request = to_request_again(&w);
+    open_person(&w, "bob");
+    let label = field_label(&w, "end");
+    type_in(&w, &label, "abcd");
+    assert_eq!(row(&w, "end").value.as_str(), "abcd");
+    let _ = read_check(&w, &request);
+    assert!(has_row(&w, "code"), "{}", page(&w));
+    assert_eq!(rows_hold(&w, "abcd"), 0);
+}

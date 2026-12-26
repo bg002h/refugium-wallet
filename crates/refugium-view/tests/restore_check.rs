@@ -3455,14 +3455,24 @@ fn restore_network_alias() {
     let mut plate = mk_codec::decode(&lines.split_whitespace().collect::<Vec<_>>()).unwrap();
     plate.xpub.network = NetworkKind::Main;
     let main = mk_codec::encode(&plate).unwrap().join("\n");
-    for pair in [[main.as_str(), bob()], [bob(), main.as_str()]] {
+    let (origin, key) = bob().split_once(']').unwrap();
+    let (fp, path) = origin[1..].split_once('/').unwrap();
+    let seat =
+        format!("seat key: seat @2 (letter F): origin path m/{path}, xpub {key}, fingerprint {fp}");
+    let marked = format!("@2={}", bob());
+    for (pair, kept) in [
+        ([main.as_str(), bob()], bob()),
+        ([bob(), main.as_str()], bob()),
+        ([main.as_str(), seat.as_str()], marked.as_str()),
+        ([seat.as_str(), main.as_str()], &marked),
+    ] {
         let mut m = family_scanned(&node, family_checks());
         for line in pair {
             accepted(m.scan_public_records(&node, line));
         }
         assert_eq!(m.plate_values().len(), 8);
         assert!(m.auto_check_due());
-        assert_eq!(record_values(&m), [bob()]);
+        assert_eq!(record_values(&m), [kept]);
         let (state, text) = checked(&family_card(), &m.plate_values(), family_checks());
         assert_eq!(state, Step5State::Checked, "{text}");
         three_wallets_are_watched(&m.plate_values());
@@ -3473,13 +3483,60 @@ fn restore_network_alias() {
 fn restore_corrected_origin() {
     let (node, _sc) = connected(TIP.blocks);
     let zero = format!("[00000000/{}", bob().split_once('/').unwrap().1);
-    let mut m = scanned(&node, &[bob()]);
-    accepted(m.scan_public_records(&node, &zero));
-    assert_eq!(record_values(&m), [zero.as_str()]);
-    accepted(m.scan_public_records(&node, bob()));
-    assert_eq!(record_values(&m), [bob()]);
+    // With no card to ask, the known fingerprint stays in either order, and the card fits it.
+    for order in [[bob(), zero.as_str()], [zero.as_str(), bob()]] {
+        let mut m = scanned(&node, &order);
+        assert_eq!(record_values(&m), [bob()]);
+        accepted(m.scan_public_records(&node, &family_card()));
+        assert_eq!(record_values(&m), [bob()]);
+    }
+    // A correction under another seat's mark is none: the first record stays.
+    let marked = format!("@2={}", bob());
+    let other = format!("@3=[11111111/{}", bob().split_once('/').unwrap().1);
+    let mut m = scanned(&node, &[marked.as_str()]);
+    let _ = m.scan_public_records(&node, &other);
+    assert_eq!(record_values(&m), [marked]);
     let mut m = family_scanned(&node, family_checks());
     accepted(m.scan_public_records(&node, bob()));
     assert!(m.scan_public_records(&node, &zero).is_err());
     assert_eq!(record_values(&m), [bob()]);
+}
+
+/// A card made with `--no-fingerprints` asks for `[00000000/...]`: that form takes the known one's
+/// place once the card is there, whichever of the three came first.
+#[test]
+fn restore_zero_fingerprint_card() {
+    let (node, _sc) = connected(TIP.blocks);
+    let zero = format!("[00000000/{}", bob().split_once('/').unwrap().1);
+    let rows: Vec<&str> = family::LINES[8..12].to_vec();
+    let net = mr_codec::Network::Signet;
+    let card = mr_codec::chunked::decode_strings(&rows, net).unwrap();
+    let mut shapes: Vec<_> = (0..card.header.shape_count())
+        .map(|k| card.shape(k).unwrap().descriptor().clone())
+        .collect();
+    for (_, fp) in shapes
+        .iter_mut()
+        .flat_map(|d| d.tlv.fingerprints.iter_mut().flatten())
+    {
+        *fp = [0; 4];
+    }
+    let card = mr_codec::chunked::encode_card_shapes(&card.header, &shapes, net)
+        .unwrap()
+        .join("\n");
+    assert_ne!(card, family_card());
+    for order in [
+        [card.as_str(), bob(), &zero],
+        [bob(), &card, &zero],
+        [&zero, bob(), &card],
+        [bob(), &zero, &card],
+    ] {
+        let mut m = scanned(&node, &order);
+        accepted(m.scan_public_records(&node, &zero));
+        assert_eq!(record_values(&m).len(), 1);
+        assert!(
+            record_values(&m)[0].ends_with(&zero),
+            "{:?}",
+            record_values(&m)
+        );
+    }
 }

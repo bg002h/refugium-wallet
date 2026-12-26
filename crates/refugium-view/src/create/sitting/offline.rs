@@ -1632,8 +1632,10 @@ fn delivery_mark_requires_an_absolute_private_directory_and_short_regular_file()
     relative.push(root.strip_prefix("/").map_err(std::io::Error::other)?);
     assert!(relative.join("refugium-result-public.sha256").is_file());
     assert!(!ok(&relative));
-    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o720))?;
-    assert!(!ok(root));
+    for open_to_others in [0o720, 0o702] {
+        std::fs::set_permissions(root, std::fs::Permissions::from_mode(open_to_others))?;
+        assert!(!ok(root), "{open_to_others:o}");
+    }
     std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
     let other = root.join("other");
     std::fs::rename(&mark, &other)?;

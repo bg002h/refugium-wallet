@@ -2041,14 +2041,16 @@ fn slp1_save_dialog_check_order() {
     assert_eq!(d.message(), Some(texts::T5));
     // T6b before T6: the reserved name exists.
     fs::write(dir.join("y.tmp"), b"here").unwrap();
-    let (d, job) = press(&dir.join("y.tmp"), "a", "a");
+    let (mut d, job) = press(&dir.join("y.tmp"), "a", "a");
     assert!(job.is_none());
     assert_eq!(d.message(), Some(texts::T6B));
+    assert!(d.edited() && d.message().is_none(), "an edit retires it");
     // Then T6.
     fs::write(dir.join("z.dat"), b"here").unwrap();
-    let (d, job) = press(&dir.join("z.dat"), "a", "a");
+    let (mut d, job) = press(&dir.join("z.dat"), "a", "a");
     assert!(job.is_none());
     assert_eq!(d.message(), Some(texts::T6));
+    assert!(d.edited() && d.message().is_none(), "an edit retires it");
     // A file that appears during the key derivation: T6, nothing written.
     let path = dir.join("late.dat");
     let (mut d, job) = press(&path, "a", "a");

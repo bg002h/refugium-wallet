@@ -6236,6 +6236,7 @@ fn s5_seed_file_owner_only() {
     use refugium_view::create::menu::seedpage::{Piece, seed_pieces};
     use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::process::CommandExt;
     let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("s5-seed-file-owner-only");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -6283,6 +6284,40 @@ fn s5_seed_file_owner_only() {
             & 0o777,
         0o644
     );
+    // Ctrl-C while typing: the good older file stays and no part holding words is left.
+    // No GNU-only option: Apple's mv has no -T.
+    assert!(!make.contains("-fT"), "{make}");
+    let mut typing = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(&make)
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let parts = || {
+        std::fs::read_dir(&dir)
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+                name != "seed-B.txt" && name.to_string_lossy().starts_with("seed-B.")
+            })
+            .count()
+    };
+    let mut keys = typing.stdin.take().unwrap();
+    keys.write_all(b"bacon flag").unwrap();
+    while parts() == 0 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let group = std::process::Command::new("kill")
+        .args(["-INT", "--", &format!("-{}", typing.id())])
+        .status()
+        .unwrap();
+    assert!(group.success());
+    assert!(!typing.wait().unwrap().success());
+    drop(keys);
+    assert_eq!(parts(), 0, "a part with words is left");
 }
 
 // ---- RW-0 (backup workflow, SH-1a, SH-3, RF-S3) -----------------------------------------------
