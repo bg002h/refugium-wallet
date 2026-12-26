@@ -2138,6 +2138,9 @@ fn choose(app: &AppWindow, c: &Shared, why: For) {
         // While one is open no second opens.
         if ctl.save.kits.chooser_open {
             ctl.save.kits.chooser_reminder = true;
+            // The line stands at the top and the button pressed can be far below: the next
+            // drawing shows the page from its top.
+            ctl.save.kits.top = None;
             return;
         }
         ctl.save.kits.chooser_open = true;
@@ -2165,6 +2168,8 @@ fn choose(app: &AppWindow, c: &Shared, why: For) {
                 c.save.kits.generation != generation
             };
             if stale {
+                // The answer is dropped, and so is the line that asks for it.
+                draw(&app, &ctl);
                 return;
             }
             if let Some(path) = path {

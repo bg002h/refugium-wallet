@@ -1430,9 +1430,16 @@ fn read_ended(app: &AppWindow, c: &Shared) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         while let Ok(done) = ctl.read_rx.try_recv() {
-            let model = &mut ctl.model;
-            ctl.node
-                .with(|n, _| model.finish_read(n, done, local_time()));
+            let (model, action) = (&mut ctl.model, &mut ctl.action);
+            ctl.restore.with_model(|r| {
+                ctl.node.with(|n, _| {
+                    // A read can land under an open step 1: what he confirmed there is asked
+                    // for again when it changed.
+                    let before = action.consent_basis(model, r, n);
+                    model.finish_read(n, done, local_time());
+                    action.read_landed(&before, model, r, n);
+                });
+            });
         }
         let follow = ctl
             .restore

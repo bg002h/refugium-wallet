@@ -30,7 +30,7 @@ const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
 const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
-const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(/usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} /usr/bin/timeout -k 1 10 mr-sitting --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+const SCRIPT: &str = r#"p=$1 l=$2 x=$3 f=$4; shift 4; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && [ "$f" != refugium-offline-sitting-3 ]; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 const PROMPT: &str = "Press Enter to close this window.";
 const W2_SI_09: &str = "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. ";
 
@@ -155,6 +155,7 @@ fn w2_spawn_argv() {
         &sp,
         "en_US.UTF-8",
         "/run/user/1",
+        "refugium-offline-sitting-3",
         "sit",
         "--plan",
         &cmd.plan.display().to_string(),
@@ -183,7 +184,7 @@ fn w2_spawn_argv() {
         "the search path, without the relative entry"
     );
     assert_eq!(term["HOME"], "/home/h");
-    assert_eq!(lines(&weird.join("sit.argv")), want[8..].to_vec());
+    assert_eq!(lines(&weird.join("sit.argv")), want[9..].to_vec());
     let sit = env_map(&weird.join("sit.env"));
     let exact: BTreeMap<String, String> = [
         ("PATH", sp.as_str()),
@@ -1075,31 +1076,40 @@ fn w2_spawn_slow_format_probe_never_passes_the_plan() {
         "mr-sitting",
         r#"if [ "$1" = --sitting-format ]; then
     echo refugium-offline-sitting-3
-    sleep 14
+    sleep 30 &
+    echo $! > "$(dirname "$0")/child"
+    wait
     exit 0
 fi
 touch "$(dirname "$0")/plan-passed""#,
     );
-    let output = std::process::Command::new("/bin/sh")
-        .args([
-            "-c",
-            sitting_spawn::SCRIPT,
-            "sh",
-            &search(&d),
-            "",
-            "",
-            "sit",
-        ])
-        .stdin(std::process::Stdio::null())
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(64));
-    assert!(!d.0.join("plan-passed").exists());
-    assert!(
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .ends_with(&format!("{W2_SI_09}{PROMPT}"))
+    let start = std::time::Instant::now();
+    assert_eq!(
+        sitting_spawn::launch(&snapshot(&search(&d), &[]), &command()),
+        Launch::EndedEarly("exit status 64".to_owned())
     );
+    let took = start.elapsed().as_secs();
+    assert!((10..20).contains(&took), "{took} s");
+    assert!(!d.0.join("plan-passed").exists());
+    let output = std::fs::read_to_string(d.0.join("term.out")).unwrap();
+    assert!(output.ends_with(&format!("{W2_SI_09}{PROMPT}")));
+    // What the probe started ended with it (a zombie waits for its reaper only).
+    let child = std::fs::read_to_string(d.0.join("child")).unwrap();
+    let stat = std::fs::read_to_string(format!("/proc/{}/stat", child.trim()));
+    assert!(
+        stat.as_ref().map_or(true, |s| s.contains(") Z ")),
+        "{stat:?}"
+    );
+}
+
+/// The wallet keeps the time itself: a computer without `/usr/bin/timeout` (NixOS) still
+/// starts a sitting. The script names no program but `env` by its path.
+#[test]
+fn w2_spawn_script_needs_no_other_program() {
+    assert_eq!(SCRIPT.matches("/usr/bin/").count(), 1);
+    assert!(SCRIPT.contains("/usr/bin/env -i"));
+    assert!(!SCRIPT.contains("timeout"));
+    assert_eq!(SCRIPT, sitting_spawn::SCRIPT);
 }
 
 #[test]
@@ -1150,9 +1160,7 @@ fn w2_spawn_format_probe_is_private_quiet_and_sit_only() {
     script(
         &d.0,
         "x-terminal-emulator",
-        &TERMINAL
-            .replace("export TERM=stub", "export PROBE_SENTINEL=1 TERM=stub")
-            .replace("2>/dev/null", "2>\"$d/terminal.err\""),
+        &TERMINAL.replace("2>/dev/null", "2>\"$d/terminal.err\""),
     );
     script(
         &d.0,
@@ -1166,6 +1174,9 @@ if [ "$1" = --sitting-format ]; then
     echo refugium-offline-sitting-3
 fi"#,
     );
+    // The probe gets none of the wallet's own variables.
+    // SAFETY: nextest runs this test alone in its process; no other thread reads the variable.
+    unsafe { std::env::set_var("PROBE_SENTINEL", "1") };
     assert_eq!(sitting_spawn::launch(&env, &command()), Launch::Started);
     let args = ["verify", "--plan", "/x/plan.txt", "--hot"].map(str::to_owned);
     assert_eq!(sitting_spawn::launch_args(&env, &args), Launch::Started);

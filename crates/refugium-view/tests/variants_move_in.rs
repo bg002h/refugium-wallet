@@ -1826,6 +1826,92 @@ fn vm_build_set_changed_needs_fresh_consent() {
     both_gate(&mut f);
 }
 
+/// The coins the latest Continue found stay in their blocks when the tip moves.
+#[test]
+fn vm_build_set_changed_keeps_the_heights() {
+    let mut f = open_fx(
+        Spec::kind(1, "deposits", &dated(52_560, TIP + 26_000)).with_variant(
+            1,
+            VAR_26,
+            &[("0.01000000", 20_000), ("0.01000000", 1)],
+        ),
+        1,
+        "1.5",
+    );
+    both_gate(&mut f);
+    let reduced = vec![f.outs[1].clone()];
+    let go = |f: &mut Fx, blocks: u64, outs: &[String]| {
+        f.sc.reply(
+            refugium_node::core::Method::GetBlockchainInfo,
+            watch_support::tip_reply(blocks, TIP_TIME),
+        );
+        f.sc.reply_text(
+            refugium_node::core::Method::ListUnspent,
+            &balance_support::unspent(outs),
+        );
+        f.go().unwrap();
+    };
+    go(&mut f, TIP, &reduced);
+    let lines = blockv(&f.view()).lines.clone();
+    both_gate(&mut f);
+    // Ten blocks later nothing is left to move: the tip is new, the coin's block is not.
+    go(&mut f, TIP + 10, &[]);
+    assert_eq!(f.view().result, vec![T_VM_34.to_owned()]);
+    assert_eq!(blockv(&f.view()).lines, lines);
+}
+
+/// The same for a Balance read that lands while step 1 is open (opening the wallet starts
+/// one): what was confirmed was about the coins shown then.
+#[test]
+fn vm_read_under_step1_needs_fresh_consent() {
+    let mut f = open_fx(
+        Spec::kind(1, "deposits", &dated(52_560, TIP + 26_000)).with_variant(
+            1,
+            VAR_26,
+            &[("0.01000000", 20_000), ("0.01000000", 1)],
+        ),
+        1,
+        "1.5",
+    );
+    both_gate(&mut f);
+    // The same coins read again: nothing he confirmed changed, he is not asked again.
+    let all = f.outs.clone();
+    land_read(&mut f, TIP, &all);
+    assert_eq!(gate(&f), (true, None));
+    assert_eq!(f.view().changed, None);
+    // The oldest coin was spent elsewhere: from some sooner to all sooner.
+    let reduced = vec![f.outs[1].clone()];
+    land_read(&mut f, TIP, &reduced);
+    let v = f.view();
+    assert_eq!(v.changed, Some(T_AC_33));
+    assert!(!blockv(&v).tick.as_ref().unwrap().ticked);
+    field_ok(&v);
+    both_gate(&mut f);
+}
+
+/// A Balance read of `outs` at `height` lands under the open step 1, as `read_ended` does it.
+fn land_read(f: &mut Fx, height: u64, outs: &[String]) {
+    let before = f.a.consent_basis(&f.b, &f.m, &f.node);
+    f.sc.clear();
+    balance_support::script_read(
+        &f.sc,
+        height,
+        &balance_support::unspent(outs),
+        &balance_support::balances("0.00000000", "0.00000000"),
+    );
+    f.b.read(
+        &f.m,
+        &mut f.node,
+        &mut f.sc.clone(),
+        &watch_support::CLOCK,
+        balance_support::AT,
+        &f.api,
+    )
+    .unwrap();
+    f.a.read_landed(&before, &f.b, &f.m, &f.node);
+    f.sc.clear();
+}
+
 /// VM-7 step 3: the move set changed since step 1 was drawn.
 #[test]
 fn vm_build_set_changed() {

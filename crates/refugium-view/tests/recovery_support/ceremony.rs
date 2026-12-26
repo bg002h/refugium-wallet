@@ -169,7 +169,7 @@ pub(crate) fn configure_model(m: &mut CreateModel, layout: Option<drill::Layout>
 
 /// A byte-for-byte copy of `mr_gui::sitting_spawn::SCRIPT` (refugium-view cannot depend on
 /// mr-gui); mr-gui's `ceremony_script_is_the_launcher_script` keeps the two equal.
-pub(crate) const LAUNCH_SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(/usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} /usr/bin/timeout -k 1 10 mr-sitting --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+pub(crate) const LAUNCH_SCRIPT: &str = r#"p=$1 l=$2 x=$3 f=$4; shift 4; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && [ "$f" != refugium-offline-sitting-3 ]; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 
 /// Ends the terminal.py process if the case panics.
 struct Reap(Child);
@@ -237,6 +237,10 @@ pub(crate) fn issue(layout: Option<drill::Layout>) {
     // ends, so this case does not wait on it here.
     let path = std::env::var("PATH").unwrap_or_default();
     let search = format!("{}:{path}", bin.parent().unwrap().display());
+    let format = Command::new(&bin)
+        .arg("--sitting-format")
+        .output()
+        .expect("start mr-sitting");
     let terminal = Command::new("python3")
         .arg(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -246,6 +250,7 @@ pub(crate) fn issue(layout: Option<drill::Layout>) {
         .arg(search)
         .arg(std::env::var("LANG").unwrap_or_default())
         .arg(&runtime)
+        .arg(String::from_utf8(format.stdout).unwrap().trim_end())
         .args(cmd.args())
         .env_clear()
         .env("PATH", &path)

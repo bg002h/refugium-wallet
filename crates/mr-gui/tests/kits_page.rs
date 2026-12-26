@@ -1043,7 +1043,7 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     ),
     (
         words::EXTRA_PLATE_OLD_KIT,
-        "An extra seed plate is a full secret. Keep it secure and separate from the new kit.",
+        "An extra seed plate is a full secret. Destroy it.",
     ),
     (
         words::FINISH_CHOOSING,
@@ -1814,6 +1814,16 @@ fn kits_cancel_request_reports_no_write() {
         assert!(!shows(&w, words::KP_18B));
         assert_eq!(file_bytes(&w), before);
     }
+    // Of the other windows only silence: they save no request.
+    for which in CHOOSERS.into_iter().filter(|w| *w != "request") {
+        let w = kits_page(&format!("cancel-{which}"), fay_answered());
+        open_person(&w, "fay");
+        let before = page(&w);
+        w.picks.next.borrow_mut().push(None);
+        press_row(&w, which);
+        assert_eq!(w.picks.titles.borrow().len(), 1, "{which}");
+        assert_eq!(page(&w), before, "{which}");
+    }
 }
 
 #[test]
@@ -1843,7 +1853,13 @@ fn kits_chooser_answer_of_another_item_dropped() {
         open_chooser_of(&w, which, &junk);
         // While one is open no second opens.
         if which == "plans" {
-            press_row(&w, "print");
+            let view = || w.app.global::<KitsBridge>().get_view();
+            for _ in 0..2 {
+                let before = view();
+                press_row(&w, "print");
+                // The line is at the top and the button far below it: the page goes there.
+                assert_ne!(view(), before, "the page stays where the line is not seen");
+            }
             assert_eq!(w.picks.titles.borrow().len(), 1, "a second chooser");
             assert!(shows(
                 &w,
@@ -1893,6 +1909,24 @@ fn kits_chooser_answer_of_another_item_dropped() {
             assert_eq!(page(&w), shown, "{which}, {way}: text shown");
         }
     }
+}
+
+/// The line that asks for the open chooser goes with the chooser, also when its answer is
+/// dropped: after it there is no window to finish in.
+#[test]
+fn kits_chooser_reminder_goes_with_a_dropped_answer() {
+    let w = kits_page("dropped-reminder", fay_answered());
+    open_person(&w, "fay");
+    open_chooser_of(&w, "plans", &junk_file("dropped-reminder-junk"));
+    press(&w, "Close");
+    plates_page(&w);
+    press(&w, "Kits");
+    open_person(&w, "fay");
+    press_row(&w, "print");
+    let line = "Finish choosing a file or folder in the open window first.";
+    assert!(shows(&w, line), "{}", page(&w));
+    release(&w);
+    assert!(!shows(&w, line), "{}", page(&w));
 }
 
 #[test]

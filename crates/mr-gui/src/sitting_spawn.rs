@@ -14,9 +14,10 @@ use crate::clipboard::Clipboard;
 
 /// The script `/bin/sh -c` runs in the terminal (§W2-6): the values and paths arrive as
 /// positional arguments, never inside the text; the shell does not `exec`.
-/// Ask the helper selected by the same private PATH, in the terminal, before
-/// sending the plan. This is a compatibility check, never a trust assertion.
-pub const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(/usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} /usr/bin/timeout -k 1 10 mr-sitting --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+/// The fourth value is what the helper selected by the same private PATH said to
+/// `--sitting-format` ([`sitting_format`]). This is a compatibility check, never a
+/// trust assertion.
+pub const SCRIPT: &str = r#"p=$1 l=$2 x=$3 f=$4; shift 4; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && [ "$f" != refugium-offline-sitting-3 ]; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 
 /// The variables the terminal gets, each only when set (§W2-6).
 const KEPT: [&str; 6] = [
@@ -30,6 +31,9 @@ const KEPT: [&str; 6] = [
 
 /// How long mr-gui watches the terminal (§W2-6).
 const WATCH: Duration = Duration::from_secs(2);
+
+/// How long `mr-sitting --sitting-format` may take, its end included (§W2-6).
+const PROBE: Duration = Duration::from_secs(10);
 
 /// A snapshot of mr-gui's environment (§W2-6 "Environment and search path").
 #[derive(Clone, Debug, Default)]
@@ -165,6 +169,61 @@ fn describe(s: std::process::ExitStatus) -> String {
         .map_or_else(|| "ended".to_owned(), |c| format!("exit status {c}"))
 }
 
+/// What `probe --sitting-format` prints, without its trailing line feeds. `None` when it
+/// does not start, prints more than one short line's bytes, fails, or has not ended after
+/// `limit`; then it and what it started are killed. The clock is ours: no other program
+/// is needed for it.
+fn sitting_format(mut probe: std::process::Command, limit: Duration) -> Option<String> {
+    use std::io::Read;
+    use std::process::Stdio;
+    const MOST: u64 = 64;
+    probe
+        .arg("--sitting-format")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    // Its own group, so that a wrapper's children end with it.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut probe, 0);
+    let end = Instant::now() + limit;
+    let mut child = probe.spawn().ok()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let reading = child.stdout.take().is_some_and(|out| {
+        std::thread::Builder::new()
+            .spawn(move || {
+                let mut said = Vec::new();
+                if out.take(MOST).read_to_end(&mut said).is_ok() {
+                    let _ = tx.send(said);
+                }
+            })
+            .is_ok()
+    });
+    // The output ends first: until then the child is not reaped, so its id stays its own.
+    let said = reading.then(|| rx.recv_timeout(limit).ok()).flatten();
+    while said.is_some() && Instant::now() < end {
+        match child.try_wait() {
+            Ok(Some(s)) if s.success() => {
+                // It becomes one argument, which holds no NUL.
+                let said = String::from_utf8(said?)
+                    .ok()
+                    .filter(|t| !t.contains('\0'))?;
+                return Some(said.trim_end_matches('\n').to_owned());
+            }
+            Ok(Some(_)) => return None,
+            Ok(None) => std::thread::sleep(Duration::from_millis(5)),
+            Err(_) => break,
+        }
+    }
+    #[cfg(target_os = "linux")]
+    if let Ok(id) = libc::pid_t::try_from(child.id()) {
+        // SAFETY: a plain signal call; the child is not reaped, so the group is still its own.
+        unsafe { libc::kill(-id, libc::SIGKILL) };
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    None
+}
+
 /// Start the sitting in a terminal (§W2-6).
 pub fn launch(env: &EnvSnapshot, cmd: &SitCommand) -> Launch {
     launch_args(env, &cmd.args())
@@ -174,15 +233,29 @@ pub fn launch(env: &EnvSnapshot, cmd: &SitCommand) -> Launch {
 pub fn launch_args(env: &EnvSnapshot, args: &[String]) -> Launch {
     let dirs = env.search_dirs();
     let terminal = find(&dirs, "x-terminal-emulator");
+    let mr_sitting = find(&dirs, "mr-sitting");
     let found = Found {
         terminal: terminal.is_some(),
-        mr_sitting: find(&dirs, "mr-sitting").is_some(),
+        mr_sitting: mr_sitting.is_some(),
     };
-    let (Some(terminal), true) = (terminal, found.mr_sitting) else {
+    let (Some(terminal), Some(mr_sitting)) = (terminal, mr_sitting) else {
         return Launch::NotFound(found);
     };
     let search = std::env::join_paths(&dirs).unwrap_or_default();
     let value = |k: &str| env.vars.get(k).cloned().unwrap_or_default();
+    // Only `sit` reads a plan; the script refuses it without the right format.
+    let format = if args.first().is_some_and(|a| a == "sit") {
+        let mut probe = std::process::Command::new(mr_sitting);
+        probe.env_clear().env("PATH", &search);
+        for k in ["LANG", "XDG_RUNTIME_DIR"] {
+            if let Some(v) = env.vars.get(k).filter(|v| !v.is_empty()) {
+                probe.env(k, v);
+            }
+        }
+        sitting_format(probe, PROBE).unwrap_or_default()
+    } else {
+        String::new()
+    };
     let mut c = std::process::Command::new(terminal);
     c.env_clear()
         .env("PATH", &search)
@@ -190,6 +263,7 @@ pub fn launch_args(env: &EnvSnapshot, args: &[String]) -> Launch {
         .arg(&search)
         .arg(value("LANG"))
         .arg(value("XDG_RUNTIME_DIR"))
+        .arg(format)
         .args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

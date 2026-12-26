@@ -185,6 +185,47 @@ fn facts(
     })
 }
 
+/// What the sentence and the tick of step 1 are about: the values Continue compares
+/// ([`ActionModel::consent_basis`]).
+#[derive(Debug, PartialEq, Eq)]
+pub struct ConsentBasis(Basis);
+
+#[derive(Debug, PartialEq, Eq)]
+enum Basis {
+    /// Nothing to be about: no read with amounts, or no such wallet.
+    None,
+    /// Refresh and Move forward: the wallet's kind, an open path without a wait, the target.
+    Wallet(Option<Kind>, bool, Option<u64>),
+    /// The move-in: the block step 1 asks for, and the confirmed coins it moves.
+    MoveIn(crate::variants::AckKind, Vec<(String, u64)>),
+}
+
+/// The confirmed coins the move-in takes, in order.
+fn move_set(f: &crate::variants::MoveFacts) -> Vec<(String, u64)> {
+    let mut set: Vec<(String, u64)> = f
+        .v_coins
+        .iter()
+        .zip(f.v_outpoints.iter())
+        .filter(|(c, _)| c.confirmations >= 1)
+        .filter_map(|(_, o)| o.clone())
+        .collect();
+    set.sort();
+    set
+}
+
+/// The block step 1 of a move-in into wallet epoch `e` asks for.
+fn move_in_ack(e: u64, f: &crate::variants::MoveFacts) -> crate::variants::AckKind {
+    use crate::variants as vm;
+    vm::ack_kind(&vm::AckInput {
+        kind: vm::move_in_kind(e, &f.d, &f.o),
+        m_label: &f.m_label,
+        v_label: &f.v_label,
+        blocks: f.blocks,
+        mediantime: f.mediantime,
+        coins: &f.v_coins,
+    })
+}
+
 /// Step 1, this session.
 #[derive(Debug)]
 pub struct ActionModel {
@@ -208,8 +249,9 @@ pub struct ActionModel {
     step2: Option<Step2>,
     /// The move-in's fold is open.
     fold_open: bool,
-    /// The move-in's move set as the latest Continue found it, when it differed from the read's.
-    held: Option<Vec<MoveCoin>>,
+    /// The move-in's move set as the latest Continue found it, when it differed from the read's,
+    /// and the tip its confirmations count from.
+    held: Option<(u64, Vec<MoveCoin>)>,
 }
 
 /// What step 2 holds.
@@ -336,6 +378,52 @@ impl ActionModel {
         self.ticked = on;
     }
 
+    /// What the sentence and the tick are about now. Take it before a read lands and give it to
+    /// [`Self::read_landed`] after.
+    pub fn consent_basis(
+        &self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> ConsentBasis {
+        let (k, e) = self.wallet;
+        let basis = match self.kind {
+            ActionKind::MoveIn { slot } => {
+                crate::variants::move_facts(balance, restore, node, k, e, slot).map(|mut f| {
+                    self.apply_held(&mut f);
+                    Basis::MoveIn(move_in_ack(e, &f), move_set(&f))
+                })
+            }
+            _ => facts(balance, restore, node, k, e).map(|f| {
+                let open = crate::wallet::read_label(&f.label)
+                    .is_some_and(|r| r.independent_path_open(f.blocks, f.mediantime));
+                let target = target_epoch(self.kind, e, &f.d);
+                Basis::Wallet(f.kind, open, target)
+            }),
+        };
+        ConsentBasis(basis.unwrap_or(Basis::None))
+    }
+
+    /// A read landed while step 1 is open: it shows the new values, so a sentence and a tick
+    /// given for others are asked for again, as after a Continue that found them changed (VM-7).
+    pub fn read_landed(
+        &mut self,
+        before: &ConsentBasis,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) {
+        // The new read is later than the set the latest Continue found.
+        self.held = None;
+        if *before != self.consent_basis(balance, restore, node)
+            && (self.ticked || !self.sentence.is_empty())
+        {
+            self.changed = true;
+            self.sentence.clear();
+            self.ticked = false;
+        }
+    }
+
     /// Open or close the move-in's "Show details" fold.
     pub fn set_fold(&mut self, open: bool) {
         self.fold_open = open;
@@ -449,25 +537,14 @@ impl ActionModel {
         };
         self.apply_held(&mut f);
         let kind = vm::move_in_kind(e, &f.d, &f.o);
-        let held_ack = vm::ack_kind(&vm::AckInput {
-            kind,
-            m_label: &f.m_label,
-            v_label: &f.v_label,
-            blocks: f.blocks,
-            mediantime: f.mediantime,
-            coins: &f.v_coins,
-        });
-        let mut held_set: Vec<(String, u64)> = Vec::new();
-        let mut coins: Vec<(u64, u64)> = Vec::new();
-        for (c, o) in f.v_coins.iter().zip(f.v_outpoints.iter()) {
-            if c.confirmations >= 1 {
-                if let Some(o) = o {
-                    held_set.push(o.clone());
-                }
-                coins.push((c.sats, (f.blocks + 1).saturating_sub(c.confirmations)));
-            }
-        }
-        held_set.sort();
+        let held_ack = move_in_ack(e, &f);
+        let held_set = move_set(&f);
+        let coins: Vec<(u64, u64)> = f
+            .v_coins
+            .iter()
+            .filter(|c| c.confirmations >= 1)
+            .map(|c| (c.sats, (f.blocks + 1).saturating_sub(c.confirmations)))
+            .collect();
         let refuge = balance
             .latest_counted(restore, node)
             .and_then(|c| c.refuges.get(k).cloned())
@@ -508,9 +585,11 @@ impl ActionModel {
 
     /// The move set the latest Continue found replaces the read's confirmed coins of the variant.
     fn apply_held(&self, f: &mut crate::variants::MoveFacts) {
-        let Some(h) = &self.held else {
+        let Some((at, h)) = &self.held else {
             return;
         };
+        // A coin stays in its block, as in `BalanceModel::replace_epochs`.
+        let later = f.blocks.saturating_sub(*at);
         let (mut coins, mut outpoints): (Vec<Coin>, Vec<Option<(String, u64)>>) =
             (Vec::new(), Vec::new());
         for (c, o) in f.v_coins.iter().zip(f.v_outpoints.iter()) {
@@ -522,7 +601,7 @@ impl ActionModel {
         for m in h {
             coins.push(Coin {
                 sats: m.sats,
-                confirmations: m.confirmations,
+                confirmations: m.confirmations + later,
                 block_time: None,
                 change: false,
                 from_me: None,
@@ -611,7 +690,10 @@ impl ActionModel {
                 self.result = vec![crate::balance::read::unreadable_text(m)];
             }
             (job::Outcome::SetChanged(coins), None) => {
-                self.held = Some(coins);
+                let at = balance
+                    .latest_counted(restore, node)
+                    .map_or(0, |c| c.epochs.blocks);
+                self.held = Some((at, coins));
                 self.changed = true;
                 self.sentence.clear();
                 self.ticked = false;
