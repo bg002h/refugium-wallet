@@ -3523,6 +3523,59 @@ fn scpp_fallback_next_build_cases() {
     assert!(v.review.is_some());
 }
 
+/// What was acknowledged is asked again when the tip has moved on within one kind of block: a tick
+/// under a date ahead, or nothing under a floor ahead, is not the typed sentence an epoch asks for
+/// whose date has come since.
+#[test]
+fn deep_read_an_acknowledgement_holds_only_for_what_it_said() {
+    // The epoch stands open by its kind (o = 1 above e = 0) while its own date is ten blocks ahead.
+    let near = format!("@0 any time; @1 from height 324,710 {BAND}");
+    // A floor's wait holds the change after the date too, so there nothing is asked again.
+    let floor = "@0 any time; @1 from 2026-10-04 and each UTXO's confirmation + 52,560 blocks";
+    let day = 86_400;
+    for (paths, blocks, seconds, again) in
+        [(near.as_str(), 10, 6_000, true), (floor, 144, day, false)]
+    {
+        let mut f = fb_session(
+            &[(0, 0, paths)],
+            (0, 0),
+            FirstEpoch::None,
+            FirstEpoch::Epoch(1),
+            false,
+        );
+        f.build_stops();
+        let block = f.view().fallback.expect("the block");
+        assert!(block.sentence.is_none(), "{paths}: no sentence yet");
+        assert_eq!(block.tick.is_some(), again, "{paths}");
+        if again {
+            f.s.set_tick(true);
+        }
+        assert!(f.view().build.enabled, "{paths}");
+        // The date comes, then Build is pressed.
+        f.sc.reply(
+            Method::GetBlockchainInfo,
+            tip_reply(
+                u64::from(support::TIP_HEIGHT) + blocks,
+                u64::from(support::TIP_TIME) + seconds,
+            ),
+        );
+        send_support::script_validate(&f.sc, send_support::PAY, true);
+        send_support::script_addressinfo(&f.sc, send_support::PAY, false);
+        if !again {
+            script_d2_rest(&f.sc, (0, 0), true);
+        }
+        send_support::build(&mut f.s, &f.b, &f.m, &mut f.node, &f.sc, &f.fake).unwrap();
+        let v = f.view();
+        assert_eq!(f.fake.sent().is_empty(), again, "{paths}: a change request");
+        assert_eq!(v.review.is_none(), again, "{paths}: a Review");
+        if again {
+            let block = v.fallback.expect("the block, drawn again");
+            assert!(block.sentence.is_some(), "{paths}: the sentence now");
+            assert!(!v.build.enabled, "{paths}");
+        }
+    }
+}
+
 // ---- Phase E: Refresh the wait and Move forward --------------------------------------------
 
 use refugium_view::action::{ActionKind, ActionModel, ActionView, target_epoch};

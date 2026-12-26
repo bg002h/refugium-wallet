@@ -584,7 +584,8 @@ impl SendModel {
     }
 
     /// T-RP-14: a Balance read that ended after its Build counts fewer confirmations than the rest
-    /// choice for a coin the PSBT spends. `read` is the count the Build started at.
+    /// choice for a coin the PSBT spends, or a tip below the reached height the PSBT is signed at.
+    /// `read` is the count the Build started at.
     fn undone(
         &self,
         built: &build::Built,
@@ -593,8 +594,18 @@ impl SendModel {
         restore: &RestoreModel,
         node: &Node,
     ) -> Option<String> {
-        let wait = built.rest.filter(|_| balance.reads() != read)?;
+        if balance.reads() == read {
+            return None;
+        }
         let counted = balance.latest_counted(restore, node)?;
+        let height = u64::from(built.lock_height);
+        if height > counted.blocks {
+            return Some(refugium_words::send::bitcoin_core_undid_the_reached_block(
+                crate::dashboard::format::block(i64::from(built.lock_height)),
+                rest::when_at(height, counted.blocks, counted.epochs.mediantime),
+            ));
+        }
+        let wait = built.rest?;
         let coins = counted.coins.iter().flatten();
         let last = counted
             .coin_outpoints
@@ -1172,7 +1183,7 @@ impl SendModel {
             .fallback
             .as_ref()
             .filter(|f| f.satisfied())
-            .map(|f| f.kind);
+            .map(|f| (f.kind, f.text.ack.clone()));
         let inputs = inputs.clone();
         let pay_to = pay_to_trimmed(self.pay_to.text()).to_owned();
         let ticket = node

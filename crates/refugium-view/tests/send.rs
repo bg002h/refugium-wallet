@@ -3531,6 +3531,21 @@ fn heir_view_from(
     fee: &str,
     back: bool,
 ) -> (serde_json::Map<String, Value>, send::SendView) {
+    let (params, (s, b, m, node, _), _) = heir_built(lock, later, psbt_lock, typed, fee, back);
+    (params, view(&s, &b, &m, &node))
+}
+
+type Built = (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore);
+
+/// [`heir_view_from`]'s Send itself after the Build, and the coins its wallet holds.
+fn heir_built(
+    lock: u32,
+    later: Option<u32>,
+    psbt_lock: u32,
+    typed: &str,
+    fee: &str,
+    back: bool,
+) -> (serde_json::Map<String, Value>, Built, Vec<String>) {
     use miniscript::{DefiniteDescriptorKey, Descriptor, bitcoin::Psbt};
     let receive = owner_heir(HEIR_OWNER, HEIR_HEIR, lock);
     let change_desc = owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, lock);
@@ -3604,7 +3619,67 @@ fn heir_view_from(
     script_decode_weight(&sc, &outputs, &inputs, fee, Some(500));
     build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
     let (_, params) = funded_call(&sc);
-    (params, view(&s, &b, &m, &node))
+    (params, (s, b, m, node, sc), outs.to_vec())
+}
+
+/// A payment signed at the heir's reached height, and then blocks undone below that height while
+/// the coin stays confirmed: Bitcoin Core refuses the payment until the height is reached again,
+/// so the Review says so above its lines, as it does for a rest choice.
+#[test]
+fn deep_read_a_reached_height_that_lies_ahead_again_is_told() {
+    let (_, (s, mut b, m, mut node, sc), outs) =
+        heir_built(324_700, None, 324_700, "1.5", "0.00000340", false);
+    let above = |s: &SendModel, b: &BalanceModel, node: &Node| {
+        view(s, b, &m, node).review.expect("the Review stays").above
+    };
+    assert_eq!(above(&s, &b, &node), None);
+    let mut read_at = |b: &mut BalanceModel, node: &mut Node, tip: u64| {
+        sc.clear();
+        script_read(&sc, tip, &unspent(&outs), &balances("0.00000000", "0.00000000"));
+        read(b, &m, node, &sc).unwrap();
+    };
+    read_at(&mut b, &mut node, TIP_HEIGHT - 1);
+    let said = above(&s, &b, &node).expect("the height lies ahead again");
+    assert!(
+        said.starts_with("Bitcoin Core undid blocks after this PSBT was built: block 324,700 is not reached any more. Bitcoin Core refuses this payment before block 324,700"),
+        "{said}"
+    );
+    assert!(said.ends_with(". After that the same PSBT works."), "{said}");
+    read_at(&mut b, &mut node, TIP_HEIGHT);
+    assert_eq!(above(&s, &b, &node), None, "reached again");
+}
+
+/// The Review's addresses are written by this program for the chosen network, not copied from the
+/// node's answer: the same script under another network's prefix is not what the person typed.
+#[test]
+fn deep_read_review_addresses_are_the_networks_own() {
+    use miniscript::bitcoin::{Address, Network};
+    let other = |a: &str| {
+        Address::from_script(&script_of(a), Network::Bitcoin)
+            .unwrap()
+            .to_string()
+    };
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 0);
+    script_unspent(&sc, &outputs_confirmed());
+    let (pay, change) = (other(PAY), other(&addr(1, 0)));
+    assert!(pay.starts_with("bc1") && change.starts_with("bc1"));
+    script_built(
+        &sc,
+        "0.00000141",
+        1,
+        &[(pay.as_str(), "0.00150000"), (change.as_str(), "0.00049859")],
+        &["0.00150000", "0.00050000"],
+        "0.00000141",
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let r = view(&s, &b, &m, &node).review.expect("the Review");
+    let shown: Vec<&str> = r.outputs.iter().map(|o| o.address.as_str()).collect();
+    assert_eq!(shown, [PAY, addr(1, 0).as_str()]);
+    assert!(r.lines.iter().all(|l| !l.contains("bc1")), "{:?}", r.lines);
 }
 
 fn refugium_view_fmt(h: u32) -> String {

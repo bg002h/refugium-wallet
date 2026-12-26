@@ -373,6 +373,16 @@ pub fn bitcoin_core_undid_blocks(when: impl std::fmt::Display) -> String {
     )
 }
 
+/// Above the Review of a payment signed at a reached height that lies ahead again.
+pub fn bitcoin_core_undid_the_reached_block(
+    block: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Bitcoin Core undid blocks after this PSBT was built: {block} is not reached any more. Bitcoin Core refuses this payment before {when}. After that the same PSBT works."
+    )
+}
+
 /// T-RP-15: in place of [`ISMINE_TEXT`] for an heir whose money must rest.
 pub const ISMINE_RESTED_TEXT: &str = "This address belongs to this Refugium. Money you pay there follows the rules of the wallet it goes to: a waiting time there starts from the beginning, and a date there that has not come still holds. To have the money for yourself, pay an address of a new wallet that is only yours.";
 

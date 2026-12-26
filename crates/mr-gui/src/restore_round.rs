@@ -978,12 +978,7 @@ fn save_registration(model: &RestoreModel, node: &mut Node) -> String {
     match std::fs::create_dir_all(&dir)
         .and_then(|()| refugium_view::saveload::file::write_registration(&dir, &file))
     {
-        Ok(done) => match &done.taken {
-            None => refugium_words::restore::registration_saved(done.path.display()),
-            Some(name) => {
-                refugium_words::restore::registration_saved_beside(done.path.display(), name)
-            }
-        },
+        Ok(done) => done.line(),
         Err(e) => format!("The registration file was not saved: {e}."),
     }
 }

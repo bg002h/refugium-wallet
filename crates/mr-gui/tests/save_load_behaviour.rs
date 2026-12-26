@@ -2856,20 +2856,23 @@ fn deep_read_a_mint_that_ends_under_a_question_is_told_before_it_is_lost() {
     let q = |a: &AppWindow| a.global::<SaveLoadBridge>().get_open_question();
     pump_until(&app, "the question", |a| !q(a).is_empty());
     assert!(app.global::<SaveLoadBridge>().get_open_question_saved());
+    let on_disk = file_draft(&dir, &path);
     release.send(()).unwrap();
     pump_until(&app, "the card", |a| {
         a.global::<CreateBridge>().get_minted()
     });
     assert!(!q(&app).contains("A Mint is running"), "{}", q(&app));
-    let on_disk = file_draft(&dir, &path);
-    press_id(&app, OQS_CLOSE);
-    settle(&app);
+    // While the file still takes the card the press ends nothing; then either the question tells
+    // of the card, or the card is in the file and the press closes it.
+    for _ in 0..200 {
+        if !b.get_minted() || q(&app).contains("not saved") {
+            break;
+        }
+        press_id(&app, OQS_CLOSE);
+        settle(&app);
+    }
     if b.get_minted() {
-        assert!(
-            q(&app).contains("not saved"),
-            "asked again with what is lost now: {}",
-            q(&app)
-        );
+        assert!(q(&app).contains("not saved"), "{}", q(&app));
         assert!(lock_held(&dir, &path));
     } else {
         assert_ne!(file_draft(&dir, &path), on_disk, "the card is in no file");

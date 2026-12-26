@@ -214,6 +214,11 @@ impl<'a> JobRun<'a> {
         }
     }
 
+    /// The network the job runs on.
+    pub fn network(&self) -> crate::node::Network {
+        self.ticket.network()
+    }
+
     /// One call. `Ok` is row R11's result; `Err` is any other row's reply
     /// (R6's `GoOnAtItem4` does not end the job). After the job has ended,
     /// every call returns the reply that ended it and sends nothing.

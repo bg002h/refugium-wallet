@@ -22,7 +22,7 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
 use super::amounts::{amount_string, fee_string};
-use super::fallback::{FallbackKind, FallbackText, fallback_text};
+use super::fallback::{Ack, FallbackKind, FallbackText, fallback_text};
 use crate::balance::receive::LAST_INDEX;
 use crate::balance::{AddressApi, FirstEpoch, first_epoch, sats};
 use crate::dashboard::format::{Dating, when};
@@ -49,8 +49,9 @@ pub struct BuildCall {
     pub(crate) refuge: String,
     /// The From member's label, for the fallback block's texts.
     pub(crate) label: String,
-    /// The kind of fallback block the holder has acknowledged (SP-10), if any.
-    pub(crate) ack: Option<FallbackKind>,
+    /// The fallback block the holder has acknowledged (SP-10), if any: its kind and what it asked
+    /// for. Another demand (the date has come since) is asked for again.
+    pub(crate) ack: Option<(FallbackKind, Ack)>,
     pub(crate) inputs: Inputs,
     /// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
     pub(crate) pay_to: String,
@@ -446,6 +447,15 @@ fn script_of(address: &str) -> Option<ScriptBuf> {
         .map(|a| a.assume_checked().script_pubkey())
 }
 
+/// `address`'s script written as an address of `network`: the Review shows this program's own text,
+/// so a node that writes the same script under another network's prefix does not reach the screen.
+/// `None`: not an address.
+fn on_network(address: &str, network: miniscript::bitcoin::Network) -> Option<String> {
+    Address::from_script(&script_of(address)?, network)
+        .ok()
+        .map(|a| a.to_string())
+}
+
 /// Whether `address` reads as an address whose type this version does not know: any script
 /// but P2PKH, P2SH, P2WPKH, P2WSH and P2TR (so witness version 2 and up). Bitcoin Core
 /// accepts those, and coins paid to them have no known spending rule yet.
@@ -566,8 +576,8 @@ fn decoded_vin(raw: &RawValue) -> Option<Vec<(String, u64)>> {
 /// SP-10 Change: d(k) read at `min_lead` 180 with Build's tip, then the change address of
 /// wallet (k, c), c = max(e, d(k)). A refused d stops Build before any hand-out. With d none the
 /// change goes back to (k, e) (the fallback): o(k) is read at `min_lead` 0 for e's kind, and a
-/// Build whose acknowledgement is not of that kind stops before any hand-out with the block's
-/// texts; one that has it asks for (k, e) with `accept_deadline` true. The result is the address,
+/// Build whose acknowledgement is not of that kind, or not what the block asks for at this tip,
+/// stops before any hand-out with the block's texts; one that has it asks for (k, e) with `accept_deadline` true. The result is the address,
 /// the wallet's name and the wallet.
 fn change_step(
     call: &BuildCall,
@@ -596,15 +606,17 @@ fn change_step(
                 FirstEpoch::Epoch(o) if o <= e => FallbackKind::InsideLead,
                 _ => FallbackKind::Open,
             };
-            if call.ack != Some(kind) {
-                let text = fallback_text(
-                    &call.refuge,
-                    e,
-                    &call.label,
-                    kind,
-                    tip.blocks,
-                    tip.mediantime,
-                );
+            // A tick for a date ahead, or no demand under a floor ahead, is not the sentence asked
+            // for once the date has come, though the kind is still the same.
+            let text = fallback_text(
+                &call.refuge,
+                e,
+                &call.label,
+                kind,
+                tip.blocks,
+                tip.mediantime,
+            );
+            if call.ack.as_ref() != Some(&(kind, text.ack.clone())) {
                 return Err(Stop::Outcome(Outcome::Fallback { kind, text }));
             }
             let name = crate::balance::wallet_name(&call.refuge, e);
@@ -905,8 +917,15 @@ fn fund(
     let raw = job
         .call(None, Method::DecodePsbt, vec![json!(b64)])
         .map_err(|_| Stop::Reply)?;
-    let (outputs, inputs, inputs_sum) =
+    let (mut outputs, inputs, inputs_sum) =
         decoded(&raw, changepos).ok_or(unreadable(Method::DecodePsbt))?;
+    let network = mr_network(job.network()).to_bitcoin();
+    for o in &mut outputs {
+        // Text that is no address stays as it is: `bytes_agree` refuses it.
+        if let Some(own) = on_network(&o.address, network) {
+            o.address = own;
+        }
+    }
     let selected_sum = mine
         .iter()
         .try_fold(0u64, |s, o| s.checked_add(o.sats))

@@ -1392,6 +1392,18 @@ pub struct Registered {
     pub taken: Option<String>,
 }
 
+impl Registered {
+    /// The line that says so.
+    pub fn line(&self) -> String {
+        match &self.taken {
+            None => refugium_words::restore::registration_saved(self.path.display()),
+            Some(name) => {
+                refugium_words::restore::registration_saved_beside(self.path.display(), name)
+            }
+        }
+    }
+}
+
 /// The most bytes of a wallet's name in a file name: every file system takes 255 for the whole.
 const NAME_BYTES: usize = 120;
 
