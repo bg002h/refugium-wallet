@@ -833,7 +833,7 @@ fn a_birth_month_that_has_not_come_is_refused() {
     m.set_month(5, "2072");
     refused(&m, &node);
     let asked = sc.calls().len();
-    let g = m.begin_watch(&mut node).err().expect("no watch begins");
+    let g = m.begin_watch(&mut node).expect_err("no watch begins");
     assert_eq!(g.reason.as_deref(), Some(NOT_YET));
     assert_eq!(sc.calls().len(), asked, "nothing was asked of Core");
     // The next month is too late, the current one is not; an empty or half-typed one is none.
