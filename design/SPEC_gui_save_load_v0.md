@@ -110,7 +110,8 @@ the wrong size, a file this format did not write) is one failure, shown with one
 then zero bytes to the fixed size. A record is kind (u16 LE), home tier (u8), length (u32
 LE) and that many bytes. Records after an item record belong to that item, up to the next
 item record. A record of a kind this build does not know is kept byte for byte, in its
-place, on every save. Phase 1's kinds:
+place, on every save. Any new form of a known record gets a new kind number, and every reader refuses a
+form that it does not know: it never reads a part of it or guesses. Phase 1's kinds:
 
 | Kind | Name | Home tier | Bytes |
 |---|---|---|---|
@@ -269,7 +270,7 @@ Pressing "Open" checks, in this order:
 2. The lock is held by another window: T11 "This file is already open in another Refugium Wallet window. Close it there first." (walk step 7, at coordinator/journeys/walk-save-load-2026-11-07.md:L71-L72 "This file is already open in another mr-gui window. Close it there").
    The lock is checked before the key derivation, so this costs no wait.
 3. Otherwise the dialog shows T12 "Opening…" with its buttons disabled and opens the file
-   (§SL-2). On the one failure of §SL-2 "Opening": T13 "Wrong password, or this is not a readable Refugium Wallet save file." (walk step 3 (b), at coordinator/journeys/walk-save-load-2026-11-07.md:L47 "Wrong password, or this is not a readable mr-gui save file."),
+   (§SL-2). On the one failure of §SL-2 "Opening": T13 "Wrong password, or this is not a readable Refugium Wallet save file, or a newer version of the program made it." (walk step 3 (b), at coordinator/journeys/walk-save-load-2026-11-07.md:L47 "Wrong password, or this is not a readable mr-gui save file."),
    the password field is cleared, the lock is released, and the holder may try again
    without limit (at coordinator/journeys/walk-save-load-2026-11-07.md:L43-L44 "field cleared; unlimited").
    A read error that is not that failure (permission denied, say) shows §SL-7's read text.

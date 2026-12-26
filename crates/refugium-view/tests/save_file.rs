@@ -603,7 +603,7 @@ fn sl1_wrong_password() {
     }
     assert_eq!(
         texts::T13,
-        "Wrong password, or this is not a readable Refugium Wallet save file."
+        "Wrong password, or this is not a readable Refugium Wallet save file, or a newer version of the program made it."
     );
     // A truncated file and a random file give the same failure.
     let bytes = fs::read(&path).unwrap();

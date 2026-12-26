@@ -35,7 +35,7 @@ pub const T11: &str =
     "This file is already open in another Refugium Wallet window. Close it there first.";
 
 /// T13: the one failure of opening.
-pub const T13: &str = "Wrong password, or this is not a readable Refugium Wallet save file.";
+pub const T13: &str = "Wrong password, or this is not a readable Refugium Wallet save file, or a newer version of the program made it.";
 
 /// T17: a write failed.
 pub const T17: &str = "Refugium Wallet could not write <path>: <error>.";
