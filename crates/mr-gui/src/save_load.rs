@@ -128,6 +128,12 @@ pub(crate) struct SaveState {
 }
 
 impl SaveState {
+    /// Whether the Save dialog makes its file now. An autosave into the open file waits for it:
+    /// after Save as the new file is the open one.
+    fn dialog_saves(&self) -> bool {
+        self.save_dialog.as_ref().is_some_and(SaveDialog::busy)
+    }
+
     /// Whether a save runs.
     pub(crate) fn is_saving(&self) -> bool {
         self.saving
@@ -767,7 +773,7 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     let due = with_restore(&restore, |r| {
         ctl.save.session.autosave_due_with(&ctl.model, r)
     });
-    if due && !ctl.save.saving && !ctl.save.timer.running() {
+    if due && !ctl.save.saving && !ctl.save.dialog_saves() && !ctl.save.timer.running() {
         let (w, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
         ctl.save.timer.start(move || {
             autosave(&w, &weak_ctl);
@@ -803,9 +809,10 @@ fn autosave(w: &slint::Weak<AppWindow>, c: &Weak<RefCell<Ctl>>) {
     // A timer armed before a failed save does not retry the same draft (SL-7).
     let due = {
         let ctl = c.borrow();
-        with_restore(&ctl.save.restore, |r| {
-            ctl.save.session.autosave_due_with(&ctl.model, r)
-        })
+        !ctl.save.dialog_saves()
+            && with_restore(&ctl.save.restore, |r| {
+                ctl.save.session.autosave_due_with(&ctl.model, r)
+            })
     };
     if due && start_save(&app, &c) {
         refresh(&app, &c);

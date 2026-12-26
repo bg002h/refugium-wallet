@@ -3585,6 +3585,33 @@ fn sl3_save_as_button() {
     );
 }
 
+/// While Save as makes its new file, a change nobody typed waits: it goes into the new file at the
+/// next autosave, and the old file stays as it was.
+#[test]
+fn sl3_save_as_holds_the_autosave_back() {
+    let (app, dir, path, knobs) = saved_window("fw_saveas_race", true);
+    let old = std::fs::read(&path).unwrap();
+    let new = dir.join("home").join("second.dat");
+    press_id(&app, "StartFlowHeader::header-save-as");
+    field(&app, "Save to").set_accessible_value(new.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    knobs.hold.store(true, Ordering::SeqCst);
+    press_id(&app, "SlSaveDialog::save-button");
+    assert!(app.global::<SaveLoadBridge>().get_save_busy());
+    rename(&app, "Later");
+    mock_elapsed_time(Duration::from_millis(2500));
+    knobs.hold.store(false, Ordering::SeqCst);
+    settle(&app);
+    assert_eq!(std::fs::read(&path).unwrap(), old, "the old file");
+    assert!(!lock_held(&dir, &path), "the old file is still locked");
+    mock_elapsed_time(Duration::from_millis(2500));
+    settle(&app);
+    assert!(file_draft(&dir, &new).contains("Later"), "the new file");
+    assert_eq!(std::fs::read(&path).unwrap(), old, "the old file");
+    assert!(has_label(&app, &t2("second.dat")));
+}
+
 /// D11: the file line shows on a screen with no save line (the Node screen).
 #[test]
 fn sl3_file_line_off_create() {
