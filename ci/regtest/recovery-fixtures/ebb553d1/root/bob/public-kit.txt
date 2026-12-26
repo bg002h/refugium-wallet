@@ -5,13 +5,13 @@ card digest: 2bed6f842fa6fa72
 # Refugium card · part 1 of 1
 mr1ppcqspqsqgfrpqu9v840veqpqsgqpsf5yx2pc5n328xvfyuqqqqqpstucuhs66d2jkrxxycrl3wk40hugayr8ud5j2
 # Key B · seat @0 · part 1 of 2
-@0=mk1qp7sn8pqqsquva0xxlj7rtf4lcpue0vssqygrqyqsqygpqyqsqyqgdv8e78tdj49a24xdngm3dquzh250gdz5pry67l0s9hqdkxy5tztg872
+@0=mk1ppgnkhpqpcq5rvwnphj7rtf4lcpue0vssqygrqyqsqygpqyqsqyqgdv8e78tdj49a24xdngm3dquzh250gdz5pry67l0scdhvnx7qlhdhrut
 # Key B · seat @0 · part 2 of 2
-@0=mk1qp7sn8ppe35dmckuusg42v8t5qw207gz99h788pwrlcumx85t3m9ejl98mp8rp5899kpkshxs0463yul3h20gfnlyvxxpxeuf5lju6qvu
+@0=mk1ppgnkhppe35dmckuusg42v8t5qw207gz99h788pwrlcumx85t3m9ejl98mp8rp5899kpkshxs0463yul3h2yfmt5pv3ydzjlglv879s63
 # Key D · seat @2 · part 1 of 2
-@2=mk1qphandpqqsquva0xxurl3wk4lcpue0vssqygrqyqsqyg9qyqsqyqgdv8eaq8zmhrfhkrca0694zfvdms2t44cq376dxuuhauu68srl7z2cr6
+@2=mk1ppgn86pqpcq5rvwnp5rl3wk4lcpue0vssqygrqyqsqyg9qyqsqyqgdv8eaq8zmhrfhkrca0694zfvdms2t44cq376dxuul5fg8c970u753lz
 # Key D · seat @2 · part 2 of 2
-@2=mk1qphandpplphylg747zh4v34j4fst7eqrv7u9jrf5pshvy9ft5dlgs4jkz6ls7ft5ktjngepyqngngskqhytm7ekcmclqnvpheuus733em
+@2=mk1ppgn86pplphylg747zh4v34j4fst7eqrv7u9jrf5pshvy9ft5dlgs4jkz6ls7ft5ktjngepyqngngskqhyt5fnavfgg03r2t955uk8ttr
 # Mint-issued seat check @0
 --seat-check 1a1a5b186cd856aa:@0=sc:0b68-6357-b359-69c1-6b3c-aa7a-978c-f68f
 # Mint-issued seat check @2

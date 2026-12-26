@@ -5,13 +5,13 @@ card digest: 2bed6f842fa6fa72
 # Refugium card · part 1 of 1
 mr1ppcqspqsqgfrpqu9v840veqpqsgqpsf5yx2pc5n328xvfyuqqqqqpstucuhs66d2jkrxxycrl3wk40hugayr8ud5j2
 # Key B · seat @0 · part 1 of 2
-@0=mk1qp7sn8pqqsquva0xxlj7rtf4lcpue0vssqygrqyqsqygpqyqsqyqgdv8e78tdj49a24xdngm3dquzh250gdz5pry67l0s9hqdkxy5tztg872
+@0=mk1ppgnkhpqpcq5rvwnphj7rtf4lcpue0vssqygrqyqsqygpqyqsqyqgdv8e78tdj49a24xdngm3dquzh250gdz5pry67l0scdhvnx7qlhdhrut
 # Key B · seat @0 · part 2 of 2
-@0=mk1qp7sn8ppe35dmckuusg42v8t5qw207gz99h788pwrlcumx85t3m9ejl98mp8rp5899kpkshxs0463yul3h20gfnlyvxxpxeuf5lju6qvu
+@0=mk1ppgnkhppe35dmckuusg42v8t5qw207gz99h788pwrlcumx85t3m9ejl98mp8rp5899kpkshxs0463yul3h2yfmt5pv3ydzjlglv879s63
 # Key C · seat @1 · part 1 of 2
-@1=mk1qp2u2lpqqsquva0xxa9vxvvflcpue0vssqygrqyqsqygrqyqsqyqgdv8euraxsune35ldc7q3tzk2y47sgl4rdhj2xtruyed4txtyh9ch6qe
+@1=mk1ppu9w7pqpcq5rvwnp49vxvvflcpue0vssqygrqyqsqygrqyqsqyqgdv8euraxsune35ldc7q3tzk2y47sgl4rdhj2xtruwe26ykexkf2600n
 # Key C · seat @1 · part 2 of 2
-@1=mk1qp2u2lpp9h80nps2uezz87pxfad4d9qzjd6hss4nk83rtjexaxr8meqkqhfs7emu8jmvd5r27c9g5ufx3vp4w90urs0xp9qcy5flz4r50
+@1=mk1ppu9w7pp9h80nps2uezz87pxfad4d9qzjd6hss4nk83rtjexaxr8meqkqhfs7emu8jmvd5r27c9g5ufx3vp7zh0y8v2kal2esdxzmqajz
 # Public seat key @2
 seat key: seat @2 (letter D): origin path m/270028'/1'/2', xpub tpubDCVsVMM9yW57CLfnfAuf1VQeY6K1PNbxQ2VVeh4G8vMMazPBPYGN7aX8Py37EhuypYrDWNoyG8ZEHMqiyKL772pZtkxNGwFNoFxFRE44JSR, fingerprint 07f8bad5
 # Mint-issued seat check @0
