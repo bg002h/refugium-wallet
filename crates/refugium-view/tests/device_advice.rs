@@ -189,15 +189,52 @@ fn a_matched_fingerprint_does_not_say_that_the_seed_is_right() {
     );
 }
 
-/// The sources' own texts, read whole: a new text that says "wipe" of a device fails here.
+/// The condition, or a "do not", stands before every "wipe" of the text: a person who acts on each
+/// sentence as it is read has lost nothing yet.
+fn condition_comes_first(text: &str) -> bool {
+    let l = text.to_lowercase();
+    l.match_indices("wipe").all(|(at, _)| {
+        let before = &l[..at];
+        before.ends_with("do not ")
+            || before.contains(BACKED_UP)
+            || before.contains("are written down elsewhere")
+    })
+}
+
+#[test]
+fn the_order_of_a_text_about_wiping_is_judged() {
+    for good in [
+        "Do not wipe this one unless its own seed is backed up.",
+        "Make sure its own seed is backed up, only then wipe it.",
+        "Do not wipe the device yet: first make sure that every seed on it is, and the words are written down elsewhere. Only then wipe it.",
+    ] {
+        assert!(condition_comes_first(good), "{good}");
+    }
+    for bad in [
+        "Wipe it and load again.",
+        "Wipe the device now. If it also holds another seed, do not wipe it unless its own seed is backed up.",
+        "Wipe it, but not unless its own seed is backed up.",
+    ] {
+        assert!(!condition_comes_first(bad), "{bad}");
+    }
+}
+
+/// The sources' own texts, read whole: a new text that says to wipe, reset or erase a device
+/// fails here.
 #[test]
 fn no_text_says_to_wipe_a_device_without_its_condition() {
     let mut found = texts_that(|l| {
         l.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
-            .any(|w| w.eq_ignore_ascii_case("wipe"))
+            .any(|w| {
+                ["wipe", "reset", "erase"]
+                    .iter()
+                    .any(|x| w.eq_ignore_ascii_case(x))
+            })
     });
-    // Not of a signing device: the SeedHammer's payload, a sitting's sticks, freed memory.
+    // Not of a signing device: a call in the code, the SeedHammer's payload, a sitting's sticks,
+    // freed memory.
     let other = [
+        "KitReadbackBridge.reset()",
         "wipe payload",
         "wipe rule",
         "wipe them in a sitting",
@@ -213,5 +250,6 @@ fn no_text_says_to_wipe_a_device_without_its_condition() {
                 || l.contains("are written down elsewhere. Only then wipe it."),
             "{l}"
         );
+        assert!(condition_comes_first(l), "the condition comes late: {l}");
     }
 }
