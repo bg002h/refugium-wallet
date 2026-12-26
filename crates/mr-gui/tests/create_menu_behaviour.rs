@@ -1274,6 +1274,75 @@ fn the_tick_of_people_who_are_always_needed_on_screen() {
     assert!(!has_label(&app, warning));
 }
 
+/// Warning F's tick with three long names in the narrowest window: its label takes three lines or
+/// more, and the tick is as high as its label.
+#[test]
+fn the_tick_of_people_with_long_names_is_not_cut() {
+    use slint::Model;
+    let sc = script();
+    let app = open_bmo(&sc);
+    app.window()
+        .set_size(slint::LogicalSize::new(960.0, 40000.0));
+    let b = app.global::<CreateBridge>();
+    let mut ids = vec![b.get_people().row_data(0).unwrap().id];
+    ids.push(b.invoke_add_person());
+    ids.push(b.invoke_add_person());
+    let names = [
+        "Alexandra Katharina von Hohenstein",
+        "Bartholomew Montgomery Featherstone",
+        "Christina Magdalena Oberhauser",
+    ];
+    for (id, name) in ids.iter().zip(names) {
+        b.invoke_set_person_name(*id, name.into());
+    }
+    for id in &ids[1..] {
+        b.invoke_tick_role(*id, 1, true);
+    }
+    assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
+    b.invoke_add_refuge(2);
+    let refuge = b
+        .get_bands()
+        .iter()
+        .flat_map(|x| x.refuges.iter().map(|r| r.id).collect::<Vec<_>>())
+        .next()
+        .unwrap();
+    b.invoke_open_picker(refuge);
+    for id in &ids {
+        b.invoke_picker_tick(*id, true);
+    }
+    let k = PathKind::ALL
+        .iter()
+        .position(|x| *x == PathKind::Multisig)
+        .unwrap();
+    b.invoke_picker_choose(k as i32);
+    b.invoke_picker_add();
+    let path = b
+        .get_bands()
+        .iter()
+        .flat_map(|x| x.refuges.iter().collect::<Vec<_>>())
+        .flat_map(|r| r.paths.iter().map(|p| p.id).collect::<Vec<_>>())
+        .next()
+        .unwrap();
+    b.invoke_set_path_keys(path, 0, 3);
+    b.invoke_close_editor();
+    settle(&app);
+    let label = "I understand that these coins need Alexandra Katharina von Hohenstein, Bartholomew Montgomery Featherstone and Christina Magdalena Oberhauser.";
+    let tick = by_role(&app, label, AccessibleRole::Checkbox);
+    assert_eq!(tick.len(), 1, "one tick");
+    let (top, high) = (tick[0].absolute_position().y, tick[0].size().height);
+    assert!(high > 44.0, "the tick is {high} high");
+    let text = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == label && t.within("TickBox"))
+        .expect("the label");
+    let (_, y, _, h) = text.rect;
+    assert!(
+        y >= top - 0.5 && y + h <= top + high + 0.5,
+        "the label stands at {y}, {h} high, in a tick at {top}, {high} high"
+    );
+}
+
 /// The text the bridge (so the model) gives the open editor's part of `kind`
 /// (4: Wait, 5: Not before, 3: DecayWait), in the first refuge's first path.
 fn bridge_part_text(app: &AppWindow, kind: i32) -> String {

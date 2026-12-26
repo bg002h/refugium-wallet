@@ -1238,7 +1238,8 @@ export component TickBox inherits Rectangle {
     // What a screen reader says in place of `label`, when it is not empty.
     in property <string> spoken;
     callback toggled;
-    min-height: Theme.min-target;
+    // As high as its label, however many lines the label takes at this width.
+    min-height: max(Theme.min-target, row.preferred-height);
     min-width: Theme.min-target;
     accessible-role: checkbox;
     accessible-label: root.spoken != "" ? root.spoken : root.label;
@@ -1264,7 +1265,7 @@ export component TickBox inherits Rectangle {
         clicked => { focus.focus(); if (root.enabled) { root.toggled(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
-    HorizontalLayout {
+    row := HorizontalLayout {
         spacing: Theme.sp-10;
         alignment: start;
         Rectangle {
