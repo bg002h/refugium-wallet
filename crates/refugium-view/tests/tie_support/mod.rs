@@ -92,9 +92,16 @@ pub fn make(
     keys: Vec<Key>,
     fps: bool,
 ) -> Result<Made, String> {
-    let letters: Vec<String> = (0..keys.len())
-        .map(|i| char::from(b'A' + u8::try_from(i).unwrap()).to_string())
+    // One seed, one letter.
+    let letters: Vec<String> = keys
+        .iter()
+        .map(|k| {
+            let first = keys.iter().position(|o| o.fingerprint == k.fingerprint);
+            char::from(b'A' + u8::try_from(first.unwrap()).unwrap()).to_string()
+        })
         .collect();
+    let mut seeds = letters.clone();
+    seeds.dedup();
     let mut a = CreateRequest::default();
     match template {
         Ok(t) => {
@@ -107,6 +114,7 @@ pub fn make(
     a.time = Some(1_790_985_704);
     a.accept_tip = true;
     a.accept_deadline = true;
+    a.same_seed = seeds.len() < keys.len();
     a.no_fingerprints = !fps;
     if !fps {
         a.accept_typed_letter = (0..keys.len()).map(|i| format!("@{i}")).collect();
@@ -115,7 +123,7 @@ pub fn make(
         keys: keys.iter().map(Key::record).collect(),
         ..Default::default()
     };
-    a.role = vec![format!("creator=creator:{}", letters.join(","))];
+    a.role = vec![format!("creator=creator:{}", seeds.join(","))];
     a.seat_map = Some(letters.join(","));
     a.no_other_cards_on_these_paths = true;
     let mut io = ScriptedIo::new("");
