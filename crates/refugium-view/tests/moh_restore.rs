@@ -1605,10 +1605,10 @@ fn moh_r5_count_follows_the_deposit_epoch() {
     let (node, _sc) = node_at(1_300_000);
     let mut m = ws::restore_set();
     m.device_epoch_refresh(&node);
-    let (_, file) = m
+    let file = m
         .device_registration_file(&node)
         .expect("d(0)'s policy registers");
-    let file: Value = serde_json::from_slice(&file).unwrap();
+    let file: Value = serde_json::from_slice(&file.bytes).unwrap();
     assert!(
         file["desc_template"]
             .as_str()
@@ -1642,7 +1642,7 @@ fn moh_restore_device_key_registers() {
         let mut m = ws::model(CARD, &[&format!("@0={PLATE0}")], &[SC0, SC1]);
         m.scan_public_records(&node, own).unwrap();
         m.device_epoch_refresh(&node);
-        let (name, file) = m
+        let file = m
             .device_registration_file(&node)
             .unwrap_or_else(|e| panic!("{own}: {e}"));
         m.device_open();
@@ -1669,7 +1669,7 @@ fn moh_restore_device_key_registers() {
             )
         });
         m.finish_device_address(&mut node, done);
-        (name, file, format!("{:?}", m.device_view(&node)))
+        (file, format!("{:?}", m.device_view(&node)))
     };
     let want = run(&format!("@1={PLATE1}"));
     for own in [record, marked, line.as_str()] {

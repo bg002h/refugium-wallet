@@ -175,3 +175,54 @@ fn public_record_over_the_byte_cap_is_cleared_before_inspection() {
     let short = "z".repeat(16_384);
     assert!(guard_public_record(&short, FieldClass::Block, false, &clip).accepted);
 }
+
+/// The kind of a field, not the shape of its text, decides about folder names: only a field that
+/// asks for a file takes them, and every such field on the screens says so.
+#[test]
+fn only_a_field_for_a_file_takes_words_over_folder_names() {
+    use crate::restore_behaviour::HeldClip;
+    use mr_gui::round_fields::guard;
+    use refugium_view::field_guard::FieldClass;
+    let path = "/media/ann/USB Stick/family gift/save again/home work.dat";
+    let class = |n: i32| mr_gui::round_fields::class_of(n);
+    for (n, taken) in [(0, false), (1, false), (2, false), (3, true)] {
+        let r = guard(path, class(n), &HeldClip::default());
+        assert_eq!(r.accepted, taken, "class {n}");
+    }
+    assert_eq!(class(3), FieldClass::Path);
+    let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui");
+    let mut fields = Vec::new();
+    let mut dirs = vec![ui];
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                dirs.push(p);
+            } else if p.extension().is_some_and(|x| x == "slint") {
+                let text = std::fs::read_to_string(&p).unwrap();
+                let name = p.file_stem().unwrap().to_str().unwrap().to_owned();
+                let n = text.matches("holds-path: true;").count();
+                if n > 0 {
+                    fields.push((name, n));
+                }
+            }
+        }
+    }
+    fields.sort();
+    let want = [
+        ("action", 1),
+        ("create", 2),
+        ("kits", 1),
+        ("node", 1),
+        ("policy", 1),
+        ("save_dialog", 2),
+        ("send", 1),
+    ];
+    assert_eq!(
+        fields
+            .iter()
+            .map(|(n, c)| (n.as_str(), *c))
+            .collect::<Vec<_>>(),
+        want
+    );
+}

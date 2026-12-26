@@ -782,7 +782,7 @@ impl RestoreModel {
     pub fn device_registration_file(
         &self,
         node: &refugium_node::node::Node,
-    ) -> Result<(String, Vec<u8>), String> {
+    ) -> Result<crate::saveload::file::Registration, String> {
         use mr_codec::api::{
             GuardRequest, KeyRequest, MemberRequest, SeatCheckRequest, TipRequest,
         };
@@ -844,10 +844,12 @@ impl RestoreModel {
         let json = serde_json::json!({
             "name": name, "desc_template": desc_template, "keys_info": keys_info,
         });
-        Ok((
-            format!("{name}.json"),
-            serde_json::to_vec_pretty(&json).map_err(|e| e.to_string())?,
-        ))
+        let set = self.step5(node).set_id.unwrap_or_default();
+        Ok(crate::saveload::file::Registration {
+            name,
+            set: set.chars().take(8).collect(),
+            bytes: serde_json::to_vec_pretty(&json).map_err(|e| e.to_string())?,
+        })
     }
 
     /// W3's registration file was saved or refused: its line shows on the screen.

@@ -6,8 +6,8 @@
 //! BIP-39 words (the English list, any case), or a word with the prefix
 //! `ms1` (either case, as BIP-93 writes it), whatever the checksum. Words:
 //! the text splits on whitespace (ruling PMD-7r), then on `,` `;` `:` `=` `|`
-//! and, for list words, on the characters of [`JOINTS`] (in a path only within
-//! one folder or file name), and each word loses the punctuation around it
+//! and, for list words, on the characters of [`JOINTS`] (in a field that asks for a file, and only
+//! there, within one folder or file name: [`check_path`]), and each word loses the punctuation around it
 //! (`"bacon",` is `bacon`); a list number (including `(1)`, `[2]`, `#3`, `4-`, `5 -`) neither counts nor
 //! breaks a run. Other standalone punctuation breaks it
 //! (architect-secmn-stops-rw-1206 E6). A refusal clears the field and says what already happened
@@ -61,6 +61,8 @@ pub enum FieldClass {
     Block,
     /// A password or passphrase field (mr-gui monkey F2).
     Password,
+    /// A one-line field that asks for a file: "Save to", "Open from", "Cookie file".
+    Path,
 }
 
 impl FieldClass {
@@ -70,7 +72,7 @@ impl FieldClass {
     /// - Name: 200. No format bounds a name; the longest refuge name mr
     ///   takes is 40 (`SPEC_w14s2_s4_create.md`), and 200 keeps one grapheme
     ///   cluster under parley 0.11.1's 256-character cap.
-    /// - Line: 4,096, Linux's PATH_MAX: the longest one-line value is a
+    /// - Line and Path: 4,096, Linux's PATH_MAX: the longest one-line value is a
     ///   file path ("Save to", "Open from", "Cookie file").
     /// - Block: 16,384, over twice the longest card: 64 mr1 strings of 96
     ///   characters, written in groups of 4, one per line (7,679).
@@ -79,7 +81,7 @@ impl FieldClass {
     pub const fn max_chars(self) -> usize {
         match self {
             FieldClass::Name => 200,
-            FieldClass::Line => 4_096,
+            FieldClass::Line | FieldClass::Path => 4_096,
             FieldClass::Block => 16_384,
             FieldClass::Password => 100,
         }
@@ -153,11 +155,29 @@ pub fn check(text: &str) -> Result<(), Refused> {
     check_private_key(text)
 }
 
+/// [`check`] for a field that asks for a file. In a path from a root, a home, a drive or a share
+/// each folder and file name counts alone, and the names of one word each in a row; twelve words in
+/// a row count however the folders split them.
+pub fn check_path(text: &str) -> Result<(), Refused> {
+    let path = text.trim();
+    if !is_path(path) {
+        return check(text);
+    }
+    if ms1(path) || path_seed(path) || holds_phrase(path) {
+        return Err(Refused::Seed);
+    }
+    check_private_key(text)
+}
+
+/// Whether a word of the text begins as an `ms1` string does.
+fn ms1(text: &str) -> bool {
+    text.split_whitespace().flat_map(tokens).any(has_ms1_prefix)
+}
+
 /// The seed rule: `Err` when the text holds a run of [`SEED_RUN`] or more
 /// English list words, or a token beginning `ms1`.
 fn check_seed(text: &str) -> Result<(), Refused> {
-    let ms1 = || text.split_whitespace().flat_map(tokens).any(has_ms1_prefix);
-    if holds_run(text, SEED_RUN) || formatted_seed(text) || ms1() {
+    if holds_words(text, SEED_RUN) || ms1(text) {
         return Err(Refused::Seed);
     }
     Ok(())
@@ -166,10 +186,16 @@ fn check_seed(text: &str) -> Result<(), Refused> {
 /// The words of the shortest seed phrase.
 const PHRASE: usize = 12;
 
-/// Whether the text holds as many list words in a row as a whole phrase has. For text the
-/// program wrote itself, where [`SEED_RUN`] words in a row can be a sentence.
+/// Whether the text holds as many list words in a row as a whole phrase has, in any layout the
+/// field rule knows. For text the program wrote itself, where [`SEED_RUN`] words in a row can be
+/// a sentence.
 pub(crate) fn holds_phrase(text: &str) -> bool {
-    holds_run(text, PHRASE)
+    holds_words(text, PHRASE)
+}
+
+/// Whether the text holds `least` list words in a row, in any layout.
+fn holds_words(text: &str, least: usize) -> bool {
+    holds_run(text, least) || formatted_seed(text, least)
 }
 
 /// The words of one whitespace piece, without a list number or punctuation around them.
@@ -206,13 +232,14 @@ fn holds_run(text: &str, least: usize) -> bool {
 }
 
 /// The characters that can stand between the words of one piece in [`formatted_seed`].
-const JOINTS: [char; 15] = [
+const JOINTS: [char; 16] = [
     '|', '\u{ff5c}', '.', '+', '_', '-', '\u{2013}', '\u{2014}', '(', ')', ',', ';', ':', '=', '/',
+    '\\',
 ];
 
-/// The list words of `piece` between [`JOINTS`], added to `run`; whether it reached
-/// [`SEED_RUN`]. A bare digit stays with its word, and a seat such as `@3` is no list number.
-fn joined_run(piece: &str, run: &mut usize) -> bool {
+/// The list words of `piece` between [`JOINTS`], added to `run`; whether it reached `least`.
+/// A bare digit stays with its word, and a seat such as `@3` is no list number.
+fn joined_run(piece: &str, run: &mut usize, least: usize) -> bool {
     piece.split(JOINTS).any(|part| {
         let word = match part.strip_prefix('#') {
             Some(rest) => rest.trim_start_matches(|c: char| c.is_ascii_digit()),
@@ -222,7 +249,7 @@ fn joined_run(piece: &str, run: &mut usize) -> bool {
         if !word.is_empty() {
             *run = if is_list_word(word) { *run + 1 } else { 0 };
         }
-        *run >= SEED_RUN
+        *run >= least
     })
 }
 
@@ -239,24 +266,24 @@ fn is_path(text: &str) -> bool {
                 .any(|r| text.starts_with(r)))
 }
 
+/// [`SEED_RUN`] list words in a path: within one folder or file name, or as names of one word
+/// each in a row (a number between two of them neither counts nor ends the row). Words of
+/// neighbouring folder names are no phrase, and a folder name can hold a space.
+fn path_seed(path: &str) -> bool {
+    let mut single = 0;
+    path.split(['/', '\\']).map(str::trim).any(|name| {
+        single = match name {
+            _ if name.bytes().all(|b| b.is_ascii_digit()) => single,
+            _ if is_list_word(name) => single + 1,
+            _ => 0,
+        };
+        single >= SEED_RUN || holds_words(name, SEED_RUN)
+    })
+}
+
 /// Numbered printouts and words with separators between them, beside [`holds_run`].
-fn formatted_seed(text: &str) -> bool {
-    let text = text.trim();
+fn formatted_seed(text: &str, least: usize) -> bool {
     let mut run = 0;
-    if is_path(text) {
-        // Each folder and file name alone, and the names that are one word each in a row: words
-        // of neighbouring folder names are no phrase, and a folder name can hold a space.
-        let mut single = 0;
-        return text.split(['/', '\\']).map(str::trim).any(|name| {
-            run = 0;
-            single = match name {
-                "" => single,
-                _ if is_list_word(name) => single + 1,
-                _ => 0,
-            };
-            single >= SEED_RUN || name.split_whitespace().any(|p| joined_run(p, &mut run))
-        });
-    }
     let mut marker = false;
     for piece in text.split_whitespace() {
         if marker
@@ -272,12 +299,12 @@ fn formatted_seed(text: &str) -> bool {
             .trim_start_matches(['(', '#'])
             .trim_end_matches(['.', ')', '/', ':']);
         marker = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
-        if marker || matches!(piece, "|" | "/" | "\u{ff5c}") {
+        if marker || matches!(piece, "|" | "/" | "\\" | "\u{ff5c}") {
             continue;
         }
         if !piece.chars().any(char::is_alphanumeric) {
             run = 0;
-        } else if joined_run(piece, &mut run) {
+        } else if joined_run(piece, &mut run, least) {
             return true;
         }
     }

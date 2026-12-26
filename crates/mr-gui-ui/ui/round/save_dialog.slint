@@ -216,6 +216,7 @@ export component SlSaveDialog inherits Modal {
             label: "Save to";
             in-page: false;
             enabled: !SaveLoadBridge.save-busy;
+            holds-path: true;
             text <=> SaveLoadBridge.save-to;
             edited => { SaveLoadBridge.save-edited(); }
             accepted => { root.press-default(); }
@@ -293,6 +294,7 @@ export component SlOpenDialog inherits Modal {
             label: "Open from";
             in-page: false;
             enabled: !SaveLoadBridge.open-busy;
+            holds-path: true;
             text <=> SaveLoadBridge.open-from;
             edited => { SaveLoadBridge.open-edited(); }
             accepted => { root.press-default(); }

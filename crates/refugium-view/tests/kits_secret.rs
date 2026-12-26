@@ -206,3 +206,71 @@ fn page_saves_with_list_word_names() {
         assert!(!path.exists());
     }
 }
+
+/// Every name in `mr`'s notes is held to the rule of a field: the creator's who holds no seed, and
+/// an executor's without a letter, who is nobody on the Kits page.
+#[test]
+fn page_holds_every_name_of_the_notes_to_the_field_rule() {
+    let words = "bacon flag gas slice summer they";
+    let notes = include_str!("goldens/kits/family_create.txt");
+    let out = scratch("kits_secret_note_names");
+    for role in ["creator", "executor"] {
+        for (name, saved) in [("Grace Will", true), (words, false)] {
+            let more = format!("{notes}\nkit {name} ({role}):\n  card: none\n");
+            let records = page_records(&more);
+            let model = model_of(&records);
+            assert!(model.people().iter().all(|p| p.name != name));
+            for p in pages(&records) {
+                let path = out.join("p.html");
+                let got = p.save_to(&path);
+                assert_eq!(got.is_ok(), saved, "{role} {name}: {got:?}");
+                assert_eq!(path.exists(), saved);
+                let _ = fs::remove_file(&path);
+            }
+        }
+    }
+}
+
+/// The page's own text: twelve words count in every layout the field rule knows.
+#[test]
+fn page_text_knows_the_layouts_of_the_field_rule() {
+    let words = ["bacon", "flag", "gas", "slice", "summer", "they"].repeat(2);
+    let numbered = |sep: &str| {
+        let line = |(i, w): (usize, &&str)| format!("{}{sep}{w}", i + 1);
+        words.iter().enumerate().map(line).collect::<Vec<_>>()
+    };
+    let mut page = pages(&page_records(include_str!(
+        "goldens/kits/family_create.txt"
+    )))
+    .pop()
+    .unwrap();
+    let html = page.html.clone();
+    let path = scratch("kits_secret_layouts").join("p.html");
+    let mut layouts: Vec<Vec<String>> = [".", "_", "/", "-", "+", " / ", "|", "\u{2013}", "\\"]
+        .iter()
+        .map(|sep| vec![words[..11].join(sep), words.join(sep)])
+        .collect();
+    for sep in [" - ", " \u{2013} ", ") ", ". - ", "."] {
+        let n = numbered(sep);
+        layouts.push(vec![n[..11].join(" "), n.join(" ")]);
+    }
+    layouts.push(vec![
+        format!("/{}", words[..11].join("/1/")),
+        format!("/{}", words.join("/1/")),
+    ]);
+    layouts.push(vec![
+        format!("\"{}\"", words[..11].join("\" \"")),
+        format!("\"{}\"", words.join("\" \"")),
+    ]);
+    for pair in layouts {
+        for (text, saved) in pair.iter().zip([true, false]) {
+            let text = text.replace('"', "&quot;");
+            page.html = format!("{html}<p>{text}</p>");
+            assert_eq!(page.save_to(&path).is_ok(), saved, "page: {text}");
+            page.html.clone_from(&html);
+            page.squares.push(text.replace("&quot;", "\""));
+            assert_eq!(page.save_to(&path).is_ok(), saved, "square: {text}");
+            page.squares.pop();
+        }
+    }
+}

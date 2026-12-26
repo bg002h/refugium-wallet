@@ -352,6 +352,15 @@ pub const THE_TIP_IS_OUT_OF_RANGE_4: &str = "the tip is out of range";
 pub const THE_TIP_IS_OUT_OF_RANGE_5: &str = "the tip is out of range";
 pub const MR_REFUSED_2: &str = "mr refused";
 pub const MR_DID_NOT_FINISH_2: &str = "mr did not finish";
+pub fn registration_saved(path: impl std::fmt::Display) -> String {
+    format!("Saved the registration file to {path}.")
+}
+/// `taken`: the file of the wallet's name that belongs to something else.
+pub fn registration_saved_beside(path: impl std::fmt::Display, taken: &str) -> String {
+    format!(
+        "Saved the registration file to {path}. The file {taken} beside it is not of this wallet and was left as it is."
+    )
+}
 pub const SHOW_THE_FIRST_ADDRESS_2: &str = "Show the first address";
 
 // Words of refugium-view `restore/policy.rs`.

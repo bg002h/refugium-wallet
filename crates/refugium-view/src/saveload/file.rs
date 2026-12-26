@@ -1372,30 +1372,125 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_KITS,
 ];
 
-/// Write a device registration file in the wallet configuration directory, whole and private.
-/// A registration file of its name is replaced: a second device takes the same file, and later
-/// dates need a new one. Anything else there stays, and so does the target of a link.
-pub fn write_registration(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let ours = |old: &[u8]| {
-        serde_json::from_slice::<serde_json::Value>(old)
-            .is_ok_and(|v| v.get("desc_template").is_some() && v.get("keys_info").is_some())
-    };
-    match fs::symlink_metadata(path) {
-        Ok(m) if !m.is_file() || !ours(&fs::read(path)?) => {
-            return Err(io::Error::new(
-                io::ErrorKind::AlreadyExists,
-                "another file of that name is there",
-            ));
+/// A device registration file: the wallet it is for, and what it holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Registration {
+    /// The wallet's name, as somebody typed it.
+    pub name: String,
+    /// What tells this wallet from another of its name: the first digits of its set id.
+    pub set: String,
+    /// The file: `mr`'s policy in the Coldcard form.
+    pub bytes: Vec<u8>,
+}
+
+/// Where a registration file was written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Registered {
+    /// The file.
+    pub path: PathBuf,
+    /// Its first choice of a name, while something that is not this wallet's has it.
+    pub taken: Option<String>,
+}
+
+/// The most bytes of a wallet's name in a file name: every file system takes 255 for the whole.
+const NAME_BYTES: usize = 120;
+
+/// `name` as one plain file name: no folder, no drive, nothing a file system of any computer
+/// refuses, and never empty.
+fn plain_file_name(name: &str) -> String {
+    let mut plain = String::new();
+    for c in name
+        .trim_start_matches(|c: char| c == '.' || c.is_whitespace())
+        .chars()
+    {
+        let c = if c.is_control()
+            || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+        {
+            '-'
+        } else {
+            c
+        };
+        if plain.len() + c.len_utf8() > NAME_BYTES {
+            break;
         }
-        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-        _ => {}
+        plain.push(c);
     }
-    let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
-    let mut file = tempfile::NamedTempFile::new_in(parent)?;
-    std::io::Write::write_all(&mut file, bytes)?;
-    sync_export(file.as_file())?;
-    file.persist(path).map_err(|e| e.error)?;
-    Ok(())
+    let plain = plain.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    // Windows keeps these for devices, whatever follows a dot.
+    let first = plain.split('.').next().unwrap_or_default().trim_end();
+    let port = |p: &str| {
+        first.len() == 4
+            && first.get(..3).is_some_and(|f| f.eq_ignore_ascii_case(p))
+            && first.ends_with(|c: char| c.is_ascii_digit())
+    };
+    let device = ["con", "prn", "aux", "nul"]
+        .iter()
+        .any(|d| first.eq_ignore_ascii_case(d))
+        || port("com")
+        || port("lpt");
+    if plain.is_empty() || device {
+        // not words: the beginning of a file name.
+        return format!("wallet-{plain}").trim_end_matches('-').to_owned();
+    }
+    plain.to_owned()
+}
+
+/// The keys of a registration file, in one order; `None` for any other file.
+fn registered_keys(file: &[u8]) -> Option<Vec<String>> {
+    let v: serde_json::Value = serde_json::from_slice(file).ok()?;
+    v.get("desc_template")?.as_str()?;
+    let mut keys = v
+        .get("keys_info")?
+        .as_array()?
+        .iter()
+        .map(|k| k.as_str().map(str::to_owned))
+        .collect::<Option<Vec<_>>>()?;
+    keys.sort();
+    (!keys.is_empty()).then_some(keys)
+}
+
+/// Write a device registration file in `dir`, whole and private, under the wallet's name as one
+/// plain file name ([`plain_file_name`]). The wallet's own file is replaced: a second device takes
+/// the same file, and later dates, with the same keys, need a new one. Anything else of that name
+/// stays, the file of another wallet and a link among them; this one then goes beside it under a
+/// name with the set id's first digits.
+pub fn write_registration(dir: &Path, file: &Registration) -> io::Result<Registered> {
+    let ours = registered_keys(&file.bytes).ok_or(io::ErrorKind::InvalidInput)?;
+    let name = plain_file_name(&file.name);
+    let set = plain_file_name(&file.set);
+    let first = format!("{name}.json");
+    let names: Vec<String> = [first.clone(), format!("{name}-{set}.json")]
+        .into_iter()
+        .chain((2..100).map(|n| format!("{name}-{set}-{n}.json")))
+        .collect();
+    let is_file = |path: &Path| fs::symlink_metadata(path).is_ok_and(|m| m.is_file());
+    let old = names.iter().find(|n| {
+        let path = dir.join(n);
+        is_file(&path) && fs::read(&path).is_ok_and(|f| registered_keys(&f).as_ref() == Some(&ours))
+    });
+    let free = || {
+        names.iter().find(|n| {
+            fs::symlink_metadata(dir.join(n)).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+        })
+    };
+    let to = old.or_else(free).ok_or(io::ErrorKind::AlreadyExists)?;
+    let path = dir.join(to);
+    // Whatever a name holds, the file stands in `dir` itself.
+    if path.parent() != Some(dir) || path.file_name() != Some(std::ffi::OsStr::new(to)) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+    temp.write_all(&file.bytes)?;
+    sync_export(temp.as_file())?;
+    if old.is_some() {
+        temp.persist(&path).map_err(|e| e.error)?;
+    } else {
+        temp.persist_noclobber(&path).map_err(|e| e.error)?;
+    }
+    Ok(Registered {
+        path,
+        taken: (*to != first && fs::symlink_metadata(dir.join(&first)).is_ok()).then_some(first),
+    })
 }
 
 #[cfg(test)]
@@ -1406,37 +1501,6 @@ mod tests {
         /// Test seam (rw#254 s2 I1): the order of `sync_export` and `StdOps::rename` calls on this thread.
         pub(super) static EVENTS: std::cell::RefCell<Vec<&'static str>> =
             const { std::cell::RefCell::new(Vec::new()) };
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn registration_is_private_and_replaces_only_a_registration() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("wallet.json");
-        let file =
-            |lock: &str| format!(r#"{{"name":"w","desc_template":"{lock}","keys_info":[]}}"#);
-        write_registration(&path, file("first").as_bytes()).unwrap();
-        assert_eq!(mode_of(&path), 0o600);
-        // A second device, then a later date over a file made before with other rights.
-        write_registration(&path, file("first").as_bytes()).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
-        write_registration(&path, file("later").as_bytes()).unwrap();
-        assert_eq!(fs::read_to_string(&path).unwrap(), file("later"));
-        assert_eq!(mode_of(&path), 0o600);
-        let link = dir.path().join("link.json");
-        std::os::unix::fs::symlink(&path, &link).unwrap();
-        assert!(write_registration(&link, file("x").as_bytes()).is_err());
-        assert_eq!(fs::read_to_string(&path).unwrap(), file("later"));
-        let other = dir.path().join("other.json");
-        fs::write(&other, b"mine").unwrap();
-        assert!(write_registration(&other, file("x").as_bytes()).is_err());
-        assert_eq!(fs::read(&other).unwrap(), b"mine");
-        assert_eq!(
-            fs::read_dir(dir.path()).unwrap().count(),
-            3,
-            "no part is left"
-        );
     }
 
     #[cfg(unix)]

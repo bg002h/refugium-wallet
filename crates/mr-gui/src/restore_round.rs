@@ -975,11 +975,15 @@ fn save_registration(model: &RestoreModel, node: &mut Node) -> String {
     let Some(dir) = config_dir(ConfigOs::this(), &env) else {
         return "mr-gui could not find its folder for the registration file.".to_owned();
     };
-    let path = dir.join(&file.0);
     match std::fs::create_dir_all(&dir)
-        .and_then(|()| refugium_view::saveload::file::write_registration(&path, &file.1))
+        .and_then(|()| refugium_view::saveload::file::write_registration(&dir, &file))
     {
-        Ok(()) => format!("Saved the registration file to {}.", path.display()),
+        Ok(done) => match &done.taken {
+            None => refugium_words::restore::registration_saved(done.path.display()),
+            Some(name) => {
+                refugium_words::restore::registration_saved_beside(done.path.display(), name)
+            }
+        },
         Err(e) => format!("The registration file was not saved: {e}."),
     }
 }

@@ -3103,9 +3103,11 @@ display and an NFC reader [A5-I1].
   Split words at whitespace and then at `,` `;` `:` `=` `|`. Skip list numbers at the start
   of each word, including `1.`, `2)`, `3:`, `(4)`, `[5]`, `#6`, `7-` and `8 -`. Ignore punctuation
   around a word. Words joined by `|` `/` `.` `+` `_` `-`, an en or em dash or brackets count as
-  separate words, and so do words with ` | ` or ` / ` between them. In a path that starts at a
-  root, a home, a drive or a share, count each folder and file name alone, and folder names of
-  one word each in a row. Standalone punctuation outside these markers breaks a run. Its text says what
+  separate words, and so do words with ` | ` or ` / ` between them. Only in a field that asks
+  for a file ("Save to", "Open from", "Cookie file", "New public kit file"), and only for a path that
+  starts at a root, a home, a drive or a share, count each folder and file name alone, and names
+  of one word each in a row; 12 words in a row over any names still are a phrase. In every other
+  field a path is ordinary text. Standalone punctuation outside these markers breaks a run. Its text says what
   already happened: "This looks like seed words. Refugium never takes cold seeds here.
   If these are the words of one of your cold seeds, treat that seed as exposed: before
   any deposit, make a new seed for its seat; if the setup holds coins, plan a move
@@ -3139,7 +3141,7 @@ display and an NFC reader [A5-I1].
 - **No field takes an over-long value.** Every field the seed rule guards also refuses and
   clears a text longer than its class takes, after the seed rule (which wins on a text both
   refuse), and leaves the clipboard alone. The classes: a participant's or a refuge's name,
-  at most 200 characters; any other one-line field, at most 4,096 (a file path, Linux's
+  at most 200 characters; any other one-line field, a file path among them, at most 4,096 (Linux's
   PATH_MAX); a multi-line field (Card strings, a plate, a key record), at most 16,384 (over
   twice the longest card, 64 strings of 96 characters in groups of 4 with line breaks,
   7,679). Characters are Unicode scalar values. Its text: "This is longer than this field

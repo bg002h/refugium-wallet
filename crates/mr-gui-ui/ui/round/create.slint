@@ -3883,7 +3883,7 @@ export component PublicKitViewer inherits VerticalLayout {
         }
         if root.saving: VerticalLayout {
             spacing: Theme.sp-8;
-            GuardedField { label: "New public kit file"; text <=> root.destination; }
+            GuardedField { label: "New public kit file"; holds-path: true; text <=> root.destination; }
             if CreateBridge.public-kit-message != "": SelectableNotice { text: CreateBridge.public-kit-message; }
             HorizontalLayout {
                 spacing: Theme.sp-8;
@@ -4297,6 +4297,7 @@ export component CreateScreen inherits Rectangle {
         export-path := GuardedField {
             label: CreateBridge.save-field-label;
             in-page: false;
+            holds-path: true;
             text <=> CreateBridge.save-path;
         }
         if CreateBridge.save-message != "": create-save-message := SelectableNotice { text: CreateBridge.save-message; in-page: false; }

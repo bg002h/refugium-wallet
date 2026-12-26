@@ -44,11 +44,12 @@ where
 }
 
 /// `GuardedField`'s class number (`ui/round/parts.slint`): 1 a name, 2 a
-/// multi-line field, anything else a one-line value.
-fn class_of(n: i32) -> FieldClass {
+/// multi-line field, 3 a file's path, anything else a one-line value.
+pub fn class_of(n: i32) -> FieldClass {
     match n {
         1 => FieldClass::Name,
         2 => FieldClass::Block,
+        3 => FieldClass::Path,
         _ => FieldClass::Line,
     }
 }
@@ -74,7 +75,11 @@ fn accepted_or_long(text: &str, class: FieldClass) -> FieldEdit {
 /// cleared; after the seed rule or RS-04 refused it, when the clipboard holds text the
 /// edit put into the field (a paste), the clipboard is left empty.
 pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldEdit {
-    match field_guard::check(text) {
+    let checked = match class {
+        FieldClass::Path => field_guard::check_path(text),
+        _ => field_guard::check(text),
+    };
+    match checked {
         Ok(()) => accepted_or_long(text, class),
         Err(r) => {
             if pasted_from(text, clipboard) {

@@ -588,24 +588,9 @@ fn seed_rule_list_layouts_refused() {
     // A piece of punctuation alone breaks a run (E6): 3 + 3 words are not 6.
     assert!(!refused("bacon flag gas - slice summer they"));
     assert!(!refused("bacon flag gas ... slice summer they"));
-    // Do not stitch words inside folder names to words in the next
-    // folder. A phrase inside a filename or a sequence of single-word
-    // directories still counts.
-    assert!(!refused(
-        "/tmp/save_load_behaviour_slp4_gui_failed_close_other_screen_save_again/other_save_again/home/work.dat"
-    ));
     assert!(refused("/tmp/bacon_flag_gas_slice_summer_they.txt"));
     assert!(refused("/tmp/bacon/flag/gas/slice/summer/they"));
     assert!(refused("bacon/flag_gas.slice+summer/they"));
-    // Every kind of path, and folder names that hold a space.
-    for path in [
-        "/media/ann/USB Stick/family gift/save again/home work.dat",
-        "~/family_gift/save_again/home_work.dat",
-        "C:/Users/ann/family_gift/save_again/home_work.dat",
-        "C:\\Users\\ann\\family gift\\save again\\home work.dat",
-    ] {
-        assert!(!refused(path), "{path}");
-    }
     for path in [
         "/media/ann/USB Stick/bacon flag gas slice summer they.txt",
         "~/bacon-flag-gas-slice-summer-they.txt",
@@ -621,10 +606,6 @@ fn seed_rule_list_layouts_refused() {
     assert!(refused(
         "1\u{2013}bacon 2\u{2013}flag 3\u{2013}gas 4\u{2013}slice 5\u{2013}summer 6\u{2013}they"
     ));
-    // A path is one word: `/`, `_`, `-` and `.` inside a word do not split it.
-    assert!(!refused(
-        "/home/ann/other_save_again/home/work-save-again.dat"
-    ));
     // Honest text with commas and numbers, five list words, and keys: not refused.
     assert!(!refused(
         "Safe deposit box 1234, First National Bank, Main Street, second floor"
@@ -636,6 +617,60 @@ fn seed_rule_list_layouts_refused() {
         "@0=[deadbeef/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ"
     ));
     assert!(!refused("mr1qqms1qq"));
+}
+
+/// In a field that asks for a file, words of neighbouring folder names are no phrase. Words within
+/// one name, names of one word each, and a whole phrase over any names still are.
+#[test]
+fn seed_rule_in_a_field_that_asks_for_a_file() {
+    use refugium_view::field_guard::check_path;
+    for path in [
+        "/tmp/save_load_behaviour_slp4_gui_failed_close_other_screen_save_again/other_save_again/home/work.dat",
+        "/media/ann/USB Stick/family gift/save again/home work.dat",
+        "~/family_gift/save_again/home_work.dat",
+        "C:/Users/ann/family_gift/save_again/home_work.dat",
+        "C:\\Users\\ann\\family gift\\save again\\home work.dat",
+        "/home/ann/other_save_again/home/work-save-again.dat",
+        "/home/ann/2026/12/family/gift/2026/save/again/home.dat",
+        "",
+    ] {
+        assert_eq!(check_path(path), Ok(()), "{path}");
+    }
+    for path in [
+        "/media/ann/bacon flag gas slice summer they.txt",
+        "~/bacon-flag-gas-slice-summer-they.txt",
+        "C:\\bacon_flag_gas_slice_summer_they.txt",
+        "/bacon/flag/gas/slice/summer/they",
+        "/bacon/1/flag/2/gas/3/slice/4/summer/5/they",
+        "/bacon//flag//gas//slice//summer//they",
+        "/bacon flag/gas slice/summer they/bacon flag/gas slice/summer they",
+        "/1 bacon/2 flag/3 gas/4 slice/5 summer/6 they/7 bacon/8 flag/9 gas/10 slice/11 summer/12 they",
+        "ms10testsxxxx",
+        // No path at all: the rule of every other field.
+        "bacon flag gas slice summer they",
+        "bacon/flag_gas.slice+summer/they",
+        "home.dat bacon flag gas slice summer they",
+    ] {
+        assert!(check_path(path).is_err(), "{path}");
+    }
+}
+
+/// Words in the shape of a path are words in every field that asks for no file: whatever stands
+/// between two slashes, no part ends the count.
+#[test]
+fn seed_rule_words_in_the_shape_of_a_path() {
+    for text in [
+        "/bacon/1/flag/2/gas/3/slice/4/summer/5/they",
+        "/bacon//flag//gas//slice//summer//they",
+        "/bacon flag/gas slice/summer they",
+        "~/bacon_flag/gas_slice/summer_they",
+        "C:\\bacon flag\\gas slice\\summer they",
+        "bacon\\flag\\gas\\slice\\summer\\they",
+        "./1/bacon/2/flag/3/gas/4/slice/5/summer/6/they",
+    ] {
+        assert!(refused(text), "{text}");
+    }
+    assert!(!refused("/bacon/1/flag/2/gas/3/slice/4/summer"));
 }
 
 #[test]

@@ -119,7 +119,8 @@ pub struct Page {
     pub squares: Vec<String>,
     /// The whole file.
     pub html: String,
-    /// The names somebody typed that the page can print: the people's and the wallets'.
+    /// The names somebody typed that the page can print: the people's, the wallets', and every
+    /// name of `mr`'s notes.
     pub names: Vec<String>,
     /// The box's seeds not checked when the box's page was made, as (letter, first seat), seats
     /// rising; empty on a person's page.
@@ -164,7 +165,7 @@ impl Page {
                 .html
                 .split('<')
                 .map(|p| p.split_once('>').map_or(p, |(_, body)| body))
-                .any(secret)
+                .any(|body| secret(&unescape(body)))
             || self.squares.iter().any(|s| secret(s))
         {
             return Err(WriteError::Secret);
@@ -860,6 +861,14 @@ fn escape(t: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// The text [`escape`] was given.
+fn unescape(t: &str) -> String {
+    t.replace("&quot;", "\"")
+        .replace("&gt;", ">")
+        .replace("&lt;", "<")
+        .replace("&amp;", "&")
+}
+
 fn paragraphs(out: &mut String, items: &[String]) {
     for p in items {
         out.push_str(&format!("<p>{}</p>\n", escape(p)));
@@ -1047,14 +1056,28 @@ pub fn page_of(
         table: parts.table,
         squares,
         html,
-        names: typed_names(model),
+        names: typed_names(records, model),
         unchecked: Vec::new(),
     })
 }
 
-fn typed_names(model: &KitsModel) -> Vec<String> {
+/// The names of the page's people and wallets, and those `mr`'s notes give a kit: a creator who
+/// holds no seed and an executor without a letter are nobody on the Kits page.
+fn typed_names(records: &[Record], model: &KitsModel) -> Vec<String> {
     let people = model.people().iter().map(|p| p.name.clone());
-    people.chain(model.read.names.iter().cloned()).collect()
+    // not words: matched with the head of a kit in mr's notes.
+    let noted = super::text_of(records, KIND_KIT_NOTES)
+        .flat_map(str::lines)
+        .filter_map(|l| {
+            l.strip_prefix("kit ")?
+                .strip_suffix("):")?
+                .rsplit_once(" (")
+        })
+        .map(|(name, _)| name.to_owned());
+    people
+        .chain(model.read.names.iter().cloned())
+        .chain(noted)
+        .collect()
 }
 
 /// [Make <name>'s page].
@@ -1137,7 +1160,7 @@ pub fn box_page(
         table: Vec::new(),
         squares: Vec::new(),
         html,
-        names: typed_names(model),
+        names: typed_names(records, model),
         unchecked,
     })
 }

@@ -113,6 +113,7 @@ export component PolicySaveDialog inherits Rectangle {
         policy-path := GuardedField {
             label: PolicyBridge.save-field-label;
             in-page: false;
+            holds-path: true;
             text <=> PolicyBridge.save-path;
         }
         if PolicyBridge.save-message != "": SelectableNotice { text: PolicyBridge.save-message; in-page: false; }
