@@ -14,7 +14,7 @@ the crates still take version 0.1.0-alpha.1.
 - Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.
-- The wallet links `mr-codec` at `4123588e` (mnemonic-refugium
+- The wallet links `mr-codec` at `ebb553d1` (mnemonic-refugium
   `master`, `mr` 0.1.0-alpha.8), pinned in `Cargo.lock`. The pin has moved
   several times since the release, first to `93643997` on 2026-11-05.
 - Create refuses a key that gives the fingerprint of its own xpub as its

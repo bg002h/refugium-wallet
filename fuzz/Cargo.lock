@@ -606,8 +606,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "md-codec"
-version = "0.50.0"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b#e78bfdbb50288506172292af3376ddee7e6c244b"
+version = "0.55.0"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=cac1b41d7e904607e70e4c236f6bc24d9f83c30c#cac1b41d7e904607e70e4c236f6bc24d9f83c30c"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -633,8 +633,8 @@ dependencies = [
 
 [[package]]
 name = "mk-codec"
-version = "0.7.0"
-source = "git+https://github.com/bg002h/mnemonic-key?rev=a4e28217c30c43dc0c2f51e91256820b138732d6#a4e28217c30c43dc0c2f51e91256820b138732d6"
+version = "0.9.0"
+source = "git+https://github.com/bg002h/mnemonic-key?rev=f91f77ecbe674a1fd39ccdc295d49d49d0559682#f91f77ecbe674a1fd39ccdc295d49d49d0559682"
 dependencies = [
  "bech32",
  "bitcoin",
@@ -644,7 +644,7 @@ dependencies = [
 [[package]]
 name = "mr-codec"
 version = "0.1.0-alpha.8"
-source = "git+https://github.com/bg002h/mnemonic-refugium?rev=4123588e7fe4e7bc4f22b8cf89516f93ee497113#4123588e7fe4e7bc4f22b8cf89516f93ee497113"
+source = "git+https://github.com/bg002h/mnemonic-refugium?rev=ebb553d17469d92b7f900f2aec49eb3456036ae6#ebb553d17469d92b7f900f2aec49eb3456036ae6"
 dependencies = [
  "aes",
  "aes-gcm",
