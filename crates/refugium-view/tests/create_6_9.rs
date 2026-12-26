@@ -137,7 +137,9 @@ fn rv_fp_mismatch_not_counted() {
     let mut w = Walk::new(winput(abc(), vec![r]));
     assert_eq!(
         w.answer_fp('A', false).as_deref(),
-        Some("The device holds another seed or passphrase. Wipe it and load seed A again.")
+        Some(
+            "The device holds another seed or passphrase. Load seed A on a new or empty device. Do not wipe this one unless its own seed is backed up."
+        )
     );
     assert!(w.answer_addr('A', 0, true).is_none());
     assert!(!w.is_counted('A', 0));
@@ -168,7 +170,7 @@ fn rv_open_address_differs_not_counted() {
     w.answer_fp('A', true);
     let t = w.answer_addr('A', 0, false).unwrap();
     assert!(t.ends_with(
-        " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the device from the sitting's backup."
+        " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the sitting's backup on a new or empty device, and not on this one unless its own seed is backed up."
     ));
 }
 
@@ -194,7 +196,7 @@ fn rv_open_load_texts_after_skip() {
     let w = Walk::new(input);
     assert_eq!(
         w.seed_text(SeedScreen::Load('A')),
-        "Load seed A into Ann's signing device from the words written down at the sitting (shown once there, never checked). If seed A has a passphrase, set it on the device too. Type the words only on the device."
+        "Load seed A into Ann's signing device from the words written down at the sitting (shown once there, never checked). Loading a seed replaces the one the device holds now: use a new or empty device, and no other unless its own seed is backed up. If seed A has a passphrase, set it on the device too. Type the words only on the device."
     );
     assert!(!w.seed_text(SeedScreen::Load('A')).contains("backup"));
     assert!(w.devices_intro().starts_with(
@@ -369,7 +371,7 @@ fn rv_open_load_and_register_texts() {
     let w = Walk::new(winput(seeds, vec![r0, r1]));
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('A')),
-        "Type the 24 words from seed A's backup page into the signing device."
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed A's backup page into the signing device."
     );
     assert_eq!(
         w.seed_more(SeedScreen::Load('A')).as_deref(),
@@ -379,7 +381,7 @@ fn rv_open_load_and_register_texts() {
     );
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('C')),
-        "On the offline computer, regrow seed C from root 2's backup with this command."
+        "On the offline computer, regrow seed C from root 2's backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up."
     );
     assert_eq!(
         w.seed_command(SeedScreen::Load('C')).as_deref(),
@@ -388,7 +390,7 @@ fn rv_open_load_and_register_texts() {
     assert_eq!(
         w.seed_more(SeedScreen::Load('C')).as_deref(),
         Some(
-            "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one. If root 2's passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
+            "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device (a new or empty one, and no other unless its own seed is backed up), with seed C's passphrase if it has one. If root 2's passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
         )
     );
     assert_eq!(

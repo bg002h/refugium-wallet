@@ -772,16 +772,19 @@ Once one is checked, "Receive" works, and until every kit row is "Packed" (or "S
 (seed C; seed B when Drawn or when it was loaded later at B10's `l`), the line follows the Words QR switch, read from
 the accepted approval, never the draft (as the passphrase state is):
 
+> Instruction: Use a new or empty device, and no other unless its own seed is backed up.
 > Instruction: Type the 24 words from seed <L>'s backup page into the signing device.
 
 With `words_qr` true (A4):
 
+> Instruction: Use a new or empty device, and no other unless its own seed is backed up.
 > Instruction: Scan the CompactSeedQR on seed <L>'s backup page with the signing device, or type its 24 words.
 
 For a grown seed with no page of its own (seed B, `device` `sitting`), with the command `mr-sitting child --network
 <net> --letters B` and a copy button under it:
 
 > Instruction: On the offline computer, regrow seed B from root 1's backup with this command.
+> Instruction: Load it on a new or empty device, and on no other unless its own seed is backed up.
 
 More: today's Load texts. Buttons as today; the "Done" button reads "My device now holds my seed" (RW-16). Next: W2.
 
@@ -791,11 +794,11 @@ More: today's Load texts. Buttons as today; the "Done" button reads "My device n
 
 "It does not match" shows, from the walk's `WalkSeed.passphrase` for the seed being loaded (<L> is its letter). Switch off:
 
-> Instruction: The device holds another seed or passphrase. Wipe it and load seed <L> again.
+> Shows: The device holds another seed or passphrase. Load seed <L> on a new or empty device. Do not wipe this one unless its own seed is backed up.
 
 Switch on:
 
-> Instruction: The device holds another seed or passphrase. Type seed <L>'s passphrase on it, or wipe it and load again.
+> Shows: The device holds another seed or passphrase. If seed <L> has a passphrase, type it on the device and look again. If not, load seed <L> on a new or empty device. Do not wipe this one unless its own seed is backed up.
 
 **W3. Register.**
 
@@ -1249,15 +1252,17 @@ already holds my seed" to W2r; "Only a page titled ROOT 1" to W1g. No default.
 
 **W1s. Load from a seed page.**
 
+> Shows: Use a new or empty device. Loading a seed replaces the one the device holds now, and money of that seed is lost if its words are written down nowhere else.
 > Instruction: Type the 24 words from your SEED page into the device, or scan its words QR.
 
 Button "My device now holds my seed" (primary) to W2r; "Back" to W1r. More: "A page titled ROOT 1 never goes on a signing
-device. If you loaded it, wipe the device now." (W1s keeps one More: by RW-6's test it holds an act, wipe.) A restored wallet
+device. If you loaded it, wipe the device now. If the device also holds another seed, do not wipe it unless its own seed is backed up." (W1s keeps one More: by RW-6's test it holds an act, wipe.) A restored wallet
 holds no approval, so it cannot know the Words QR switch (A4): W1s offers the words QR for a page that has one (logged choice).
 
 **W1g. Regrow from root 1.**
 
 > Instruction: On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below.
+> Instruction: Load it on a new or empty device, and on no other unless its own seed is backed up.
 
 Acted on: one row per seat: its spend label and `mr-sitting child --network <net> --letters <L>` (<L> the card's letter
 for that seat) with a copy button. More: today's grown Load text. Button "My device now holds my seed" (RW-16), to W2r. Below the
@@ -1311,7 +1316,7 @@ texts), whose screen starts with one line naming what it spends:
 No match:
 
 > Shows: No seat of this wallet has fingerprint <typed, upper case>.
-> Instruction: Type the seed's passphrase on the device if it has one; else wipe it and load again.
+> Shows: Look at the 8 characters on the device again and compare them with what you typed. If the seed has a passphrase, type it on the device and look again. Do not wipe this device: it may hold the only copy of a seed. If it still does not match, use another device, one that is new or empty, and load your seed there.
 
 The field stays for a new try (a passphrase typed on the device changes the fingerprint); "Back" goes to W1r. There are no seat
 buttons and no catch-all button. Create's W2 stays a yes/no on one value: a careless "It matches" there is caught one screen later (W3's
@@ -1337,7 +1342,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
 | E12 | The sitting cannot draw a page (line mode, or no RAM folder) | B7's second form; B8's by-hand line |
 | E13 | A seed's passphrase is turned on | STOP-2 (a): B5p after the last roll; B10, B11, their `d` line and W2 tell the holder to type the passphrase on the device; the fingerprint shown is the one with the passphrase |
 | E14 | Kits made on a later day | A10 opens from the wallet page any day; the wallet restore pages come from the accepted result |
-| E15 | A holder loads root 1 (ROOT 1: OFFLINE COMPUTER ONLY) onto a device | W1r's answers send a ROOT 1 page to W1g; root 1's fingerprint matches no seat, so W2r's no-match lines say to wipe the device; W1s's More says wipe now |
+| E15 | A holder loads root 1 (ROOT 1: OFFLINE COMPUTER ONLY) onto a device | W1r's answers send a ROOT 1 page to W1g; root 1's fingerprint matches no seat, so W2r's no-match lines send the holder to another device, new or empty; W1s's More says to wipe the device, and not one that also holds another seed unless its own seed is backed up |
 | E16 | A typed height (no node) does not fit the date, or is below the release checkpoint, or the date is before the checkpoint's day (a wrong computer clock) | A6 shows C1's one line (it names the height and the date); Approve stays disabled until either is retyped to fit or "These values are right" is pressed. A6 shows one line at a time in the order H1, H2, H3, then C1 |
 | E17 | Kits not made | Only for a wallet made from an approval with `preset owner-heir`: until every kit row's Packed (or Sealed) box is ticked, added kits included, A9 and the wallet page show "Kits not made yet. Make each kit's wallet restore page from Kits."; the checks and boxes are saved in the `.refugium` file at each change. A restored wallet shows no E17 line |
 | E18 | Desktop lost before any wallet restore page is made and checked | Only a wallet made from an approval with `preset owner-heir` has this rule; every other wallet's Receive is unchanged (a wallet from another preset, the legacy plan route or Build my own, and a restored wallet). Until one kit page is made and checked, "Receive" is off and A9 and the wallet page show "No kit page is made and checked yet: until one is, this wallet lives only on this computer."; K2 shows its own reminder (W-27); A8 opens A10 first. A skipped check (K2) does not count, and ticking Packed does not make it count; W4's More says not to send coins here. A restored wallet is exempt (R4) |
@@ -1382,7 +1387,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
   characters 0-9 or A-F (its format line); no other refusal. Warnings added: R3's and H3's never-scan line (before the fact: it
   names the pages not to scan, "ROOT" and "SEED"); R2's no-node line (it names "Try again"); R4's amber NOT_TIED_TEXT for a page
   that lacks a seat's check (today's text); the missing-payments line (it names the scan from the floor); R5's no-device line (the
-  primary button is the next step); W1s's More (wipe the device now); W2r's no-match lines (type the passphrase, or wipe and load
+  primary button is the next step); W1s's More (wipe the device now); W2r's no-match lines (type the passphrase, or another device and load
   again). Removed: R4's More, W3's More, R2's own form when a node is found. Heights show with thousands separators; no holder
   screen shows a Unix time.
 - Removed prompts: listed under "Not shown for this preset" (3.2) and A6's removal of G12's fields.
@@ -1486,7 +1491,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | A5 save first, folder | R-5 `moh_a5_export_saves_first_and_folder_is_next_to_file` | dialog at Export; plan in `<stem>-sitting/` |
 | A6 node tip | R-6 `moh_a6_approval_shows_node_tip_as_date` | first line with `<height>` and `<date>`; no 10-digit number on the page |
 | A6 no node | R-7 `moh_a6_no_node_asks_height_only` | empty height field with focus on it, date prefilled, approve disabled until typed; H1 for "92a", H2 for 0 and (mainnet) 92,700, H3 for "14/12/2026"; "927 000" and "927,000" accepted |
-| A9 and W1 | R-8 `moh_w1_grown_seed_with_own_page_loads_from_page` | seed C's W1 line names its backup page, not `mr-sitting child`; with `words_qr` false it reads "Type the 24 words from seed C's backup page into the signing device." and with it true "Scan the CompactSeedQR on seed C's backup page with the signing device, or type its 24 words." |
+| A9 and W1 | R-8 `moh_w1_grown_seed_with_own_page_loads_from_page` | seed C's W1 line names its backup page, not `mr-sitting child`; with `words_qr` false it reads "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed C's backup page into the signing device." and with it true "Use a new or empty device, and no other unless its own seed is backed up. Scan the CompactSeedQR on seed C's backup page with the signing device, or type its 24 words." |
 | A10 to K3 | R-9 `moh_k1_public_page_strings_equal_result` | every string on the page equals the accepted result's |
 | K2 skip | R-10 `moh_k2_skip_marks_not_read_back` | status "wallet restore page made, not read back"; while E18 holds, K2 and "Skip the check" show "Receive stays off until one kit's wallet restore page is made and checked." |
 | K2 mismatch | R-11 `moh_k2_unknown_string_line` | K2's no-match line; nothing ticks |

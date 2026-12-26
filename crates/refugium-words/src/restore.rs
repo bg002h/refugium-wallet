@@ -277,18 +277,15 @@ pub const NO_SIGNER_LINE: &str = "No signing device is set up for this wallet on
 pub const W1R_QUESTION: &str = "What do you have for this signing device?";
 pub const W1R_HOLDS: &str = "A device that already holds my seed";
 pub const W1R_ROOT: &str = "Only a page titled ROOT 1";
-pub const W1S_LINE: &str =
-    "Type the 24 words from your SEED page into the device, or scan its words QR.";
-pub const W1S_MORE: &str =
-    "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now.";
-pub const W1G_LINE: &str = "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below.";
+pub const W1S_LINE: &str = "Use a new or empty device. Loading a seed replaces the one the device holds now, and money of that seed is lost if its words are written down nowhere else. Type the 24 words from your SEED page into the device, or scan its words QR.";
+pub const W1S_MORE: &str = "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now. If the device also holds another seed, do not wipe it unless its own seed is backed up.";
+pub const W1G_LINE: &str = "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below. Load it on a new or empty device, and on no other unless its own seed is backed up.";
 pub const NO_OFFLINE_LINE: &str =
     "No offline computer? You can make one from a spare computer and two USB sticks.";
 pub const W2R_LINE: &str =
     "On the device, show its master key fingerprint, and type its 8 characters here.";
 pub const W2R_FORMAT: &str = "Type the 8 characters, 0 to 9 and A to F, that the device shows.";
-pub const W2R_NO_MATCH_2: &str =
-    "Type the seed's passphrase on the device if it has one; else wipe it and load again.";
+pub const W2R_NO_MATCH_2: &str = "Look at the 8 characters on the device again and compare them with what you typed. If the seed has a passphrase, type it on the device and look again. Do not wipe this device: it may hold the only copy of a seed. If it still does not match, use another device, one that is new or empty, and load your seed there.";
 pub fn a_page_titled(p1: impl std::fmt::Display) -> String {
     format!("A page titled {}", p1)
 }
