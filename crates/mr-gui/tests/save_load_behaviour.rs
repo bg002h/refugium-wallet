@@ -2766,6 +2766,116 @@ fn left_wallet_mint_question_and_stop() {
     });
 }
 
+/// A window with saved work in `work.dat` and a Mint of it that waits for its node.
+fn window_with_a_running_mint(
+    name: &str,
+) -> (
+    AppWindow,
+    PathBuf,
+    PathBuf,
+    ScriptedCore,
+    std::sync::mpsc::Sender<()>,
+) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let sc = ScriptedCore::new().synced(now());
+    let release = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc, services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert!(app.global::<CreateBridge>().invoke_open_step(5));
+    press(&app, "Mint");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    (app, dir, path, sc, release)
+}
+
+/// The header Close of work a Mint runs for says that it stops the Mint; "Go back" ends nothing,
+/// "Close" writes the work and frees the node.
+#[test]
+fn deep_read_header_close_names_the_running_mint() {
+    let (app, dir, path, _sc, _release) = window_with_a_running_mint("mint_header_close");
+    let b = app.global::<CreateBridge>();
+    app.global::<SaveLoadBridge>().invoke_header_close();
+    pump_until(&app, "the question", |a| {
+        a.global::<CreateBridge>().get_close_asking()
+    });
+    let asks = "A Mint is running for work.dat. Closing it stops it. Close work.dat? Your work is saved in it first.";
+    assert_eq!(b.get_close_question(), asks);
+    assert!(has_label(&app, asks), "the question is not shown");
+    assert!(handles(&app, CQ_NOW).is_empty(), "nothing is lost");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    press_id(&app, "CloseQuestion::close-back");
+    assert!(!b.get_close_asking());
+    assert!(app.global::<NodeBridge>().get_job_running(), "Go back");
+    assert!(lock_held(&dir, &path));
+
+    app.global::<SaveLoadBridge>().invoke_header_close();
+    pump_until(&app, "the question", |a| {
+        a.global::<CreateBridge>().get_close_asking()
+    });
+    press_id(&app, "CloseQuestion::close-save");
+    pump_until(&app, "the close", |a| {
+        !a.global::<NodeBridge>().get_job_running()
+    });
+    settle(&app);
+    assert!(!b.get_close_asking(), "asked once");
+    assert!(!lock_held(&dir, &path), "the file is closed");
+    file_draft(&dir, &path);
+}
+
+/// "Create a Refugium" beside a running Mint says that a new one stops it.
+#[test]
+fn deep_read_new_question_names_the_running_mint() {
+    let (app, _dir, _path, _sc, _release) = window_with_a_running_mint("mint_new_question");
+    press(&app, "Back to start");
+    press(&app, "Create a Refugium");
+    let q = |a: &AppWindow| a.global::<SaveLoadBridge>().get_open_question();
+    pump_until(&app, "the question", |a| !q(a).is_empty());
+    let says = "A Mint is running for work.dat. Starting a new one stops it. ";
+    assert!(q(&app).starts_with(says), "{}", q(&app));
+    let saved = app.global::<SaveLoadBridge>().get_open_question_saved();
+    press_id(&app, if saved { OQS_BACK } else { OQ_BACK });
+    assert!(app.global::<NodeBridge>().get_job_running(), "Go back");
+}
+
+/// The Mint ends while a question stands: a button that spoke of no loss does not lose its card.
+#[test]
+fn deep_read_a_mint_that_ends_under_a_question_is_told_before_it_is_lost() {
+    let (app, dir, path, _sc, release) = window_with_a_running_mint("mint_ends_under_question");
+    let b = app.global::<CreateBridge>();
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    let q = |a: &AppWindow| a.global::<SaveLoadBridge>().get_open_question();
+    pump_until(&app, "the question", |a| !q(a).is_empty());
+    assert!(app.global::<SaveLoadBridge>().get_open_question_saved());
+    release.send(()).unwrap();
+    pump_until(&app, "the card", |a| {
+        a.global::<CreateBridge>().get_minted()
+    });
+    assert!(!q(&app).contains("A Mint is running"), "{}", q(&app));
+    let on_disk = file_draft(&dir, &path);
+    press_id(&app, OQS_CLOSE);
+    settle(&app);
+    if b.get_minted() {
+        assert!(
+            q(&app).contains("not saved"),
+            "asked again with what is lost now: {}",
+            q(&app)
+        );
+        assert!(lock_held(&dir, &path));
+    } else {
+        assert_ne!(file_draft(&dir, &path), on_disk, "the card is in no file");
+    }
+}
+
 #[test]
 fn sl3_close_and_open_open_item() {
     let dir = root("co_sl3");

@@ -19,7 +19,7 @@ use super::last;
 use super::texts::{
     FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
     T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
-    T24, T25, T26, T27, T28, T30, T31, T32, T32M, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36,
+    T24, T25, T26, T27, T28, T28M, T28S, T30, T31, T32, T32M, T42M, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36,
     T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44,
     T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
 };
@@ -1835,20 +1835,46 @@ impl SaveSession {
         ))
     }
 
-    /// [`Self::open_question`] while a Mint runs for Create's work: before another wallet is
-    /// opened, T32M says that this stops the Mint. The question stands without it once the Mint
-    /// has ended.
+    /// [`Self::open_question`] while a Mint runs for Create's work: T32M says that opening another
+    /// wallet stops the Mint, T42M that starting a new one does. The question stands without it
+    /// once the Mint has ended.
     pub fn open_question_minting(&self, create: &CreateModel) -> Option<String> {
         let q = self.open_q.as_ref()?;
-        if q.then != Then::Open {
-            return Some(q.text.clone());
-        }
-        let name = if self.is_open() {
+        let says = match q.then {
+            Then::Open => T32M,
+            Then::New(_) => T42M,
+        };
+        Some(format!("{} {}", self.minting(says, create), q.text))
+    }
+
+    /// `says` with the name of the work Create's Mint runs for: the open file's, or the name the
+    /// work would have in one when no file holds it.
+    fn minting(&self, says: &str, create: &CreateModel) -> String {
+        let name = if self.is_open() && !self.item_on_restore() {
             self.file_name.clone()
         } else {
             items::create_entry(&create.to_draft())
         };
-        Some(format!("{} {}", fill(T32M, &[("name", &name)]), q.text))
+        fill(says, &[("name", &name)])
+    }
+
+    /// Whether the question that shows no longer tells what its buttons lose, because a job ended
+    /// under it (a Mint gave a card, say): it is asked again, with what is lost now, and nothing
+    /// may end on the press.
+    pub fn open_question_asked_again(
+        &mut self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> bool {
+        let Some(q) = self.open_q.take() else {
+            return false;
+        };
+        self.ask(create, restore, q.then);
+        if self.open_q.as_ref().is_some_and(|now| !now.saved && now.text != q.text) {
+            return true;
+        }
+        self.open_q = Some(q);
+        false
     }
 
     /// Whether the question is the saved form, T32 or T42 (buttons "Close and open" or "Close
@@ -2806,6 +2832,27 @@ pub fn header_close_question_with(
         t if t == T16_RESTORE => T37_RESTORE,
         _ => T28,
     })
+}
+
+/// The question header Close asks while a Mint runs for Create's work (SL-9): T28M, then
+/// [`header_close_question_with`]'s text, or T28S when nothing else would ask. `None` where the
+/// open item is Restore's: its end leaves the Mint running.
+pub fn header_close_question_minting(
+    create: &CreateModel,
+    restore: &RestoreModel,
+    session: &SaveSession,
+) -> Option<String> {
+    if session.item_on_restore() {
+        return None;
+    }
+    let asks = match header_close_question_with(create, restore, session) {
+        Some(text) => text.to_owned(),
+        None => fill(
+            T28S,
+            &[(refugium_words::saveload::FILE_NAME_6, &session.file_name)],
+        ),
+    };
+    Some(format!("{} {asks}", session.minting(T28M, create)))
 }
 
 /// The close question: none, [`CLOSE_QUESTION`], T15 or T16 (SL-6, D-9). The

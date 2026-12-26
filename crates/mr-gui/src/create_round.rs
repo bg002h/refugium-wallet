@@ -125,6 +125,8 @@ pub(crate) struct Ctl {
     finish_held: bool,
     save_message: String,
     pub(crate) close_asking: bool,
+    /// The close question in its saved form (T28S): "Close" and "Go back".
+    pub(crate) close_saved: bool,
     /// The save and load state (the open file, the dialogs, the autosave).
     pub(crate) save: SaveState,
     /// Path line calls started and not yet ended.
@@ -351,6 +353,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         asked: None,
         save_message: String::new(),
         close_asking: false,
+        close_saved: false,
         save: SaveState::new(),
         paths_running: 0,
         mint_tx,
@@ -3059,5 +3062,6 @@ fn draw(app: &AppWindow, c: &Shared) {
     b.set_save_message(ctl.save_message.as_str().into());
     // The question is out of the way while its Save runs (its dialog, its jobs).
     b.set_close_asking(ctl.close_asking && !ctl.save.question_hidden());
+    b.set_close_saved(ctl.close_saved);
     b.set_close_message(ctl.save.question_message().into());
 }

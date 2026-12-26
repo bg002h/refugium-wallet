@@ -6955,6 +6955,46 @@ fn s2_header_close_question_all_arms() {
     );
 }
 
+/// While a Mint runs the questions say what stops it, and a question whose loss grew under it is
+/// asked again before anything ends.
+#[test]
+fn deep_read_questions_beside_a_running_mint() {
+    use refugium_view::saveload::model::header_close_question_minting;
+    let dir = scratch("mint-questions");
+    let svc = std_p1b(&dir);
+    let (mut m, restore) = (example(), RestoreModel::new());
+    let mut session = SaveSession::new();
+    // No file: the name the work would have in one, and the text that asks anyway.
+    let name = items::create_entry(&m.to_draft());
+    assert_eq!(
+        header_close_question_minting(&m, &restore, &session),
+        Some(format!(
+            "A Mint is running for {name}. Closing it stops it. {}",
+            texts::T36
+        ))
+    );
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &dir.join("a.dat"), "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(
+        header_close_question_minting(&m, &restore, &session).unwrap(),
+        "A Mint is running for a.dat. Closing it stops it. Close a.dat? Your work is saved in it first."
+    );
+    assert!(!session.press_new(&m, &restore, NewWork::Create));
+    let q = session.open_question_minting(&m).unwrap();
+    let says = "A Mint is running for a.dat. Starting a new one stops it. ";
+    assert!(q.starts_with(says) && session.open_question_saved(), "{q}");
+    // Nothing changed: the press goes on.
+    assert!(!session.open_question_asked_again(&m, &restore));
+    assert!(session.open_question_saved());
+    // The Mint ends with a card the file has not: asked again, once.
+    let (mut node, sc) = connected();
+    mint(&mut m, &mut node, &sc);
+    assert!(session.open_question_asked_again(&m, &restore));
+    let q = session.open_question().unwrap().to_owned();
+    assert!(q.contains("not saved") && !session.open_question_saved(), "{q}");
+    assert!(!session.open_question_asked_again(&m, &restore));
+}
+
 // ---- FIX file workflow (the file-workflow FIX in design/): one Refugium per file ----------------
 
 /// H-9 as walked: a file whose one item is a finished setup, opened, header Close, then new

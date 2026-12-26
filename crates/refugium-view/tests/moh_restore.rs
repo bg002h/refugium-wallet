@@ -1994,6 +1994,16 @@ fn deep_read_earlier_start_than_the_held_scan_is_offered() {
         )]
     );
     assert_eq!(offer.actions.len(), 1, "{:?}", offer.actions);
+    // Balance, Receive and Send name the same cause.
+    assert_eq!(
+        m.offer_note(&node).as_deref(),
+        Some(
+            &*format!(
+                "Bitcoin Core may have looked only from {} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan.",
+                &date_of(s)[..7]
+            )
+        )
+    );
 }
 
 /// The scan is known by the wallet, not by the node's address: a scan cut off while the node had

@@ -6218,6 +6218,9 @@ latest run ended at Watching and "scanned" does not hold), Balance (above its am
 or its text), Receive (above its address or its text) and Send (above its fields or
 its text) show, in amber: "Refugium has no record that Bitcoin Core finished a scan of
 the chain for this setup's wallet in this session or the last 24 hours, so these
+amounts and addresses can miss payments. Restore, step 6, offers a rescan." When the
+offer stands because Bitcoin Core's own scan of the wallet began later than this restore's
+start, the note names that cause: "Bitcoin Core may have looked only from <month> on. These
 amounts and addresses can miss payments. Restore, step 6, offers a rescan." It makes
 no call and changes no read, gate or field. Wording ratified (Brian 2026-10-21 ratification batch;
 FOLLOWUPS `rescan-offer-provisional`).

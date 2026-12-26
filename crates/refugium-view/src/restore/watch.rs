@@ -171,8 +171,8 @@ struct Latest {
     /// (whole-diff r2 I1), shown under the offer.
     refusal: Option<String>,
     /// At Watching, when Core's own scan of the wallet started later than this restore's start:
-    /// what the offer says of it.
-    late: Option<String>,
+    /// what the offer and the offer note say of it.
+    late: Option<Late>,
     /// Step 5's results serial when its run started.
     serial: u64,
     epoch: u64,
@@ -205,8 +205,17 @@ pub struct WatchStamp {
     generation: u64,
 }
 
-/// The offer after a scan of Core's that started at `since`, later than `plan`'s own start.
-fn late_text(since: u64, plan: run::StartPlan) -> String {
+/// The texts of a scan of Core's that started later than the restore's own start.
+#[derive(Clone, Debug)]
+struct Late {
+    /// Step 6's offer.
+    offer: String,
+    /// The offer note on Balance, Receive and Send.
+    note: String,
+}
+
+/// [`Late`] after a scan of Core's that started at `since`, later than `plan`'s own start.
+fn late_text(since: u64, plan: run::StartPlan) -> Late {
     let month = |t: u64| super::device::iso(t).chars().take(7).collect::<String>();
     let from = match plan {
         run::StartPlan::Birth { date, .. } => super::device::iso(date),
@@ -214,7 +223,10 @@ fn late_text(since: u64, plan: run::StartPlan) -> String {
         run::StartPlan::Floor(h) => crate::dashboard::format::block(i64::try_from(h).unwrap_or(0)),
         run::StartPlan::Whole => crate::dashboard::format::block(0),
     };
-    refugium_words::restore::bitcoin_core_may_have_looked_only(&month(since), &from)
+    Late {
+        offer: refugium_words::restore::bitcoin_core_may_have_looked_only(&month(since), &from),
+        note: refugium_words::restore::offer_note_looked_only_from(&month(since)),
+    }
 }
 
 /// Step 6's state and the session facts.
@@ -361,9 +373,14 @@ impl RestoreModel {
     }
 
     /// §12.2 "The offer note": shown on Balance, Receive and Send while the
-    /// offer stands and they may show amounts (rescan ruling 2026-10-21).
-    pub fn offer_note(&self, node: &Node) -> Option<&'static str> {
-        (self.amounts(node) == Amounts::Watching && self.offered(node)).then_some(OFFER_NOTE)
+    /// offer stands and they may show amounts (rescan ruling 2026-10-21); after a scan of Core's
+    /// that began too late it names that cause, as step 6 does.
+    pub fn offer_note(&self, node: &Node) -> Option<String> {
+        if self.amounts(node) != Amounts::Watching || !self.offered(node) {
+            return None;
+        }
+        let late = self.latest(node).and_then(|l| l.late.as_ref());
+        Some(late.map_or_else(|| OFFER_NOTE.to_owned(), |l| l.note.clone()))
     }
 
     /// Whether the session fact "scanned" holds: set by row E13 under a
@@ -930,8 +947,8 @@ impl RestoreModel {
                     // Item 5a: the rescan offer (rescan ruling 2026-10-21),
                     // with row E38's refusal under it.
                     if self.offered(node) {
-                        s.lines = std::iter::once(l.late.clone())
-                            .map(|late| late.unwrap_or_else(|| OFFER_TEXT.to_owned()))
+                        s.lines = std::iter::once(l.late.as_ref())
+                            .map(|late| late.map(|l| l.offer.clone()).unwrap_or_else(|| OFFER_TEXT.to_owned()))
                             .chain(l.refusal.clone())
                             .collect();
                         s.amber = true;

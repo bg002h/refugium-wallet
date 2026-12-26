@@ -118,7 +118,7 @@ fn assert_offer(case: &str, m: &RestoreModel, node: &Node, sc: &ScriptedCore, be
         Amounts::Watching,
         "{case}: amounts may show"
     );
-    assert_eq!(m.offer_note(node), Some(NOTE), "{case}: the note");
+    assert_eq!(m.offer_note(node).as_deref(), Some(NOTE), "{case}: the note");
 }
 
 /// Row E25 or E18 then a Connect, by case.
@@ -292,7 +292,7 @@ fn rescan_ruling_decline_keeps_watching() {
     read(&mut b, &m, &mut node, &sc).unwrap();
     let v = b.balance(&m, &node, Z);
     assert!(v.sums.is_some(), "Balance shows amounts: {:?}", v.lines);
-    assert_eq!(m.offer_note(&node), Some(NOTE));
+    assert_eq!(m.offer_note(&node).as_deref(), Some(NOTE));
     assert!(
         rescans_from(&sc, 0).is_empty(),
         "nothing rescans: {:?}",
@@ -1034,7 +1034,7 @@ fn assert_e38(
         Amounts::Watching,
         "{case}: amounts may show"
     );
-    assert_eq!(m.offer_note(node), Some(NOTE), "{case}: the note");
+    assert_eq!(m.offer_note(node).as_deref(), Some(NOTE), "{case}: the note");
 }
 
 /// Row E39: the import was refused: Scan record unwritable, with Retry.

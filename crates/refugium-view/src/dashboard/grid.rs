@@ -148,6 +148,9 @@ pub struct Cell {
     pub calendar: Option<Calendar>,
     /// A cell with no opening (GR-5.4).
     pub no_opening: bool,
+    /// The opening known of a cell where one heir's wait could not be counted (then `first` is
+    /// none): the coins open there at the latest.
+    pub at_latest: Option<u64>,
     pub tag: Option<Tag>,
     /// The opening height of a coin confirmed in the next block (`<NEW WHEN>`, GR-2), by wallet (k, e).
     pub new_opening: Option<u64>,
@@ -793,9 +796,12 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         tag
     };
     // A coin whose wait counts time, with no time known for its block: that heir may be able to
-    // spend it already, so the cell names no opening and never reads Funded.
-    let (first, first_n, no_opening, tag) = if uncounted && tag == Some(Tag::Funded) {
-        (None, None, true, None)
+    // spend it already, so the cell names no opening and never reads Funded. What is known to open
+    // inside the lead keeps its warning, and places the row.
+    let uncounted = uncounted && tag.is_some() && tag != Some(Tag::OpenToHeir);
+    let at_latest = first.filter(|_| uncounted).map(|f| f.f);
+    let (first, first_n, no_opening, tag) = if uncounted {
+        (None, None, true, tag.filter(|t| *t != Tag::Funded))
     } else {
         (first, first_n, no_opening, tag)
     };
@@ -822,6 +828,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         epoch_date,
         calendar,
         no_opening,
+        at_latest,
         tag,
         new_opening,
         reading: r0,

@@ -1168,6 +1168,8 @@ export global CreateBridge {
     in property <string> save-message;
     in property <bool> close-asking;
     in property <string> close-question;
+    // Its saved form (T28S): nothing but a running Mint ends, so "Close" and "Go back" stand alone.
+    in property <bool> close-saved;
     // The failure of a Save the question started (or of the Close that asked it), empty for none.
     in property <string> close-message;
 
@@ -4335,8 +4337,8 @@ export component CloseQuestion inherits Rectangle {
         HorizontalLayout {
             spacing: Theme.sp-12;
             alignment: start;
-            close-save := IceButton { label: "Save"; primary: true; clicked => { CreateBridge.close-save(); } }
-            close-now := IceButton { label: "Close without saving"; amber: true; clicked => { CreateBridge.close-now(); } }
+            close-save := IceButton { label: CreateBridge.close-saved ? "Close" : "Save"; primary: true; clicked => { CreateBridge.close-save(); } }
+            if !CreateBridge.close-saved: close-now := IceButton { label: "Close without saving"; amber: true; clicked => { CreateBridge.close-now(); } }
             close-back := IceButton { label: "Go back"; clicked => { CreateBridge.close-back(); } }
         }
     }

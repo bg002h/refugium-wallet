@@ -327,6 +327,13 @@ impl Grid {
         ) {
             return None;
         }
+        if let Some(at) = c.at_latest {
+            // One heir's wait is not known, and may have ended: nothing is said of the time left.
+            let left = i64::try_from(at.saturating_sub(self.blocks)).ok()?.max(1);
+            let text =
+                refugium_words::grid::may_be_able_to_spend_now(refugium_words::grid::YOUR_HEIRS);
+            return Some(crate::dashboard::edge::Warn { left, text });
+        }
         let tip = i64::try_from(self.blocks).ok()?;
         let who = match &c.who {
             Some(w) => named(refugium_words::grid::YOUR_HEIRS, &w.first),

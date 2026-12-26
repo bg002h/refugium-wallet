@@ -124,6 +124,15 @@ pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, can continue";
 /// file, or the name the work's file would give it.
 pub const T32M: &str = "A Mint is running for <name>. Opening another wallet stops it.";
 
+/// T42M: T32M before the New question's texts, T42 to T45 (FIX D4).
+pub const T42M: &str = "A Mint is running for <name>. Starting a new one stops it.";
+
+/// T28M: T32M before the header Close's question (SL-9): T28, T28S, T36 or T37.
+pub const T28M: &str = "A Mint is running for <name>. Closing it stops it.";
+
+/// T28S: header Close while a Mint runs and nothing else would ask (SL-9).
+pub const T28S: &str = "Close <file name>? Your work is saved in it first.";
+
 /// T32: Open saved work while saved work is open (SL-5, SL-E35); `<file name>` is the open file.
 pub const T32: &str = "Close <file name> and open another file? All your work is saved in it: there is no unsaved work.";
 

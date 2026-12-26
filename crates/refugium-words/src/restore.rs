@@ -172,6 +172,14 @@ pub fn another_card_open_the_file_again(name: &str) -> String {
 /// ratification batch).
 pub const OFFER_NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
 
+/// [`OFFER_NOTE`] when the offer stands because Bitcoin Core's own scan of the wallet began only
+/// in `month`, later than this restore's start.
+pub fn offer_note_looked_only_from(month: &str) -> String {
+    format!(
+        "Bitcoin Core may have looked only from {month} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan."
+    )
+}
+
 /// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
 /// record's pending line could not be written or read back, so no scan
 /// started (wording ratified, Brian 2026-10-21 ratification batch). `path` is the record file's, `reason` the
