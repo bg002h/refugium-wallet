@@ -76,6 +76,8 @@ export global RestoreBridge {
     // Step 2.
     in-out property <string> card-text;
     in property <[string]> card-refusals;
+    // Another card typed over the open file's Refugium: how to go back to that one.
+    in property <string> another-card;
     in-out property <string> digest-text;
     in property <string> digest-refusal;
     // Step 3.
@@ -352,6 +354,7 @@ component Step2 inherits VerticalLayout {
             edited(t) => { RestoreBridge.edit-card(t); }
         }
         for r in RestoreBridge.card-refusals: restore-card-refusals := SelectableNotice { text: r; }
+        if RestoreBridge.another-card != "": restore-another-card := SelectableNotice { text: RestoreBridge.another-card; }
         GuardedField {
             label: RestoreBridge.digest-label;
             public-record: true;

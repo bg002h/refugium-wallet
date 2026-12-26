@@ -1342,6 +1342,50 @@ fn kept(svc: &SaveServices, path: &Path, kinds: &[u16]) -> Vec<Vec<u8>> {
     out
 }
 
+/// Another card typed over an opened wallet's: the screen says how to go back, and the file does
+/// have that wallet still, with its birth.
+#[test]
+fn another_card_over_an_opened_wallet_says_how_to_go_back() {
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (m, _, _) = accepted(NOW, tip, false);
+    let svc = services();
+    let dir = Dir::new("another-card");
+    let path = dir.path().join("w.dat");
+    saved_setup(&svc, &path, &m).close();
+    let whole = [format::KIND_CARD_TEXT, format::KIND_WALLET_STATE];
+    let before = kept(&svc, &path, &whole);
+    assert_eq!(before.len(), 2);
+
+    let (mut session, create, mut restore) = opened_setup(&svc, &path);
+    assert!(session.open_in_restore(&mut restore));
+    let name = restore
+        .wallet_state()
+        .and_then(|w| w.birth.as_ref())
+        .expect("the file holds the wallet's birth")
+        .name
+        .clone();
+    assert_eq!(session.another_card_line(&restore), None);
+    let card = restore.card_field().text().to_owned();
+    // A slip of the hand: one character more; then the card as it was.
+    restore.edit_card(&format!("{card}q"));
+    let line = format!("Another card: open the file again to go back to {name}.");
+    assert_eq!(session.another_card_line(&restore), Some(line.clone()));
+    restore.edit_card(&card);
+    assert_eq!(session.another_card_line(&restore), Some(line));
+    if let Some(job) = session.begin_save_with(&create, &restore) {
+        session.finish_save(job.run());
+    }
+    session.close();
+    assert_eq!(kept(&svc, &path, &whole), before, "the file has it still");
+    let (mut session, _, mut restore) = opened_setup(&svc, &path);
+    assert!(session.open_in_restore(&mut restore));
+    assert_eq!(session.another_card_line(&restore), None);
+    assert!(restore.wallet_state().is_some());
+}
+
 /// The plates and seat checks typed in Restore stay in the file when a kit is marked in Create.
 #[test]
 fn a_kit_mark_keeps_the_plates_and_seat_checks() {

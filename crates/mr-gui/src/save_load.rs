@@ -703,6 +703,9 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
         .unwrap_or_default()
         .into(),
     );
+    let another = with_restore(&restore, |r| session.another_card_line(r));
+    app.global::<crate::ui::RestoreBridge>()
+        .set_another_card(another.unwrap_or_default().into());
     b.set_open_question_saved(session.open_question_saved());
     b.set_open_question_message(if shown {
         ctl.save.question_message.as_str().into()

@@ -1204,8 +1204,22 @@ completed scan to the tip is exactly one of two things, and nothing else counts:
 - the catch-up of a saved wallet the GUI opens again (Watch's own `.refugium` file, or "Open saved work"), read from Core once
   per opening: the GUI has loaded the wallet's Core wallet, Core has rescanned the blocks that wallet missed before the load
   returned (Bitcoin Core v26.0, `CWallet::AttachChain` in `src/wallet/wallet.cpp`), `getwalletinfo` reports `scanning` false, and
-  `getblockchaininfo` reports `initialblockdownload` false. If any of these does not hold at the opening (a scan runs, the
+  `getblockchaininfo` reports `initialblockdownload` false, and the scan record holds no pending line for this wallet (at whatever
+  port and cookie file the node had when that scan started), and Core's import time of the wallet's descriptors is not later than
+  the held birth's date. If any of these does not hold at the opening (a scan runs, the
   node is still syncing), nothing changes; the next opening tries again. Without a node (a typed tip) nothing rolls.
+
+When Core's import time of the wallet's descriptors is later than this restore's own start (code 1's date, the first day of the
+month before the typed one, the floor), no earlier scan covers this restore: the rescan offer stands, and says "Bitcoin Core may
+have looked only from <month> on. If money seems to be missing, scan again from <birth>." before what a rescan costs. `<month>` is
+that import time's year and month, `<birth>` this restore's own start: code 1's date, the year and month, or the floor's block. One
+offer too many (after a rescan Core still gives the first import's time) is accepted. A wallet state that says where its first scan
+started has the missing-payments line instead.
+
+**Another card over an opened wallet.** When the card in step 2 is changed and a wallet state is held, the state (birth, name, scan
+start, registered devices) and code 1 are the first card's: they go, and so does the open signing-device panel. While the wallet's
+file is open, the line under the card field says "Another card: open the file again to go back to <name>." A registered device
+counts only for the seat and the fingerprint it was registered for.
 
 Then, with F and T read as at the check:
 

@@ -117,6 +117,7 @@ impl RestoreModel {
         self.month = (0, String::new());
         // The signing-device panel and the address on it are the wallet's before.
         self.device = None;
+        self.left_name = None;
     }
 
     /// The item Close ends: every input empty, step 1 (SL-10). The results of

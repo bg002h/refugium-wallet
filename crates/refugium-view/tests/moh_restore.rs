@@ -1900,3 +1900,249 @@ fn moh_5_3_create_finish_leaves_the_holders_wallet_state() {
         assert_eq!(state_of(&m), before, "{what}: after it");
     }
 }
+
+// ---- deep-read rw-restore 2026-12-25 ------------------------------------------------------
+
+/// `listdescriptors` as Core gives it: each descriptor with the `timestamp` it was imported at.
+fn held_since(time: u64) -> Value {
+    let mut v = ws::listdescriptors(&ws::desc_texts(&ws::descriptors()));
+    for d in v["descriptors"].as_array_mut().unwrap() {
+        d["timestamp"] = json!(time);
+    }
+    v
+}
+
+/// The first import, cut: Core has the descriptors, its scan never ended.
+fn cut_first_import(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+    sc.clear();
+    ws::listed(sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
+    script_h(sc, TIP, utc(2026, 12, 14));
+    script_block(sc, 301_099 - 144);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.fail(Method::ImportDescriptors, Failure::NoReply);
+    ws::watch(m, node, sc);
+}
+
+/// A scan cut off counts for nothing (spec 5.3): the next opening finds every descriptor in Core
+/// (`importdescriptors` adds them before it scans) and an empty wallet, and the birth stays.
+#[test]
+fn deep_read_cut_first_scan_never_rolls_the_birth() {
+    use refugium_view::restore::scan_record::MemoryRecords;
+    let records = std::sync::Arc::new(MemoryRecords::default());
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    m.set_scan_records(records.clone());
+    cut_first_import(&mut m, &mut node, &sc);
+
+    // The next session: the same page is scanned again.
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    m.set_scan_records(records);
+    sc.clear();
+    watch_reopened(&mut m, &mut node, &sc, || {
+        observe(&sc, TIP, Some(&[]), Some(TIP - 144))
+    });
+    assert!(!m.scanned(&node), "the offer stands");
+    let page = m.restored_page(&node).unwrap();
+    assert_eq!(page.codes[0].string, BIRTH, "the page's code 1");
+}
+
+/// The first restore was scanned from a month that is too late; the next one, an hour later, reads
+/// code 1. Nothing older was ever scanned, so the birth stays and the rescan is offered.
+#[test]
+fn deep_read_earlier_start_than_the_held_scan_is_offered() {
+    use refugium_view::restore::scan_record::MemoryRecords;
+    let records = std::sync::Arc::new(MemoryRecords::default());
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(None, &mut node, &sc);
+    m.set_scan_records(records.clone());
+    sc.clear();
+    m.set_month(LATE_MONTH.0, LATE_MONTH.1);
+    let mut s = 0;
+    run_first(&mut m, &mut node, &sc, || {
+        s = script_h(&sc, TIP, utc(2027, 5, 1)) - 144;
+        script_block(&sc, s);
+    });
+    assert!(m.missing_line(&node).is_some());
+
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    m.set_scan_records(records);
+    sc.clear();
+    ws::listed(&sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, held_since(mt(s)));
+    observe(&sc, TIP, Some(&[]), Some(TIP - 144));
+    ws::watch(&mut m, &mut node, &sc);
+    let page = m.restored_page(&node).unwrap();
+    let told = m.missing_line(&node).is_some() || m.offer_note(&node).is_some();
+    assert!(
+        told,
+        "blocks 301,099 to {s} were never scanned, and nothing says so"
+    );
+    assert_eq!(page.codes[0].string, BIRTH, "the page's code 1");
+    let offer = m.step6(&node, Duration::ZERO);
+    assert_eq!(
+        offer.lines,
+        [format!(
+            "Bitcoin Core may have looked only from {} on. If money seems to be missing, scan again from 2026-12-14. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.",
+            &date_of(s)[..7]
+        )]
+    );
+    assert_eq!(offer.actions.len(), 1, "{:?}", offer.actions);
+}
+
+/// The scan is known by the wallet, not by the node's address: a scan cut off while the node had
+/// another port or cookie file counts for nothing either. An end recorded here after it does.
+#[test]
+fn deep_read_cut_scan_at_another_port_never_rolls_the_birth() {
+    use refugium_view::restore::scan_record::{MemoryRecords, RecordKey, ScanRecords};
+    let own = |port: u16, cookie: &str| RecordKey {
+        port,
+        cookie_file: cookie.into(),
+        wallet: ws::N.to_owned(),
+    };
+    let here = own(38332, resolve().to_str().unwrap());
+    for (what, there) in [
+        ("another port", own(38399, resolve().to_str().unwrap())),
+        ("another cookie file", own(38332, "/elsewhere/.cookie")),
+    ] {
+        for ended_here in [None, Some(false), Some(true)] {
+            let records = std::sync::Arc::new(MemoryRecords::default());
+            // An end here before the cut scan does not answer it; one after it does.
+            if ended_here == Some(false) {
+                records.record(&here, ws::NOW);
+            }
+            records.pending(&there).unwrap();
+            if ended_here == Some(true) {
+                records.record(&here, ws::NOW);
+            }
+            let (mut node, sc) = node_at(TIP);
+            let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+            m.set_scan_records(records);
+            sc.clear();
+            watch_reopened(&mut m, &mut node, &sc, || {
+                observe(&sc, TIP, Some(&[]), Some(TIP - 144))
+            });
+            let counts = ended_here == Some(true);
+            assert_eq!(m.scanned(&node), counts, "{what}, {ended_here:?}");
+            let page = m.restored_page(&node).unwrap();
+            assert_eq!(
+                page.codes[0].string == BIRTH,
+                !counts,
+                "{what}, {ended_here:?}: {}",
+                page.codes[0].string
+            );
+        }
+    }
+}
+
+/// A registered device counts for the seat and the key it was registered for: an entry with
+/// another fingerprint is another card's.
+#[test]
+fn deep_read_device_of_another_key_never_counts() {
+    for (fp, counts) in [("5d388376", true), ("9a6a2580", false)] {
+        let seat = json!({ "letter": "P", "fp": fp, "fp_at": "2026-12-15", "epoch": 0,
+            "registered_at": "2026-12-15", "address_at": "2026-12-15" });
+        let record = json!({ "schema": 1, "birth": null, "scan_from": 300_000,
+            "missing": null, "seats": [seat] });
+        let mut draft = ws::restore_set().to_draft();
+        draft.retain(|r| r.kind != KIND_WALLET_STATE);
+        draft.push(refugium_view::saveload::format::Record {
+            kind: KIND_WALLET_STATE,
+            tier: 2,
+            data: serde_json::to_vec(&record).unwrap(),
+        });
+        let (node, _sc) = node_at(TIP);
+        let mut m = RestoreModel::new();
+        assert!(m.from_draft(&draft));
+        m.device_epoch_refresh(&node);
+        assert_eq!(m.device_counted('P'), counts, "{fp}");
+        assert_eq!(m.device_offer().unwrap().primary, !counts, "{fp}");
+        assert_eq!(m.device_dates('P')[2].is_some(), counts, "{fp}");
+    }
+}
+
+/// W4's address is one of the deposit epoch it was read at: when the epoch changes while the
+/// panel is open, or while the address is being read, it is read again.
+#[test]
+fn deep_read_w4_reads_the_address_again_at_another_epoch() {
+    for late in [false, true] {
+        let (mut node, sc) = node_at(TIP);
+        let mut m = ws::restore_set();
+        m.device_epoch_refresh(&node);
+        assert_eq!(m.device_epoch(), Some(0));
+        m.device_open();
+        m.device_press(&node, 1, ws::NOW);
+        m.device_edit("5d388376");
+        for label in ["Check", "Done"] {
+            let v = m.device_view(&node).unwrap();
+            let i = v.buttons.iter().position(|b| b == label).unwrap();
+            m.device_press(&node, i, ws::NOW);
+        }
+        let call = m.begin_device_address(&mut node).expect("an address job");
+        let (next, _) = node_at(1_300_000);
+        if late {
+            m.device_epoch_refresh(&next);
+        }
+        sc.reply(Method::GetBlockchainInfo, ws::tip_reply(TIP, mt(TIP)));
+        sc.reply(Method::DeriveAddresses, json!(["tb1qcore"]));
+        let done = ws::big(|| {
+            refugium_view::create::walk_address::run_walk_address(
+                call,
+                &mut sc.clone(),
+                &ws::CLOCK,
+                &refugium_view::balance::RealAddressApi,
+                &refugium_view::restore::RealApi,
+            )
+        });
+        m.finish_device_address(&mut node, done);
+        if !late {
+            assert!(!m.device_address_due(&node), "W4 shows what was read");
+            m.device_epoch_refresh(&next);
+        }
+        assert_eq!(m.device_epoch(), Some(2));
+        assert!(m.device_address_due(&next), "late: {late}");
+    }
+}
+
+/// Another card typed over an opened wallet's: that wallet's birth, name and devices go with it.
+#[test]
+fn deep_read_another_card_drops_the_opened_wallets_state() {
+    // Another wallet's card over the same two keys (scan_public_kit.rs, `OTHER_CARD`).
+    const OTHER: &str =
+        "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+    let (_node, _sc, a) = rolled();
+    let (mut node, sc, mut m) = reopen(&a);
+    let old = a.wallet_state().unwrap().code1().unwrap();
+    let set_a = m.step5(&node).set_id;
+    assert!(!m.edit_card(OTHER));
+    m.edit_digest("");
+    for i in 0..m.plates().len() {
+        m.edit_plate(i, "");
+    }
+    for i in 0..m.seat_checks().len() {
+        m.edit_seat_check(i, "");
+    }
+    for record in [support::REC0, support::REC1] {
+        let i = m.add_plate();
+        assert!(!m.edit_plate(i, record));
+    }
+    ws::check(&mut m, &mut node, &sc);
+    let set_b = m.step5(&node).set_id;
+    assert_ne!(set_a, set_b);
+    assert_ne!(m.birth_code(), Some(old.as_str()), "wallet A's code 1");
+    assert_eq!(m.wallet_state(), None, "wallet A's state");
+    // The name stands for "open the file again", until another wallet is opened.
+    assert_eq!(m.left_name(), Some(ws::N));
+    assert!(m.from_setup(&a.to_draft()));
+    assert_eq!(m.left_name(), None);
+    // The same card typed again is no other card.
+    let card = m.card_field().text().to_owned();
+    assert!(!m.edit_card(&format!("{card} ")));
+    assert!(m.wallet_state().is_some() && m.left_name().is_none());
+}

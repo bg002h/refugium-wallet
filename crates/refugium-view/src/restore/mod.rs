@@ -306,6 +306,8 @@ pub struct RestoreModel {
     device_epoch: Option<(refugium_node::node::Tip, Vec<String>, Option<u64>)>,
     /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
     catch_up_done: bool,
+    /// The name of the wallet whose state went when another card was typed over its own.
+    left_name: Option<String>,
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
@@ -803,7 +805,25 @@ impl RestoreModel {
     pub fn edit_card(&mut self, raw: &str) -> bool {
         self.kit_notes = None;
         self.roles_known = false;
-        self.edit_with(|m| m.card.edit(raw))
+        let before = self.card_values();
+        let refused = self.edit_with(|m| m.card.edit(raw));
+        if self.card_values() != before
+            && let Some(state) = self.wallet_state.take()
+        {
+            // The state (birth, name, scan start, devices) is the card's before the edit. Code 1
+            // read before a first card is kept: no state is held then.
+            self.birth_line = None;
+            self.catch_up_done = false;
+            self.device = None;
+            self.left_name = Some(state.birth.map(|b| b.name).unwrap_or_default());
+        }
+        refused
+    }
+
+    /// The name of the wallet whose state went when another card was typed over its own (empty
+    /// when the state named none); `None` once another wallet is opened.
+    pub fn left_name(&self) -> Option<&str> {
+        self.left_name.as_deref()
     }
 
     /// Card strings as the field holds it.

@@ -366,6 +366,10 @@ impl RestoreModel {
             catch_up,
             rescan_from: None,
             only: false,
+            start_known: self
+                .wallet_state
+                .as_ref()
+                .is_some_and(|w| w.scan_from.is_some()),
         }
     }
 

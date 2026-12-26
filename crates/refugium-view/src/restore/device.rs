@@ -338,6 +338,8 @@ pub struct DeviceWalk {
     notice: Option<String>,
     /// W4's first address, or the line that stands in its place.
     address: Option<Result<String, String>>,
+    /// The epoch W4's address was asked for.
+    asked: Option<u64>,
 }
 
 /// What the wallet page shows of R5.
@@ -384,7 +386,7 @@ pub enum DeviceAction {
 }
 
 /// The date `now` (seconds) falls on, UTC, ISO.
-fn iso(now: u64) -> String {
+pub(super) fn iso(now: u64) -> String {
     i64::try_from(now)
         .ok()
         .and_then(|t| chrono::DateTime::from_timestamp(t, 0))
@@ -458,11 +460,27 @@ impl RestoreModel {
             .and_then(|h| h.join().ok())
             .flatten();
         self.device_epoch = Some((tip, card, e));
+        // W4's address is one of the epoch it was asked for: with another epoch it is read again.
+        if let Some(d) = self.device.as_mut()
+            && d.asked != e
+        {
+            d.address = None;
+        }
     }
 
+    /// The registered device of the seat of `letter`: the entry of that seat and of the
+    /// fingerprint the card's key has there. An entry of another key counts for nothing.
     fn state_seat(&self, letter: char) -> Option<&serde_json::Value> {
-        self.wallet_state.as_ref()?.seats.iter().find(|s| {
-            s.get("letter").and_then(serde_json::Value::as_str) == Some(letter.to_string().as_str())
+        let state = self.wallet_state.as_ref()?;
+        let setup = self.device_setup()?;
+        let fp = setup.seats().iter().find(|s| s.letter == letter)?.fp.clone();
+        let text = |s: &serde_json::Value, k: &str| {
+            s.get(k)
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        };
+        state.seats.iter().find(|s| {
+            text(s, "letter") == Some(letter.to_string()) && text(s, "fp").as_ref() == Some(&fp)
         })
     }
 
@@ -502,12 +520,15 @@ impl RestoreModel {
         let pos = state.seats.iter().position(|s| {
             s.get("letter").and_then(serde_json::Value::as_str) == Some(letter.as_str())
         });
-        let mut entry = pos.map(|p| state.seats[p].clone()).unwrap_or_else(|| {
-            serde_json::json!({
-                "letter": letter, "fp": seat.fp,
-                "fp_at": null, "registered_at": null, "address_at": null,
-            })
-        });
+        let mut entry = pos
+            .map(|p| state.seats[p].clone())
+            .filter(|e| e.get("fp").and_then(serde_json::Value::as_str) == Some(seat.fp.as_str()))
+            .unwrap_or_else(|| {
+                serde_json::json!({
+                    "letter": letter, "fp": seat.fp,
+                    "fp_at": null, "registered_at": null, "address_at": null,
+                })
+            });
         entry[key] = serde_json::Value::String(iso(now));
         if key == "address_at" {
             entry["epoch"] = serde_json::json!(setup.epoch());
@@ -540,6 +561,7 @@ impl RestoreModel {
                 lines: Vec::new(),
                 notice: None,
                 address: None,
+                asked: None,
             });
         }
     }
@@ -856,6 +878,9 @@ impl RestoreModel {
         let inputs = self.inputs()?;
         let epoch = self.device_setup()?.epoch();
         let name = self.device_name(node);
+        if let Some(d) = self.device.as_mut() {
+            d.asked = Some(epoch);
+        }
         let ticket = node
             .begin_job_as(
                 refugium_node::job::JobKind::ReceiveRead,
@@ -881,8 +906,10 @@ impl RestoreModel {
         if stamp != crate::create::walk_address::Stamp::Restore(self.generation) {
             return;
         }
+        let epoch = self.device_epoch();
         if let (Some(d), Some(r)) = (self.device.as_mut(), result)
             && matches!(d.screen, DScreen::W4(_))
+            && d.asked == epoch
         {
             d.address = Some(r);
         }

@@ -153,6 +153,20 @@ pub fn scanning_text(p: u32) -> String {
 /// §12.1 item 5a, row E35: the offer's button.
 pub const RESCAN_LABEL: &str = "Rescan the chain";
 
+/// MOH 5.3: the rescan offer when Bitcoin Core holds the wallet, but scanned the chain for it only
+/// from a later time (`month`) than this restore's own start (`birth`).
+pub fn bitcoin_core_may_have_looked_only(month: &str, birth: &str) -> String {
+    format!(
+        "Bitcoin Core may have looked only from {month} on. If money seems to be missing, scan again from {birth}. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one."
+    )
+}
+
+/// The card field after another card was typed over an opened wallet's: that wallet's birth, name
+/// and devices are no longer on the screen, but its file still has them.
+pub fn another_card_open_the_file_again(name: &str) -> String {
+    format!("Another card: open the file again to go back to {name}.")
+}
+
 /// §12.2 "The offer note": Balance, Receive and Send while the offer stands
 /// (amber; rescan ruling 2026-10-21, wording ratified, Brian 2026-10-21
 /// ratification batch).

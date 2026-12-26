@@ -6066,7 +6066,9 @@ it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never re
   refusal of row E38 or E39 with Cancel's text ("The pending line fails closed"); at
   row E13's end, the end is not written and nothing is said.
 - **Which counts** [whole-diff r1 C1]. A pending line for N, or no line: no end
-  (item 5a). An end: it is the scan's end. The end is **recent** when it is not after
+  (item 5a). A pending line of N at another port or cookie file counts too, unless an
+  end of N at this port and cookie file was written after it. An end: it is the
+  scan's end. The end is **recent** when it is not after
   now and at most 24 hours (86,400 seconds) before now, by this computer's clock when
   item 5 runs (Brian's "within 24 hours", binding). A recent end gives item 5b and
   sets "scanned" with the run's port and cookie file (no record is written);

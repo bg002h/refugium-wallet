@@ -1817,6 +1817,20 @@ impl SaveSession {
         self.open_q.as_ref().map(|q| q.text.as_str())
     }
 
+    /// The line under Restore's card field when another card was typed over the open file's
+    /// Refugium: that one's birth, name and devices are off the screen, and the file still has
+    /// them. `None` where the file holds a draft, which each save replaces.
+    pub fn another_card_line(&self, restore: &RestoreModel) -> Option<String> {
+        if !self.is_open() || self.item.is_none() || self.shape != Shape::SetupRestore {
+            return None;
+        }
+        let name = restore.left_name().filter(|_| !restore.held())?;
+        let name = if name.is_empty() { &self.file_name } else { name };
+        Some(refugium_words::restore::another_card_open_the_file_again(
+            name,
+        ))
+    }
+
     /// [`Self::open_question`] while a Mint runs for Create's work: before another wallet is
     /// opened, T32M says that this stops the Mint. The question stands without it once the Mint
     /// has ended.
