@@ -158,6 +158,34 @@ fn walk_address_result_belongs_to_its_requested_epoch() {
     }
 }
 
+/// Another wallet is opened while its first address is read: the address shows in that wallet's
+/// walk only, and the node is free.
+#[test]
+fn left_wallet_walk_address() {
+    for left in [false, true] {
+        let mut m = model(true);
+        let (mut node, sc) = connected(324_700);
+        sc.reply(
+            Method::GetBlockchainInfo,
+            tip_reply(324_700, u64::from(support::TIP_TIME)),
+        );
+        sc.reply(Method::DeriveAddresses, serde_json::json!([MR_ADDRESS]));
+        let call = m.begin_walk_address(&mut node, 0).unwrap();
+        if left {
+            // The next wallet's model has been through the same steps.
+            m = model(true);
+        }
+        let mut core = sc.clone();
+        let done =
+            big(|| run_walk_address(call, &mut core, &CLOCK, &Api { first: 0 }, &RestoreRealApi));
+        m.finish_walk_address(&mut node, done);
+        let shown = m.walk().unwrap().seed_text(SeedScreen::Addr('A', 0));
+        assert_eq!(shown.ends_with(MR_ADDRESS), !left, "{shown}");
+        assert_eq!(m.walk_address_due(0, &node), left);
+        assert_eq!(node.running(), None);
+    }
+}
+
 /// Gap 2a: the wallet's first deadline is too close (mr's first receivable epoch is later than
 /// the walk's): the page shows `FIRST_ADDRESS_TOO_CLOSE` with the tip, never an address (the old
 /// `c69_register_epoch_refused_at_mint_tip`).

@@ -857,6 +857,83 @@ fn rv_walk_ui_buttons_answer_the_walk() {
     assert!(!w.record().devices.iter().any(|d| d.fp_matched));
 }
 
+/// The walk says "Seed <L>'s device is registered for <refuge>" only of a device that is counted
+/// there: not after "No, it is different", not after Skip on any screen, and not on the way Back.
+#[test]
+fn rv_walk_ui_never_says_registered_of_an_uncounted_device() {
+    use refugium_view::create::walk_ui::WalkUi;
+    const CLAIM: &str = "device is registered for";
+    fn press(ui: &mut WalkUi, w: &mut Walk, label: &str) {
+        let v = ui.view(w, &[]);
+        let b = v.buttons.iter().position(|b| b == label);
+        let b = b.unwrap_or_else(|| panic!("no button {label:?} on {v:?}"));
+        ui.press(w, &[], None, b);
+    }
+    // Two refuges, so that a screen follows the first refuge's; Ann alone spends from each.
+    let start = || {
+        let one = |n: &str| wrefuge(n, "A", vec![wpath(&[&[0]], false)]);
+        let mut w = Walk::new(winput(abc(), vec![one("Savings"), one("Spare")]));
+        let mut ui = WalkUi::new();
+        press(&mut ui, &mut w, "Skip");
+        ui.press(&mut w, &[], Some(0), 0);
+        press(&mut ui, &mut w, "My device now holds my seed");
+        (ui, w)
+    };
+    let mut said = Vec::new();
+    let mut look = |case: &str, ui: &WalkUi, w: &Walk| {
+        let text = ui.view(w, &[]).text;
+        if text.contains(CLAIM) {
+            said.push(format!("{case}: {text}"));
+        }
+    };
+
+    let (mut ui, mut w) = start();
+    for label in ["It matches", "Done", "No, it is different"] {
+        press(&mut ui, &mut w, label);
+    }
+    assert!(!w.is_counted('A', 0));
+    look("different", &ui, &w);
+    let text = ui.view(&w, &[]).text;
+    assert!(
+        text.starts_with("This device's address for Savings differs"),
+        "the walk's sentence stays on the next page: {text}"
+    );
+
+    // A mismatch is told too when the fingerprint screen was skipped.
+    let (mut ui, mut w) = start();
+    for label in ["Skip", "Done", "No, it is different"] {
+        press(&mut ui, &mut w, label);
+    }
+    look("different, fingerprint skipped", &ui, &w);
+    let text = ui.view(&w, &[]).text;
+    let told = text.contains("This device's address for Savings differs");
+
+    let (mut ui, mut w) = start();
+    for _ in 0..3 {
+        press(&mut ui, &mut w, "Skip");
+    }
+    assert!(w.record().devices.iter().all(|d| d.counts.is_empty()));
+    look("skipped", &ui, &w);
+
+    // From the second refuge's screens, Back passes over the first one's missing match too.
+    let (mut ui, mut w) = start();
+    while !ui.view(&w, &[]).text.contains("Spare") {
+        press(&mut ui, &mut w, "Skip");
+    }
+    press(&mut ui, &mut w, "Back");
+    look("back", &ui, &w);
+    assert!(said.is_empty(), "{said:#?}");
+    assert!(told, "the mismatch passed without a word");
+
+    // A match still ends on the sentence.
+    let (mut ui, mut w) = start();
+    for label in ["It matches", "Done", "Yes, it matches"] {
+        press(&mut ui, &mut w, label);
+    }
+    assert!(w.is_counted('A', 0));
+    assert!(ui.view(&w, &[]).text.contains(CLAIM));
+}
+
 /// R52 (DS-16): on testnet4 the plan's network line is `testnet`; OP-LOAD-ROOT and the 2575
 /// note print `--network testnet`, never `testnet4`, and the printed flag is one mr-sitting takes.
 #[test]

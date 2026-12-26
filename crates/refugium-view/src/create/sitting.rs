@@ -6,6 +6,7 @@ pub mod offline;
 use std::path::{Path, PathBuf};
 
 use mr_codec::sitting::{handback, plan};
+use refugium_node::identity::Identity;
 use refugium_node::node::{Node, NodeState, Tip};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -478,7 +479,7 @@ pub(super) struct State {
     /// W2-HB-06 shows: a change made the hand-back stale (§W2-9).
     pub(super) stale: bool,
     /// The generation whose anchor call gave no result (a refused working file).
-    pub(super) anchor_refused: Option<u64>,
+    pub(super) anchor_refused: Option<Identity>,
     /// The plates' states, for the hand-back they were given for (§W2-10).
     pub(super) plates: Plates,
     /// The first Mint's `height`, `time` and shapes `now` (§W2-11).
@@ -1421,7 +1422,7 @@ impl CreateModel {
         if self.sitting.read.is_none()
             || self.path.is_some()
             || self.sitting.anchor.is_some()
-            || self.sitting.anchor_refused == Some(self.path_generation)
+            || self.sitting.anchor_refused.as_ref() == Some(&self.path_generation)
             || self.step3_gate_off().is_some()
         {
             return None;
@@ -1429,7 +1430,7 @@ impl CreateModel {
         Some(PathCall {
             inputs: self.inputs(),
             tip: sitting_anchor()?,
-            generation: self.path_generation,
+            generation: self.path_generation.clone(),
         })
     }
 
@@ -1440,7 +1441,7 @@ impl CreateModel {
             return;
         }
         if done.result.is_none() {
-            self.sitting.anchor_refused = Some(self.path_generation);
+            self.sitting.anchor_refused = Some(self.path_generation.clone());
         }
         self.sitting.anchor = done.result;
         self.refresh_handback();
@@ -1587,7 +1588,7 @@ impl CreateModel {
             let c = PathCall {
                 inputs: self.inputs(),
                 tip: sitting_anchor().ok_or_else(|| refused(Vec::new()))?,
-                generation: self.path_generation,
+                generation: self.path_generation.clone(),
             };
             let done = run::run_path_call(c, api);
             if let Some(t) = done.refusal {

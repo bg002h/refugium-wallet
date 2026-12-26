@@ -74,11 +74,36 @@ impl Ctl {
     pub(crate) fn drop_chooser_answers(&mut self) {
         self.sit.drop_chooser_answers();
         self.save.kits.drop_chooser_answers();
+        self.follow_wallet();
+    }
+
+    /// Another wallet is open than the pages showed: what they kept of the one before goes (its
+    /// registration code, its restore page, the place in its seeds' screens, its sitting), and a
+    /// Mint that still runs for it stops.
+    fn follow_wallet(&mut self) {
+        if *self.model.wallet() == self.wallet {
+            return;
+        }
+        self.wallet = self.model.wallet().clone();
+        self.walk_ui = create::walk_ui::WalkUi::new();
+        self.walk_qr = None;
+        self.k1_view = None;
+        self.k1_note.clear();
+        self.kit_notes_saved = false;
+        self.sit.next_wallet();
+        self.mint_stopped |= self.node.with(|n, _| n.stop_mint());
     }
 }
 
 pub(crate) struct Ctl {
     pub(crate) model: CreateModel,
+    /// The wallet the pages show ([`Ctl::follow_wallet`]).
+    wallet: refugium_node::identity::Identity,
+    /// A Mint was stopped: the node's listeners are told at the next [`refresh`], and its working
+    /// line goes.
+    mint_stopped: bool,
+    /// The latest Mint's working line.
+    mint_line: worker::Hidden,
     pub(crate) node: NodeHandle,
     pub(crate) api: Arc<dyn CreateApi>,
     clock: Arc<dyn Clock>,
@@ -305,8 +330,12 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let bands = Rc::new(VecModel::default());
     let seats = Rc::new(VecModel::default());
     let seed_blocks = Rc::new(VecModel::default());
+    let model = CreateModel::new();
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
-        model: CreateModel::new(),
+        wallet: model.wallet().clone(),
+        mint_stopped: false,
+        mint_line: worker::Hidden::default(),
+        model,
         node: node.clone(),
         api: Arc::new(RealApi),
         clock: Arc::new(SystemClock),
@@ -1160,8 +1189,11 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
     // still here and gives the lock back.
     let slot = Arc::new(Mutex::new(Some(call)));
     let theirs = slot.clone();
-    let started = worker::mr_call(
+    let line = worker::Hidden::default();
+    c.borrow_mut().mint_line = line.clone();
+    let started = worker::mr_call_shown(
         app,
+        line,
         move || {
             let call = theirs.lock().ok()?.take()?;
             Some(create::run_mint(
@@ -2451,6 +2483,15 @@ fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
 
 /// Push the model's state into `CreateBridge`.
 pub(crate) fn refresh(app: &AppWindow, c: &Shared) {
+    let stopped = {
+        let mut ctl = c.borrow_mut();
+        ctl.follow_wallet();
+        std::mem::take(&mut ctl.mint_stopped).then(|| (ctl.node.clone(), ctl.mint_line.clone()))
+    };
+    if let Some((node, line)) = stopped {
+        worker::hide_call(app, &line);
+        node.changed();
+    }
     draw(app, c);
     save_load::after_refresh(app, c);
     maybe_start_finish(app, c);

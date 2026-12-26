@@ -8,6 +8,7 @@ use mr_codec::api::{
     self, CreateRequest, Io, KeyRequest, MintedCard, Network, Outcome, ScriptedIo,
 };
 use refugium_node::core::{Core, Method};
+use refugium_node::identity::Identity;
 use refugium_node::job::{JobEnd, JobRun};
 use refugium_node::node::{Clock, Ticket, Tip};
 
@@ -478,7 +479,7 @@ pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Resu
 pub struct PathCall {
     pub(crate) inputs: Inputs,
     pub(crate) tip: Tip,
-    pub(crate) generation: u64,
+    pub(crate) generation: Identity,
 }
 
 /// A path line call's result, for [`crate::create::CreateModel::finish_path_call`].
@@ -486,7 +487,7 @@ pub struct PathCall {
 pub struct PathDone {
     /// `None` when the call was not made (`refusal`).
     pub(crate) result: Option<Called>,
-    pub(crate) generation: u64,
+    pub(crate) generation: Identity,
     /// Build my own: the shapes file could not be written.
     pub(crate) refusal: Option<String>,
 }
@@ -507,7 +508,9 @@ pub fn run_path_call(c: PathCall, api: &dyn CreateApi) -> PathDone {
 pub struct MintCall {
     pub(crate) ticket: Ticket,
     pub(crate) inputs: Inputs,
-    pub(crate) generation: u64,
+    /// The wallet the Mint was started for, and the state of its inputs.
+    pub(crate) wallet: Identity,
+    pub(crate) generation: Identity,
     /// The model's clock when the job started (the replay record's).
     pub(crate) now: u64,
 }
@@ -532,7 +535,8 @@ pub struct MintDone {
     pub(crate) ticket: Ticket,
     pub(crate) end: JobEnd,
     pub(crate) result: Option<Called>,
-    pub(crate) generation: u64,
+    pub(crate) wallet: Identity,
+    pub(crate) generation: Identity,
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
     pub(crate) consents: [bool; 5],
@@ -557,6 +561,7 @@ pub fn run_mint(
     let MintCall {
         ticket,
         inputs,
+        wallet,
         generation,
         now,
     } = c;
@@ -582,6 +587,7 @@ pub fn run_mint(
         ticket,
         end,
         result,
+        wallet,
         generation,
         consents,
         creator_letters,

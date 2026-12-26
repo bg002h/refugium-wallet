@@ -484,7 +484,7 @@ impl CreateModel {
             PathCall {
                 inputs: self.inputs(),
                 tip,
-                generation: self.path_generation,
+                generation: self.path_generation.clone(),
             },
             &RealApi,
         );

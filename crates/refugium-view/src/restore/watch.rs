@@ -303,6 +303,7 @@ impl RestoreModel {
             plan: run::StartPlan::Whole,
             tip: 0,
             observe,
+            generation: self.generation,
         }
     }
 
@@ -508,6 +509,7 @@ impl RestoreModel {
             plan,
             tip,
             observe,
+            generation: self.generation,
         })
     }
 
@@ -641,6 +643,15 @@ impl RestoreModel {
     /// A run ended, or waits at item 3's screen: the node takes its end (row
     /// N6), and step 6 and the session facts its outcome.
     pub fn finish_run(&mut self, node: &mut Node, done: RunDone) {
+        if done.call.generation != self.generation {
+            // Another wallet was opened while it ran: neither its birth nor its Watching is this
+            // one's. A run that waits at item 3's screen has nobody left to answer it.
+            self.watch.running = None;
+            if let (_, _, Some(call)) = done.finish(node) {
+                node.abandon(call.ticket);
+            }
+            return;
+        }
         let wallet = done.call.wallet.clone();
         let (started, run_tip) = (done.started, done.call.tip);
         let observed = done.observed.clone();

@@ -50,6 +50,14 @@ pub struct WalkUi {
     notice: Option<String>,
 }
 
+/// Whether a seed's screen is shown now: OP-COUNTED only once the device counts for its refuge.
+fn shows(w: &Walk, screen: SeedScreen) -> bool {
+    match screen {
+        SeedScreen::Counted(l, k) => w.is_counted(l, k),
+        _ => true,
+    }
+}
+
 impl WalkUi {
     /// Not inside any seed's screens.
     #[must_use]
@@ -241,8 +249,10 @@ impl WalkUi {
     /// To the seed's next screen, or out of its screens after the last.
     fn forward(&mut self, w: &Walk) {
         if let Some((letter, register_only, at)) = self.seed {
-            let last = w.seed_screens(letter, register_only).len();
-            self.seed = (at + 1 < last).then_some((letter, register_only, at + 1));
+            let screens = w.seed_screens(letter, register_only);
+            self.seed = (at + 1..screens.len())
+                .find(|i| shows(w, screens[*i]))
+                .map(|i| (letter, register_only, i));
         }
     }
 
@@ -250,11 +260,10 @@ impl WalkUi {
         let (letter, register_only, at) = self.seed?;
         match (screen, label) {
             (_, "Back") => {
-                if at == 0 {
-                    self.seed = None;
-                } else {
-                    self.seed = Some((letter, register_only, at - 1));
-                }
+                let screens = w.seed_screens(letter, register_only);
+                self.seed = (0..at.min(screens.len()))
+                    .rfind(|i| shows(w, screens[*i]))
+                    .map(|i| (letter, register_only, i));
             }
             (SeedScreen::Fp(l), "It matches") => {
                 let _ = w.answer_fp(l, true);

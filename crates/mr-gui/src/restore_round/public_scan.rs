@@ -85,9 +85,11 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
     });
 
     let (tx, rx) = mpsc::channel();
-    let w = app.as_weak();
+    let (w, c) = (app.as_weak(), ctl.clone());
     b.on_import_public_kit(move || {
         let Some(app) = w.upgrade() else { return };
+        // The file chosen is for the wallet that was open at the press.
+        let wallet = c.borrow().model.wallet().clone();
         let b = app.global::<RestoreBridge>();
         let epoch = b.get_scan_epoch().wrapping_add(1);
         b.set_scan_epoch(epoch);
@@ -104,7 +106,7 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
                 let Some(path) = d.pick_file() else {
                     return;
                 };
-                if tx.send((epoch, read_kit(&path))).is_ok() {
+                if tx.send((epoch, wallet, read_kit(&path))).is_ok() {
                     let _ = reply.upgrade_in_event_loop(|app| {
                         app.global::<RestoreBridge>().invoke_kit_file_ready()
                     });
@@ -118,7 +120,10 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
     b.on_kit_file_ready(move || {
         let Some(app) = w.upgrade() else { return };
         let b = app.global::<RestoreBridge>();
-        for (epoch, result) in rx.try_iter() {
+        for (epoch, wallet, result) in rx.try_iter() {
+            if wallet != *c.borrow().model.wallet() {
+                continue;
+            }
             if !current_kit_reply(
                 epoch,
                 b.get_scan_epoch(),

@@ -7,6 +7,7 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 use crate::core::{Core, Failure, Method};
+use crate::identity::Identity;
 use crate::node::{Clock, Ticket, Tip};
 use crate::reply::{self, CallContext, Reason, Reply};
 
@@ -124,6 +125,7 @@ pub struct Busy {
 #[derive(Debug)]
 pub struct JobToken {
     kind: JobKind,
+    id: Identity,
 }
 
 impl JobToken {
@@ -136,34 +138,45 @@ impl JobToken {
 /// At most one job at a time, of any kind.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct JobLock {
-    running: Option<JobKind>,
+    running: Option<(JobKind, Identity)>,
 }
 
 impl JobLock {
     /// Take the lock for a job of `kind`, or say which job holds it.
     pub fn take(&mut self, kind: JobKind) -> Result<JobToken, Busy> {
-        match self.running {
-            Some(running) => Err(Busy {
-                running,
+        match &self.running {
+            Some((running, _)) => Err(Busy {
+                running: *running,
                 line: running.line(),
             }),
             None => {
-                self.running = Some(kind);
-                Ok(JobToken { kind })
+                let id = Identity::new();
+                self.running = Some((kind, id.clone()));
+                Ok(JobToken { kind, id })
             }
         }
     }
 
-    /// Give the lock back.
+    /// Give the lock back. A job that was stopped holds it no longer: its token frees nothing.
     pub fn release(&mut self, token: JobToken) {
-        if self.running == Some(token.kind) {
+        if self.holds(&token) {
             self.running = None;
         }
     }
 
+    /// Whether the job of `token` holds the lock.
+    pub fn holds(&self, token: &JobToken) -> bool {
+        self.running.as_ref().is_some_and(|(_, id)| *id == token.id)
+    }
+
+    /// Take the lock from the job that holds it.
+    pub fn stop(&mut self) {
+        self.running = None;
+    }
+
     /// The job that holds it.
     pub fn running(&self) -> Option<JobKind> {
-        self.running
+        self.running.as_ref().map(|(kind, _)| *kind)
     }
 }
 

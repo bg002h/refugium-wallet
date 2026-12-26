@@ -693,11 +693,15 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     // The close-and-open question; out of the way while its Save runs.
     let shown = !ctl.save.question_hidden();
     b.set_open_question(
-        session
-            .open_question()
-            .filter(|_| shown)
-            .unwrap_or_default()
-            .into(),
+        if !shown {
+            None
+        } else if ctl.node.with_ref(|n| n.running()) == Some(refugium_node::job::JobKind::Mint) {
+            session.open_question_minting(&ctl.model)
+        } else {
+            session.open_question().map(str::to_owned)
+        }
+        .unwrap_or_default()
+        .into(),
     );
     b.set_open_question_saved(session.open_question_saved());
     b.set_open_question_message(if shown {

@@ -877,8 +877,8 @@ impl RestoreModel {
         node: &mut refugium_node::node::Node,
         done: crate::create::walk_address::WalkAddressDone,
     ) {
-        let (generation, result) = done.settle(node);
-        if generation != self.generation {
+        let (stamp, result) = done.settle(node);
+        if stamp != crate::create::walk_address::Stamp::Restore(self.generation) {
             return;
         }
         if let (Some(d), Some(r)) = (self.device.as_mut(), result)

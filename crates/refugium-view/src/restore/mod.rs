@@ -260,6 +260,8 @@ struct Entry {
 /// The round's Restore, this session (nothing is stored).
 #[derive(Debug, Default)]
 pub struct RestoreModel {
+    /// The wallet open here: another one for every item that is loaded or closed.
+    wallet: refugium_node::identity::Identity,
     current: u8,
     card: GuardedText,
     digest: GuardedText,
@@ -567,6 +569,11 @@ impl RestoreModel {
                 && self.card_values() == r.inputs.card
                 && self.digest_value().as_deref().unwrap_or_default() == r.inputs.digest
         })
+    }
+
+    /// Which wallet is open here: a new one with every item that is loaded or closed.
+    pub fn wallet(&self) -> &refugium_node::identity::Identity {
+        &self.wallet
     }
 
     /// A new Restore: step 1, no input, no result.

@@ -424,7 +424,8 @@ fn open_walk_screens_have_skip_and_back() {
         .and_then(|r| Model::iter(&r.buttons).position(|l| l == "Load and register"))
         .expect("seed A's row offers Load and register");
     b.invoke_walk_press(0, i32::try_from(load).unwrap());
-    for step in 0..5 {
+    // Four screens; the fifth, "registered", shows only for a device that is counted.
+    for step in 0..4 {
         let seen = buttons(&app);
         assert!(
             seen.contains(&"Skip".to_owned()),
@@ -611,6 +612,61 @@ fn rw2_op_reg_gui_saves_the_file_and_shows_its_qr() {
         let shade = if code.get_module(x, y) { 0 } else { 255 };
         assert_eq!(p.r, shade, "QR module ({x},{y})");
     }
+}
+
+/// Another wallet in the same window: the place in the seed's screens and the registration file's
+/// QR of the wallet before it are gone. Shown under the next wallet's page, that QR registers the
+/// wrong wallet on the device.
+#[test]
+fn rw_walk_next_wallet_shows_no_code_or_place_of_the_one_before() {
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    installed.create.hold_finish(&app, true);
+    let b = app.global::<CreateBridge>();
+    let open_walk = |name: &str| {
+        let mut input = common::walk_test_input();
+        input.refuges[0].name = name.to_owned();
+        let (input, record) = common::walk_bytes(&refugium_view::create::walk::Walk::new(input));
+        installed
+            .create
+            .with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    };
+    open_walk("Savings");
+    let press = |name: &str| {
+        let i = walk_texts(&app)
+            .1
+            .iter()
+            .position(|l| l == name)
+            .unwrap_or_else(|| panic!("no {name} among {:?}", walk_texts(&app).1));
+        b.invoke_walk_press(-1, i32::try_from(i).unwrap());
+        settle(&app);
+    };
+    let load = Model::iter(&b.get_walk_rows())
+        .next()
+        .and_then(|r| Model::iter(&r.buttons).position(|l| l == "Load and register"))
+        .expect("seed A's row offers Load and register");
+    b.invoke_walk_press(0, i32::try_from(load).unwrap());
+    press("Skip");
+    press("Skip");
+    press("Show it as a QR code");
+    assert!(b.get_walk_qr().size().width > 0, "the first wallet's code");
+
+    let s = app.global::<mr_gui::ui::SaveLoadBridge>();
+    s.invoke_start_create();
+    settle(&app);
+    s.invoke_open_question_close();
+    settle(&app);
+    assert!(!b.get_walk_open(), "the first wallet's work ended");
+
+    open_walk("Second wallet");
+    settle(&app);
+    assert_eq!(b.get_walk_qr().size().width, 0, "no code of another wallet");
+    assert_eq!(b.get_walk_title().as_str(), "Signing devices");
+    assert!(
+        b.get_walk_rows().row_count() > 0,
+        "the next wallet's walk starts at its devices, not inside a seed: {:?}",
+        walk_texts(&app)
+    );
 }
 
 /// Gap 2b: "Connect" on the walk's node screen runs the existing node-connect path (the node

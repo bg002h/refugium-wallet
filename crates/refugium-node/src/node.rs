@@ -712,9 +712,23 @@ impl Node {
         Ok(ticket)
     }
 
+    /// Stop the Mint that runs, if one does: its wallet was left. The node is free at once and
+    /// nothing of that job counts when its last call returns. Returns whether one ran.
+    pub fn stop_mint(&mut self) -> bool {
+        let runs = self.lock.running() == Some(JobKind::Mint);
+        if runs {
+            self.lock.stop();
+        }
+        runs
+    }
+
     /// A job other than a Connect ended. A reply of row R1 to R4, R12 or R13
     /// makes the state Node not reachable (row N6); no other reply changes it.
+    /// The end of a stopped job changes nothing.
     pub fn finish_job(&mut self, ticket: Ticket, end: JobEnd) {
+        if !self.lock.holds(&ticket.token) {
+            return;
+        }
         if let Some(Reply::NotReachable { reason }) = end.reply {
             self.state = NodeState::NotReachable(reason);
             // Row E18: steps 5 and 6's results are cleared.
@@ -733,8 +747,10 @@ impl Node {
     /// A started job that never ran (its thread could not start): the lock is
     /// given back and nothing else changes.
     pub fn abandon(&mut self, ticket: Ticket) {
-        self.run_waits = false;
-        self.lock.release(ticket.token);
+        if self.lock.holds(&ticket.token) {
+            self.run_waits = false;
+            self.lock.release(ticket.token);
+        }
     }
 
     /// R2's discovery gave this candidate and its Connect: the fields show

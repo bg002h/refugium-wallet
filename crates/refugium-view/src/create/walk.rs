@@ -971,7 +971,8 @@ impl Walk {
         })
     }
 
-    /// A device counts only after its fingerprint and the current member's first address match.
+    /// A device counts only after its fingerprint and the current member's first address match. An
+    /// address that differs is told whether or not the fingerprint was compared.
     pub fn answer_addr(&mut self, letter: char, refuge: usize, matched: bool) -> Option<String> {
         let r = self.input.refuges.get(refuge)?;
         if matched && r.first_address.is_empty() {
@@ -979,7 +980,7 @@ impl Walk {
         }
         let epoch = r.epoch;
         let d = self.device_mut(letter);
-        if !d.fp_matched {
+        if matched && !d.fp_matched {
             return None;
         }
         d.counts.retain(|c| c.refuge != refuge);

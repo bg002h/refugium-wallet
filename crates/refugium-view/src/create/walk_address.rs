@@ -6,6 +6,7 @@
 
 use mr_codec::api::ScriptedIo;
 use refugium_node::core::{Core, Method};
+use refugium_node::identity::Identity;
 use refugium_node::job::{JobEnd, JobKind, JobRun};
 use refugium_node::node::{Clock, Node, NodeState, Ticket};
 use serde_json::{Value, json};
@@ -40,8 +41,17 @@ pub struct WalkAddressCall {
     k: usize,
     e: u64,
     name: String,
-    generation: u64,
+    stamp: Stamp,
     digest: String,
+}
+
+/// Whose first address a job reads: nothing else takes its result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Stamp {
+    /// Create's wallet, in one state of its inputs.
+    Create(Identity),
+    /// Restore's inputs, by the model's count of their changes: a window has one Restore model.
+    Restore(u64),
 }
 
 impl WalkAddressCall {
@@ -59,7 +69,7 @@ impl WalkAddressCall {
             k: 0,
             e: epoch,
             name,
-            generation,
+            stamp: Stamp::Restore(generation),
             digest: String::new(),
         }
     }
@@ -84,15 +94,15 @@ pub struct WalkAddressDone {
     result: Option<Result<String, String>>,
     k: usize,
     e: u64,
-    generation: u64,
+    stamp: Stamp,
     digest: String,
 }
 
 impl WalkAddressDone {
-    /// The node takes the job's end; the generation and the address or line come back.
-    pub(crate) fn settle(self, node: &mut Node) -> (u64, Option<Result<String, String>>) {
+    /// The node takes the job's end; whose it is and the address or line come back.
+    pub(crate) fn settle(self, node: &mut Node) -> (Stamp, Option<Result<String, String>>) {
         node.finish_job(self.ticket, self.end);
-        (self.generation, self.result)
+        (self.stamp, self.result)
     }
 }
 
@@ -110,7 +120,7 @@ pub fn run_walk_address(
         k,
         e,
         name,
-        generation,
+        stamp,
         digest,
     } = call;
     let mut job = JobRun::new(&ticket, core, clock);
@@ -129,7 +139,7 @@ pub fn run_walk_address(
         result,
         k,
         e,
-        generation,
+        stamp,
         digest,
     }
 }
@@ -270,7 +280,7 @@ impl CreateModel {
             k: refuge,
             e,
             name,
-            generation: self.generation,
+            stamp: Stamp::Create(self.generation.clone()),
             digest,
         })
     }
@@ -283,11 +293,11 @@ impl CreateModel {
             result,
             k,
             e,
-            generation,
+            stamp,
             digest,
         } = done;
         node.finish_job(ticket, end);
-        if generation != self.generation {
+        if stamp != Stamp::Create(self.generation.clone()) {
             return;
         }
         if self.minted.as_ref().is_none_or(|m| m.view.digest != digest) {

@@ -5256,6 +5256,43 @@ fn scpp_continue_result_after_reopen() {
     );
 }
 
+/// Another wallet is opened while a Continue runs: its end shows no PSBT and closes nothing there,
+/// and the node is free. The same end counts while the wallet stays open.
+#[test]
+fn left_wallet_continue() {
+    for left in [false, true] {
+        let wallets = e2_wallets(OPEN_WAIT);
+        let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+        let fake = e2_fake(&ask);
+        let outs = [
+            send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]),
+            send_support::out(2, 0, "0.00070000", 3, &["wsh(k0e2)#aaaaaaaa"]),
+        ];
+        let mut f = act_outs(
+            &wallets,
+            Vec::new(),
+            &outs,
+            (0, 0),
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        );
+        assert!(!f.a.edit_fee("1.5"));
+        f.a.edit_sentence(T_AC_22);
+        f.script_continue(Some((&outs[..1], &["0.00150000"], "0.00149859")));
+        let call = f.a.begin_continue(&f.b, &f.m, &mut f.node).unwrap();
+        if left {
+            assert!(f.m.from_draft(&watch_support::restore_set_untied().to_draft()));
+        }
+        let mut core = f.sc.clone();
+        let done = big(|| refugium_view::action::run_continue(call, &mut core, &CLOCK, &fake));
+        f.a.finish_continue(&mut f.b, &f.m, &mut f.node, done);
+        assert_eq!(f.a.at_step2(), !left, "a PSBT of the wallet that was left");
+        assert!(!f.a.left(), "it closed the open wallet's action");
+        assert_eq!(f.node.running(), None);
+    }
+}
+
 /// rw#143 review s1 I2: a Send Build from wallet (0, 0) whose result arrives
 /// after the holder went Back and opened Send on wallet (0, 2) must not show (0, 0)'s PSBT as
 /// (0, 2)'s Review.

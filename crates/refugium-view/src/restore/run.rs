@@ -93,6 +93,8 @@ pub struct RunCall {
     /// Set by Cancel while a scan record write waits for the lock (erratum
     /// D24-E10).
     pub(crate) cancel: Arc<AtomicBool>,
+    /// The inputs the run was started with: its end counts for no others.
+    pub(crate) generation: u64,
 }
 
 /// Walk-create F10 (Brian 2026-12-11): the margin before the approval's node median time,

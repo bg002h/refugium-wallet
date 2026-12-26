@@ -300,6 +300,7 @@ impl CreateModel {
             current,
             path: _,
             path_text: _,
+            wallet: _,
             generation: _,
             path_generation: _,
             consents: _,
@@ -432,8 +433,6 @@ impl CreateModel {
         m.now = self.now;
         m.mints_minted = self.mints_minted;
         m.cards_minted = self.cards_minted;
-        m.generation = self.generation + 1;
-        m.path_generation = self.path_generation + 1;
         if let Some(x) = top.get("entry") {
             m.entry = match x.as_str()? {
                 "build_my_own" => Entry::BuildMyOwn,

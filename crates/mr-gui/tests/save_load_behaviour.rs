@@ -2620,6 +2620,80 @@ fn sl1_close_and_open() {
     assert!(!lock_held(&dir, &path), "the file stayed locked");
 }
 
+/// A Mint runs while another file is opened: the question says that this stops it; Go back lets
+/// it run; "Close and open" frees the node at once, and the card the stopped Mint gives later is
+/// nowhere, not in the window and not in either file.
+#[test]
+fn left_wallet_mint_question_and_stop() {
+    let dir = root("mint_question");
+    let knobs = Arc::new(Knobs::default());
+    let sc = ScriptedCore::new().synced(now());
+    let release = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc, services(&dir, &knobs, true));
+    let second = dir.join("home").join("other.dat");
+    fill_steps_1_and_2(&app);
+    rename(&app, "Dan");
+    first_save(&app, &second);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQS_CLOSE);
+    press(&app, "Go back");
+    press(&app, "Create a Refugium");
+
+    fill_steps_1_and_2(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    // A save that is due is written first, then it asks.
+    let asked = |a: &AppWindow| !a.global::<SaveLoadBridge>().get_open_question().is_empty();
+    pump_until(&app, "the question", asked);
+    let question = app.global::<SaveLoadBridge>().get_open_question();
+    let says = "A Mint is running for work.dat. Opening another wallet stops it. ";
+    assert!(question.starts_with(says), "{question}");
+    assert!(has_label(&app, &question), "the question is not shown");
+    let saved = app.global::<SaveLoadBridge>().get_open_question_saved();
+    press_id(&app, if saved { OQS_BACK } else { OQ_BACK });
+    assert!(app.global::<NodeBridge>().get_job_running(), "Go back");
+
+    press(&app, "Open saved work");
+    pump_until(&app, "the question", asked);
+    press_id(&app, if saved { OQS_CLOSE } else { OQ_CLOSE });
+    assert!(
+        !app.global::<NodeBridge>().get_job_running(),
+        "the node is still held by the stopped Mint"
+    );
+    field(&app, "Open from").set_accessible_value(second.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    let before = file_draft(&dir, &second);
+    release.send(()).unwrap();
+    // The stopped Mint's own thread ends within this; its end is taken from the queue.
+    let until = Instant::now() + Duration::from_secs(5);
+    pump_until(&app, "the stopped Mint's end", |_| Instant::now() > until);
+    assert_eq!(sc.calls().last(), Some(&Method::GetBlockchainInfo));
+    assert!(!b.get_minted(), "a card of the wallet that was left");
+    assert_eq!(b.get_job_text(), "");
+    assert_eq!(file_draft(&dir, &second), before);
+    common::kept_create().with_model(&app, |m| {
+        let a = m.people()[0];
+        assert_eq!(m.person_name(a), "Dan");
+    });
+}
+
 #[test]
 fn sl3_close_and_open_open_item() {
     let dir = root("co_sl3");

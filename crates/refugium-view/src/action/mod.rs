@@ -450,7 +450,7 @@ impl ActionModel {
             return Err(v.cont);
         }
         let (k, e) = self.wallet;
-        let (Some(_), Some(kept), Some((inputs, _)), Some(fee), Some(f)) = (
+        let (Some(stamp), Some(kept), Some((inputs, _)), Some(fee), Some(f)) = (
             restore.watch_stamp(node),
             restore.kept(node),
             restore.kept_inputs(node),
@@ -495,6 +495,7 @@ impl ActionModel {
             kind: self.kind,
             at: (k, e),
             opened: self.opened,
+            stamp,
             held_kind: f.kind,
             held_immediate: crate::wallet::read_label(&f.label)
                 .is_some_and(|r| r.independent_path_open(f.blocks, f.mediantime)),
@@ -526,7 +527,7 @@ impl ActionModel {
             return Err(v.cont);
         }
         let (k, e) = self.wallet;
-        let (Some(_), Some(kept), Some((inputs, _)), Some(fee), Some(mut f)) = (
+        let (Some(stamp), Some(kept), Some((inputs, _)), Some(fee), Some(mut f)) = (
             restore.watch_stamp(node),
             restore.kept(node),
             restore.kept_inputs(node),
@@ -567,6 +568,7 @@ impl ActionModel {
             kind: self.kind,
             at: (k, e),
             opened: self.opened,
+            stamp,
             held_kind: kind,
             held_immediate: false,
             held_target: Some(e),
@@ -629,9 +631,16 @@ impl ActionModel {
             values,
             at,
             opened,
+            stamp,
         } = done;
         let reply = end.reply.clone();
+        // Before the node takes the end: a node that is not reachable any more moves the stamp.
+        let same = restore.watch_stamp(node) == Some(stamp);
         node.finish_job(ticket, end);
+        if !same {
+            // Another wallet was opened while this Continue ran.
+            return;
+        }
         if let Some((d, o, tip)) = values {
             balance.replace_epochs(restore, node, at.0, d, o, tip);
         }

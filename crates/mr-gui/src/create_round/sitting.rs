@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+use refugium_node::identity::Identity;
 use refugium_view::create::sitting::{
     CHOOSE_FOLDER, EXPORT_BUTTON, ExportOutcome, Found, LabelOutcome, Plate, Platform, ReadOutcome,
     StartText,
@@ -80,8 +81,9 @@ pub(super) struct SittingUi {
     refusal: String,
     /// What the last check of a plate showed (§W2-10), as `start` for the sitting.
     check: Option<(StartText, bool)>,
-    launch_tx: Sender<(Option<Plate>, Launch)>,
-    launch_rx: Receiver<(Option<Plate>, Launch)>,
+    /// How a sitting's start went, with the wallet it was started for.
+    launch_tx: Sender<(Identity, Launch)>,
+    launch_rx: Receiver<(Identity, Launch)>,
     anchor_tx: Sender<PathDone>,
     pub(super) anchor_rx: Receiver<PathDone>,
     pub(super) anchor_running: bool,
@@ -145,6 +147,21 @@ impl SittingUi {
     /// the work was replaced.
     pub(super) fn drop_chooser_answers(&mut self) {
         self.chooser_gen = self.chooser_gen.wrapping_add(1);
+    }
+
+    /// Another wallet is open: what this section kept of the sitting before goes.
+    pub(super) fn next_wallet(&mut self) {
+        self.offline_preview = None;
+        self.typing_confirmed = None;
+        self.selected_return = None;
+        self.label_confirming = false;
+        self.label_refusal.clear();
+        self.plates.clear();
+        self.start = None;
+        self.refusal.clear();
+        self.check = None;
+        self.watch = None;
+        self.watch_timer.stop();
     }
 
     pub(super) fn set_picker(&mut self, p: Rc<dyn Picker>) {
@@ -386,9 +403,9 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         {
             let mut guard = c.borrow_mut();
             let ctl = &mut *guard;
-            while let Ok((plate, l)) = ctl.sit.launch_rx.try_recv() {
+            while let Ok((wallet, l)) = ctl.sit.launch_rx.try_recv() {
                 let warn = matches!(l, Launch::EndedEarly(_) | Launch::SpawnError(_));
-                if plate.is_none() {
+                if wallet == *ctl.model.wallet() {
                     ctl.sit.start = sitting_spawn::shown_after(&ctl.model, &l).map(|t| (t, warn));
                 }
             }
@@ -1007,9 +1024,10 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
 
 /// Start the sitting after an export: in a terminal on Linux, else the text and command.
 fn start_sitting(app: &AppWindow, c: &Shared) {
-    let (platform, args, env, tx) = {
+    let (wallet, platform, args, env, tx) = {
         let ctl = c.borrow();
         (
+            ctl.model.wallet().clone(),
             ctl.model.platform(),
             ctl.model.sit_command().map(|s| s.args()),
             ctl.sit.env.clone(),
@@ -1030,7 +1048,7 @@ fn start_sitting(app: &AppWindow, c: &Shared) {
         app,
         move || sitting_spawn::launch_args(&env, &args),
         move |app: &AppWindow, l| {
-            let _ = tx.send((None, l));
+            let _ = tx.send((wallet, l));
             app.global::<CreateBridge>().invoke_sitting_launched();
         },
     );

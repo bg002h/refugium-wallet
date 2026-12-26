@@ -96,6 +96,7 @@ impl RestoreModel {
         &mut self,
         (card, digest, plates, seat_checks): (GuardedText, GuardedText, Vec<Entry>, Vec<Entry>),
     ) {
+        self.wallet = refugium_node::identity::Identity::new();
         // A new input replaces what Create's finish held (SP-4 item 3).
         self.saved_reference = None;
         self.parked = None;
@@ -114,6 +115,8 @@ impl RestoreModel {
         self.wallet_state = None;
         self.birth_line = None;
         self.month = (0, String::new());
+        // The signing-device panel and the address on it are the wallet's before.
+        self.device = None;
     }
 
     /// The item Close ends: every input empty, step 1 (SL-10). The results of

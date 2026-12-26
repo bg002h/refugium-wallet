@@ -63,6 +63,7 @@ use std::path::{Path, PathBuf};
 
 use mr_codec::api::MintedCard;
 use mr_codec::app::create::TEMPLATE_PRESETS;
+use refugium_node::identity::Identity;
 use refugium_node::node::{Node, NodeState, Tip};
 
 use crate::dashboard::format::Dating;
@@ -725,11 +726,13 @@ pub struct CreateModel {
     path_text: Option<String>,
     /// W2: the sitting's folder, exported plan and anchor call (§W2-5, §W2-6).
     sitting: sitting::State,
-    /// Moves on every change to steps 1 to 3 and on a dropped consent; a
-    /// call made before a change gives no result (STOP 8's defence for a
-    /// Mint).
-    generation: u64,
-    path_generation: u64,
+    /// The wallet open here: another one for every new model and every draft that is loaded.
+    wallet: Identity,
+    /// New on every change to steps 1 to 3 and on a dropped consent, and in every model; a
+    /// call made before a change, or for another wallet, gives no result (STOP 8's defence for
+    /// a Mint).
+    generation: Identity,
+    path_generation: Identity,
     consents: [bool; 5],
     named: [bool; 5],
     latest_names_consent: bool,
@@ -854,8 +857,9 @@ impl CreateModel {
             path: None,
             path_text: None,
             sitting: sitting::State::default(),
-            generation: 0,
-            path_generation: 0,
+            wallet: Identity::new(),
+            generation: Identity::new(),
+            path_generation: Identity::new(),
             consents: [false; 5],
             named: [false; 5],
             latest_names_consent: false,
@@ -896,9 +900,9 @@ impl CreateModel {
                 self.shown = None;
             }
         }
-        self.generation += 1;
+        self.generation = Identity::new();
         if paths {
-            self.path_generation += 1;
+            self.path_generation = Identity::new();
             self.sitting.anchor = None;
             self.path = None;
             self.path_text = None;
@@ -3923,7 +3927,7 @@ impl CreateModel {
         Some(PathCall {
             inputs: self.inputs(),
             tip: node.session_tip()?,
-            generation: self.path_generation,
+            generation: self.path_generation.clone(),
         })
     }
 
@@ -4162,6 +4166,12 @@ impl CreateModel {
         (!g.enabled).then_some(g)
     }
 
+    /// Which wallet is open here: a new one with every new model and every draft that is loaded.
+    /// A job's result belongs to the wallet the job was started for.
+    pub fn wallet(&self) -> &Identity {
+        &self.wallet
+    }
+
     /// Start a Mint job: it holds the job lock until [`Self::finish_mint`].
     pub fn begin_mint(&mut self, node: &mut Node) -> Result<MintCall, Gate> {
         let gate = self.mint_gate(node);
@@ -4176,7 +4186,8 @@ impl CreateModel {
         Ok(MintCall {
             ticket,
             inputs: self.inputs(),
-            generation: self.generation,
+            wallet: self.wallet.clone(),
+            generation: self.generation.clone(),
             now: self.now,
         })
     }
@@ -4192,6 +4203,10 @@ impl CreateModel {
     pub fn apply_mint(&mut self, node: &mut Node, done: MintDone) -> bool {
         let reply = done.end.reply.clone();
         node.finish_job(done.ticket, done.end);
+        if done.wallet != self.wallet {
+            // Another wallet was opened meanwhile: this card is none of it, and it says nothing.
+            return false;
+        }
         if done.generation != self.generation {
             // STOP 8, provisional: the inputs changed while it ran.
             self.job_text = None;

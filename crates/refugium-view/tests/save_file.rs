@@ -1905,6 +1905,7 @@ fn slp1_draft_no_results() {
         "open_details",
         "now",
         "mints_minted",
+        "wallet",
         "generation",
         "path_generation",
     ] {
@@ -2684,6 +2685,80 @@ fn slp1_draft_load_drops_old_mint() {
             assert!(m.from_draft(&draft));
         }),
         "the old Mint result is dropped"
+    );
+}
+
+/// A Mint waits for its node (a call has no read timeout) and the holder opens another saved
+/// wallet meanwhile: the Mint's card belongs to the wallet closed, never to the one open now, and
+/// is not written to that one's file. Both models come fresh from a file.
+#[test]
+fn mint_of_a_closed_wallet_never_lands_in_the_next_one() {
+    let dir = scratch("mint-other-wallet");
+    let svc = std_p1b(&dir);
+    let (path_a, path_b) = (dir.join("a.dat"), dir.join("b.dat"));
+    let mut b = example();
+    let p = b.people();
+    b.set_person_name(p[0], "Cleo");
+    b.set_person_name(p[1], "Dan");
+    b.edit_key(0, menu_records::record("flag", 0));
+    b.edit_key(1, menu_records::record("gas", 1));
+    for (m, path) in [(&example(), &path_a), (&b, &path_b)] {
+        let mut s = SaveSession::new();
+        let (d, ok) = first_save(&svc, &mut s, m.to_draft(), path, "pw");
+        assert!(ok, "{:?}", d.message());
+        s.close();
+    }
+    let run = |switch: bool| {
+        let (mut session, mut create, mut restore) =
+            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_saved(&svc, &mut session, &mut create, &path_a, "pw");
+        assert!(ok, "{:?}", d.message());
+        assert!(session.edit_refugium_at(&mut create, 5), "Edit, step 5");
+        let (mut node, sc) = connected();
+        sc.reply(
+            Method::GetBlockchainInfo,
+            json!({
+                "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+                "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+                "pruned": false, "signet_challenge": "512103ad",
+            }),
+        );
+        let call = create.begin_mint(&mut node).expect("the Mint begins");
+        if switch {
+            assert!(session.press_open_with(&svc, &create, &restore).is_none());
+            assert!(
+                session
+                    .close_and_open(&svc, &mut create, &mut restore)
+                    .is_some()
+            );
+            let (d, ok) = open_saved(&svc, &mut session, &mut create, &path_b, "pw");
+            assert!(ok, "{:?}", d.message());
+            assert!(session.edit_refugium_at(&mut create, 5), "Edit, step 5");
+        }
+        let mut core = sc.clone();
+        let done = big(|| {
+            refugium_view::create::run::run_mint(call, &mut core, &FixedClock(NOW), &CardApi)
+        });
+        create.finish_mint(&mut node, done);
+        let people: Vec<String> = create
+            .people()
+            .into_iter()
+            .map(|p| create.person_name(p).to_string())
+            .collect();
+        let card = create.minted().map(|v| v.set_id.clone());
+        let writes = session.begin_minted(&create, &restore).is_some();
+        session.close();
+        (people, card, writes)
+    };
+    let (_, a, writes) = run(false);
+    assert!(a.is_some(), "control: the first wallet's card");
+    assert!(writes, "control: the first wallet's card is written");
+    let (people, card, writes) = run(true);
+    assert_eq!(people, ["Cleo", "Dan"], "the second wallet is open");
+    assert_eq!(
+        (card, writes),
+        (None, false),
+        "the first wallet's card (set id {a:?}) in the wallet of {people:?}, and written to its file"
     );
 }
 

@@ -120,6 +120,10 @@ pub const T31: &str = "This version of Refugium Wallet cannot rebuild this Refug
 /// The list's kind word of a finished setup that can continue (SL-9).
 pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, can continue";
 
+/// T32M: stands before T32 to T35 while a Mint runs for the open work (SL-5); `<name>` is the open
+/// file, or the name the work's file would give it.
+pub const T32M: &str = "A Mint is running for <name>. Opening another wallet stops it.";
+
 /// T32: Open saved work while saved work is open (SL-5, SL-E35); `<file name>` is the open file.
 pub const T32: &str = "Close <file name> and open another file? All your work is saved in it: there is no unsaved work.";
 
