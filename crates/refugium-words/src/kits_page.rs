@@ -11,6 +11,8 @@ pub const CV_02_ALL: &str = "Spend from <w> together with <names>.";
 pub const CV_03: &str = "Spend from <w> together with <sets>.";
 /// CV-04 and, with "together with" for "alone", CV-06.
 pub const CV_04: &str = "Spend from <w> alone <lock>.";
+/// CV-04 to CV-06 once more, for the newest money that can be there, when that waits longer.
+pub const NEWER_MONEY: &str = "Newer money: <line>";
 /// CV-05 and, with "together with" for "alone", CV-06.
 pub const CV_05: &str = "Spend from <w>, alone, <lock>.";
 /// What CV-06 puts in place of "alone".

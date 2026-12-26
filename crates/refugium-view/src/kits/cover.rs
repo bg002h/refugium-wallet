@@ -29,9 +29,27 @@ pub(super) struct Way {
     pub(super) months: Option<(String, String)>,
     /// The tip has reached [`Way::until`].
     pub(super) reached: bool,
+    /// The highest block or date over the epochs that count, with its months, when it is not
+    /// [`Way::until`] and the tip has not reached it.
+    pub(super) newer: Option<Newer>,
 }
 
+/// A lock and its months.
+pub(super) type Newer = ((LockKind, i64), Option<(String, String)>);
+
 impl Way {
+    /// This path for the newest money that counts, when that waits longer.
+    fn for_newer(&self) -> Option<Self> {
+        let (until, months) = self.newer.clone()?;
+        Some(Self {
+            until: Some(until),
+            months,
+            reached: false,
+            newer: None,
+            ..self.clone()
+        })
+    }
+
     fn unlocked(&self) -> bool {
         self.wait.is_none() && (self.until.is_none() || self.reached)
     }
@@ -486,12 +504,25 @@ pub(super) fn said(facts: &Facts<'_>, own: &BTreeSet<u8>, plate_of: &BTreeMap<u8
             };
             alone |= way.spend.alone(own);
             alone_later |= way.spend.alone(own) && !way.unlocked();
-            let into = if way.unlocked() { &mut now } else { &mut later };
-            if !into
-                .iter()
-                .any(|l| l.text == line.text && l.plates == line.plates)
-            {
-                into.push(line);
+            // The person's own date: the lowest block alone would promise newer money too early.
+            let newer = way
+                .for_newer()
+                .and_then(|w| own_line(facts, k, &w, own, plate_of))
+                .map(|l| Line {
+                    text: words::NEWER_MONEY.replace("<line>", &l.text),
+                    ..l
+                });
+            let add = |line: Line, into: &mut Vec<Line>| {
+                if !into
+                    .iter()
+                    .any(|l| l.text == line.text && l.plates == line.plates)
+                {
+                    into.push(line);
+                }
+            };
+            add(line, if way.unlocked() { &mut now } else { &mut later });
+            if let Some(line) = newer {
+                add(line, &mut later);
             }
         }
     }
@@ -1238,6 +1269,7 @@ mod tests {
                 until: None,
                 months: None,
                 reached: false,
+                newer: None,
             };
             own_line(&facts, 0, &way, &BTreeSet::from([2]), &BTreeMap::new())
                 .expect("a line")

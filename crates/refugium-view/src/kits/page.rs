@@ -597,19 +597,17 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
         .copied()
         .filter(|(k, _)| relative(*k))
         .max_by_key(|(_, v)| *v);
-    let until = at
-        .iter()
-        .filter_map(|paths| {
-            paths
-                .get(i)?
-                .locks
-                .iter()
-                .copied()
-                .filter(|(k, _)| !relative(*k))
-                .max_by_key(|(_, v)| *v)
-        })
-        .min_by_key(|(_, v)| *v);
-    let reached = until.is_some_and(|(kind, value)| {
+    let each = at.iter().filter_map(|paths| {
+        paths
+            .get(i)?
+            .locks
+            .iter()
+            .copied()
+            .filter(|(k, _)| !relative(*k))
+            .max_by_key(|(_, v)| *v)
+    });
+    let until = each.clone().min_by_key(|(_, v)| *v);
+    let reached = |(kind, value): (LockKind, i64)| {
         tip.is_some_and(|t| {
             let now = if kind == LockKind::Time {
                 t.mediantime
@@ -618,8 +616,8 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
             };
             i64::try_from(now).is_ok_and(|now| now >= value)
         })
-    });
-    let months = match (until, tip) {
+    };
+    let months = |until: Option<(LockKind, i64)>| match (until, tip) {
         (Some((LockKind::Height, height)), Some(t)) => {
             let at = mr_codec::eval::Tip {
                 height: i64::try_from(t.blocks).unwrap_or(0),
@@ -630,12 +628,17 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
         }
         _ => None,
     };
+    let newer = each
+        .max_by_key(|(_, v)| *v)
+        .filter(|last| Some(*last) != until && !reached(*last))
+        .map(|last| (last, months(Some(last))));
     Way {
         spend: spend.clone(),
         wait,
         until,
-        months,
-        reached,
+        months: months(until),
+        reached: until.is_some_and(reached),
+        newer,
     }
 }
 
