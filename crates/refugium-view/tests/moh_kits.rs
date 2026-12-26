@@ -1536,3 +1536,125 @@ fn a_connected_node_is_no_new_refugium() {
     assert_eq!(session.new_file_needed(&m, &RestoreModel::new()), None);
     session.close();
 }
+
+/// Every answer of the Open walk, every kit mark, plate and seat check stays through save, close
+/// and open again, in any order: a small model of what the person did against the file.
+#[test]
+fn deep_read_random_order_of_answers_marks_and_plates_stays() {
+    use refugium_view::create::a10::Mark;
+    use refugium_view::restore::RestoreModel;
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let svc = services();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut pick = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let in_file = |path: &Path, plates: &[String], checks: &[String], what: &str| {
+        for (kind, typed) in [
+            (format::KIND_PLATE, plates),
+            (format::KIND_SEAT_CHECK, checks),
+        ] {
+            let held = kept(&svc, path, &[kind]);
+            assert_eq!(held.len(), typed.len(), "{what}: kind {kind}");
+            for t in typed {
+                assert!(held.iter().any(|h| h == t.as_bytes()), "{what}: {t}");
+            }
+        }
+    };
+    let (mut answers, mut marks, mut typed_in, mut opens) = (0, 0, 0, 0);
+    for round in 0..8 {
+        let (mut create, _, _) = accepted(NOW, tip, false);
+        let dir = Dir::new(&format!("random-order-{round}"));
+        let path = dir.path().join("w.dat");
+        let mut session = saved_setup(&svc, &path, &create);
+        let mut restore = RestoreModel::new();
+        // What the person typed on Restore, by row.
+        let (mut plates, mut checks) = (Vec::<String>::new(), Vec::<String>::new());
+        for step in 0..14 {
+            let what = format!("round {round}, step {step}");
+            match pick(5) {
+                0 | 1 => {
+                    let walk = create.walk_mut().expect("the walk");
+                    if pick(2) == 0 {
+                        walk.skip();
+                    } else {
+                        walk.done();
+                    }
+                    answers += 1;
+                }
+                2 => {
+                    let rows = create.kits_rows();
+                    let row = usize::try_from(pick(rows.len() as u64)).unwrap();
+                    let mark = [None, Some(Mark::Stolen), Some(Mark::Destroyed)]
+                        [usize::try_from(pick(3)).unwrap()];
+                    create.kit_mark(&rows[row].id.clone(), mark);
+                    marks += 1;
+                }
+                // A plate or a seat check typed on Restore, from the file.
+                3 => {
+                    if let Some(job) = session.begin_save_with(&create, &restore) {
+                        session.finish_save(job.run());
+                    }
+                    session.close();
+                    let (mut s, c, mut r) = opened_setup(&svc, &path);
+                    assert!(s.open_in_restore(&mut r), "{what}");
+                    if pick(2) == 0 {
+                        let i = plates.len();
+                        while r.plates().len() <= i {
+                            r.add_plate();
+                        }
+                        plates.push(format!("@{i}=mk1 plate typed at {step}"));
+                        r.edit_plate(i, &plates[i]);
+                    } else {
+                        let i = checks.len();
+                        while r.seat_checks().len() <= i {
+                            r.add_seat_check();
+                        }
+                        checks.push(format!(
+                            "@{i}=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-{step:04x}"
+                        ));
+                        r.edit_seat_check(i, &checks[i]);
+                    }
+                    let job = s.begin_save_with(&c, &r).expect("it is due");
+                    s.finish_save(job.run());
+                    assert!(!s.save_failed(), "{what}");
+                    s.close();
+                    in_file(&path, &plates, &checks, &what);
+                    (session, create, restore) = continued(&svc, &path);
+                    typed_in += 1;
+                }
+                _ => {
+                    if let Some(job) = session.begin_save_with(&create, &restore) {
+                        session.finish_save(job.run());
+                        assert!(!session.save_failed(), "{what}");
+                    }
+                    let walk = create.walk_bytes();
+                    let screen = create.walk().map(|w| w.screen());
+                    let kits = create.backup_status_record().map(|r| r.to_vec());
+                    session.close();
+                    in_file(&path, &plates, &checks, &what);
+                    (session, create, restore) = continued(&svc, &path);
+                    assert_eq!(create.walk_bytes(), walk, "{what}");
+                    assert_eq!(create.walk().map(|w| w.screen()), screen, "{what}");
+                    assert_eq!(
+                        create.backup_status_record().map(|r| r.to_vec()),
+                        kits,
+                        "{what}"
+                    );
+                    opens += 1;
+                }
+            }
+        }
+        session.close();
+    }
+    assert!(
+        answers > 20 && marks > 10 && typed_in > 10 && opens > 10,
+        "{answers} {marks} {typed_in} {opens}"
+    );
+}

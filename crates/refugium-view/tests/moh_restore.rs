@@ -2195,3 +2195,94 @@ fn deep_read_card_typed_back_brings_its_state_back() {
     assert_eq!(state(&r)["birth"], before["birth"], "after the next Watch");
     assert_eq!(back, (None, m.wallet_state_record()), "before it");
 }
+
+/// A wallet's file from one computer, opened on another whose Bitcoin Core holds the same wallet
+/// from a later time only: the start the file knows is the first computer's. An empty list there
+/// says nothing of the blocks before, so the birth stays, and the offer tells from when it looked.
+#[test]
+fn deep_read_state_of_another_computer_never_rolls_the_birth() {
+    let (_, _, m) = rolled();
+    let born = state(&m)["birth"].clone();
+    let started = state(&m)["scan_from"].clone();
+    assert!(started.is_u64(), "{started}");
+    let (mut node, sc, mut r) = reopen(&m);
+    ws::listed(&sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, held_since(mt(320_000)));
+    script_block(&sc, 300_000);
+    observe(&sc, TIP, Some(&[]), Some(TIP - 144));
+    ws::watch(&mut r, &mut node, &sc);
+    assert_eq!(state(&r)["birth"], born, "started {started}");
+    assert!(r.offer_note(&node).is_some());
+}
+
+/// A created wallet's file names no scan start, only its birth: on the computer whose scan began at
+/// that birth the offer is not raised and an empty list rolls the birth; on a computer whose Bitcoin
+/// Core took the wallet later, neither.
+#[test]
+fn deep_read_created_wallet_is_late_only_where_core_took_it_late() {
+    let approval = json!({
+        "network": "signet", "height": 301_234, "tip_source": "node",
+        "median_time": mt(301_234),
+    });
+    let record =
+        refugium_view::create::a8::wallet_state_record(&approval, "Owner and Heir", ws::NOW)
+            .unwrap();
+    for (since, own) in [(mt(301_234) - 86_400, true), (mt(320_000), false)] {
+        let (mut node, sc) = node_at(TIP);
+        let mut draft = read_and_check(None, &mut node, &sc).to_draft();
+        draft.retain(|r| r.kind != KIND_WALLET_STATE);
+        draft.push(refugium_view::saveload::format::Record {
+            kind: KIND_WALLET_STATE,
+            tier: 2,
+            data: record.clone(),
+        });
+        let mut m = RestoreModel::new();
+        assert!(m.from_setup(&draft));
+        ws::check(&mut m, &mut node, &sc);
+        sc.clear();
+        ws::listed(&sc);
+        sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+        sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+        sc.reply(Method::ListDescriptors, held_since(since));
+        script_block(&sc, 301_234);
+        if own {
+            observe(&sc, 311_000, Some(&[]), Some(310_856));
+        }
+        ws::watch(&mut m, &mut node, &sc);
+        let birth = state(&m)["birth"]["height"].clone();
+        assert_eq!(birth, json!(if own { 310_856 } else { 301_234 }), "{since}");
+    }
+}
+
+/// A node still behind the block the wallet's first scan started at: the run asks it for no block
+/// it does not have, and it still watches.
+#[test]
+fn deep_read_a_start_above_the_nodes_tip_asks_for_no_block() {
+    let (_, _, m) = rolled();
+    let born = state(&m)["birth"].clone();
+    let (mut node, sc) = node_at(200_000);
+    let mut r = RestoreModel::new();
+    assert!(r.from_setup(&m.to_draft()));
+    ws::check_at(
+        &mut r,
+        &mut node,
+        &sc,
+        &refugium_view::restore::RealApi,
+        200_000,
+    );
+    sc.clear();
+    ws::listed(&sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, held_since(mt(190_000)));
+    let before = sc.calls().len();
+    ws::watch(&mut r, &mut node, &sc);
+    assert_eq!(state(&r)["birth"], born);
+    assert!(
+        !sc.calls()[before..].contains(&Method::GetBlockHash),
+        "a block the node lacks was asked for"
+    );
+    assert!(r.offer_note(&node).is_some());
+}

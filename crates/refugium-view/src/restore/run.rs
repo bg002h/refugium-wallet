@@ -138,9 +138,12 @@ pub(crate) struct ObservePlan {
     pub rescan_from: Option<u64>,
     /// "Nothing is missing": the run is the check alone, no other call.
     pub only: bool,
-    /// The wallet's state says where its first scan started, so the missing-payments line speaks
-    /// for a late start; otherwise item 5 compares Core's own import time with the plan's start.
-    pub start_known: bool,
+    /// Where the wallet's first scan started, as its state says (a created wallet's: its birth):
+    /// the missing-payments line speaks for a late start then. `None`: item 5 compares Core's own
+    /// import time with the plan's start.
+    pub start: Option<u64>,
+    /// The session tip's height (0 without one): a start above it is no block of this node yet.
+    pub tip: u64,
 }
 
 /// MOH 5.3: the birth an observation sets.
@@ -779,7 +782,7 @@ impl Steps<'_, '_> {
     /// were never looked for. `None` when the wallet's state knows its start, or Core gives no
     /// time.
     fn started_late(&mut self) -> Step<Option<u64>> {
-        let Some(since) = self.held_since.filter(|_| !self.call.observe.start_known) else {
+        let Some(since) = self.held_since.filter(|_| self.call.observe.start.is_none()) else {
             return Ok(None);
         };
         let late = match self.call.plan {
@@ -789,6 +792,19 @@ impl Steps<'_, '_> {
             StartPlan::Floor(floor) => since > self.block_median(floor)?,
         };
         Ok(late.then_some(since))
+    }
+
+    /// Whether the scan Core made when it took the descriptors started later than the start the
+    /// wallet's state knows: the state speaks of a scan on another computer, or of a rescan here.
+    /// Nothing tells the two apart, so an empty list then says nothing of the birth, and a scan
+    /// that ended here lately does not take the offer away.
+    fn started_elsewhere(&mut self) -> Step<bool> {
+        match (self.held_since, self.call.observe.start) {
+            // The node is behind that block: nothing here says that its payments were looked for.
+            (Some(_), Some(start)) if start > self.call.observe.tip => Ok(true),
+            (Some(since), Some(start)) => Ok(since > self.block_median(start)?),
+            _ => Ok(false),
+        }
     }
 
     fn all(&mut self) -> Step<Outcome> {
@@ -809,7 +825,7 @@ impl Steps<'_, '_> {
                 // ruling 2026-10-21); an earlier session's recent end gives
                 // 5b (STOP 1 ruled); the model decides the offer.
                 self.held_late = self.started_late()?;
-                let late = self.held_late.is_some();
+                let late = self.held_late.is_some() || self.started_elsewhere()?;
                 let recent = !late && !self.call.scanned && self.recent_end();
                 // A scan cut off before its end counts for nothing (MOH 5.3): Core holds the
                 // descriptors, but an empty wallet then says nothing of the birth.

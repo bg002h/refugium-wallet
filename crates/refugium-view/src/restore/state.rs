@@ -366,10 +366,11 @@ impl RestoreModel {
             catch_up,
             rescan_from: None,
             only: false,
-            start_known: self
+            start: self
                 .wallet_state
                 .as_ref()
-                .is_some_and(|w| w.scan_from.is_some()),
+                .and_then(|w| w.scan_from.or(w.birth.as_ref().map(|b| b.height))),
+            tip: node.session_tip().map_or(0, |t| t.blocks),
         }
     }
 

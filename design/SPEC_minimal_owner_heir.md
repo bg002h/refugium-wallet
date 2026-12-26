@@ -1214,7 +1214,9 @@ month before the typed one, the floor), no earlier scan covers this restore: the
 have looked only from <month> on. If money seems to be missing, scan again from <birth>." before what a rescan costs. `<month>` is
 that import time's year and month, `<birth>` this restore's own start: code 1's date, the year and month, or the floor's block. One
 offer too many (after a rescan Core still gives the first import's time) is accepted. A wallet state that says where its first scan
-started has the missing-payments line instead.
+started has the missing-payments line instead. That state may come from another computer: when Core's import time here is later than
+the block that scan started at (a created wallet's: its birth), or this node has not reached that block, the rescan offer stands with
+its usual words and nothing rolls.
 
 **Another card over an opened wallet.** When the card in step 2 is changed and a wallet state is held, the state (birth, name, scan
 start, registered devices) and code 1 are the first card's: they go, and so does the open signing-device panel. While the wallet's

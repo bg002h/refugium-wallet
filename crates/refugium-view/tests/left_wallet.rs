@@ -306,3 +306,52 @@ fn left_wallet_stopped_mint_ends_later() {
     assert!(m.minted().is_some());
     assert_eq!(node.running(), None);
 }
+
+/// The same file closed and opened again while a job runs is another opening: the result of the
+/// first is not the second's, whether it is good or an error, and the second can start its own.
+#[test]
+fn deep_read_the_same_file_opened_twice() {
+    for fails in [false, true] {
+        let (mut node, sc) = connected();
+        let mut m = restore_set();
+        let file = m.to_draft();
+        let call = m.begin_check(&mut node).unwrap();
+        m.clear();
+        assert!(m.from_draft(&file));
+        if fails {
+            sc.fail(
+                Method::GetBlockchainInfo,
+                refugium_node::core::Failure::NoReply,
+            );
+        } else {
+            sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+        }
+        let done = run_check(call, &mut sc.clone(), &CLOCK, &SetApi::restore());
+        m.finish_check(&mut node, done);
+        assert_eq!(m.to_draft(), file, "fails {fails}");
+        assert_eq!(m.step5(&node).set_id, None, "fails {fails}");
+        assert_eq!(node.running(), None, "fails {fails}");
+    }
+
+    // The scan, and then the second opening's own.
+    let (mut node, sc) = connected();
+    let mut m = restore_set();
+    let file = m.to_draft();
+    check_fast(&mut m, &mut node, &sc);
+    let call = m.begin_watch(&mut node).unwrap();
+    m.clear();
+    assert!(m.from_draft(&file));
+    script_import_run(&sc);
+    let done = run_watch(call, &mut sc.clone(), &CLOCK, &mut |_| {});
+    m.finish_run(&mut node, done);
+    assert_eq!(m.to_draft(), file);
+    assert_ne!(m.amounts(&node), Amounts::Watching);
+    assert_eq!(node.running(), None);
+    sc.clear();
+    check_fast(&mut m, &mut node, &sc);
+    let call = m.begin_watch(&mut node).unwrap();
+    script_import_run(&sc);
+    let done = run_watch(call, &mut sc.clone(), &CLOCK, &mut |_| {});
+    m.finish_run(&mut node, done);
+    assert_eq!(m.amounts(&node), Amounts::Watching, "its own scan counts");
+}

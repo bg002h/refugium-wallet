@@ -2846,6 +2846,34 @@ fn deep_read_new_question_names_the_running_mint() {
     assert!(app.global::<NodeBridge>().get_job_running(), "Go back");
 }
 
+/// Save as while a Mint runs: the work is the same wallet under another name, so the card lands in
+/// it and in the new file, and the first file keeps what it held.
+#[test]
+fn deep_read_save_as_during_a_mint_keeps_its_card() {
+    let (app, dir, path, _sc, release) = window_with_a_running_mint("mint_save_as");
+    let second = dir.join("home").join("second.dat");
+    let before = file_draft(&dir, &path);
+    press_id(&app, "StartFlowHeader::header-save-as");
+    field(&app, "Save to").set_accessible_value(second.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    pump_until(&app, "the second file", |a| {
+        second.exists() && !a.global::<SaveLoadBridge>().get_save_open()
+    });
+    release.send(()).unwrap();
+    pump_until(&app, "the card", |a| {
+        a.global::<CreateBridge>().get_minted()
+    });
+    mock_elapsed_time(Duration::from_millis(2500));
+    settle(&app);
+    pump_until(&app, "the card in the second file", |_| {
+        file_draft(&dir, &second) != before
+    });
+    assert_eq!(file_draft(&dir, &path), before, "the first file");
+    assert!(lock_held(&dir, &second) && !lock_held(&dir, &path));
+}
+
 /// The Mint ends while a question stands: a button that spoke of no loss does not lose its card.
 #[test]
 fn deep_read_a_mint_that_ends_under_a_question_is_told_before_it_is_lost() {

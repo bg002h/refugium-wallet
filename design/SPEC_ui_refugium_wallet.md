@@ -6381,6 +6381,9 @@ a good Refresh lists them all again, the Review, Save and "Saved to" lines are n
 Build's result reads "Balance's latest read no longer shows every coin this PSBT spends as
 confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one."
 Under a rest choice, a later read that lists an input with fewer than W confirmations: T-RP-14, the Review stays.
+A payment signed at a reached height that a later read finds ahead again (blocks undone): the Review stays, and above it
+"Bitcoin Core undid blocks after this PSBT was built: block <H> is not reached any more. Bitcoin Core refuses this payment before <when H>. After that the same PSBT works."
+The addresses in the Review are written by the wallet from the PSBT's scripts for the network in use, not copied from `decodepsbt`.
 A Core reply to any of these calls is
 classified by §4.2.1's table "Replies after Connect" (rows R9 to R11 and R14, and R1
 to R4, R12 and R13; §12.1 rows E18, E24, E26, E33 and E34); after a refusal or error the fields are
