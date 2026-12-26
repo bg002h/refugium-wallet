@@ -12,7 +12,7 @@ pub mod texts;
 
 use crate::balance::FirstEpoch;
 use crate::epoch::{EpochValues, Kind};
-use crate::wallet::{Lock, PartKind, Reading, read_label};
+use crate::wallet::{Lock, PartKind, Passed, Reading, read_label};
 
 /// One counted output of a wallet of the grid.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,9 +166,11 @@ pub struct Cell {
     pub floored: bool,
     /// Move forward has a target (GR-5.4): d(k) is an epoch and the read lists wallet (k, t).
     pub move_target: bool,
-    /// The epoch is open and its calendar date is reached: only then does a text say the date
-    /// is past.
+    /// The epoch is open and its calendar date (its calendar floor, when it has no such date) is
+    /// reached: only then does a text say the date is past.
     pub calendar_reached: bool,
+    /// The epoch is open and its calendar floor is reached.
+    pub floor_reached: bool,
     /// The epoch is open and a date its label names is reached (or it names none): the kind alone
     /// never says the epoch opened (rw-open-kind-claims-anchor-only).
     pub date_reached: bool,
@@ -504,15 +506,18 @@ struct Now {
 }
 
 /// The openings of a coin confirmed at height and time `coin` (`None`: unconfirmed) under `r`
-/// (GR-2). A part opens at the latest of its locks; a part with a date lock counts only once the
-/// date is reached (`open`: the epoch open and its time deadline passed) and only for the label's
-/// earliest date, and then a part of nothing but that date opens at the tip. A wait that counts
+/// (GR-2). A part opens at the latest of its locks; a part with a date lock counts only once that
+/// date is `passed`, and a part of nothing but passed dates opens at the tip. A wait that counts
 /// time (BIP 68) runs from the time of the coin's block to the tip's median time; what is left of
 /// it is placed at 600 seconds a block.
-fn openings(r: &Reading, coin: Option<(u64, Option<u64>)>, now: Now, open: bool) -> Openings {
+fn openings(
+    r: &Reading,
+    coin: Option<(u64, Option<u64>)>,
+    now: Now,
+    passed: Passed<'_>,
+) -> Openings {
     let blocks = now.blocks;
     let mut found = Openings::default();
-    let earliest = r.earliest_date();
     for (i, p) in r.parts.iter().enumerate() {
         if p.kind == PartKind::Open {
             continue;
@@ -562,8 +567,8 @@ fn openings(r: &Reading, coin: Option<(u64, Option<u64>)>, now: Now, open: bool)
                     }
                 }
                 Lock::FromDate(d) => {
-                    // Only the earliest date is the one a reached date reaches (rw#143 C-A).
-                    if !open || Some(d.as_str()) != earliest {
+                    // Each heir can have a date of their own, so every date is judged by itself.
+                    if !passed.date(d) {
                         ok = false;
                     }
                 }
@@ -588,6 +593,18 @@ fn openings(r: &Reading, coin: Option<(u64, Option<u64>)>, now: Now, open: bool)
         }
     }
     found
+}
+
+/// The dates of `w`'s label `r` that are passed at the read. mr's time deadline (`open`) is the main
+/// wallet's; a variant can have a date of its own, judged by its day.
+fn passed_of<'a>(w: &GridWallet, r: &'a Reading, now: Now, open: bool, known: bool) -> Passed<'a> {
+    if w.s == 0 {
+        r.passed(open, now.mediantime)
+    } else if known {
+        Passed::by_day(now.mediantime)
+    } else {
+        Passed::default()
+    }
 }
 
 fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
@@ -642,9 +659,10 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     if calendar.is_none() {
         for w in wallets.iter().filter(|w| !w.coins.is_empty()) {
             let Some(r) = reading_of(w) else { continue };
+            let passed = passed_of(w, &r, now, open, kind.is_some());
             for c in &w.coins {
                 let h = (c.confirmations > 0).then(|| (blocks + 1).saturating_sub(c.confirmations));
-                let found = openings(&r, h.map(|h| (h, c.time)), now, open);
+                let found = openings(&r, h.map(|h| (h, c.time)), now, passed);
                 uncounted |= found.uncounted;
                 let (date, wait) = (found.date, found.wait);
                 // An unconfirmed coin's wait path opens no sooner than its confirmation in the next
@@ -652,7 +670,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                 // that bound, else the coin has no opening yet (W-E5).
                 if h.is_none() {
                     let next = Some((blocks + 1, Some(now.mediantime)));
-                    let bound = openings(&r, next, now, open).wait;
+                    let bound = openings(&r, next, now, passed).wait;
                     if let (None, Some(b)) = (wait, bound)
                         && date.is_none_or(|d| d.f > b.f)
                     {
@@ -680,7 +698,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                             let parts = found.parts.iter().filter(at).map(|(i, _)| *i);
                             o.at_parts(&parts.collect::<Vec<_>>())
                         } else {
-                            o.first(h.unwrap_or(blocks + 1), open)
+                            o.first(h.unwrap_or(blocks + 1), passed)
                         }
                     });
                     first = Some(First {
@@ -713,7 +731,8 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                 p.kind != PartKind::Open && p.locks.iter().all(height)
             });
             let time = blocks_too.then_some(now.mediantime);
-            let o = openings(r, Some((blocks + 1, time)), now, open);
+            let passed = r.passed(open, now.mediantime);
+            let o = openings(r, Some((blocks + 1, time)), now, passed);
             match (o.date, o.wait) {
                 (Some(d), Some(w)) => Some(d.f.min(w.f)),
                 (d, w) => d.or(w).map(|o| o.f),
@@ -759,10 +778,20 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     let floored = considered
         .iter()
         .any(|w| reading_of(w).is_some_and(|r| r.floor != crate::wallet::Floor::None));
-    let has_date = r0.as_ref().is_some_and(|r| {
-        r.calendar_date.is_some() || matches!(r.floor, crate::wallet::Floor::Calendar(_))
+    // The epoch's calendar date and its calendar floor, each judged by itself: they can belong to
+    // different heirs.
+    let date = r0.as_ref().and_then(|r| r.calendar_date.as_deref());
+    let floor = r0.as_ref().and_then(|r| match &r.floor {
+        crate::wallet::Floor::Calendar(d) => Some(d.as_str()),
+        _ => None,
     });
-    let calendar_reached = open && has_date;
+    let passed = |d: &&str| {
+        r0.as_ref()
+            .is_some_and(|r| r.passed(open, now.mediantime).date(d))
+    };
+    let has_date = date.is_some() || floor.is_some();
+    let floor_reached = floor.as_ref().is_some_and(passed);
+    let calendar_reached = date.as_ref().map_or(floor_reached, passed);
     let height_reached = epoch_date.is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
     let date_reached = kind == Some(Kind::Open)
         && (height_reached || calendar_reached || (epoch_date.is_none() && !has_date));
@@ -784,10 +813,10 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                 && (matches!(tag, Some(Tag::Funded | Tag::RefreshSoon))
                     || (tag == Some(Tag::MoveSoon) && first.is_some_and(|f| f.timed.is_some())))
         })
-        .filter(|_| !open && matches!(kind, Some(Kind::InsideLead | Kind::Open)))
-        .and_then(|r| match &r.floor {
-            crate::wallet::Floor::Calendar(d) => Some(d.clone()),
-            _ => r.calendar_date.clone(),
+        .filter(|_| matches!(kind, Some(Kind::InsideLead | Kind::Open)))
+        .and_then(|_| {
+            let ahead = [floor, date].into_iter().flatten().filter(|d| !passed(d));
+            ahead.min().map(str::to_owned)
         })
         .and_then(placed);
     let tag = if soon_date.is_some() {
@@ -810,7 +839,9 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         .map(|o| CellWho {
             open: o.open_lines(),
             first: first_who.unwrap_or_default(),
-            next: o.first(blocks + 1, open),
+            next: r0.as_ref().map_or_else(String::new, |r| {
+                o.first(blocks + 1, r.passed(open, now.mediantime))
+            }),
             wait: o.wait(),
             calendar: o.calendar(),
             later: o.later(),
@@ -837,6 +868,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         floored,
         move_target: false,
         calendar_reached,
+        floor_reached,
         date_reached,
         who,
         soon_date,

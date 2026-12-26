@@ -516,13 +516,11 @@ pub(crate) fn name_the_wait(
         ActionKind::Move | ActionKind::MoveIn { .. } => f.tgt_label,
     };
     let Some(label) = label else { return };
-    let (Some(o), Some(r)) = (crate::wallet::others(label, roles_known), read_label(label)) else {
+    let Some(o) = crate::wallet::others(label, roles_known) else {
         return;
     };
-    let reached = r
-        .earliest_date()
-        .is_some_and(|d| d <= crate::wallet::texts::block_date(f.mediantime).as_str());
-    let who = o.first(f.blocks.saturating_add(1), reached);
+    let passed = crate::wallet::Passed::own_day(f.mediantime);
+    let who = o.first(f.blocks.saturating_add(1), passed);
     if let Some(p) = picture {
         p.after_caption = named(&p.after_caption, &who);
     }

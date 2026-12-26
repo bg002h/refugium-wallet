@@ -6471,6 +6471,7 @@ fn canvas_c3a_date_opened_wait_names_no_future_block() {
     let by_height = Wal::new(WAIT_BOTH)
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead()
         .coins(&coins);
     assert_eq!(
         by_height.screen().rows,
@@ -6812,9 +6813,10 @@ fn arc218_rows(v: &[(&str, &str)]) -> Vec<(String, String)> {
 #[test]
 fn arc218_m3_both_calendar_tile_lead_rows() {
     let c = [(150_000u64, 48_181u64)];
-    // Both, height reached.
+    // Both, height reached, the date ahead.
     let w = Wal::new(BOTH_DATES)
         .at(1_300_000)
+        .date_ahead()
         .coins(&c)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
     let s = w.screen();

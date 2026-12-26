@@ -2412,6 +2412,11 @@ pub fn moved_to_new_addresses_a_new(name: impl std::fmt::Display) -> String {
         "{name} moved to new addresses (a new lock period). Register its new spending rules on your devices and match its new first address; until then only its new first address is shown."
     )
 }
+pub fn moved_press_back_to_register(name: impl std::fmt::Display) -> String {
+    format!(
+        "{name} moved to new addresses (a new lock period). Press Back and register {name} on this device again, with the registration file that page gives now. After that its new first address shows here."
+    )
+}
 pub fn only_the_first_address_is_shown_2(
     p1: impl std::fmt::Display,
     p2: impl std::fmt::Display,

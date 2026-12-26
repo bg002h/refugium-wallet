@@ -550,13 +550,15 @@ impl Walk {
 
     /// The walk resumed from a kept record.
     pub fn resume(input: WalkInput, record: WalkRecord) -> Walk {
-        Walk {
+        let mut w = Walk {
             input,
             record,
             lines: BTreeMap::new(),
             left: false,
             receive_gated: false,
-        }
+        };
+        w.read_addresses_again();
+        w
     }
 
     /// The record to keep.
@@ -1203,10 +1205,40 @@ impl Walk {
         if refuge >= self.input.refuges.len() {
             return Some(ReceiveNote::closed());
         }
-        if self.input.refuges[refuge].epoch != epoch {
-            return Some(ReceiveNote::closed());
+        // Another epoch is judged as that epoch's own: the devices registered in it count, those
+        // of this one do not. Asking moves nothing.
+        let mut at = self.clone();
+        at.set_epoch(refuge, epoch);
+        at.receive_note(refuge)
+    }
+
+    /// The first epoch that still hands out an address is a later one than the walk's: the refuge
+    /// moves there. Its page says so until the holder has been at the new registration file.
+    pub fn move_to_epoch(&mut self, refuge: usize, epoch: u64) {
+        self.set_epoch(refuge, epoch);
+        if let Some(r) = self.input.refuges.get(refuge) {
+            let line = refugium_words::create::moved_press_back_to_register(&r.name);
+            self.lines.insert(refuge, line);
         }
-        self.receive_note(refuge)
+    }
+
+    /// The holder passed the refuge's registration page: its first address is read again.
+    pub fn clear_address_line(&mut self, refuge: usize) {
+        self.lines.remove(&refuge);
+    }
+
+    /// From the Finish screen back to Signing devices: what was put off there is still open.
+    pub fn back_to_devices(&mut self) {
+        self.record.screen = screen_name(Screen::Devices).to_owned();
+        self.read_addresses_again();
+    }
+
+    /// The first addresses kept from an earlier visit are read again at today's tip: only that
+    /// read finds out that a refuge moved to a later epoch.
+    fn read_addresses_again(&mut self) {
+        for r in &mut self.input.refuges {
+            r.first_address.clear();
+        }
     }
 
     /// How many addresses of the refuge Receive shows while its limit holds: `Some(1)` (index 0

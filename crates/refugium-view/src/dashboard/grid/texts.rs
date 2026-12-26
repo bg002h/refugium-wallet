@@ -486,7 +486,7 @@ fn reading_lines(row: &Row, c: &Cell, blocks: u64, dating: Dating) -> Vec<String
             let id = if open { "T-GR-104" } else { "T-GR-105" };
             lines.push(fill(id, &[("<DATE>", d)]));
         }
-        if let (Floor::Calendar(d), false) = (&r.floor, open) {
+        if let (Floor::Calendar(d), false) = (&r.floor, c.floor_reached) {
             lines.push(fill("T-GR-113", &[("<FLOOR>", d)]));
         }
     } else {
@@ -586,6 +586,10 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         return vec![t("T-GR-42").to_owned()];
     };
     let mut v = vec![];
+    let itself = |d: &str| {
+        let text = fill("T-GR-106", &[("<E>", &epoch), ("<DATE>", d)]);
+        of(text, |w| &w.calendar)
+    };
     if !c.funded {
         if r.is_wait {
             let wait = r.wait_words.clone().unwrap_or_default();
@@ -612,6 +616,9 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
                 }
                 let floored = matches!(&r.floor, Floor::Calendar(_));
                 v.push(of(s, if floored { |w| &w.wait } else { |w| &w.later }));
+                if let (true, Some(d)) = (floored, &r.calendar_date) {
+                    v.push(itself(d));
+                }
             }
         } else if let Some(h) = r.epoch_date {
             v.push(fill("T-GR-33", &[("<EPOCH WHEN>", &when_of(h))]));
@@ -639,10 +646,6 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         return v;
     }
     let both = r.epoch_date.is_some() && r.calendar_date.is_some();
-    let itself = |d: &str| {
-        let text = fill("T-GR-106", &[("<E>", &epoch), ("<DATE>", d)]);
-        of(text, |w| &w.calendar)
-    };
     match c.first {
         Some(f) if f.path == Path::Date => {
             let text = ws::card_date(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX)));
@@ -684,6 +687,9 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
                     ],
                 );
                 v.push(of(text, |w| &w.wait));
+                if let Some(d) = &r.calendar_date {
+                    v.push(itself(d));
+                }
                 if c.soon_date.is_some() {
                     v.push(t("T-GR-36").to_owned());
                 }

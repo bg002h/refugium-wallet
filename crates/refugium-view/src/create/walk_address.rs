@@ -29,6 +29,8 @@ pub const OP_ADDR_WAITING: &str = refugium_words::create::READING_THIS_ADDRESS_F
 enum Halt {
     /// An outcome of its own.
     Line(String),
+    /// The first epoch that still hands out an address is this later one, and the line that says so.
+    Later(u64, String),
     /// A reply ended it.
     Reply,
 }
@@ -92,6 +94,8 @@ pub struct WalkAddressDone {
     end: JobEnd,
     /// The address, or the line to show in its place; `None` when a reply ended the job.
     result: Option<Result<String, String>>,
+    /// The later epoch the wallet has moved to, when that is why there is no address.
+    later: Option<u64>,
     k: usize,
     e: u64,
     stamp: Stamp,
@@ -126,17 +130,19 @@ pub fn run_walk_address(
     let mut job = JobRun::new(&ticket, core, clock);
     let ready = crate::restore::check::prepared(inputs, crate::restore::session_network())
         .map_err(Halt::Line);
-    let result = match ready.and_then(|inputs| steps(&inputs, (k, e), &name, &mut job, api, export))
-    {
-        Ok(a) => Some(Ok(a)),
-        Err(Halt::Line(l)) => Some(Err(l)),
-        Err(Halt::Reply) => None,
-    };
+    let (result, later) =
+        match ready.and_then(|inputs| steps(&inputs, (k, e), &name, &mut job, api, export)) {
+            Ok(a) => (Some(Ok(a)), None),
+            Err(Halt::Line(l)) => (Some(Err(l)), None),
+            Err(Halt::Later(first, l)) => (Some(Err(l)), Some(first)),
+            Err(Halt::Reply) => (None, None),
+        };
     let end = job.end();
     WalkAddressDone {
         ticket,
         end,
         result,
+        later,
         k,
         e,
         stamp,
@@ -172,13 +178,14 @@ fn steps(
         api,
     ) {
         FirstEpoch::Epoch(first) if first > e => {
-            return Err(Halt::Line(fill(
+            let line = fill(
                 FIRST_ADDRESS_TOO_CLOSE,
                 &[
                     ("<H>", &tip.blocks.to_string()),
                     ("<date>", &super::approve::human_date(tip.mediantime)),
                 ],
-            )));
+            );
+            return Err(Halt::Later(first, line));
         }
         FirstEpoch::Epoch(_) => {}
         FirstEpoch::None => {
@@ -291,6 +298,7 @@ impl CreateModel {
             ticket,
             end,
             result,
+            later,
             k,
             e,
             stamp,
@@ -305,6 +313,10 @@ impl CreateModel {
         }
         let Some(w) = self.walk_mut() else { return };
         if w.input().refuges.get(k).is_none_or(|r| r.epoch != e) {
+            return;
+        }
+        if let Some(first) = later {
+            w.move_to_epoch(k, first);
             return;
         }
         match result {

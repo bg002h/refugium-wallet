@@ -2,7 +2,7 @@
 //! than one path open at any time. Its screens list who can spend, and their sentences on the wait
 //! name the path that has it. Every other wallet's sentences stay as they are.
 
-use super::label::{Lock, Part, PartKind, Reading, read_label};
+use super::label::{Lock, Part, PartKind, Passed, Reading, read_label};
 use super::texts;
 use crate::balance::plain::{ANY_TIME, plain_paths, when_words};
 
@@ -209,11 +209,11 @@ impl Others {
         })
     }
 
-    /// Who a coin confirmed at `h` opens to first; `reached` as in
+    /// Who a coin confirmed at `h` opens to first; `passed` as in
     /// [`Reading::coin_open_height_reached`].
-    pub(crate) fn first(&self, h: u64, reached: bool) -> String {
-        let open = self.reading.coin_open_height_reached(h, reached);
-        self.names(|p| open.is_some() && self.reading.part_open_height(p, h, reached) == open)
+    pub(crate) fn first(&self, h: u64, passed: Passed<'_>) -> String {
+        let open = self.reading.coin_open_height_reached(h, passed);
+        self.names(|p| open.is_some() && self.reading.part_open_height(p, h, passed) == open)
     }
 }
 

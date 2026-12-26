@@ -180,7 +180,11 @@ impl WalkUi {
                     title: refugium_words::create::FINISH.to_owned(),
                     text: with_notice(f.ready_note),
                     rows: Vec::new(),
-                    buttons: vec![f.button],
+                    // What was put off at Signing devices is done there later (Receive names it).
+                    buttons: vec![
+                        f.button,
+                        refugium_words::create::SIGNING_DEVICES_2.to_owned(),
+                    ],
                 }
             }
         }
@@ -226,6 +230,9 @@ impl WalkUi {
             (Screen::Phone, Some(_), _) => self.notice = Some(w.answer_phone(None)),
             (_, None, "Skip") => w.skip(),
             (Screen::Node, None, "Connect") => return Some(WalkAction::Connect),
+            (Screen::Finish, None, refugium_words::create::SIGNING_DEVICES_2) => {
+                w.back_to_devices();
+            }
             (Screen::Finish, None, _) => w.leave(),
             (_, None, "Done") => w.done(),
             _ => {}
@@ -291,7 +298,12 @@ impl WalkUi {
                 self.notice = w.answer_addr(l, k, false);
                 self.forward(w);
             }
-            (_, "Done" | "My device now holds my seed" | "Skip") => self.forward(w),
+            (_, "Done" | "My device now holds my seed" | "Skip") => {
+                if let SeedScreen::Reg(_, k) = screen {
+                    w.clear_address_line(k);
+                }
+                self.forward(w);
+            }
             _ => {}
         }
         None

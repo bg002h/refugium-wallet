@@ -2,7 +2,8 @@
 //! label, its counted outputs and the latest read's epoch values. Display only.
 
 use super::label::{
-    Dates, Floor, Lock, PartKind, Subtitle, classes, days_to_date, read_label, wallet_open_height,
+    Dates, Floor, Lock, PartKind, Passed, Subtitle, classes, days_to_date, read_label,
+    wallet_open_height,
 };
 use super::texts;
 use super::who::{Others, in_sentence, join, listed, named, others, path_rows};
@@ -258,22 +259,22 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     s.subtitle = subtitle.join(" · ");
 
     let blocks = input.blocks;
-    // A calendar date is reached when the epoch is open, mr's time deadline is below the median time
-    // past and every `from height` lock is ahead (SP-2): an anchor-only axis can open the epoch first.
+    // A calendar date is passed when the epoch is open and the date itself is below the median time
+    // past (SP-2): an anchor-only axis can open the epoch first, and each heir can have a date of
+    // their own, so the date named and the floor are judged one by one.
     let height_reached = r
         .epoch_date
         .is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
-    let calendar_reached = input.kind == Some(Kind::Open)
-        && input.date_passed
-        && !r.parts.iter().any(|p| {
-            p.locks.iter().any(
-            |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
-        )
-        });
+    let passed = r.passed(
+        input.kind == Some(Kind::Open) && input.date_passed,
+        input.mediantime,
+    );
+    let calendar_reached = r.calendar_date.as_deref().is_some_and(|d| passed.date(d));
     // Only a reached date says the wallet opened; the epoch's kind alone never does
     // (rw-open-kind-claims-anchor-only).
     let opened = height_reached || calendar_reached;
-    let floor_ahead = matches!(&r.floor, Floor::Calendar(_)) && !calendar_reached;
+    // A floor holds the coins only while no path without a wait has opened.
+    let floor_ahead = !opened && matches!(&r.floor, Floor::Calendar(d) if !passed.date(d));
     let confirmed: Vec<u64> = input
         .coins
         .iter()
@@ -294,15 +295,11 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         oldest.map_or(blocks.saturating_add(1), |c| {
             blocks.saturating_sub(c).saturating_add(1)
         }),
-        calendar_reached,
+        passed,
     );
 
     let oldest_at = oldest.map_or(blocks + 1, |c| blocks.saturating_sub(c) + 1);
-    let due_text = |t: &str| {
-        of(t.to_owned(), &|o: &Others| {
-            o.first(oldest_at, calendar_reached)
-        })
-    };
+    let due_text = |t: &str| of(t.to_owned(), &|o: &Others| o.first(oldest_at, passed));
 
     // Item 2: one note.
     let h_block = |h: i64| format::block(h);
@@ -386,6 +383,11 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 texts::card_calendar_floor(&when(h + n), d),
                 &Others::wait,
             ));
+            // Another heir's own date can come before the floor.
+            if let Some(d) = &r.calendar_date {
+                s.card
+                    .push(of(texts::card_wait_calendar(&e, d), &Others::calendar));
+            }
         } else if input.kind == Some(Kind::Open) && (opened || matches!(c.dates, Dates::None)) {
             // S-9: the epoch is open ("Your heirs can spend these coins now"): no future heir block under it.
             // G3-N18 (board R5): what is left of the oldest coin's own wait (its confirming block plus the
@@ -394,7 +396,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 let mut w = r.clone();
                 w.parts
                     .retain(|p| matches!(p.kind, PartKind::Wait | PartKind::Floored));
-                w.coin_open_height_reached(h, calendar_reached)
+                w.coin_open_height_reached(h, passed)
             };
             let left = oldest
                 .and(own_open)
@@ -415,9 +417,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                                 !seconds && oldest.is_some() && h.saturating_add(*n) <= blocks
                             }
                             Lock::FromHeight(x) => u64::try_from(*x).is_ok_and(|x| x <= blocks),
-                            Lock::FromDate(d) => {
-                                calendar_reached && r.calendar_date.as_deref() == Some(d.as_str())
-                            }
+                            Lock::FromDate(d) => passed.date(d),
                             Lock::FromNever => false,
                         });
                     if part.kind == PartKind::Open {
@@ -479,9 +479,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 s.card
                     .push(of(texts::card_wait_unconfirmed(&wait), &Others::wait));
             } else {
-                s.card.push(of(texts::card_wait(&when(open)), &|o| {
-                    o.first(h, calendar_reached)
-                }));
+                s.card
+                    .push(of(texts::card_wait(&when(open)), &|o| o.first(h, passed)));
             }
             if let (Some(d), false) = (&r.calendar_date, calendar_reached) {
                 s.card
@@ -526,31 +525,29 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
 
     // Item 5: the deposits.
     if r.is_wait {
-        match (&r.floor, floor_ahead) {
-            (Floor::Calendar(d), true) => s
+        match wallet_open_height(&r, blocks, None) {
+            Some(open) if r.ordered => s
                 .deposits
-                .push(of(texts::deposits_calendar_floor(&wait, d), &Others::wait)),
-            _ => match wallet_open_height(&r, blocks, None) {
-                Some(open) if r.ordered => s
-                    .deposits
-                    .push(of(texts::deposits_ordered(&when(open)), &|o| {
-                        o.first(blocks + 1, false)
-                    })),
-                _ => {
-                    s.deposits
-                        .push(of(texts::lead_deposits(&wait), &Others::wait));
-                    if let Some(h) = r.epoch_date {
-                        s.deposits.push(of(
-                            texts::deposits_epoch_date(&when(h as u64)),
-                            &Others::height,
-                        ));
-                    }
-                    if let Some(d) = &r.calendar_date {
-                        s.deposits
-                            .push(of(texts::deposits_calendar_date(d), &Others::calendar));
-                    }
+                .push(of(texts::deposits_ordered(&when(open)), &|o| {
+                    o.first(blocks + 1, Passed::default())
+                })),
+            _ => {
+                let lead = match &r.floor {
+                    Floor::Calendar(d) if floor_ahead => texts::deposits_calendar_floor(&wait, d),
+                    _ => texts::lead_deposits(&wait),
+                };
+                s.deposits.push(of(lead, &Others::wait));
+                if let Some(h) = r.epoch_date {
+                    s.deposits.push(of(
+                        texts::deposits_epoch_date(&when(h as u64)),
+                        &Others::height,
+                    ));
                 }
-            },
+                if let Some(d) = &r.calendar_date {
+                    s.deposits
+                        .push(of(texts::deposits_calendar_date(d), &Others::calendar));
+                }
+            }
         }
         let mut coins: Vec<Coin> = input.coins.to_vec();
         coins.sort_by_key(|c| c.confirmations);
@@ -558,13 +555,13 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             let amount = sbtc(coin.sats);
             let row = if floor_ahead {
                 amount
-            } else if coin.confirmations == 0 && !r.date_part_open(calendar_reached) {
+            } else if coin.confirmations == 0 && !r.date_part_open(passed) {
                 texts::row_unconfirmed(&amount)
             } else {
                 let h = blocks.saturating_sub(coin.confirmations) + 1;
-                match r.coin_open_height_reached(h, calendar_reached) {
+                match r.coin_open_height_reached(h, passed) {
                     Some(open) => of(texts::row_confirmed(&amount, &when(open)), &|o| {
-                        o.first(h, calendar_reached)
+                        o.first(h, passed)
                     }),
                     None => amount,
                 }
@@ -588,13 +585,13 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 x1: 0.5,
                 near: false,
             };
-            if coin.confirmations == 0 && !r.date_part_open(calendar_reached) {
+            if coin.confirmations == 0 && !r.date_part_open(passed) {
                 lane.note = texts::row_unconfirmed(&lane.amount);
             } else if !floor_ahead {
                 let h = blocks.saturating_sub(coin.confirmations) + 1;
-                if let Some(open) = r.coin_open_height_reached(h, calendar_reached) {
+                if let Some(open) = r.coin_open_height_reached(h, passed) {
                     lane.note = of(texts::row_confirmed(&lane.amount, &when(open)), &|o| {
-                        o.first(h, calendar_reached)
+                        o.first(h, passed)
                     });
                     lane.bar = true;
                     lane.x0 = axis(-(coin.confirmations as i64 - 1));
@@ -666,7 +663,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                     if own_date.is_some_and(|d| when == format!("from {d}")) =>
                 {
                     let d = own_date.unwrap_or_default();
-                    if calendar_reached && r.calendar_date.as_deref() == Some(d) {
+                    if passed.date(d) {
                         format!("since {d}")
                     } else {
                         when.to_owned()
@@ -742,12 +739,12 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             if r.is_wait {
                 if floor_ahead {
                     String::new()
-                } else if r.date_part_open(calendar_reached) {
+                } else if r.date_part_open(passed) {
                     // SP-2 Unordered locks: the reached date opened the coin (board D4's "open").
                     texts::ACTIVITY_OPEN.to_owned()
                 } else {
                     let at = r
-                        .coin_open_height_reached(h, calendar_reached)
+                        .coin_open_height_reached(h, passed)
                         .map(w)
                         .unwrap_or_default();
                     match (&r.calendar_date, calendar_reached) {

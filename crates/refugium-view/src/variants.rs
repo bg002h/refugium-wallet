@@ -372,7 +372,7 @@ impl BalanceModel {
                     &t,
                     &o.first(
                         (blocks + 1).saturating_sub(t_oldest.unwrap_or_default()),
-                        false,
+                        crate::wallet::Passed::default(),
                     ),
                 ),
                 None => t,

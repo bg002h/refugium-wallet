@@ -2969,14 +2969,14 @@ fn grid_wait_cell_names_the_path_in_every_sentence() {
             &floor,
             false,
             format!(
-                "{empty} Each deposit opens to Heir 2, 52,560 blocks (328 to 402 days) after it confirms, or on 2033-05-18, whichever comes later"
+                "{empty} Each deposit opens to Heir 2, 52,560 blocks (328 to 402 days) after it confirms, or on 2033-05-18, whichever comes later | Origin itself opens to Heir 3 on 2035-01-01, if that comes first."
             ),
         ),
         (
             &floor,
             true,
             format!(
-                "{oldest} Heir 2 at block 1,112,460, {left} or on 2033-05-18, whichever comes later."
+                "{oldest} Heir 2 at block 1,112,460, {left} or on 2033-05-18, whichever comes later. | Origin itself opens to Heir 3 on 2035-01-01, if that comes first."
             ),
         ),
         (

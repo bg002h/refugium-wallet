@@ -427,7 +427,60 @@ pub fn wallet_open_height(
     r.coin_open_height(h)
 }
 
+/// Which `from <YYYY-MM-DD>` dates of a label are passed at a read. Every date is judged by itself:
+/// a refuge can give each heir a date of their own. The default passes none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Passed<'a> {
+    /// The date mr's own time deadline of the epoch says is passed, by its exact time.
+    first: Option<&'a str>,
+    /// Every date whose day began before this time is passed.
+    time: Option<u64>,
+}
+
+impl Passed<'_> {
+    /// Each date by its day (BIP 113 compares a lock with the tip's median time).
+    pub(crate) fn by_day(mediantime: u64) -> Self {
+        Self {
+            first: None,
+            time: Some(mediantime),
+        }
+    }
+
+    /// The tip's own UTC day counts as passed.
+    pub(crate) fn own_day(mediantime: u64) -> Self {
+        Self::by_day(mediantime.saturating_add(1))
+    }
+
+    /// Whether the date `d` is passed.
+    pub fn date(self, d: &str) -> bool {
+        let time = self.time.and_then(|t| i64::try_from(t).ok());
+        self.first == Some(d)
+            || time
+                .zip(crate::dashboard::grid::date_unix(d))
+                .is_some_and(|(time, d)| d < time)
+    }
+}
+
 impl Reading {
+    /// The dates of this main wallet's label that are passed. `open`: whether mr's time deadline of
+    /// the epoch, which is the label's earliest date with its exact time, is below the tip's median
+    /// time; no date is passed before it, and a later date is judged by its own day.
+    pub fn passed(&self, open: bool, mediantime: u64) -> Passed<'_> {
+        if !open {
+            return Passed::default();
+        }
+        let dates = self.parts.iter().flat_map(|p| p.locks.iter());
+        Passed {
+            first: dates
+                .filter_map(|l| match l {
+                    Lock::FromDate(d) => Some(d.as_str()),
+                    _ => None,
+                })
+                .min(),
+            time: Some(mediantime),
+        }
+    }
+
     /// Whether somebody besides the holder of one path can spend now: more than one path is open at
     /// any time, or several people can each use the one that is.
     pub fn others_open_now(&self) -> bool {
@@ -457,10 +510,7 @@ impl Reading {
     /// Opening height using only calendar information the displayed tip proves; the tip's own UTC
     /// day counts as reached (the same rule as [`Self::independent_path_open`]).
     pub(crate) fn opening_at_tip(&self, confirmation: u64, mediantime: u64) -> Option<u64> {
-        let reached = self
-            .earliest_date()
-            .is_some_and(|d| d <= super::texts::block_date(mediantime).as_str());
-        self.coin_open_height_reached(confirmation, reached)
+        self.coin_open_height_reached(confirmation, Passed::own_day(mediantime))
     }
 
     /// Preserve conjunctions and separate paths when there is no single opening height.
@@ -481,55 +531,40 @@ impl Reading {
     /// part opens at the latest of its locks, the coin at the earliest of the parts whose locks
     /// are all heights; none for a label with a seconds wait.
     pub fn coin_open_height(&self, h: u64) -> Option<u64> {
-        self.coin_open_height_reached(h, false)
+        self.coin_open_height_reached(h, Passed::default())
     }
 
-    /// The earliest `from <YYYY-MM-DD>` date of the label: the one a reached epoch date reaches
-    /// (rw#143 C-A).
-    pub fn earliest_date(&self) -> Option<&str> {
-        self.parts
-            .iter()
-            .flat_map(|p| p.locks.iter())
-            .filter_map(|l| match l {
-                Lock::FromDate(d) => Some(d.as_str()),
-                _ => None,
-            })
-            .min()
+    /// SP-2 Unordered locks, separate parts: an heir part whose every lock is a passed date has
+    /// opened, so the coin is open now and has no block to name.
+    pub fn date_part_open(&self, passed: Passed) -> bool {
+        self.parts.iter().any(|p| {
+            p.kind == PartKind::Date
+                && p.locks
+                    .iter()
+                    .all(|l| matches!(l, Lock::FromDate(d) if passed.date(d)))
+        })
     }
 
-    /// SP-2 Unordered locks, separate parts: with `date_reached`, an heir part whose every lock is
-    /// `from` the earliest date has opened, so the coin is open now and has no block to name.
-    pub fn date_part_open(&self, date_reached: bool) -> bool {
-        let earliest = self.earliest_date();
-        date_reached
-            && self.parts.iter().any(|p| {
-                p.kind == PartKind::Date
-                    && p.locks
-                        .iter()
-                        .all(|l| matches!(l, Lock::FromDate(d) if Some(d.as_str()) == earliest))
-            })
-    }
-
-    /// [`Self::coin_open_height`] with `date_reached`: a `from <date>` lock whose date the holder's
-    /// screen knows is reached (SP-2 "Once one is reached the opening is one answer again") does
-    /// not hold its part, so a wait beside a reached floor date opens at h + N. A part whose locks
-    /// are that date only has opened (SP-2 "the reached one for separate parts"): the coin is open
-    /// now and this answers none ([`Self::date_part_open`]), never a later block of another part.
-    pub fn coin_open_height_reached(&self, h: u64, date_reached: bool) -> Option<u64> {
-        if self.seconds_wait || self.date_part_open(date_reached) {
+    /// [`Self::coin_open_height`] with the dates the holder's screen knows are `passed`: a
+    /// `from <date>` lock of such a date (SP-2 "Once one is reached the opening is one answer
+    /// again") does not hold its part, so a wait beside a reached floor date opens at h + N. A part
+    /// whose locks are passed dates only has opened (SP-2 "the reached one for separate parts"):
+    /// the coin is open now and this answers none ([`Self::date_part_open`]), never a later block
+    /// of another part.
+    pub fn coin_open_height_reached(&self, h: u64, passed: Passed) -> Option<u64> {
+        if self.seconds_wait || self.date_part_open(passed) {
             return None;
         }
         self.parts
             .iter()
             .filter(|p| p.kind != PartKind::Open)
-            .filter_map(|p| self.part_open_height(p, h, date_reached))
+            .filter_map(|p| self.part_open_height(p, h, passed))
             .min()
     }
 
-    /// When the one heir part `p` opens for a coin first confirmed at `h`, `date_reached` as in
+    /// When the one heir part `p` opens for a coin first confirmed at `h`, `passed` as in
     /// [`Self::coin_open_height_reached`]; none when that is no height.
-    pub(crate) fn part_open_height(&self, p: &Part, h: u64, date_reached: bool) -> Option<u64> {
-        let earliest = self.earliest_date();
+    pub(crate) fn part_open_height(&self, p: &Part, h: u64, passed: Passed) -> Option<u64> {
         let mut at = 0u64;
         let mut heights = false;
         let mut dated = false;
@@ -547,7 +582,7 @@ impl Reading {
                     heights = true;
                     0
                 }
-                Lock::FromDate(d) if date_reached && Some(d.as_str()) == earliest => {
+                Lock::FromDate(d) if passed.date(d) => {
                     dated = true;
                     0
                 }

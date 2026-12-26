@@ -7,6 +7,8 @@ use super::format::{
     KIND_WALLET_STATE, Record,
 };
 use super::texts::KIND_MINTED_UNENGRAVED;
+use crate::create::a10::KitsStatus;
+use crate::create::walk::{WalkInput, WalkRecord};
 use crate::create::{CreateModel, MintReplay};
 use crate::restore::RestoreModel;
 
@@ -242,6 +244,19 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
     let walk = only_record(item, KIND_WALK_INPUT)
         .zip(only_record(item, KIND_WALK_RECORD))
         .map(|(i, r)| (i.data.clone(), r.data.clone()));
+    // A walk or a kit status that does not read here (a later release wrote it) is not continued
+    // without it: the next save would drop it, and Receive's limits with it. Open in Restore
+    // keeps every record as it is.
+    if let Some((i, r)) = &walk
+        && (WalkInput::from_bytes(i).is_none() || WalkRecord::from_bytes(r).is_none())
+    {
+        return None;
+    }
+    if only_record(item, KIND_BACKUP_STATUS)
+        .is_some_and(|r| KitsStatus::from_bytes(&r.data).is_none())
+    {
+        return None;
+    }
     // Continue opens the Open step, where the walk resumes (R35).
     let step = u8::try_from(model.rail().len()).ok()?;
     let title = model.rail().get(usize::from(step) - 1)?.title;

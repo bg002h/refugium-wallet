@@ -107,9 +107,11 @@ pub fn fallback_text(
         )
         });
     let floor_ahead = matches!(&r.floor, Floor::Calendar(_)) && !calendar_reached;
-    // T-SD-20 and T-SD-21: a floor holds the change; nothing to acknowledge.
+    let dates = classes(&r).dates;
+    // T-SD-20 and T-SD-21: a floor holds the change; nothing to acknowledge, unless another heir's
+    // own date, with no wait, opens it: that date is named and acknowledged below.
     match &r.floor {
-        Floor::Calendar(date) if floor_ahead => {
+        Floor::Calendar(date) if floor_ahead && dates == Dates::None => {
             let wait = r.wait_words.clone().unwrap_or_default();
             lines.push(refugium_words::send::holds_this_payments_change_it_opens(
                 &e_title, &wait, date,
@@ -138,7 +140,6 @@ pub fn fallback_text(
         }
         _ => {}
     }
-    let dates = classes(&r).dates;
     let height_reached = |h: i64| u64::try_from(h).is_ok_and(|h| h <= blocks);
     // Open by an anchor-only axis, the label's date still ahead: the dated texts and tick below.
     let date_ahead = match &dates {

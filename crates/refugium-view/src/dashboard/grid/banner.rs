@@ -4,7 +4,7 @@
 
 use super::settings::dismissed_entry;
 use super::texts::{fill, t};
-use super::{GridRead, GridWallet, Lock, Now, PartKind, openings, reading_of};
+use super::{GridRead, GridWallet, Lock, Now, PartKind, openings, passed_of, reading_of};
 use crate::balance::{FirstEpoch, sbtc};
 use crate::dashboard::format::{block, epoch_title};
 use crate::epoch::Kind;
@@ -98,16 +98,16 @@ pub fn arrived(read: &GridRead) -> Vec<Arrived> {
         let Some(r) = reading_of(w) else { continue };
         let arrival = arrival_height(w);
         // A date part counts only once its date is reached, not by the epoch's kind alone.
-        let reached = read.epochs.date_passed(w.k, w.e);
+        let passed = passed_of(w, &r, now, read.epochs.date_passed(w.k, w.e), true);
         for c in &w.coins {
             let hit = if c.confirmations == 0 {
                 // An unconfirmed coin arrives when a date part of the label has all its locks reached.
-                openings(&r, None, now, reached)
+                openings(&r, None, now, passed)
                     .date
                     .is_some_and(|d| d.f <= blocks)
             } else {
                 let h = blocks.saturating_sub(c.confirmations).saturating_add(1);
-                let own = openings(&r, Some((h, c.time)), now, reached);
+                let own = openings(&r, Some((h, c.time)), now, passed);
                 let open = [own.date, own.wait].iter().flatten().any(|o| o.f <= blocks);
                 arrival.is_some_and(|a| h >= a) && open
             };

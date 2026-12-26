@@ -47,6 +47,17 @@ fn inputs_of(records: &[Record]) -> Option<(GuardedText, GuardedText, Vec<Entry>
     ))
 }
 
+/// The wallet state `records` hold: `Some(None)` when they hold none; `None` when a record is there
+/// that this version cannot read. The caller then refuses the item (T14): a state read as "none"
+/// would be written over by the next save.
+#[allow(clippy::option_option)]
+fn wallet_state_of(records: &[Record]) -> Option<Option<super::state::WalletState>> {
+    match records.iter().find(|r| r.kind == KIND_WALLET_STATE) {
+        None => Some(None),
+        Some(r) => super::state::WalletState::from_record(&r.data).map(Some),
+    }
+}
+
 impl RestoreModel {
     /// The draft's records: 0x0004 card text, 0x0005 card digest, one 0x0006 per
     /// plate, one 0x0007 per seat check, 0x0008 the step (D-10). The name record is
@@ -167,16 +178,14 @@ impl RestoreModel {
             Some(&[n]) if (1..=6).contains(&n) => n,
             _ => return false,
         };
-        let Some(inputs) = inputs_of(records) else {
+        let (Some(inputs), Some(wallet_state)) = (inputs_of(records), wallet_state_of(records))
+        else {
             return false;
         };
         self.set_inputs(inputs);
         self.current = step;
         // MOH: a reopened restored wallet keeps its state; code 1 is the state's birth.
-        self.wallet_state = records
-            .iter()
-            .find(|r| r.kind == KIND_WALLET_STATE)
-            .and_then(|r| super::state::WalletState::from_record(&r.data));
+        self.wallet_state = wallet_state;
         self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
         self.catch_up_done = false;
         true
@@ -188,7 +197,8 @@ impl RestoreModel {
     /// decide the title line's refuge parts (D24-E38).
     #[must_use]
     pub fn from_setup(&mut self, records: &[Record]) -> bool {
-        let Some(inputs) = inputs_of(records) else {
+        let (Some(inputs), Some(wallet_state)) = (inputs_of(records), wallet_state_of(records))
+        else {
             return false;
         };
         let step = if inputs.2.is_empty() { 3 } else { 5 };
@@ -215,10 +225,7 @@ impl RestoreModel {
         // A Shape has no preset entry, so no card is known to hold heirs alone (SH-1a).
         self.roles_known = false;
         // MOH: a finished setup carries the wallet state (rw#327 C1), as `from_draft` reads it.
-        self.wallet_state = records
-            .iter()
-            .find(|r| r.kind == KIND_WALLET_STATE)
-            .and_then(|r| super::state::WalletState::from_record(&r.data));
+        self.wallet_state = wallet_state;
         self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
         self.catch_up_done = false;
         true
