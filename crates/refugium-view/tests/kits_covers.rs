@@ -663,9 +663,37 @@ fn kits_still_use_needs_the_keys() {
     );
     assert_eq!(
         para(&fay, DIED),
-        "IF ALICE HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG HER THINGS. \
+        "IF ALICE HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG ALICE'S THINGS. \
          THROW NOTHING AWAY. Bob and Cara can still use Two of three. Talk to them."
     );
+}
+
+/// The owner is not always a woman: a page read after a man's death must not say "HER THINGS".
+#[test]
+fn kits_pages_call_nobody_she_or_he() {
+    let records = variant!("three");
+    let mut model = model_of(&records);
+    let bob = who(&model, "Bob");
+    let pending = model
+        .propose(&Move::Brought {
+            person: bob,
+            seat: 3,
+        })
+        .expect("brought");
+    model.commit(pending, Ok(())).expect("saved");
+    let family = real_family();
+    let pages = [
+        text(&page(&records, &model, "Bob", 331_300)),
+        text(&page(&family, &model_of(&family), "Fay", 331_300)),
+    ];
+    for page in pages {
+        for word in page.split(|c: char| !c.is_alphanumeric()) {
+            assert!(
+                !["she", "her", "hers", "he", "his", "him"].contains(&&*word.to_lowercase()),
+                "{word:?} in: {page}"
+            );
+        }
+    }
 }
 
 /// CV-08a: once the block or date has come, another's path is said as open now.

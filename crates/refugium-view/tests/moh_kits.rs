@@ -633,6 +633,12 @@ fn moh_a10_marks_and_added_kits_saved() {
         rows.iter().find(|k| k.id == public).unwrap().text,
         "Third party: its wallet restore page only."
     );
+    // A title with a "/" still names one file in the folder the dialog shows.
+    let mut slash = m.clone();
+    let id = slash.add_kit("Bank box 1/2", &[]).expect("a kit");
+    let name = slash.k1_file_name(&id).unwrap();
+    assert!(!name.contains(['/', '\\']), "{name}");
+    assert!(name.starts_with("Bank box 1"), "{name}");
     // The file keeps all of it across a close and a reopen.
     let dir = Dir::new("a10");
     let path = dir.path().join("a10.refugium");

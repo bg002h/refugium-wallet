@@ -175,6 +175,14 @@ component SecretField inherits VerticalLayout {
             color: Theme.text;
             accessible-label: root.label + ", hidden";
             accessible-value: "";
+            // No undo or redo, as GuardedField (rw#305 r1 I-3): Slint 1.18.1 keeps a refused
+            // edit's undo item, and Ctrl+Z on it panics.
+            key-pressed(e) => {
+                if (e.modifiers.control && (e.text == "z" || e.text == "Z" || e.text == "y" || e.text == "Y")) {
+                    return accept;
+                }
+                return reject;
+            }
             edited => {
                 // Rust decides what the field holds after this edit.
                 let r = RoundBridge.guard-secret(self.text);

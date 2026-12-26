@@ -156,6 +156,8 @@ fn is_reserved(svc: &SaveServices, path: &Path) -> bool {
     }
     let own = name == "last-save-path"
         || name == "cookie-paths"
+        || name == "app-settings"
+        || name == "grid-settings"
         || name == "scan-records"
         || name.starts_with("scan-records.");
     if !own {
@@ -1504,6 +1506,10 @@ impl SaveSession {
     ) -> Option<SaveJob> {
         if self.running {
             return None;
+        }
+        // Done was pressed while the Mint ran: the overview shows, and the card is written still.
+        if self.overview_shown() && self.question.is_none() && create.minted().is_some() {
+            self.overview_dirty = true;
         }
         let (action, bytes, records) = self.writable(create, restore)?;
         let setup = matches!(action, Action::FinishCreate(..) | Action::AddSetup(_));

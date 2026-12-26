@@ -217,7 +217,9 @@ impl AppView {
             Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD.to_owned()),
             Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND.to_owned()),
             // The wallet's own action screens return to the wallet (W-I1).
-            Some(Route::Wallet | Route::Refresh | Route::MoveForward) if self.wallet.is_some() => {
+            Some(Route::Wallet | Route::Refresh | Route::MoveForward | Route::MoveIn)
+                if self.wallet.is_some() =>
+            {
                 let w = self.wallet.as_ref();
                 let label = w.map_or_else(String::new, |w| {
                     refugium_words::variants::continue_to_2(&w.refuge, w.epoch())

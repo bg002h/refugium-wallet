@@ -781,14 +781,16 @@ fn refresh_a6_typed(app: &AppWindow, c: &Shared) {
     let v = a6_verdict(app, c);
     let bridge = app.global::<CreateBridge>();
     bridge.set_a6_line(v.text.clone().into());
-    bridge.set_a6_line_more(
-        if v.line == Some(a6::A6Line::C1) {
-            a6::C1_MORE
-        } else {
-            ""
-        }
-        .into(),
-    );
+    // Start's note on a far heir date needs a tip: without a node this is the first one there is.
+    let far = v.tip.filter(|_| v.approvable).and_then(|t| {
+        let dating = refugium_view::create::cards::dating_at(t);
+        c.borrow().model.start_date_note(dating)
+    });
+    bridge.set_a6_line_more(match far {
+        Some(note) => note.text.join(" ").into(),
+        None if v.line == Some(a6::A6Line::C1) => a6::C1_MORE.into(),
+        None => "".into(),
+    });
     bridge.set_a6_confirmable(matches!(v.line, Some(a6::A6Line::C1 | a6::A6Line::Doubt)));
     bridge.set_a6_approvable(v.approvable);
     bridge.set_offline_message("".into());

@@ -1646,7 +1646,8 @@ const MINT_TIP: Tip = Tip {
     blocks: 100,
     mediantime: 1_790_985_000,
 };
-const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+const W2_M_01: &str =
+    "Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.";
 const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
 
 /// S4's wait line.

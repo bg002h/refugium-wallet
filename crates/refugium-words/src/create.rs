@@ -766,7 +766,8 @@ pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
 pub const T_EN_03: &str = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
 
 /// W2-M-01 (hint).
-pub const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+pub const W2_M_01: &str =
+    "Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.";
 
 /// W2-M-02 (warning).
 pub const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
@@ -1935,7 +1936,7 @@ pub fn is_this_a_typing_mistake_you(
     p2: impl std::fmt::Display,
 ) -> String {
     format!(
-        "Is this a typing mistake? You typed {}. This computer's node, which is synced, says {}. Blocks come about every 10 minutes, so these two do not fit together. Correct the values, or say they are right and approve them as typed.",
+        "Is this a typing mistake? You typed {}. This computer's node says {}. Blocks come about every 10 minutes, so these two do not fit together. Correct the values, or say they are right and approve them as typed.",
         p1, p2
     )
 }
@@ -2358,7 +2359,7 @@ pub fn this_devices_address_for_differs_so(
     net: impl std::fmt::Display,
 ) -> String {
     format!(
-        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Send nothing to {name} until this device shows the same address."
     )
 }
 pub const IF_THIS_DEVICE_HELD_THIS_SEED: &str = " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the device from the sitting's backup.";

@@ -619,6 +619,45 @@ fn moh_a6_no_node_asks_height_only() {
     }
 }
 
+/// Without a synced node no page before the approval says when the heir can spend: Start's note
+/// needs a live tip. The typed height is enough to say it, so the approval page does.
+#[test]
+fn moh_a6_no_node_tells_a_far_heir_date() {
+    let dir = scratch_dir("a6_far_date");
+    // The node was never synced in this session: no page has had a tip.
+    let sc = ScriptedCore::new().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    let (app, create) = rig_core(sc);
+    create.set_services(services_in(&dir));
+    app.global::<mr_gui::ui::ShellBridge>()
+        .invoke_navigate(mr_gui::ui::Route::Start);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    settle(&app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(4));
+    settle(&app);
+    let b = open_a6(&app);
+    assert!(!b.get_a6_node());
+    b.set_a6_height("324,700".into());
+    b.invoke_a6_edited();
+    if b.get_a6_confirmable() {
+        b.invoke_a6_confirm();
+    }
+    assert!(b.get_a6_approvable(), "{}", b.get_a6_line());
+    assert!(
+        b.get_a6_line_more()
+            .starts_with("The heir's date is far away: block 1,260,000, estimated between 204"),
+        "approved without a word on the heir's wait: {:?}",
+        b.get_a6_line_more()
+    );
+}
+
 // ---- A10: the kits page (W6) ----
 
 const E17: &str = "Kits not made yet. Make each kit's wallet restore page from Kits.";

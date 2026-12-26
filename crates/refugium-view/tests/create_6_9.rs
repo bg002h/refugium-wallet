@@ -152,7 +152,7 @@ fn rv_open_address_differs_not_counted() {
     assert_eq!(
         w.answer_addr('A', 0, false).as_deref(),
         Some(
-            "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+            "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Send nothing to Savings until this device shows the same address."
         )
     );
     assert!(

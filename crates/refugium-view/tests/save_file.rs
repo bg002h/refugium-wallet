@@ -1695,6 +1695,9 @@ fn sl1_reserved_name_refused() {
         app.join("Cookie-Paths"),
         app.join("LAST-SAVE-PATH"),
         app.join("Scan-Records.old"),
+        // The two settings files: each is written again over whatever has its name.
+        app.join(refugium_view::dashboard::grid::settings::FILE),
+        app.join("App-Settings"),
         // `..` into the app-data folder, through a folder that does not exist.
         app.join("nowhere").join("..").join("LAST-SAVE-PATH"),
         app.join("..").join(file_name_of(&app)).join("scan-records"),
@@ -8318,6 +8321,27 @@ fn fh_check_matches_mint_gate() {
     assert_eq!(items.last().unwrap().goes_to, GoesTo::Refugium(4));
 }
 
+/// "Go to it" opens the step it names: a step that is shut would leave the person where he was,
+/// without a word.
+#[test]
+fn every_go_to_it_names_a_step_that_is_open() {
+    let mut cases = fh_check_fixtures();
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
+    cases.push(("sitting not started", m, connected().0));
+    for (label, mut m, node) in cases {
+        for i in m.check_all(&node, false) {
+            if let GoesTo::Refugium(step) = i.goes_to {
+                assert!(
+                    m.open_step(step),
+                    "{label}: \"{}\" goes to step {step}, which is shut",
+                    i.text
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn fh_check_ready_text() {
     let (node, _sc) = connected();
@@ -10481,7 +10505,7 @@ fn a_reopened_draft_with_planned_seeds_still_waits_for_the_sitting() {
             (
                 true,
                 false,
-                Some("Mint waits for the sitting's hand-back (step 4).".to_owned()),
+                Some("Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.".to_owned()),
                 false,
                 Some("Export the plan and start the sitting".to_owned())
             ),
@@ -11820,5 +11844,47 @@ fn ordinary_texts_are_not_refused() {
         d.set_password("pw");
         let job = d.press_open(&svc).expect("the checks pass");
         assert!(job.run().is_ok(), "text {i}: not opened");
+    }
+}
+
+/// Pre-release review B: Done pressed while a Mint waits for its node, then Close after the card
+/// came. The card is in the file, or Close asks; it went without a word.
+#[test]
+fn a_card_minted_behind_the_overview_is_kept_or_asked_about() {
+    let (svc, path) = fh_file("rwb-done-mint");
+    let (mut session, mut create, mut restore) = open_asked(&svc, &path);
+    let (mut node, sc) = connected();
+    assert_eq!(
+        session.press_mint(&mut create, &node),
+        refugium_view::saveload::model::MintFromOverview::Step5
+    );
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+            "pruned": false, "signet_challenge": "512103ad",
+        }),
+    );
+    let call = create.begin_mint(&mut node).expect("the Mint begins");
+    if let Some(job) = session.press_done(&mut create, &restore) {
+        session.finish_save(job.run());
+        let _ = session.done_step(&mut create, &restore);
+    }
+    let mut core = sc.clone();
+    let done =
+        big(|| refugium_view::create::run::run_mint(call, &mut core, &FixedClock(NOW), &CardApi));
+    create.finish_mint(&mut node, done);
+    assert!(create.minted().is_some(), "control: the card came");
+    // The save a refresh starts after a Mint, then the header Close.
+    if let Some(job) = session.begin_minted(&create, &restore) {
+        session.finish_save(job.run());
+    }
+    if let Closing::Ended = session.press_close_with(&mut create, &mut restore) {
+        let (again, create, _) = open_asked(&svc, &path);
+        assert!(
+            again.overview(&create).is_some_and(|v| v.minted),
+            "the card went: the window closed the file without a word and the file holds a draft"
+        );
     }
 }

@@ -359,11 +359,12 @@ impl CreateModel {
         })
     }
 
-    /// The save dialog's file name for kit `kit`'s page: `<kit title> wallet restore page.html`.
+    /// The save dialog's file name for kit `kit`'s page: `<kit title> wallet restore page.html`,
+    /// the title as one plain file name (a title can hold a `/`).
     #[must_use]
     pub fn k1_file_name(&self, kit: &str) -> Option<String> {
         Some(refugium_words::create::wallet_restore_page_html(
-            &self.kit_title(kit)?,
+            crate::saveload::file::plain_file_name(&self.kit_title(kit)?),
         ))
     }
 

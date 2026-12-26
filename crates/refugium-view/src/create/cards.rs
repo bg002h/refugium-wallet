@@ -80,13 +80,15 @@ pub fn preset_card(name: &str, dating: Dating) -> Option<PresetCard> {
 
 /// The dating step 1 and step 2 use (R-9).
 pub fn dating(node: &Node) -> Dating {
-    match node.session_tip() {
-        Some(t) => Dating::Live(Tip {
-            height: i64::try_from(t.blocks).unwrap_or(i64::MAX),
-            time: i64::try_from(t.mediantime).unwrap_or(i64::MAX),
-        }),
-        None => Dating::Unknown,
-    }
+    node.session_tip().map_or(Dating::Unknown, dating_at)
+}
+
+/// The dating at a tip: a node's, or the one the approval asks for without a node.
+pub fn dating_at(t: refugium_node::node::Tip) -> Dating {
+    Dating::Live(Tip {
+        height: i64::try_from(t.blocks).unwrap_or(i64::MAX),
+        time: i64::try_from(t.mediantime).unwrap_or(i64::MAX),
+    })
 }
 
 /// One card of step 1 (S4-1): a preset or Build my own.

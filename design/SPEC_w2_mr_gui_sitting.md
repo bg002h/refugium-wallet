@@ -693,7 +693,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-HB-07 | warning | `<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.` |
 | W2-K-01 | hint | `Filled in from the sitting's hand-back.` |
 | W2-K-02 | hint | `Filled in when the sitting's hand-back is read.` |
-| W2-M-01 | hint | `Mint waits for the sitting's hand-back (step 4).` |
+| W2-M-01 | hint | `Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.` |
 | W2-M-02 | warning | `Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.` |
 | W2-V-01 | warning | `Plate <TITLE> was not checked in the sitting (<the keys it covers>). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit.` |
 | W2-V-02 | body | `Plate <TITLE>: checked (verify code).` |

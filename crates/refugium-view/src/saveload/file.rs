@@ -1409,7 +1409,7 @@ const NAME_BYTES: usize = 120;
 
 /// `name` as one plain file name: no folder, no drive, nothing a file system of any computer
 /// refuses, and never empty.
-fn plain_file_name(name: &str) -> String {
+pub(crate) fn plain_file_name(name: &str) -> String {
     let mut plain = String::new();
     for c in name
         .trim_start_matches(|c: char| c == '.' || c.is_whitespace())

@@ -2118,6 +2118,65 @@ fn deep_read_w4_reads_the_address_again_at_another_epoch() {
     }
 }
 
+/// A device that showed the address once and shows another one today counts no longer, and the
+/// page never asks for coins at an address a device has just contradicted.
+#[test]
+fn a_device_that_differs_today_counts_no_longer() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = ws::restore_set();
+    m.device_epoch_refresh(&node);
+    for (answer, counts) in [("Yes, it matches", true), ("No, it is different", false)] {
+        m.device_open();
+        m.device_press(&node, 1, ws::NOW);
+        m.device_edit("5d388376");
+        for label in ["Check", "Done"] {
+            let v = m.device_view(&node).unwrap();
+            let i = v.buttons.iter().position(|b| b == label).unwrap();
+            m.device_press(&node, i, ws::NOW);
+        }
+        let call = m.begin_device_address(&mut node).expect("an address job");
+        sc.reply(Method::GetBlockchainInfo, ws::tip_reply(TIP, mt(TIP)));
+        let core = ws::big(|| {
+            mr_codec::api::address(
+                support::address_restore_set_index0(),
+                mr_codec::api::Network::Signet,
+                &mut mr_codec::api::ScriptedIo::new(""),
+            )
+            .result
+            .unwrap()
+            .1
+            .expect("the first address")
+        });
+        sc.reply(Method::DeriveAddresses, json!([core]));
+        let done = ws::big(|| {
+            refugium_view::create::walk_address::run_walk_address(
+                call,
+                &mut sc.clone(),
+                &ws::CLOCK,
+                &refugium_view::balance::RealAddressApi,
+                &refugium_view::restore::RealApi,
+            )
+        });
+        m.finish_device_address(&mut node, done);
+        let v = m.device_view(&node).unwrap();
+        let i = v
+            .buttons
+            .iter()
+            .position(|b| b == answer)
+            .unwrap_or_else(|| panic!("{:?} {:?}", v.text, v.buttons));
+        m.device_press(&node, i, ws::NOW);
+        if !counts {
+            let v = m.device_view(&node).unwrap();
+            let line = v.lines.first().expect("the line on the difference");
+            assert!(line.contains("differs"), "{line}");
+            assert!(!line.contains("send only to"), "{line}");
+        }
+        assert_eq!(m.device_counted('P'), counts, "{answer}");
+        assert_eq!(m.device_offer().unwrap().line.is_some(), !counts);
+        m.device_close();
+    }
+}
+
 /// Another card typed over an opened wallet's: that wallet's birth, name and devices go with it.
 #[test]
 fn deep_read_another_card_drops_the_opened_wallets_state() {

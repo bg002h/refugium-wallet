@@ -126,12 +126,12 @@ pub const ASK_ONE: &str = "Ask <owner> before you treat plate 1 as the only plat
 pub const ASK_MANY: &str =
     "Ask <owner> before you treat plates <list> as the only plates of their seeds.";
 /// The one seed was brought.
-pub const ONLY_PLATE: &str = "This is the only plate <owner> knows of. She cannot replace it.";
+pub const ONLY_PLATE: &str = "This is the only plate <owner> knows of. <owner> cannot replace it.";
 /// Every plate was brought.
-pub const ALL_BROUGHT: &str = "Plates <list> are the only plates of their seeds that <owner> knows of. She cannot replace them.";
+pub const ALL_BROUGHT: &str = "Plates <list> are the only plates of their seeds that <owner> knows of. <owner> cannot replace them.";
 /// One plate of several was brought.
 pub const ONE_BROUGHT: &str =
-    "Plate <n> is the only plate of its seed that <owner> knows of. She cannot replace it.";
+    "Plate <n> is the only plate of its seed that <owner> knows of. <owner> cannot replace it.";
 /// An heir before the date.
 pub const BEFORE_THEN: &str = "BEFORE THEN you can see the money, but your kit cannot move it. If you opened this bag early, the money has not moved. Hide <plate> <where>, and ask <owner> for a new bag.";
 /// The same for money that must rest.
@@ -143,7 +143,7 @@ pub const WHERE_IT: &str = "where only you can reach it";
 /// Where several are hidden.
 pub const WHERE_THEM: &str = "where only you can reach them";
 /// The owner has died.
-pub const DIED: &str = "IF <OWNER> HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG HER THINGS. THROW NOTHING AWAY.";
+pub const DIED: &str = "IF <OWNER> HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG <OWNER>'S THINGS. THROW NOTHING AWAY.";
 /// Who can still use a wallet.
 pub const STILL_USE: &str = "<names> can still use <w>.";
 /// After [`STILL_USE`].

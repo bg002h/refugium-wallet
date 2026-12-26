@@ -544,6 +544,20 @@ impl RestoreModel {
         }
     }
 
+    /// W4's address differs: an earlier match of this seat's device counts no longer.
+    fn uncount_seat(&mut self, setup: &DeviceSetup, i: usize) {
+        let (Some(seat), Some(state)) = (setup.seats().get(i), self.wallet_state.as_mut()) else {
+            return;
+        };
+        for entry in &mut state.seats {
+            if entry.get("letter").and_then(serde_json::Value::as_str)
+                == Some(seat.letter.to_string().as_str())
+            {
+                entry["address_at"] = serde_json::Value::Null;
+            }
+        }
+    }
+
     /// What the wallet page shows of R5; `None` when the wallet has no device setup.
     #[must_use]
     pub fn device_offer(&self) -> Option<DeviceOffer> {
@@ -759,6 +773,7 @@ impl RestoreModel {
             }
             (DScreen::W4(i), "No, it is different") => {
                 let text = setup.differs_text(&name);
+                self.uncount_seat(&setup, i);
                 go(self, DScreen::W3(i));
                 if let Some(d) = self.device.as_mut() {
                     d.notice = Some(text);

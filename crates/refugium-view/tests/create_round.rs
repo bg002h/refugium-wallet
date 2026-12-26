@@ -2974,7 +2974,8 @@ fn create_step1_advanced_to_guided() {
 
 // ---- walk-2 PR 2, S2: steps 3 and 4's model, Mint's gate (D24-E24, D24-E25) ---
 
-const HANDBACK_WAIT: &str = "Mint waits for the sitting's hand-back (step 4).";
+const HANDBACK_WAIT: &str =
+    "Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.";
 const OTHER_CARDS_WAIT: &str = "The sitting waits for your answer about other cards (step 4).";
 
 #[test]

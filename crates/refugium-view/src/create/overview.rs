@@ -366,10 +366,12 @@ impl CreateModel {
     pub fn check_all(&self, node: &Node, minted: bool) -> Vec<CheckItem> {
         let mut v = Vec::new();
         let bmo = self.entry == Entry::BuildMyOwn;
+        // Step 5 is shut until the sitting is approved: the person starts it at step 4.
+        let last = if self.step_open(5) { 5 } else { 4 };
         if !minted && bmo && self.waits_for_handback() {
             v.push(CheckItem {
                 text: super::W2_M_01.to_owned(),
-                goes_to: GoesTo::Refugium(5),
+                goes_to: GoesTo::Refugium(last),
             });
         }
         v.extend(self.check_settled());
@@ -392,7 +394,7 @@ impl CreateModel {
         } else if node.state() != &NodeState::Synced {
             v.push(CheckItem {
                 text: super::mint_waits(node.state().name()),
-                goes_to: GoesTo::Refugium(5),
+                goes_to: GoesTo::Refugium(last),
             });
         }
         v
