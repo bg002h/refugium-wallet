@@ -1139,7 +1139,13 @@ second when it read code 1's `unknown yet` form:
 
 With a month and year, S = H(the first day of the month before, 00:00 UTC) − 144; empty, S is the network's floor: main 1,000,000,
 signet 300,000, testnet4 120,000, regtest 0; a floor above the tip counts as 0. The field takes any month, before the floor
-included (a signet wallet born before block 300,000 types an earlier month). Brian's floors
+included (a signet wallet born before block 300,000 types an earlier month), and refuses a month after the current
+one: Watch stays off, and under it stands
+
+> Shows: That month has not come yet. Type the month in which the wallet was made, or leave it empty.
+
+"Current" is the month of the node's median time while a node is synced, else of this computer's clock. A scan never starts
+from such a month: a run that is started again with one typed since starts at the floor. Brian's floors
 (RW-7: "1,000,000 for main net, 300,000 for signet"; the mainnet floor is above today's tip, which he accepted) and the architect's
 testnet4 floor (about the same chain age as signet's, with margin for its uneven block rate).
 
@@ -1535,7 +1541,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | R3 trigger (RW-5b) | R-49 `moh_r3_waits_for_seat_checks_and_refuses_substituted_plate` | in the `restore_check.rs` harness (extends the architect's probe E1): the card and both plates without the checks give no auto-check, and the panel lists both seat-check codes; plus both checks give Checked, CHECKED_TEXT and Watch on; the substituted plate @1 plus both checks gives VerifyRefused and Watch off; CHECKED_TEXT never shows in any state but Checked |
 | No More, no Skip Checks (RW-6, RW-18) | R-50 `moh_r4_w3_no_more_and_no_skip_checks` | R4 and W3 expose no More; no rw holder-visible text contains "Skip Checks"; `create_6_9.rs:378`'s pinned Reg text ends "and accept it on the device."; T-CE-17's test pins the new REGISTER_INTRO |
 | Birth code, scan start (RW-7) | R-51 `moh_birth_code_written_and_scan_start` | a created fixture wallet's page has code 1 `wallet birth: signet <tip> <date> <name>`; restore reads it; the import's timestamp is block S's median time and the rescan start is S = min(h, H(d)) − 144; a typed h above H(d) gives H(d) − 144; a testnet4 code in a signet session shows the refusal line |
-| Month and floors (RW-7) | R-52 `moh_r4_month_year_and_floors` | no code 1: R4 shows the line; March 2026 gives S = H(2026-02-01) − 144; empty on signet gives 300,000; a fake tip of 50,000 on testnet4 gives 0; a month before the floor is accepted |
+| Month and floors (RW-7) | R-52 `moh_r4_month_year_and_floors` | no code 1: R4 shows the line; March 2026 gives S = H(2026-02-01) − 144; empty on signet gives 300,000; a fake tip of 50,000 on testnet4 gives 0; a month before the floor is accepted; `a_birth_month_that_has_not_come_is_refused`: 2072 typed for 2027 is refused in one line and nothing is asked of Core |
 | Missing payments (RW-7, RW-9b) | R-53 `moh_missing_payments_line` | it shows only after a first scan with S above the floor; "Scan again from block 300,000" rescans from 300,000 and removes the line; "Nothing is missing" removes it, and it stays removed after save and reopen; it shows again after reopen when neither was pressed |
 | Setup button (RW-9a) | R-54 `moh_r5_setup_button_primary_until_a_seat_counted` | a restored wallet shows the line, and the button is primary; after W4 matches for one seat, the line is gone and the button is secondary; the same after save and reopen |
 | Titles (RW-10) | R-55 `moh_texts_name_root_1_and_seed_pages` | no rw holder-visible text contains "KEEP; DO NOT LOAD"; W1r, W1g and E15's texts name "ROOT 1" and "SEED <L>" |

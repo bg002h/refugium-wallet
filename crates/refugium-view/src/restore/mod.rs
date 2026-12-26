@@ -1281,7 +1281,8 @@ impl RestoreModel {
                 (Some(setup), Some(id)) if setup != id => {
                     Gate::off(one_setup_text(&setup.chars().take(8).collect::<String>()))
                 }
-                _ => Gate::on(),
+                // The node is Synced here, so its median time decides, not the clock.
+                _ => self.month_refusal(node, 0).map_or_else(Gate::on, Gate::off),
             };
         }
         match s.state {

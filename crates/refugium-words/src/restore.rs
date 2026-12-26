@@ -568,6 +568,9 @@ pub const CODE_1_WAS_NOT_READ_IN: &str =
     "Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.";
 pub const CODE_1_HAS_NO_BIRTH_DATE: &str =
     "Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure.";
+/// The refusal of a birth month after the current one.
+pub const THAT_MONTH_HAS_NOT_COME_YET: &str =
+    "That month has not come yet. Type the month in which the wallet was made, or leave it empty.";
 pub fn does_a_payment_seem_to_be(floor: impl std::fmt::Display) -> String {
     format!(
         "Does a payment seem to be missing? Scan again from block {floor} to look further back."

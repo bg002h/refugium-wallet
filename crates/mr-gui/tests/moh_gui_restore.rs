@@ -435,6 +435,22 @@ fn moh_p_r4_lines_and_chain_refusal() {
         "Code 1 was not read. In which month did you make this wallet? Leave empty if unsure."
     ));
     assert!(common::has_label(app, "Year"), "the year field");
+    // A month that has not come is refused in one line under Watch, once; clearing it opens Watch.
+    let b = app.global::<RestoreBridge>();
+    let not_yet = "That month has not come yet. Type the month in which the wallet was made, or leave it empty.";
+    assert!(!shows_line(app, not_yet));
+    b.invoke_set_month(5, "2072".into());
+    settle(app);
+    let lines = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == not_yet)
+        .count();
+    assert_eq!(lines, 1, "one line");
+    assert!(!b.get_watch_enabled());
+    b.invoke_set_month(0, "".into());
+    settle(app);
+    assert!(!shows_line(app, not_yet));
+    assert!(b.get_watch_enabled());
 }
 
 const NO_SIGNER: &str = "No signing device is set up for this wallet on this computer.";

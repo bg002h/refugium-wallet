@@ -560,6 +560,28 @@ fn script_block(sc: &ScriptedCore, h: u64) {
 
 /// The restore set read by scanning, with `code1` when given, checked on the real mr.
 fn read_and_check(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> RestoreModel {
+    let mut m = read_codes(code1, node);
+    ws::check(&mut m, node, sc);
+    m
+}
+
+/// [`read_and_check`] with the Check's tip at the fake chain's own time, 2027-05-27: a month up to
+/// May 2027 has come.
+fn read_and_check_in_may(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> RestoreModel {
+    let mut m = read_codes(code1, node);
+    ws::check_at_time(
+        &mut m,
+        node,
+        sc,
+        &refugium_view::restore::RealApi,
+        TIP,
+        mt(TIP),
+    );
+    assert!(m.step5(node).state.watchable());
+    m
+}
+
+fn read_codes(code1: Option<&str>, node: &mut Node) -> RestoreModel {
     let mut m = RestoreModel::new();
     let all = [
         code1.unwrap_or(""),
@@ -574,7 +596,6 @@ fn read_and_check(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> Re
     for s in all.into_iter().filter(|s| !s.is_empty()) {
         m.scan_public_records(node, s).unwrap();
     }
-    ws::check(&mut m, node, sc);
     m
 }
 
@@ -786,6 +807,51 @@ fn moh_r4_month_year_and_floors() {
     assert_eq!(u.month_input(), None);
     u.set_month(5, "26");
     assert_eq!(u.month_input(), None);
+}
+
+/// A birth month after the current one is a slip of the keys: Watch refuses it in one line, and no
+/// scan starts so late that it would miss the payments before it.
+#[test]
+fn a_birth_month_that_has_not_come_is_refused() {
+    const NOT_YET: &str = "That month has not come yet. Type the month in which the wallet was made, or leave it empty.";
+    // "Current" is the node's median time, here in May 2027, whatever the computer's clock says.
+    let (mut node, sc) = node_at(TIP);
+    assert!((utc(2027, 5, 1)..utc(2027, 6, 1)).contains(&mt(TIP)));
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
+    let refused = |m: &RestoreModel, node: &Node| {
+        for clock in [0, utc(2080, 1, 1)] {
+            assert_eq!(m.month_refusal(node, clock), Some(NOT_YET));
+        }
+        let g = m.watch_gate(node);
+        assert_eq!((g.enabled, g.reason.as_deref()), (false, Some(NOT_YET)));
+    };
+    let accepted = |m: &RestoreModel, node: &Node| {
+        assert_eq!(m.month_refusal(node, 0), None);
+        assert!(m.watch_gate(node).enabled);
+    };
+    // 2072 typed for 2027.
+    m.set_month(5, "2072");
+    refused(&m, &node);
+    let asked = sc.calls().len();
+    let g = m.begin_watch(&mut node).err().expect("no watch begins");
+    assert_eq!(g.reason.as_deref(), Some(NOT_YET));
+    assert_eq!(sc.calls().len(), asked, "nothing was asked of Core");
+    // The next month is too late, the current one is not; an empty or half-typed one is none.
+    m.set_month(6, "2027");
+    refused(&m, &node);
+    for (month, year) in [(5, "2027"), (12, "2026"), (0, "2072"), (5, "207"), (5, "")] {
+        m.set_month(month, year);
+        accepted(&m, &node);
+    }
+    // With code 1 read the month is not asked, so it stops nothing.
+    let mut known = read_and_check_in_may(Some(BIRTH), &mut node, &sc);
+    known.set_month(5, "2072");
+    accepted(&known, &node);
+    // No synced node: the computer's clock says which month it is.
+    let off = Node::new(Network::signet(), resolve());
+    m.set_month(3, "2027");
+    assert_eq!(m.month_refusal(&off, utc(2027, 2, 28)), Some(NOT_YET));
+    assert_eq!(m.month_refusal(&off, utc(2027, 3, 1)), None);
 }
 
 #[test]
@@ -1023,15 +1089,15 @@ fn press_nothing(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
 use std::time::Duration;
 
 /// A month well after the floor: S is above it.
-const LATE_MONTH: (u8, &str) = (6, "2027");
+const LATE_MONTH: (u8, &str) = (5, "2027");
 
 fn late_first_scan() -> (Node, ScriptedCore, RestoreModel) {
     let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(None, &mut node, &sc);
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
     sc.clear();
     m.set_month(LATE_MONTH.0, LATE_MONTH.1);
     run_first(&mut m, &mut node, &sc, || {
-        let h = script_h(&sc, TIP, utc(2027, 5, 1));
+        let h = script_h(&sc, TIP, utc(2027, 4, 1));
         assert!(h - 144 > 300_000);
         script_block(&sc, h - 144);
     });
@@ -1957,13 +2023,13 @@ fn deep_read_earlier_start_than_the_held_scan_is_offered() {
     use refugium_view::restore::scan_record::MemoryRecords;
     let records = std::sync::Arc::new(MemoryRecords::default());
     let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(None, &mut node, &sc);
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
     m.set_scan_records(records.clone());
     sc.clear();
     m.set_month(LATE_MONTH.0, LATE_MONTH.1);
     let mut s = 0;
     run_first(&mut m, &mut node, &sc, || {
-        s = script_h(&sc, TIP, utc(2027, 5, 1)) - 144;
+        s = script_h(&sc, TIP, utc(2027, 4, 1)) - 144;
         script_block(&sc, s);
     });
     assert!(m.missing_line(&node).is_some());

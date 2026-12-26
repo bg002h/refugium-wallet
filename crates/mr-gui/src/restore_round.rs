@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use refugium_node::node::{Node, NodeState, SystemClock};
+use refugium_node::node::{Clock, Node, NodeState, SystemClock};
 use refugium_view::create::warnings::warning_lines;
 use refugium_view::create::{Gate, RailStatus};
 use refugium_view::mr_panel::{LegendContext, Panel};
@@ -1257,7 +1257,11 @@ fn draw(app: &AppWindow, c: &Shared) {
                 .map_or("", |l| l.scan_again.as_str())
                 .into(),
         );
-        let watch_reason = watch.reason.unwrap_or_default();
+        // A month that has not come is refused as soon as it is typed, whatever Watch waits for.
+        let watch_reason = watch
+            .reason
+            .or_else(|| m.month_refusal(node, SystemClock.now()).map(str::to_owned))
+            .unwrap_or_default();
         b.set_finish_watch_reason(refugium_view::create::texts::on_create(&watch_reason).into());
         b.set_watch_reason(watch_reason.into());
 

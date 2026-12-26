@@ -171,6 +171,30 @@ impl RestoreModel {
         (y >= 1970).then_some((y, *m))
     }
 
+    /// Whether the month typed begins after `now` (Unix seconds).
+    fn month_after(&self, now: u64) -> bool {
+        self.month_input()
+            .and_then(|(y, m)| first_of_month(y, m))
+            .is_some_and(|first| first > now)
+    }
+
+    /// The refusal of a month that has not come yet, while the month is asked: by the node's
+    /// median time when a node is Synced, else by this computer's `clock` (Unix seconds).
+    pub fn month_refusal(
+        &self,
+        node: &refugium_node::node::Node,
+        clock: u64,
+    ) -> Option<&'static str> {
+        use refugium_node::node::NodeState;
+        self.month_prompt()?;
+        let now = match node.session_tip() {
+            Some(t) if node.state() == &NodeState::Synced => t.mediantime,
+            _ => clock,
+        };
+        self.month_after(now)
+            .then_some(refugium_words::restore::THAT_MONTH_HAS_NOT_COME_YET)
+    }
+
     /// The line above the month field: shown while no birth date is held (R3 read no code 1, or
     /// code 1's `unknown yet` form).
     pub fn month_prompt(&self) -> Option<&'static str> {
@@ -211,7 +235,7 @@ impl RestoreModel {
     ) -> (super::run::StartPlan, u64) {
         use super::birth::{Birth, BirthCode};
         use super::run::StartPlan;
-        let Some(tip) = node.session_tip().map(|t| t.blocks) else {
+        let Some((tip, now)) = node.session_tip().map(|t| (t.blocks, t.mediantime)) else {
             return (StartPlan::Whole, 0);
         };
         let chain = refugium_node::node::Network::session().chain();
@@ -236,7 +260,8 @@ impl RestoreModel {
         {
             return (StartPlan::Birth { height, date }, tip);
         }
-        if let Some((year, month)) = self.month_input() {
+        // A month that has not come would start the scan after the payments: as if none was typed.
+        if let Some((year, month)) = self.month_input().filter(|_| !self.month_after(now)) {
             let (y, m) = month_before(year, month);
             if let Some(first) = first_of_month(y, m) {
                 return (StartPlan::Month { first }, tip);
@@ -480,5 +505,43 @@ impl RestoreModel {
         let call = self.begin_scan_again_from_floor(node)?;
         self.drive(node, call, core, clock, now);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::super::run::StartPlan;
+    use super::*;
+    use refugium_node::fake::ScriptedCore;
+    use refugium_node::node::{Clock, Network, Node};
+
+    /// 2026-10-02.
+    const NOW: u64 = 1_790_986_000;
+
+    struct At;
+    impl Clock for At {
+        fn now(&self) -> u64 {
+            NOW
+        }
+    }
+
+    /// A run started again with a month typed since that has not come: the floor, never that month.
+    #[test]
+    fn no_scan_starts_from_a_month_that_has_not_come() {
+        let sc = ScriptedCore::new().synced(NOW);
+        let mut node = Node::new(Network::signet(), "/nonexistent/signet/.cookie".into());
+        node.connect_with(&sc.factory(), &At, &|| "/nonexistent/signet/.cookie".into())
+            .unwrap();
+        let mut m = RestoreModel::new();
+        m.set_month(10, "2026");
+        assert!(matches!(m.start_plan(&node).0, StartPlan::Month { .. }));
+        for (month, year) in [(11, "2026"), (5, "2072")] {
+            m.set_month(month, year);
+            assert!(
+                matches!(m.start_plan(&node).0, StartPlan::Floor(_)),
+                "{month} {year}"
+            );
+        }
     }
 }
