@@ -475,6 +475,12 @@ pub const KEY_PLATES_NOT_OF_ONE: &str =
 /// Key plates that name no wallet: nothing on them shows whose they are.
 pub const KEY_PLATES_NAME_NO_WALLET: &str =
     "These key plates name no wallet. Compare the first two addresses with ones you know.";
+/// Key plate `k` of step 3 names only other wallets, though another plate names this one.
+pub fn key_plate_of_another_wallet(k: impl std::fmt::Display) -> String {
+    format!(
+        "Key plate {k} was made for another wallet. Its key may be in both wallets, or the plate may have been put in by mistake. Compare the first two addresses with ones you know."
+    )
+}
 pub const THIS_KEY_PLATE_FITS_NO_SEAT: &str = "This key plate fits no seat on the current card.";
 pub fn the_original_mint_check_for_seat(seat: impl std::fmt::Display) -> String {
     format!("The original mint check for seat @{seat} differs from the collected keys.")

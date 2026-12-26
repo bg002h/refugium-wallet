@@ -32,14 +32,25 @@ pub(crate) enum PlateTies {
     Wrong,
 }
 
+/// The verdict, and beside it the plates that name only other wallets although a
+/// plate names this one: each key may be in both wallets, or be here by mistake.
+/// Each plate by its number among the keys given, from 1.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct OfPlates {
+    pub(crate) said: PlateTies,
+    pub(crate) strays: Vec<usize>,
+}
+
 /// The verdict on a Check's keys: `read` as they were given, `made` the same
-/// keys, in the same order, as mr's verify gets them.
+/// keys, in the same order, as mr's verify gets them. A stray has the number of
+/// the first value of `read` that it is in.
 pub(super) fn of_check(
     card: &[String],
     read: &[String],
     made: &[String],
     network: Network,
-) -> PlateTies {
+) -> OfPlates {
+    let values = read;
     let run = || {
         let card = common::read_card(card, network).ok()?;
         let given = |k: &[String]| keys::read("--keys", k, None, &mut Default::default()).ok();
@@ -52,12 +63,17 @@ pub(super) fn of_check(
         seated
             .apply_bindings(&sc, &made.bindings, &made.inputs)
             .ok()?;
-        verdict(
+        let mut of = verdict(
             &card,
             network,
             &held(&sc, &seated.seats).ok()?,
             &read.inputs,
-        )
+        )?;
+        let keys = keys::merged(values);
+        for k in &mut of.strays {
+            *k = keys.get(*k - 1)?.first;
+        }
+        Some(of)
     };
     run().unwrap_or_default()
 }
@@ -69,24 +85,43 @@ pub(super) fn verdict(
     network: Network,
     held: &[Held],
     keys: &[KeyInput],
-) -> Option<PlateTies> {
+) -> Option<OfPlates> {
+    let only = |said| OfPlates {
+        said,
+        strays: Vec::new(),
+    };
     let given = Given {
         keys,
         seeds: None,
         verb: SeatVerb::Verify,
     };
     let Some(judged) = judged(std::slice::from_ref(card), 0, network, held, given).ok()? else {
-        return Some(PlateTies::Nothing);
+        return Some(only(PlateTies::Nothing));
     };
     if judged.parent_wanted().is_some() {
-        return Some(PlateTies::ParentWanted);
+        return Some(only(PlateTies::ParentWanted));
     }
-    Some(match judged.said() {
+    let said = match judged.said() {
         Said::Fine | Said::NotCompared { note: None } => PlateTies::Nothing,
         Said::Untied => PlateTies::NoWallet,
         Said::NotCompared { note: Some(note) } => PlateTies::NotCompared(note),
-        Said::Wrong => PlateTies::Wrong,
-    })
+        Said::Wrong => return Some(only(PlateTies::Wrong)),
+    };
+    // Which plates those are is mr's own judgement too: `verify` warns of each, and of nothing
+    // else in this report, by the plate's number.
+    let strays = judged
+        .report(SeatVerb::Verify, &|_| true, false, false)
+        .warnings
+        .iter()
+        .map(|w| {
+            w.strip_prefix("key plate ")?
+                .split(' ')
+                .next()?
+                .parse()
+                .ok()
+        })
+        .collect::<Option<_>>()?;
+    Some(OfPlates { said, strays })
 }
 
 /// The seats that some shape of `card` uses.
@@ -104,7 +139,7 @@ pub(super) fn once_complete(
     network: Network,
     keys: &[Option<Xpub>],
     plates: &[KeyInput],
-) -> Option<PlateTies> {
+) -> Option<OfPlates> {
     let held = held_by(card, network, keys)?;
     (held.len() == used(card).len())
         .then(|| verdict(card, network, &held, plates))
@@ -153,7 +188,8 @@ pub(crate) fn made_again(
         keys::read("--keys", read, None, &mut Default::default()).map_err(|_| NotMade::Refused)?;
     let said = held_by(&decoded, network, &held)
         .and_then(|h| verdict(&decoded, network, &h, &read.inputs))
-        .ok_or(NotMade::Refused)?;
+        .ok_or(NotMade::Refused)?
+        .said;
     let purpose = match said {
         PlateTies::Wrong | PlateTies::ParentWanted => {
             let own =

@@ -586,6 +586,42 @@ fn receive_names_the_seats_no_plate_was_compared_for() {
     );
 }
 
+/// A key plate that was made for another wallet is named again beside the address, before mr's
+/// lines.
+#[test]
+fn receive_names_the_plate_of_another_wallet() {
+    let parts: Vec<&str> = PLATE1.split(' ').collect();
+    let mut key = mk_codec::decode(&parts).unwrap();
+    key.wallet_ties = vec![[0x5a, 1, 2, 3]];
+    let other = format!("@1={}", mk_codec::encode(&key).unwrap().join(" "));
+    let line = "Key plate 2 was made for another wallet. Its key may be in both wallets, or the plate may have been put in by mistake. Compare the first two addresses with ones you know.";
+    for checks in [&[SC0, SC1][..], &[]] {
+        let (mut node, sc) = connected();
+        let mut m = model(CARD, &[&format!("@0={PLATE0}"), &other], checks);
+        check_at(&mut m, &mut node, &sc, &RealApi, TIP_HEIGHT);
+        let s5 = m.step5(&node);
+        assert!(s5.state.amber(), "{:?}", s5.state);
+        assert_eq!(s5.strays, [line]);
+        script_import_run(&sc);
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        let mut b = BalanceModel::new();
+        script_read_a(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        script_receive_at(&sc, 0);
+        let address = Constructed::address(&addr(0, 0));
+        receive_read(&mut b, &m, &mut node, &sc, &address).unwrap();
+        let r = view(&b, &m, &node);
+        assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+        let lines: Vec<&str> = s5.lines.iter().map(String::as_str).collect();
+        assert_eq!(
+            r.amber_block,
+            [&[TRAILER, NO_SIGNER, line], &lines[..]].concat()
+        );
+    }
+}
+
 /// The policy card says it too: it repeats what the Check said in amber, the seats' line first.
 #[test]
 fn policy_card_names_the_seats_no_plate_was_compared_for() {

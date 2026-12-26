@@ -470,9 +470,10 @@ impl Kit {
             }
         }
         let mut plated = Vec::new();
-        // Each complete plate, as it was read.
+        // Each complete plate, as it was read, and its group.
         let mut read = Vec::new();
-        for k in self.keys.values_mut() {
+        let mut groups = Vec::new();
+        for (id, k) in &mut self.keys {
             if !k.parts.complete() {
                 continue;
             }
@@ -506,8 +507,9 @@ impl Kit {
                 cover(seat, &key.xpub)?;
             }
             read.push(key);
+            groups.push(id.clone());
         }
-        let mut said = ties::PlateTies::Nothing;
+        let mut of = ties::OfPlates::default();
         if let Some(c) = &card {
             let used: BTreeSet<u8> = (0..c.shape_count())
                 .filter_map(|i| c.shape(i).ok())
@@ -518,8 +520,8 @@ impl Kit {
                 keys[usize::from(*i)] = Some(*xpub);
             }
             // Which wallet the plates name can be compared only when every key is there.
-            said = ties::once_complete(c, net, &keys, &read).unwrap_or_default();
-            if said == ties::PlateTies::Wrong {
+            of = ties::once_complete(c, net, &keys, &read).unwrap_or_default();
+            if of.said == ties::PlateTies::Wrong {
                 return Err(refugium_words::restore::KEY_PLATES_NOT_OF_ONE.into());
             }
             let unused: BTreeSet<_> = (0..keys.len())
@@ -551,9 +553,18 @@ impl Kit {
             self.last_label = refugium_words::restore::public_key_seat(seat);
         }
         let mut text = self.progress(net).text;
-        if said == ties::PlateTies::NoWallet {
+        if of.said == ties::PlateTies::NoWallet {
             text.push(' ');
             text.push_str(refugium_words::restore::KEY_PLATES_NAME_NO_WALLET);
+        }
+        // Step 3 lists the groups in this order, before every other key.
+        for id in of.strays.iter().filter_map(|k| groups.get(k - 1)) {
+            if let Some(at) = self.keys.keys().position(|k| k == id) {
+                text.push(' ');
+                text.push_str(&refugium_words::restore::key_plate_of_another_wallet(
+                    at + 1,
+                ));
+            }
         }
         Ok(text)
     }

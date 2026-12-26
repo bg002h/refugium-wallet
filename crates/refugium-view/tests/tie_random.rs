@@ -45,7 +45,9 @@ use refugium_view::create::{CreateModel, HeirCard, Role, RowId};
 use refugium_view::kits::people::Names;
 use refugium_view::kits::{KitsModel, OpenKits};
 use refugium_view::restore::{HeldInputs, RealApi, RestoreApi, Step5State};
-use refugium_words::restore::{KEY_PLATES_NAME_NO_WALLET, KEY_PLATES_NOT_OF_ONE};
+use refugium_words::restore::{
+    KEY_PLATES_NAME_NO_WALLET, KEY_PLATES_NOT_OF_ONE, key_plate_of_another_wallet,
+};
 use tie_support::{Key, key, make, path, stack, ties_on};
 use watch_support::{TIP_HEIGHT, TIP_TIME, check_at, connected, model};
 
@@ -552,9 +554,15 @@ enum Kind {
     ForeignBesideRecords,
     AllForeign,
     AllForeignUntied,
+    /// Right plates, and one of a right key that names only other wallets.
+    OtherTies,
+    /// One right plate, one that names only other wallets, the others none.
+    OtherTiesAndUntied,
 }
 
-const KINDS: [Kind; 13] = [
+const KINDS: [Kind; 15] = [
+    Kind::OtherTies,
+    Kind::OtherTiesAndUntied,
     Kind::Right,
     Kind::OneNames,
     Kind::Untied,
@@ -630,26 +638,34 @@ fn given(r: &mut Rng, x: &Refugium, kind: Kind, own: &[Wallet], other: &[Wallet]
         Kind::ForeignPlate => but(&right, foreign(&one)),
         Kind::ForeignUntied => but(&right, plate(&x.other[&one], vec![])),
         Kind::ForeignBesideRecords => but(&|i| record(&x.keys[i]), foreign(&one)),
+        Kind::OtherTies => but(&right, plate(&x.keys[&one], x.ties(other, one))),
+        Kind::OtherTiesAndUntied => {
+            let mut v = but(&untied, plate(&x.keys[&one], x.ties(other, one)));
+            let two = (one + 1) % u8::try_from(all.len()).unwrap();
+            v[usize::from(two)] = right(&two);
+            v
+        }
         Kind::AllForeign => all.iter().map(foreign).collect(),
         Kind::AllForeignUntied => all.iter().map(|i| plate(&x.other[i], vec![])).collect(),
     }
 }
 
-/// What Restore must say, by the rules of the spec (V1 to V3 and R4), and the wallets of the keys
-/// given. A set that does not fill the seats, or that the card's fingerprints or the seat checks
-/// speak against, is refused before any tie.
+/// What Restore must say, by the rules of the spec (V1 to V3 and R4), the plates that name only
+/// other wallets beside one that names a wallet of the keys, by number, and those wallets. A set
+/// that does not fill the seats, or that the card's fingerprints or the seat checks speak against,
+/// is refused before any tie.
 fn expected(
     x: &Refugium,
     kind: Kind,
     given: &[Given],
     checks: bool,
-) -> (Word, Option<Vec<Wallet>>) {
+) -> (Word, Vec<usize>, Option<Vec<Wallet>>) {
     if matches!(kind, Kind::Missing | Kind::Swapped | Kind::Doubled) {
-        return (Word::Refused, None);
+        return (Word::Refused, vec![], None);
     }
     let keys: BTreeMap<u8, Key> = given.iter().map(|g| (g.key.seat, g.key.clone())).collect();
     if keys != x.keys && (x.fps || checks) {
-        return (Word::Refused, None);
+        return (Word::Refused, vec![], None);
     }
     let wallets = x.wallets(&keys);
     let on = |t: &str| -> Vec<&Vec<[u8; 4]>> {
@@ -676,10 +692,16 @@ fn expected(
         groups.push(all);
     }
     let mut word = Word::Nothing;
+    let mut strays = BTreeSet::new();
     for (t, w) in &shapes {
         let s: BTreeSet<u8> = seats(t).into_iter().collect();
         let plates = on(t);
         if named(t, w) || groups.iter().any(|g| s.is_subset(g)) || plates.is_empty() {
+            strays.extend((1..).zip(given).filter_map(|(n, g)| {
+                let ties = g.plate.as_ref()?;
+                let own = ties.iter().any(|t| wallets.iter().any(|w| w.tie == *t));
+                (s.contains(&g.key.seat) && !ties.is_empty() && !own).then_some(n)
+            }));
             continue;
         }
         word = word.min(if plates.iter().all(|p| p.is_empty()) {
@@ -688,7 +710,10 @@ fn expected(
             Word::Refused
         });
     }
-    (word, Some(wallets))
+    if word == Word::Refused {
+        strays.clear();
+    }
+    (word, strays.into_iter().collect(), Some(wallets))
 }
 
 /// The real mr, and what Check's export gave it and got.
@@ -717,6 +742,8 @@ impl RestoreApi for Kept {
 /// What Restore said of a set.
 struct Said {
     word: Word,
+    /// The lines on plates of another wallet.
+    strays: Vec<String>,
     /// Whether it said that the plates are not of one Refugium.
     of_two: bool,
     text: String,
@@ -734,7 +761,14 @@ fn checked(x: &Refugium, given: &[Given], checks: &[&str]) -> Said {
     let export = kept.0.into_inner().unwrap();
     let s = m.step5(&node);
     let watch = m.watch_gate(&node).enabled;
-    let text = format!("{:?} watch {watch}\n{:?}\n{:?}", s.state, s.text, s.lead);
+    let text = format!(
+        "{:?} watch {watch}\n{:?}\n{:?}\n{:?}",
+        s.state, s.text, s.lead, s.strays
+    );
+    if !s.strays.is_empty() {
+        assert!(s.state.amber(), "{text}");
+        assert!(!s.text.unwrap().contains("and the key plates"), "{text}");
+    }
     let of_two = s.lead.first().is_some_and(|l| l == KEY_PLATES_NOT_OF_ONE);
     let word = if !s.state.watchable() {
         assert!(matches!(s.state, Step5State::VerifyRefused(_)), "{text}");
@@ -753,6 +787,7 @@ fn checked(x: &Refugium, given: &[Given], checks: &[&str]) -> Said {
     };
     Said {
         word,
+        strays: s.strays,
         of_two,
         text,
         export,
@@ -915,8 +950,13 @@ fn compare_mk(bin: &str, x: &Refugium, c: &Counts) {
     }
 }
 
-/// `mr verify`'s word on `given`.
-fn mr_word(bin: &str, x: &Refugium, given: &[Given], checks: &[&str]) -> (Word, String) {
+/// `mr verify`'s word on `given`, and the plates that it says name another wallet.
+fn mr_word(
+    bin: &str,
+    x: &Refugium,
+    given: &[Given],
+    checks: &[&str],
+) -> (Word, Vec<usize>, String) {
     let mut a = format!("mr verify --network signet {}", x.card.join(" "));
     for g in given {
         write!(a, " --keys \"{}\"", g.text).unwrap();
@@ -932,7 +972,10 @@ fn mr_word(bin: &str, x: &Refugium, given: &[Given], checks: &[&str]) -> (Word, 
     } else {
         Word::Nothing
     };
-    (word, format!("{a}\n{out}{err}"))
+    let strays = (1..=given.len())
+        .filter(|n| err.contains(&format!("key plate {n} names another wallet (")))
+        .collect();
+    (word, strays, format!("{a}\n{out}{err}"))
 }
 
 fn compare_core(core: &str, x: &Refugium, own: &[Wallet], left: &AtomicUsize, c: &Counts) {
@@ -1005,7 +1048,7 @@ fn compare(n: usize, seed: u64, core_left: &AtomicUsize, c: &Counts) {
 
     for _ in 0..3 {
         let kind = r.of(&KINDS);
-        if x.keys.len() < 2 && matches!(kind, Kind::Swapped) {
+        if x.keys.len() < 2 && matches!(kind, Kind::Swapped | Kind::OtherTiesAndUntied) {
             continue;
         }
         let checks: Vec<&str> = if r.pct(50) {
@@ -1014,9 +1057,10 @@ fn compare(n: usize, seed: u64, core_left: &AtomicUsize, c: &Counts) {
             Vec::new()
         };
         let set = given(&mut r, &x, kind, &own, &other);
-        let (want, wallets) = expected(&x, kind, &set, !checks.is_empty());
+        let (want, strays, wallets) = expected(&x, kind, &set, !checks.is_empty());
         let Said {
             word: got,
+            strays: named,
             of_two,
             text,
             export,
@@ -1027,12 +1071,20 @@ fn compare(n: usize, seed: u64, core_left: &AtomicUsize, c: &Counts) {
             x.templates
         );
         assert_eq!(got, want, "{about}");
+        let lines: Vec<String> = (strays.iter().copied())
+            .map(key_plate_of_another_wallet)
+            .collect();
+        assert_eq!(named, lines, "{about}");
+        if !strays.is_empty() {
+            c.add("sets with a plate of another wallet named", 1);
+        }
         if of_two {
             assert_eq!(want, Word::Refused, "{about}");
         }
         if let Some(bin) = &bin {
-            let (mr, said) = mr_word(bin, &x, &set, &checks);
+            let (mr, of_mr, said) = mr_word(bin, &x, &set, &checks);
             assert_eq!(mr, got, "{about}\n{said}");
+            assert_eq!(of_mr, strays, "{about}\n{said}");
             c.add("verdicts compared with mr verify", 1);
         }
         c.add(&format!("{kind:?}: {got:?}"), 1);

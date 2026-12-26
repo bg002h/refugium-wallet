@@ -939,6 +939,30 @@ fn ratify_item_36_not_tied_warns_receive() {
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
 }
 
+/// A key plate that was made for another wallet, beside a right one: step 5 is amber and says so
+/// before mr's lines, and the Refugium can be watched.
+#[test]
+fn a_plate_of_another_wallet_is_named_first_in_amber() {
+    /// The key of `PLATE1`, on a plate that names the wallet 5a010203 only.
+    const OTHER1: &str = "mk1ppsq0wpqpcq45qgzqdwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jjy05ulx4w3hyyvs mk1ppsq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3cq8hvdydm2w6rwm2t5zasy";
+    const LINE: &str = "Key plate 2 was made for another wallet. Its key may be in both wallets, or the plate may have been put in by mistake. Compare the first two addresses with ones you know.";
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(CARD.into());
+    for (seat, plate) in [PLATE0, OTHER1].iter().enumerate() {
+        let i = b.invoke_add_plate();
+        b.invoke_edit_plate(i, format!("@{seat}={plate}").into());
+    }
+    assert!(b.invoke_open_step(5));
+    check_unless_auto(&app);
+    settle(&app);
+    assert!(b.get_s5_amber(), "{}", b.get_s5_text());
+    assert_eq!(b.get_s5_lines().row_data(0).as_deref(), Some(LINE));
+    assert!(common::shows_line(&app, LINE));
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+}
+
 /// Every step of Restore, empty, filled, checked and watching, at 1440 x 900
 /// and 1440 x 700: the wheel brings the step's last control inside the page.
 #[test]

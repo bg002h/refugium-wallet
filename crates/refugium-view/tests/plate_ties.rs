@@ -4,12 +4,13 @@
 mod tie_support;
 mod watch_support;
 
+use mr_codec::api::{ExportRequest, Io, Network, Outcome, VerifyRequest, WatchDescriptor};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::Node;
 use refugium_view::create::RailStatus;
 use refugium_view::create::public_kit::PublicKit;
 use refugium_view::mr_panel::CallState;
-use refugium_view::restore::{HeldInputs, RealApi, RestoreModel, Step5, Step5State};
+use refugium_view::restore::{HeldInputs, RealApi, RestoreApi, RestoreModel, Step5, Step5State};
 use tie_support::{Made, key, make, stack, ties_on};
 use watch_support::{check_at, connected, model};
 
@@ -196,6 +197,167 @@ fn wallet_record_never_vouches() {
     let s = m.step5(&node);
     assert_eq!(s.state, Step5State::Checked);
     assert!(!on_ties(&format!("{}\n{}", own_words(&s), panel(&s))));
+}
+
+/// The real mr, and the plates that it was given.
+#[derive(Default)]
+struct Kept(std::sync::Mutex<Vec<String>>);
+
+impl RestoreApi for Kept {
+    fn verify(&self, r: VerifyRequest, n: Network, io: &mut dyn Io) -> Outcome<()> {
+        self.0.lock().unwrap().extend(r.keys.keys.iter().cloned());
+        RealApi.verify(r, n, io)
+    }
+    fn export(
+        &self,
+        r: ExportRequest,
+        n: Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>> {
+        self.0.lock().unwrap().extend(r.keys.keys.iter().cloned());
+        RealApi.export(r, n, io)
+    }
+}
+
+#[test]
+fn wallet_plate_made_of_a_record_is_untied() {
+    let (a, _) = two_refugiums();
+    let (r0, r1) = (a.keys[0].record(), a.keys[1].record());
+    let (mut node, sc) = connected();
+    let mut m = model(&a.card.join("\n"), &[&r0, &r1, &a.plates[2]], &[]);
+    let kept = Kept::default();
+    stack(|| check_at(&mut m, &mut node, &sc, &kept, 324_700));
+    let given = kept.0.into_inner().unwrap();
+    assert_eq!(given.len(), 6, "verify and export");
+    for (i, plate) in given.iter().enumerate() {
+        assert_eq!(ties_on(plate).is_empty(), i % 3 != 2, "{plate}");
+    }
+}
+
+/// A plate cut for the first shape stands for a later one of the same keys: nothing is refused
+/// while a seat of the first is still open.
+#[test]
+fn wallet_scan_judges_no_shape_before_all_seats() {
+    let of = |templates: &str| {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), templates).unwrap();
+        let keys = (0..3).map(|i| key(u32::from(i), i)).collect();
+        stack(|| make(Err(file.path()), keys, false).unwrap())
+    };
+    let first = format!("template {TWO_OF_THREE}\nslots none\n");
+    let both = format!("{first}\ntemplate wsh(sortedmulti(2,@0,@1))\nslots none\n");
+    let (first, both) = (of(&first), of(&both));
+    assert_eq!(ties_on(&both.plates[0]).len(), 2);
+    assert_eq!(ties_on(&first.plates[0]).len(), 1);
+    let [p0, p1, p2] = [0, 1, 2].map(|i| first.plates[i].as_str());
+    for order in [[p0, p1, p2], [p2, p1, p0], [p1, p2, p0]] {
+        for n in 1..=3 {
+            let said = scanned(&both, &order[..n]).1.unwrap();
+            assert!(
+                !on_ties(&said) && !said.contains("another wallet"),
+                "{said}"
+            );
+        }
+    }
+}
+
+/// The line on key plate `k`, which names only other wallets.
+fn of_another(k: usize) -> String {
+    format!(
+        "Key plate {k} was made for another wallet. Its key may be in both wallets, or the plate may have been put in by mistake. Compare the first two addresses with ones you know."
+    )
+}
+
+/// The plate of `seat` of `m` that names another wallet only, or this one too.
+fn stray(m: &Made, seat: usize, this_too: bool) -> String {
+    let mut ties = vec![[0x5a, 1, 2, 3]];
+    if this_too {
+        ties.extend(ties_on(&m.plates[seat]));
+    }
+    format!("@{seat}={}", m.keys[seat].plate(&ties, m.fps))
+}
+
+#[test]
+fn wallet_plate_of_another_wallet_beside_right_ones() {
+    let (a, _) = two_refugiums();
+    let other = stray(&a, 2, false);
+    let r = |i: usize| a.plates[i].as_str();
+    for (checks, state, text) in [
+        (
+            true,
+            Step5State::NotEverythingCompared,
+            "mr checked the Refugium plate, but not every key plate.",
+        ),
+        (
+            false,
+            Step5State::NotEveryTied,
+            "mr checked the Refugium plate, but not every key plate and not every seat. ",
+        ),
+    ] {
+        let (m, node, _) = checked(&a, &[r(0), r(1), &other], checks);
+        let s = m.step5(&node);
+        assert_eq!(s.state, state);
+        assert!(s.text.unwrap().starts_with(text), "{:?}", s.text);
+        assert_eq!(s.strays, [of_another(3)]);
+        assert!(s.lead.is_empty());
+        assert!(m.watch_gate(&node).enabled);
+        for step in [3, 5] {
+            assert_eq!(m.rail_status(&node, step), RailStatus::None);
+        }
+    }
+
+    // Counted as step 3 shows the entries: an empty one has its number, a plate that is typed
+    // string by string has one for each.
+    let (first, second) = r(0).split_once(' ').unwrap();
+    for (keys, at) in [
+        (vec![r(0), "", r(1), &other], vec![4]),
+        (vec!["", &other, r(1), r(0)], vec![2]),
+        (vec![first, second, r(1), &other], vec![4]),
+    ] {
+        let (m, node, _) = checked(&a, &keys, true);
+        let said: Vec<String> = at.into_iter().map(of_another).collect();
+        assert_eq!(m.step5(&node).strays, said, "{keys:?}");
+    }
+
+    // Beside a key record the plates are made again for mr: the line is from the plates as read.
+    let record = a.keys[0].record();
+    let (m, node, _) = checked(&a, &[&record, r(1), &other], true);
+    assert_eq!(m.step5(&node).strays, [of_another(3)]);
+
+    // A plate that names this wallet and another is this wallet's.
+    let both = stray(&a, 2, true);
+    let (m, node, _) = checked(&a, &[r(0), r(1), &both], true);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::Checked);
+    assert!(s.strays.is_empty());
+
+    // The scan says it once every key is there, of the plate by its place at step 3.
+    let (_, said) = scanned(&a, &[r(0), &other]);
+    assert!(!said.unwrap().contains("another wallet"));
+    let (m, said) = scanned(&a, &[r(0), &other, r(1)]);
+    let at = m
+        .plates()
+        .iter()
+        .position(|p| other.ends_with(p.text()))
+        .unwrap();
+    assert!(said.unwrap().ends_with(&of_another(at + 1)));
+    let (_, said) = scanned(&a, &[r(0), &both, r(1)]);
+    assert!(!said.unwrap().contains("another wallet"));
+}
+
+#[test]
+fn wallet_one_person_holds_every_key() {
+    let one = stack(|| {
+        let keys = (0..3).map(|i| key(20, i)).collect();
+        make(Ok(TWO_OF_THREE), keys, false).unwrap()
+    });
+    let right: Vec<&str> = one.plates.iter().map(String::as_str).collect();
+    let (_, said) = scanned(&one, &right);
+    assert!(!said.unwrap().contains("another wallet"));
+    let (m, node, _) = checked(&one, &right, true);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::Checked);
+    assert!(s.strays.is_empty());
 }
 
 /// The words that would vouch for a plate that names no wallet.

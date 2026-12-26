@@ -1,12 +1,14 @@
 //! Each kind of plate set through mr's own `verify` and through Restore: where mr refuses, Restore
-//! stops; where mr says that the plates name no wallet, Restore warns.
+//! stops; where mr says that the plates name no wallet, or that one names only another wallet,
+//! Restore warns.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 mod tie_support;
 mod watch_support;
 
 use mr_codec::api::{self, KeyRequest, Network, ScriptedIo, VerifyRequest};
+use refugium_view::create::RailStatus;
 use refugium_view::restore::{RealApi, Step5State};
-use refugium_words::restore::KEY_PLATES_NAME_NO_WALLET;
+use refugium_words::restore::{KEY_PLATES_NAME_NO_WALLET, key_plate_of_another_wallet};
 use tie_support::{key, make, stack, ties_on};
 use watch_support::{check_at, connected, model};
 
@@ -15,6 +17,8 @@ use watch_support::{check_at, connected, model};
 enum Word {
     Refused,
     NoWallet,
+    /// A plate names this wallet, and these name only others.
+    Stray(Vec<usize>),
     Nothing,
 }
 
@@ -37,6 +41,16 @@ fn of_mr(card: &[String], keys: &[String], checks: &[String]) -> (Word, String) 
         Word::Refused
     } else if all.contains(" name no wallet: ") {
         Word::NoWallet
+    } else if all.contains(" names another wallet (") {
+        // Its warning on each such plate, by the plate's number.
+        let named = |l: &str| {
+            let (k, _) = l
+                .split_once("key plate ")?
+                .1
+                .split_once(" names another wallet (")?;
+            Some(k.parse().unwrap())
+        };
+        Word::Stray(o.stderr().as_str().lines().filter_map(named).collect())
     } else {
         Word::Nothing
     };
@@ -52,9 +66,21 @@ fn of_restore(card: &[String], keys: &[String], checks: &[String]) -> (Word, Str
     stack(|| check_at(&mut m, &mut node, &sc, &RealApi, 324_700));
     let s = m.step5(&node);
     let watch = m.watch_gate(&node).enabled;
-    let all = format!("{:?} watch {watch}\n{:?}\n{:?}", s.state, s.text, s.lead);
+    let all = format!(
+        "{:?} watch {watch}\n{:?}\n{:?}\n{:?}",
+        s.state, s.text, s.lead, s.strays
+    );
+    let strays: Vec<usize> = (1..=keys.len())
+        .filter(|k| {
+            let line = key_plate_of_another_wallet(*k);
+            let n = s.strays.iter().filter(|l| **l == line).count();
+            assert!(n < 2, "once per plate: {all}");
+            n == 1
+        })
+        .collect();
+    assert_eq!(strays.len(), s.strays.len(), "{all}");
     let word = if matches!(s.state, Step5State::VerifyRefused(_)) {
-        assert!(!watch, "{all}");
+        assert!(!watch && strays.is_empty(), "{all}");
         Word::Refused
     } else {
         assert!(watch, "{all}");
@@ -63,6 +89,15 @@ fn of_restore(card: &[String], keys: &[String], checks: &[String]) -> (Word, Str
         {
             assert!(s.state.amber(), "{all}");
             Word::NoWallet
+        } else if !strays.is_empty() {
+            // Nothing says that all is checked, and no step of the key plates has a mark.
+            assert!(s.state.amber(), "{all}");
+            let text = s.text.unwrap();
+            assert!(text.contains("not every key plate"), "{all}");
+            for step in [3, 5] {
+                assert_eq!(m.rail_status(&node, step), RailStatus::None, "{all}");
+            }
+            Word::Stray(strays)
         } else {
             Word::Nothing
         }
@@ -119,6 +154,25 @@ fn restore_says_of_the_plates_what_verify_says() {
             "a key that its owner uses in two wallets, both on its plate",
             vec![right(0), right(1), plate(2, &[own, other])],
             Word::Nothing,
+        ),
+        (
+            "two right, one names only another wallet",
+            vec![right(0), right(1), plate(2, &[other])],
+            Word::Stray(vec![3]),
+        ),
+        (
+            "one right, one names only another wallet, one names none",
+            vec![plate(0, &[other]), plate(1, &[]), right(2)],
+            Word::Stray(vec![1]),
+        ),
+        (
+            "one right, two name only other wallets",
+            vec![
+                plate(0, &[other]),
+                right(1),
+                plate(2, &[other, [1, 2, 3, 4]]),
+            ],
+            Word::Stray(vec![1, 3]),
         ),
         (
             "records",

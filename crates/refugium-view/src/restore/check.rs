@@ -14,7 +14,7 @@ use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
 use refugium_node::node::{Clock, NodeValues, Ticket, Tip};
 
-use super::ties::PlateTies;
+use super::ties::{OfPlates, PlateTies};
 use crate::mr_panel::Panel;
 
 /// Default for callers that model a standalone Signet example.
@@ -235,7 +235,7 @@ pub struct CheckDone {
     /// did not pass.
     pub(crate) seats: Option<Vec<(u8, char)>>,
     /// What the key plates, as they were given, say of the wallet.
-    pub(crate) ties: PlateTies,
+    pub(crate) ties: OfPlates,
     pub(crate) generation: u64,
 }
 
@@ -272,7 +272,7 @@ pub fn run_check(
     } = c;
     let network = mr_network(ticket.network());
     let mut io = ScriptedIo::new("");
-    let mut ties = PlateTies::Nothing;
+    let mut ties = OfPlates::default();
     let mut made = false;
     let o = match inputs.prepare_plates(network) {
         Ok(read) => {
@@ -289,7 +289,7 @@ pub fn run_check(
     let shown = |c: Called| if made { c.without_tie_lines() } else { c };
     let verify = shown(called(&o, &io, Vec::new()));
     drop(o);
-    let passed = verify.code == 0 && ties != PlateTies::Wrong;
+    let passed = verify.code == 0 && ties.said != PlateTies::Wrong;
     let seats = passed.then(|| used_seats(&inputs.card, network)).flatten();
     let (end, export) = if passed {
         let mut run = JobRun::new(&ticket, core, clock);
