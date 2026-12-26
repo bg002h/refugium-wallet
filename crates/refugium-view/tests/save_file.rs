@@ -6991,7 +6991,10 @@ fn deep_read_questions_beside_a_running_mint() {
     mint(&mut m, &mut node, &sc);
     assert!(session.open_question_asked_again(&m, &restore));
     let q = session.open_question().unwrap().to_owned();
-    assert!(q.contains("not saved") && !session.open_question_saved(), "{q}");
+    assert!(
+        q.contains("not saved") && !session.open_question_saved(),
+        "{q}"
+    );
     assert!(!session.open_question_asked_again(&m, &restore));
 }
 

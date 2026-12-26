@@ -948,7 +948,10 @@ impl RestoreModel {
                     // with row E38's refusal under it.
                     if self.offered(node) {
                         s.lines = std::iter::once(l.late.as_ref())
-                            .map(|late| late.map(|l| l.offer.clone()).unwrap_or_else(|| OFFER_TEXT.to_owned()))
+                            .map(|late| {
+                                late.map(|l| l.offer.clone())
+                                    .unwrap_or_else(|| OFFER_TEXT.to_owned())
+                            })
                             .chain(l.refusal.clone())
                             .collect();
                         s.amber = true;

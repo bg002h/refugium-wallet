@@ -19,9 +19,10 @@ use super::last;
 use super::texts::{
     FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
     T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
-    T24, T25, T26, T27, T28, T28M, T28S, T30, T31, T32, T32M, T42M, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36,
-    T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44,
-    T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
+    T24, T25, T26, T27, T28, T28M, T28S, T30, T31, T32, T32M, T33, T33_RESTORE, T34, T34_RESTORE,
+    T35, T36, T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T42M, T43,
+    T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F,
+    T48G, T51, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -1870,7 +1871,11 @@ impl SaveSession {
             return false;
         };
         self.ask(create, restore, q.then);
-        if self.open_q.as_ref().is_some_and(|now| !now.saved && now.text != q.text) {
+        if self
+            .open_q
+            .as_ref()
+            .is_some_and(|now| !now.saved && now.text != q.text)
+        {
             return true;
         }
         self.open_q = Some(q);

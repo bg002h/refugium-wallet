@@ -21,8 +21,7 @@ use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
     Closing, ContinueDone, NewWork, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, Then,
     close_question_with, dashboard_eyebrow, file_line, header_close_question_minting,
-    header_close_question_with, holds_work,
-    window_title, work_on_restore,
+    header_close_question_with, holds_work, window_title, work_on_restore,
 };
 use refugium_view::saveload::texts;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};

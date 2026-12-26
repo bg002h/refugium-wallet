@@ -118,7 +118,11 @@ fn assert_offer(case: &str, m: &RestoreModel, node: &Node, sc: &ScriptedCore, be
         Amounts::Watching,
         "{case}: amounts may show"
     );
-    assert_eq!(m.offer_note(node).as_deref(), Some(NOTE), "{case}: the note");
+    assert_eq!(
+        m.offer_note(node).as_deref(),
+        Some(NOTE),
+        "{case}: the note"
+    );
 }
 
 /// Row E25 or E18 then a Connect, by case.
@@ -1034,7 +1038,11 @@ fn assert_e38(
         Amounts::Watching,
         "{case}: amounts may show"
     );
-    assert_eq!(m.offer_note(node).as_deref(), Some(NOTE), "{case}: the note");
+    assert_eq!(
+        m.offer_note(node).as_deref(),
+        Some(NOTE),
+        "{case}: the note"
+    );
 }
 
 /// Row E39: the import was refused: Scan record unwritable, with Retry.

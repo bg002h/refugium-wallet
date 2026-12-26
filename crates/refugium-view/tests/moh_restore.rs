@@ -1997,12 +1997,10 @@ fn deep_read_earlier_start_than_the_held_scan_is_offered() {
     // Balance, Receive and Send name the same cause.
     assert_eq!(
         m.offer_note(&node).as_deref(),
-        Some(
-            &*format!(
-                "Bitcoin Core may have looked only from {} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan.",
-                &date_of(s)[..7]
-            )
-        )
+        Some(&*format!(
+            "Bitcoin Core may have looked only from {} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan.",
+            &date_of(s)[..7]
+        ))
     );
 }
 
@@ -2183,7 +2181,10 @@ fn deep_read_card_typed_back_brings_its_state_back() {
     let (mut node, sc, mut r) = reopen(&m);
     let card = r.card_field().text().to_owned();
     r.edit_card(&format!("{card}q"));
-    assert!(r.wallet_state_record().is_none(), "another card has no state");
+    assert!(
+        r.wallet_state_record().is_none(),
+        "another card has no state"
+    );
     assert_eq!(r.left_name(), Some("Owner and Heir"));
     // A second slip still names the wallet of the file.
     r.edit_card(&format!("{card}qq"));

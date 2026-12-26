@@ -782,7 +782,10 @@ impl Steps<'_, '_> {
     /// were never looked for. `None` when the wallet's state knows its start, or Core gives no
     /// time.
     fn started_late(&mut self) -> Step<Option<u64>> {
-        let Some(since) = self.held_since.filter(|_| self.call.observe.start.is_none()) else {
+        let Some(since) = self
+            .held_since
+            .filter(|_| self.call.observe.start.is_none())
+        else {
             return Ok(None);
         };
         let late = match self.call.plan {

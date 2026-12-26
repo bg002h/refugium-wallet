@@ -3635,7 +3635,12 @@ fn deep_read_a_reached_height_that_lies_ahead_again_is_told() {
     assert_eq!(above(&s, &b, &node), None);
     let mut read_at = |b: &mut BalanceModel, node: &mut Node, tip: u64| {
         sc.clear();
-        script_read(&sc, tip, &unspent(&outs), &balances("0.00000000", "0.00000000"));
+        script_read(
+            &sc,
+            tip,
+            &unspent(&outs),
+            &balances("0.00000000", "0.00000000"),
+        );
         read(b, &m, node, &sc).unwrap();
     };
     read_at(&mut b, &mut node, TIP_HEIGHT - 1);
@@ -3644,7 +3649,10 @@ fn deep_read_a_reached_height_that_lies_ahead_again_is_told() {
         said.starts_with("Bitcoin Core undid blocks after this PSBT was built: block 324,700 is not reached any more. Bitcoin Core refuses this payment before block 324,700"),
         "{said}"
     );
-    assert!(said.ends_with(". After that the same PSBT works."), "{said}");
+    assert!(
+        said.ends_with(". After that the same PSBT works."),
+        "{said}"
+    );
     read_at(&mut b, &mut node, TIP_HEIGHT);
     assert_eq!(above(&s, &b, &node), None, "reached again");
 }
@@ -3671,7 +3679,10 @@ fn deep_read_review_addresses_are_the_networks_own() {
         &sc,
         "0.00000141",
         1,
-        &[(pay.as_str(), "0.00150000"), (change.as_str(), "0.00049859")],
+        &[
+            (pay.as_str(), "0.00150000"),
+            (change.as_str(), "0.00049859"),
+        ],
         &["0.00150000", "0.00050000"],
         "0.00000141",
     );

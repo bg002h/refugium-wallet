@@ -3438,7 +3438,11 @@ fn deep_read_every_cell_names_the_earliest_heir_1500() {
                     c.tag.map(|_| "your heirs may be able to spend now"),
                     "{what}"
                 );
-                if c.tag.is_some() { "unknown, near" } else { "unknown" }
+                if c.tag.is_some() {
+                    "unknown, near"
+                } else {
+                    "unknown"
+                }
             } else if let Some(l) = least {
                 assert_eq!(c.first.map(|f| f.l), Some(l), "{what}");
                 assert!(!says.contains("not known"), "{what}");
