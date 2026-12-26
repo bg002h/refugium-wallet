@@ -25,6 +25,8 @@ pub struct GridCoin {
     pub txid: String,
     /// Its output index.
     pub vout: u32,
+    /// The time of the block that holds it (Unix seconds), when Core gave it.
+    pub time: Option<u64>,
 }
 
 /// One receive member (e, s) of shape k, with its label and counted outputs.
@@ -98,6 +100,9 @@ pub struct First {
     pub slot: usize,
     /// The opening path.
     pub path: Path,
+    /// When the coin opens (Unix seconds), when that wait counts time: `f` then only places it,
+    /// at 600 seconds a block.
+    pub timed: Option<u64>,
 }
 
 /// A calendar cell's date and placement height (GR-2).
@@ -166,6 +171,10 @@ pub struct Cell {
     pub date_reached: bool,
     /// Who the cell's sentences name, when somebody else can spend its wait wallet now.
     pub who: Option<CellWho>,
+    /// The calendar date (or calendar floor) of a funded wait cell when it is still ahead and
+    /// epoch e is inside the lead, or open by its height alone. The date can open the coins
+    /// before `first`, which counts heights only, so the cell says Move soon.
+    pub soon_date: Option<Calendar>,
 }
 
 /// The names in the sentences of a wait cell that somebody else can spend from now
@@ -204,7 +213,7 @@ impl Cell {
         }
         let amber = self.warns();
         let none = Some(Ring { arc: None, amber });
-        if self.kind.is_none() || !self.funded || self.no_opening {
+        if self.kind.is_none() || !self.funded || self.no_opening || self.soon_date.is_some() {
             return none;
         }
         match self.first {
@@ -463,32 +472,89 @@ fn axis_of(read: &GridRead, k: usize) -> Axis {
     }
 }
 
-/// The opening heights of a coin confirmed at `h` (`None`: unconfirmed) under `r` (GR-2): on the
-/// date path (parts with a `from` lock and no wait) and on the wait path (parts with a wait).
-/// A part opens at the latest of its locks; a part with a date lock counts only once the date is
-/// reached (`open`: the epoch open and its time deadline passed) and only for the label's earliest
-/// date, and then a part of nothing but that date opens at `blocks`.
-fn openings(r: &Reading, h: Option<u64>, blocks: u64, open: bool) -> (Option<u64>, Option<u64>) {
-    let mut date = None::<u64>;
-    let mut wait = None::<u64>;
+/// When a part opens: the height it is placed at, and the time when a wait that counts time
+/// decides it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Opening {
+    f: u64,
+    timed: Option<u64>,
+}
+
+/// A coin's openings under its wallet's label.
+#[derive(Clone, Debug, Default)]
+struct Openings {
+    /// The first of the date path (parts with a `from` lock and no wait).
+    date: Option<Opening>,
+    /// The first of the wait path (parts with a wait).
+    wait: Option<Opening>,
+    /// Each part that has an opening, by its place in the label.
+    parts: Vec<(usize, u64)>,
+    /// A part waits for a time counted from the coin's block, and that block's time is not known.
+    uncounted: bool,
+}
+
+/// The tip a read is counted at.
+#[derive(Clone, Copy, Debug)]
+struct Now {
+    blocks: u64,
+    mediantime: u64,
+}
+
+/// The openings of a coin confirmed at height and time `coin` (`None`: unconfirmed) under `r`
+/// (GR-2). A part opens at the latest of its locks; a part with a date lock counts only once the
+/// date is reached (`open`: the epoch open and its time deadline passed) and only for the label's
+/// earliest date, and then a part of nothing but that date opens at the tip. A wait that counts
+/// time (BIP 68) runs from the time of the coin's block to the tip's median time; what is left of
+/// it is placed at 600 seconds a block.
+fn openings(r: &Reading, coin: Option<(u64, Option<u64>)>, now: Now, open: bool) -> Openings {
+    let blocks = now.blocks;
+    let mut found = Openings::default();
     let earliest = r.earliest_date();
-    for p in r.parts.iter().filter(|p| p.kind != PartKind::Open) {
+    for (i, p) in r.parts.iter().enumerate() {
+        if p.kind == PartKind::Open {
+            continue;
+        }
         let mut at = 0u64;
+        let mut timed = None;
         let mut only_date = true;
         let mut ok = true;
         for l in &p.locks {
             match l {
-                Lock::Wait { n, seconds } => {
+                Lock::Wait { n, seconds: false } => {
                     only_date = false;
-                    match (h, seconds) {
-                        (Some(h), false) => at = at.max(h.saturating_add(*n)),
-                        _ => ok = false,
+                    match coin {
+                        Some((h, _)) => {
+                            let f = h.saturating_add(*n);
+                            if f > at {
+                                (at, timed) = (f, None);
+                            }
+                        }
+                        None => ok = false,
+                    }
+                }
+                Lock::Wait { n, seconds: true } => {
+                    only_date = false;
+                    match coin {
+                        Some((_, Some(time))) => {
+                            let end = time.saturating_add(*n);
+                            let left = end.saturating_sub(now.mediantime).div_ceil(600);
+                            let f = blocks.saturating_add(left);
+                            if f > at {
+                                (at, timed) = (f, Some(end));
+                            }
+                        }
+                        Some((_, None)) => {
+                            ok = false;
+                            found.uncounted = true;
+                        }
+                        None => ok = false,
                     }
                 }
                 Lock::FromHeight(x) => {
                     only_date = false;
                     match u64::try_from(*x) {
-                        Ok(x) => at = at.max(x),
+                        Ok(x) if x > at => (at, timed) = (x, None),
+                        Ok(_) => {}
                         Err(_) => ok = false,
                     }
                 }
@@ -508,14 +574,17 @@ fn openings(r: &Reading, h: Option<u64>, blocks: u64, open: bool) -> (Option<u64
         if only_date {
             at = blocks;
         }
+        found.parts.push((i, at));
         let slot = if p.kind == PartKind::Date {
-            &mut date
+            &mut found.date
         } else {
-            &mut wait
+            &mut found.wait
         };
-        *slot = Some(slot.map_or(at, |s| s.min(at)));
+        if slot.is_none_or(|s| at < s.f) {
+            *slot = Some(Opening { f: at, timed });
+        }
     }
-    (date, wait)
+    found
 }
 
 fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
@@ -551,36 +620,44 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         .filter(|w| w.s > 0 && w.coins.iter().any(|c| c.sats > 0))
         .count();
     let funded = amount > 0;
-    let calendar = r0.as_ref().and_then(|r| {
-        let date = time_lock_date(r)?;
+    let placed = |date: String| {
         let hp = i64::try_from(blocks)
             .ok()?
             .checked_add((date_unix(&date)? - i64::try_from(read.epochs.mediantime).ok()?) / 600)?;
         Some(Calendar { date, hp })
-    });
+    };
+    let calendar = r0.as_ref().and_then(time_lock_date).and_then(placed);
     // The first coins: the smallest opening over every coin of every wallet of the cell.
     let mut first: Option<First> = None;
     let mut first_who: Option<String> = None;
+    let mut uncounted = false;
+    let now = Now {
+        blocks,
+        mediantime: read.epochs.mediantime,
+    };
     let mut cands: Vec<(u64, Option<u64>)> = vec![];
     if calendar.is_none() {
         for w in wallets.iter().filter(|w| !w.coins.is_empty()) {
             let Some(r) = reading_of(w) else { continue };
             for c in &w.coins {
                 let h = (c.confirmations > 0).then(|| (blocks + 1).saturating_sub(c.confirmations));
-                let (date, wait) = openings(&r, h, blocks, open);
+                let found = openings(&r, h.map(|h| (h, c.time)), now, open);
+                uncounted |= found.uncounted;
+                let (date, wait) = (found.date, found.wait);
                 // An unconfirmed coin's wait path opens no sooner than its confirmation in the next
                 // block plus N, a height not yet known: the date counts only if it is no later than
                 // that bound, else the coin has no opening yet (W-E5).
                 if h.is_none() {
-                    let bound = openings(&r, Some(blocks + 1), blocks, open).1;
+                    let next = Some((blocks + 1, Some(now.mediantime)));
+                    let bound = openings(&r, next, now, open).wait;
                     if let (None, Some(b)) = (wait, bound)
-                        && date.is_none_or(|d| d > b)
+                        && date.is_none_or(|d| d.f > b.f)
                     {
                         continue;
                     }
                 }
-                let (f, path) = match (date, wait) {
-                    (Some(d), Some(x)) if d <= x => (d, Path::Date),
+                let (Opening { f, timed }, path) = match (date, wait) {
+                    (Some(d), Some(x)) if d.f <= x.f => (d, Path::Date),
                     (Some(_), Some(x)) => (x, Path::Wait),
                     (Some(d), None) => (d, Path::Date),
                     (None, Some(x)) => (x, Path::Wait),
@@ -594,14 +671,22 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                     }
                 };
                 if better {
-                    first_who = crate::wallet::others(&w.label, read.roles_known)
-                        .map(|o| o.first(h.unwrap_or(blocks + 1), open));
+                    first_who = crate::wallet::others(&w.label, read.roles_known).map(|o| {
+                        if r.seconds_wait {
+                            let at = |(_, at): &&(usize, u64)| *at == f;
+                            let parts = found.parts.iter().filter(at).map(|(i, _)| *i);
+                            o.at_parts(&parts.collect::<Vec<_>>())
+                        } else {
+                            o.first(h.unwrap_or(blocks + 1), open)
+                        }
+                    });
                     first = Some(First {
                         f,
                         l: i64::try_from(f).unwrap_or(i64::MAX)
                             - i64::try_from(blocks).unwrap_or(0),
                         slot: w.s,
                         path,
+                        timed,
                     });
                 }
             }
@@ -619,10 +704,16 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         None
     } else {
         r0.as_ref().and_then(|r| {
-            let (d, w) = openings(r, Some(blocks + 1), blocks, open);
-            match (d, w) {
-                (Some(d), Some(w)) => Some(d.min(w)),
-                (d, w) => d.or(w),
+            // A deposit made now; a wallet whose every wait counts time has no height to show.
+            let blocks_too = r.parts.iter().any(|p| {
+                let height = |l: &Lock| !matches!(l, Lock::Wait { seconds: true, .. });
+                p.kind != PartKind::Open && p.locks.iter().all(height)
+            });
+            let time = blocks_too.then_some(now.mediantime);
+            let o = openings(r, Some((blocks + 1, time)), now, open);
+            match (o.date, o.wait) {
+                (Some(d), Some(w)) => Some(d.f.min(w.f)),
+                (d, w) => d.or(w).map(|o| o.f),
             }
         })
     };
@@ -653,7 +744,9 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     let no_opening = calendar.is_none()
         && first.is_none()
         && considered.iter().all(|w| {
-            reading_of(w).is_none_or(|r| r.epoch_date.is_none() && r.wait_blocks.is_none())
+            reading_of(w).is_none_or(|r| {
+                r.epoch_date.is_none() && r.wait_blocks.is_none() && !(funded && r.is_wait)
+            })
         });
     let path = if calendar.is_some() {
         Some(Path::Date)
@@ -679,6 +772,33 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         path,
         floored,
     );
+    // A date still ahead of a wait cell, with epoch e inside the lead or open by its height
+    // alone: it can open the coins whatever their wait has left (architect rw169 Q1).
+    let soon_date = r0
+        .as_ref()
+        .filter(|r| {
+            r.is_wait
+                && (matches!(tag, Some(Tag::Funded | Tag::RefreshSoon))
+                    || (tag == Some(Tag::MoveSoon) && first.is_some_and(|f| f.timed.is_some())))
+        })
+        .filter(|_| !open && matches!(kind, Some(Kind::InsideLead | Kind::Open)))
+        .and_then(|r| match &r.floor {
+            crate::wallet::Floor::Calendar(d) => Some(d.clone()),
+            _ => r.calendar_date.clone(),
+        })
+        .and_then(placed);
+    let tag = if soon_date.is_some() {
+        Some(Tag::MoveSoon)
+    } else {
+        tag
+    };
+    // A coin whose wait counts time, with no time known for its block: that heir may be able to
+    // spend it already, so the cell names no opening and never reads Funded.
+    let (first, first_n, no_opening, tag) = if uncounted && tag == Some(Tag::Funded) {
+        (None, None, true, None)
+    } else {
+        (first, first_n, no_opening, tag)
+    };
     let who = slot0
         .and_then(|w| crate::wallet::others(&w.label, read.roles_known))
         .map(|o| CellWho {
@@ -712,6 +832,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         calendar_reached,
         date_reached,
         who,
+        soon_date,
     }
 }
 
@@ -744,6 +865,9 @@ fn tag_of(
             || (soon && first.is_some_and(|f| f.slot > 0)))
     {
         // A variant's heir date can be earlier than slot 0's, which d(k) is counted from.
+        Tag::MoveSoon
+    } else if soon && first.is_some_and(|f| f.path == Path::Wait && f.timed.is_some()) {
+        // A wait that counts time ends on a date, and is warned as one.
         Tag::MoveSoon
     } else if !calendar && path == Some(Path::Wait) && soon {
         Tag::RefreshSoon

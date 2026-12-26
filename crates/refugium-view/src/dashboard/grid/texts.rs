@@ -333,10 +333,34 @@ impl Grid {
             None => refugium_words::grid::YOUR_HEIRS.to_owned(),
         };
         let who = who.as_str();
+        // A date ahead of a wait cell warns by the date, unless the coins open sooner; a calendar
+        // floor opens nothing before the oldest coins' own wait has ended.
+        let waits_to = match &c.first {
+            Some(f) => i64::try_from(f.f).ok()?,
+            None => i64::MAX,
+        };
+        if let Some(d) = c.soon_date.as_ref().filter(|d| d.hp <= waits_to) {
+            let floor = c.oldest_open.and_then(|o| i64::try_from(o).ok());
+            let left = (d.hp.max(floor.unwrap_or(d.hp)) - tip).max(1);
+            let text = if floor.is_some_and(|o| o > d.hp) {
+                crate::dashboard::texts::warned_deadline(who, left)
+            } else {
+                let who = match &c.who {
+                    Some(w) if floor.is_some() => named(refugium_words::grid::YOUR_HEIRS, &w.wait),
+                    Some(w) => named(refugium_words::grid::YOUR_HEIRS, &w.calendar),
+                    None => who.to_owned(),
+                };
+                refugium_words::grid::can_spend_from(&d.date, who)
+            };
+            return Some(crate::dashboard::edge::Warn { left, text });
+        }
         let (h, text) = match (&c.first, &c.calendar) {
             (Some(f), _) => {
                 let h = i64::try_from(f.f).ok()?;
-                (h, None)
+                let text = f
+                    .timed
+                    .map(|t| refugium_words::grid::can_spend_from(format::unix_date(t), who));
+                (h, text)
             }
             (None, Some(cal)) => (
                 cal.hp,
@@ -436,13 +460,15 @@ fn reading_lines(row: &Row, c: &Cell, blocks: u64, dating: Dating) -> Vec<String
         lines.push(match (c.funded, c.first) {
             (false, _) => t("T-GR-20").to_owned(),
             (true, Some(f)) if f.l <= 0 => t("T-GR-18").to_owned(),
-            (true, Some(f)) => fill(
-                "T-GR-17",
-                &[(
-                    "<LEFT WAIT>",
-                    &wait_text(u32::try_from(f.l).unwrap_or(u32::MAX)),
-                )],
-            ),
+            (true, Some(f)) => {
+                // A wait that counts time has days left, from the tip's median time.
+                let time = f.timed.and_then(|t| i64::try_from(t).ok());
+                let left = match time.zip(dating.tip()) {
+                    Some((end, tip)) => format::days_left(end - tip.time),
+                    None => wait_text(u32::try_from(f.l).unwrap_or(u32::MAX)),
+                };
+                fill("T-GR-17", &[("<LEFT WAIT>", &left)])
+            }
             (true, None) if c.unconfirmed == c.amount => t("T-GR-19").to_owned(),
             (true, None) => t("T-GR-26").to_owned(),
         });
@@ -539,7 +565,8 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         let line = if row.axis == Axis::NoLock {
             t("T-GR-112").to_owned()
         } else if r.is_some_and(|r| r.seconds_wait) {
-            fill("T-GR-110", &[("<WAIT>", &wait)])
+            let text = fill("T-GR-110", &[("<WAIT>", &wait)]);
+            format!("{text} {}", refugium_words::grid::OPEN_THIS_WALLET_TO_SEE)
         } else {
             t("T-GR-88").to_owned()
         };
@@ -621,14 +648,19 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
             }
         }
         Some(f) => {
-            let text = ws::card_wait(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX)));
+            let text = match f.timed {
+                Some(t) => ws::card_wait_date(&format::unix_date(t)),
+                None => ws::card_wait(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX))),
+            };
             v.push(of(text, |w| &w.first));
             if let (false, Some(h)) = (both, r.epoch_date) {
                 v.push(fill("T-DB-04", &[("<EPOCH WHEN>", &when_of(h))]));
             } else if let Some(d) = &r.calendar_date {
                 v.push(itself(d));
             }
-            if c.tag == Some(Tag::RefreshSoon) {
+            if c.soon_date.is_some() || (c.tag == Some(Tag::MoveSoon) && c.move_target) {
+                v.push(t("T-GR-36").to_owned());
+            } else if matches!(c.tag, Some(Tag::RefreshSoon | Tag::MoveSoon)) {
                 v.push(t("T-GR-37").to_owned());
             }
         }
@@ -645,6 +677,17 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
                     ],
                 );
                 v.push(of(text, |w| &w.wait));
+                if c.soon_date.is_some() {
+                    v.push(t("T-GR-36").to_owned());
+                }
+            }
+            // Its wait counts time and a calendar floor is ahead: the floor is on the reading.
+            _ if r.seconds_wait && c.unconfirmed < c.amount => {
+                let wait = r.wait_words.clone().unwrap_or_default();
+                v.push(of(fill("T-GR-110", &[("<WAIT>", &wait)]), |w| &w.wait));
+                if c.soon_date.is_some() {
+                    v.push(t("T-GR-36").to_owned());
+                }
             }
             _ => v.push(t("T-GR-38").to_owned()),
         },

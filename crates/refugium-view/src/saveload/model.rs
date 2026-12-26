@@ -1825,7 +1825,11 @@ impl SaveSession {
             return None;
         }
         let name = restore.left_name().filter(|_| !restore.held())?;
-        let name = if name.is_empty() { &self.file_name } else { name };
+        let name = if name.is_empty() {
+            &self.file_name
+        } else {
+            name
+        };
         Some(refugium_words::restore::another_card_open_the_file_again(
             name,
         ))

@@ -156,9 +156,8 @@ fn left_wallet_receive() {
         let call = b.begin_receive(&m, &mut node).unwrap();
         open_other(&mut m, left);
         script_receive_at(&sc, 0);
-        let done = big(|| {
-            refugium_view::balance::run_receive(call, &mut sc.clone(), &CLOCK, &REAL)
-        });
+        let done =
+            big(|| refugium_view::balance::run_receive(call, &mut sc.clone(), &CLOCK, &REAL));
         b.finish_receive(&m, &mut node, done);
         let shown = b.receive(&m, &node, Duration::ZERO).address;
         assert_eq!(shown.is_some(), !left, "{shown:?}");
@@ -217,9 +216,8 @@ fn left_wallet_create() {
         }
         let wallet = m.wallet().clone();
         sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
-        let done = big(|| {
-            create::run_mint(mint, &mut sc.clone(), &CLOCK, &MintApi("d4b55973d663a7a1"))
-        });
+        let done =
+            big(|| create::run_mint(mint, &mut sc.clone(), &CLOCK, &MintApi("d4b55973d663a7a1")));
         m.finish_mint(&mut node, done);
         assert_eq!(m.minted().is_some(), !left, "a card of another wallet");
         assert_eq!(*m.wallet(), wallet, "a Mint opens no wallet");
@@ -296,16 +294,14 @@ fn left_wallet_stopped_mint_ends_later() {
     let own = m.begin_mint(&mut node).unwrap();
     let tip = node.session_tip();
     sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
-    let done =
-        big(|| create::run_mint(old, &mut sc.clone(), &CLOCK, &MintApi("d4b55973d663a7a1")));
+    let done = big(|| create::run_mint(old, &mut sc.clone(), &CLOCK, &MintApi("d4b55973d663a7a1")));
     m.finish_mint(&mut node, done);
     assert!(m.minted().is_none());
     assert_eq!(node.running(), Some(JobKind::Mint), "its own still runs");
     assert_eq!(node.session_tip(), tip);
 
     sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
-    let done =
-        big(|| create::run_mint(own, &mut sc.clone(), &CLOCK, &MintApi("d4b55973d663a7a1")));
+    let done = big(|| create::run_mint(own, &mut sc.clone(), &CLOCK, &MintApi("d4b55973d663a7a1")));
     m.finish_mint(&mut node, done);
     assert!(m.minted().is_some());
     assert_eq!(node.running(), None);

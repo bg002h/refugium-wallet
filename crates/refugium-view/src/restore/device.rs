@@ -473,7 +473,12 @@ impl RestoreModel {
     fn state_seat(&self, letter: char) -> Option<&serde_json::Value> {
         let state = self.wallet_state.as_ref()?;
         let setup = self.device_setup()?;
-        let fp = setup.seats().iter().find(|s| s.letter == letter)?.fp.clone();
+        let fp = setup
+            .seats()
+            .iter()
+            .find(|s| s.letter == letter)?
+            .fp
+            .clone();
         let text = |s: &serde_json::Value, k: &str| {
             s.get(k)
                 .and_then(serde_json::Value::as_str)

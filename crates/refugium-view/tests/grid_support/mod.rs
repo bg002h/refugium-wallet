@@ -244,6 +244,7 @@ impl Fx {
             confirmations: c,
             txid: format!("{tx:064x}"),
             vout: 0,
+            time: None,
         });
         self
     }
@@ -257,6 +258,7 @@ impl Fx {
             confirmations: 0,
             txid: format!("{tx:064x}"),
             vout: 0,
+            time: None,
         });
         self
     }

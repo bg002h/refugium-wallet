@@ -814,11 +814,7 @@ impl Steps<'_, '_> {
                 // A scan cut off before its end counts for nothing (MOH 5.3): Core holds the
                 // descriptors, but an empty wallet then says nothing of the birth.
                 let cut = self.call.records.cut_off(&self.call.record_key());
-                if self.call.observe.catch_up
-                    && self.call.observe.held.is_some()
-                    && !cut
-                    && !late
-                {
+                if self.call.observe.catch_up && self.call.observe.held.is_some() && !cut && !late {
                     self.observe(false)?;
                 }
                 return Ok(Outcome::Watching {

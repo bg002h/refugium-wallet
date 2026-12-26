@@ -1167,10 +1167,7 @@ fn rp_openings_match_the_rule_500() {
         for (block, amount) in blocks.iter().zip(["0.30000000", "0.20000000"]) {
             // The first block after the tip that is W or more after the coin's own block.
             let first = (block + W).max(tip + 1);
-            let line = format!(
-                "{amount} sBTC rests until block {},",
-                grouped(first)
-            );
+            let line = format!("{amount} sBTC rests until block {},", grouped(first));
             let resting = first > tip + 1;
             assert_eq!(
                 lines.iter().any(|l| l.starts_with(&line)),
@@ -1182,9 +1179,16 @@ fn rp_openings_match_the_rule_500() {
             }
         }
         let none = waiting.len() == blocks.len();
-        assert_eq!(lines[0].starts_with("No sum has rested"), none, "{lines:#?}");
+        assert_eq!(
+            lines[0].starts_with("No sum has rested"),
+            none,
+            "{lines:#?}"
+        );
         if none {
-            let first = format!("can be paid from block {},", grouped(*waiting.iter().min().unwrap()));
+            let first = format!(
+                "can be paid from block {},",
+                grouped(*waiting.iter().min().unwrap())
+            );
             assert!(lines[0].contains(&first), "{what}: {first} {lines:#?}");
         }
     };
@@ -1217,7 +1221,12 @@ fn rp_openings_match_the_rule_500() {
         .unwrap();
         r.sc.clear();
         let after = r.choices()[1].lines.clone();
-        check(&after, &[a, b], later, &format!("{i}, a Receive at {later}"));
+        check(
+            &after,
+            &[a, b],
+            later,
+            &format!("{i}, a Receive at {later}"),
+        );
         turned += usize::from(before[0] != after[0]);
     }
     assert!(turned > 50, "sums came to rest between the two: {turned}");

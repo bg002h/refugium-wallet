@@ -199,6 +199,16 @@ impl Others {
         self.names(|_| true)
     }
 
+    /// The paths at these places of the label, by name.
+    pub(crate) fn at_parts(&self, places: &[usize]) -> String {
+        let parts = &self.reading.parts;
+        self.names(|p| {
+            places
+                .iter()
+                .any(|i| parts.get(*i).is_some_and(|q| std::ptr::eq(p, q)))
+        })
+    }
+
     /// Who a coin confirmed at `h` opens to first; `reached` as in
     /// [`Reading::coin_open_height_reached`].
     pub(crate) fn first(&self, h: u64, reached: bool) -> String {

@@ -344,6 +344,7 @@ fn kits_held_from_a_read() {
         confirmations: 3,
         txid: String::new(),
         vout: 0,
+        time: None,
     };
     let member = |k, coins| GridWallet {
         k,

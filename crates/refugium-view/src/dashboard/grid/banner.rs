@@ -4,7 +4,7 @@
 
 use super::settings::dismissed_entry;
 use super::texts::{fill, t};
-use super::{GridRead, GridWallet, Lock, PartKind, openings, reading_of};
+use super::{GridRead, GridWallet, Lock, Now, PartKind, openings, reading_of};
 use crate::balance::{FirstEpoch, sbtc};
 use crate::dashboard::format::{block, epoch_title};
 use crate::epoch::Kind;
@@ -84,6 +84,10 @@ fn arrival_height(w: &GridWallet) -> Option<u64> {
 /// Every arrived coin of the read (GR-12.1), whatever the dismissed set holds.
 pub fn arrived(read: &GridRead) -> Vec<Arrived> {
     let blocks = read.epochs.blocks;
+    let now = Now {
+        blocks,
+        mediantime: read.epochs.mediantime,
+    };
     let mut out = vec![];
     for w in &read.wallets {
         if matches!(read.epochs.o.get(w.k), Some(FirstEpoch::Refused(_)))
@@ -98,17 +102,14 @@ pub fn arrived(read: &GridRead) -> Vec<Arrived> {
         for c in &w.coins {
             let hit = if c.confirmations == 0 {
                 // An unconfirmed coin arrives when a date part of the label has all its locks reached.
-                openings(&r, None, blocks, reached)
-                    .0
-                    .is_some_and(|d| d <= blocks)
+                openings(&r, None, now, reached)
+                    .date
+                    .is_some_and(|d| d.f <= blocks)
             } else {
                 let h = blocks.saturating_sub(c.confirmations).saturating_add(1);
-                let (date, wait) = openings(&r, Some(h), blocks, reached);
-                let own = match (date, wait) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (a, b) => a.or(b),
-                };
-                arrival.is_some_and(|a| h >= a) && own.is_some_and(|o| o <= blocks)
+                let own = openings(&r, Some((h, c.time)), now, reached);
+                let open = [own.date, own.wait].iter().flatten().any(|o| o.f <= blocks);
+                arrival.is_some_and(|a| h >= a) && open
             };
             if hit {
                 out.push(Arrived {

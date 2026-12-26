@@ -649,6 +649,7 @@ impl BalanceModel {
                             confirmations: coin.confirmations,
                             txid,
                             vout: u32::try_from(vout).unwrap_or(u32::MAX),
+                            time: coin.block_time,
                         }
                     })
                     .collect(),
@@ -769,18 +770,9 @@ impl BalanceModel {
             // A date inside the lead can open the coins (a calendar date not reached, or a
             // calendar floor): the wait picture says Move soon, with no arc and no blocks left,
             // as the screen's own T-WS-22 note asks (architect rw169 Q1).
-            let date_soon = ring.is_some()
-                && c.kind == Some(Kind::InsideLead)
-                && matches!(c.tag, Some(Tag::Funded | Tag::RefreshSoon))
-                && c.reading.as_ref().is_some_and(|r| {
-                    r.calendar_date.is_some()
-                        || matches!(r.floor, crate::wallet::Floor::Calendar(_))
-                });
-            let tag = if date_soon {
-                Some(Tag::MoveSoon)
-            } else {
-                c.tag
-            };
+            // The rule is the grid's own (`Cell::soon_date`), so the page and the dashboard agree.
+            let date_soon = c.soon_date.is_some();
+            let tag = c.tag;
             // No arc when a date opens the coins inside the lead, or once the heirs can spend
             // them (GR-6 "no arc once due"; architect rw169 Q1, s2 M-2).
             let drawn = !date_soon && tag != Some(Tag::OpenToHeir);

@@ -6,3 +6,5 @@ pub fn can_spend_from(p1: impl std::fmt::Display, who: impl std::fmt::Display) -
     format!("{who} can spend from {}", p1)
 }
 pub const OPENS_ON_A_DATE: &str = "Opens on a date";
+/// After T-GR-110, while the time of a coin's block is not known.
+pub const OPEN_THIS_WALLET_TO_SEE: &str = "Open this wallet to see.";

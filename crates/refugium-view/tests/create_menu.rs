@@ -9115,3 +9115,28 @@ fn public_kit_file_title_disambiguates_roles_without_private_names() {
     card.multi = false;
     assert_eq!(card.file_title(), "seat B's kit");
 }
+
+/// Create lets one heir wait in days and the other in blocks, and mints it with the real mr: the
+/// wallet of `grid_cell_with_a_wait_counted_in_time_claims_no_later_opening` can exist.
+#[test]
+fn create_mints_a_day_wait_beside_a_block_wait() {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[a], PathKind::Multisig);
+    let days = add_path(&mut m, vault, &[b], PathKind::PrimaryHeir);
+    m.set_path_unit(days, Unit::Days);
+    m.set_field(days, Field::Wait, "90");
+    assert_eq!(m.field_refusal(days, Field::Wait), None);
+    let blocks = add_path(&mut m, vault, &[c], PathKind::PrimaryHeir);
+    m.set_field(blocks, Field::Wait, "52560");
+    assert_eq!(m.field_refusal(blocks, Field::Wait), None);
+    assert_eq!(
+        m.template_text(vault, G4_TIP),
+        "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(4209492)),and_v(v:pkh(@2),older(52560)))))"
+    );
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+}

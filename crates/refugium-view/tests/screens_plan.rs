@@ -7583,3 +7583,132 @@ fn refresh_wait_only_explains_the_confirmation_window() {
         "{lines:?}"
     );
 }
+
+/// deep-read rw-action I-1: the epoch reads Open by its height anchor while its calendar date is
+/// 46 days ahead. The wallet page says Move soon, as it did a block before the anchor passed; it
+/// never says Plenty of time.
+#[test]
+fn wv_state_word_move_soon_when_the_epoch_is_open_and_its_date_is_ahead() {
+    use refugium_view::dashboard::grid::Tag;
+    let anchor = support::TIP_TIME + 4_000_000;
+    let minted = cards::mint(
+        &format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),after({anchor}))))"),
+        2,
+        324_700,
+        support::TIP_TIME,
+        cards::Delta::Seconds(31_536_000),
+    );
+    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2026-11-18";
+    let f = act_in_at(
+        restore_set_in(&minted.card),
+        &[(0usize, 0, paths)],
+        Vec::new(),
+        &[send_support::out(
+            1,
+            0,
+            "0.00050000",
+            10,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
+        (0, 0),
+        Arc::new(|_, _| FirstEpoch::Epoch(2)),
+        ActionKind::Refresh,
+        TIP_HEIGHT,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    let v = s.visual.expect("a picture");
+    assert_eq!(
+        (v.state(), v.tag, v.left, v.arc),
+        ("Move soon", Some(Tag::MoveSoon), String::new(), None)
+    );
+}
+
+/// deep-read rw-action C-1, on a real card: Heir 1 waits 90 days counted in time, Heir 2 a year in
+/// blocks (both forms Create offers, one per path). The coin is 20,000 blocks old, about 139 days:
+/// Heir 1 can spend it. The page must not say Plenty of time.
+#[test]
+fn wv_state_word_never_plenty_of_time_beside_a_wait_counted_in_time() {
+    use refugium_view::dashboard::grid::Tag;
+    let minted = cards::mint(
+        "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(4209492)),and_v(v:pkh(@2),older(52560)))))",
+        3,
+        324_700,
+        support::TIP_TIME,
+        cards::Delta::None,
+    );
+    let (card, plates) = (minted.card.clone(), minted.plates.clone());
+    let descs = support::on_stack_bytes_worker(move || {
+        let req = mr_codec::api::ExportRequest {
+            card: vec![card],
+            keys: mr_codec::api::KeyRequest {
+                keys: plates,
+                ..Default::default()
+            },
+            height: Some(324_700),
+            time: Some(support::TIP_TIME),
+            ..Default::default()
+        };
+        let o = mr_codec::api::export(
+            req,
+            Network::Signet,
+            &mut mr_codec::api::ScriptedIo::new(""),
+        );
+        let err = o.stderr().as_str().to_owned();
+        o.result.unwrap_or_else(|e| panic!("export: {e:?} {err}")).1
+    });
+    let label = &descs[0].label;
+    let paths = label
+        .split_once("; ")
+        .and_then(|(_, r)| r.rsplit_once("; shape"))
+        .map(|(p, _)| p.to_owned())
+        .expect("paths");
+    assert_eq!(
+        paths,
+        "@0 any time; @1 each UTXO's confirmation + 7,776,256 seconds; @2 each UTXO's confirmation + 52,560 blocks (328 to 402 days)"
+    );
+    let f = act_in_at(
+        restore_set_in(&minted.card),
+        &[(0usize, 0, paths.as_str())],
+        Vec::new(),
+        &[send_support::out(
+            1,
+            0,
+            "0.00150000",
+            20_000,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
+        (0, 0),
+        Arc::new(|_, _| FirstEpoch::Epoch(0)),
+        ActionKind::Refresh,
+        TIP_HEIGHT,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    let v = s.visual.expect("a picture");
+    assert_ne!(v.state(), "Plenty of time", "{:?}", s.deposits);
+    assert_ne!(v.state(), "Funded", "{:?}", s.deposits);
+
+    // With the time of the coin's block from Core the wait in days is counted.
+    let mut f = f;
+    for (age, tag) in [(139, Tag::OpenToHeir), (20, Tag::MoveSoon)] {
+        let out = send_support::out(1, 0, "0.00150000", 20_000, &["wsh(k0e0)#aaaaaaaa"]);
+        script_read(
+            &f.sc,
+            TIP_HEIGHT,
+            &unspent(&[out]),
+            &balances("0.00000000", "0.00000000"),
+        );
+        f.sc.reply(
+            Method::GetTransaction,
+            json!({ "blocktime": support::TIP_TIME - age * 86_400 }),
+        );
+        let ask = FakeEpochs::new(|_, _| FirstEpoch::Epoch(0));
+        f.b.read(&f.m, &mut f.node, &mut f.sc.clone(), &CLOCK, AT, &ask)
+            .unwrap();
+        f.sc.clear();
+        let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+        let v = s.visual.expect("a picture");
+        assert_eq!(v.tag, Some(tag), "{age} days: {}", v.state());
+        assert!(v.amber && v.arc.is_none(), "{age} days");
+        assert_ne!(v.state(), "Plenty of time", "{age} days");
+    }
+}
