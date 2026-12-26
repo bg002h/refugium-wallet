@@ -2666,7 +2666,6 @@ use refugium_view::kits::NodeView;
 use refugium_view::kits::record::{GivenWord, Pack, SeedEntry};
 use refugium_view::kits::states::State;
 
-/// `getblockchaininfo` of a synced signet node at `blocks`.
 /// A block's median time never changes, however often and however late Core is asked: the first
 /// use sets it for the whole test.
 fn median() -> u64 {
@@ -2674,7 +2673,7 @@ fn median() -> u64 {
     *MEDIAN.get_or_init(|| now() - 600)
 }
 
-/// Core's answer with the tip at `blocks`: the same each time.
+/// `getblockchaininfo` of a synced signet node at `blocks`: the same each time.
 fn chain(blocks: u64) -> serde_json::Value {
     json!({
         "chain": "signet", "blocks": blocks, "headers": blocks, "time": median() + 600,
