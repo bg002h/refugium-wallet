@@ -2146,3 +2146,42 @@ fn deep_read_another_card_drops_the_opened_wallets_state() {
     assert!(!m.edit_card(&format!("{card} ")));
     assert!(m.wallet_state().is_some() && m.left_name().is_none());
 }
+
+/// A slip in the card field of an opened wallet, and the card typed back: the wallet's state
+/// (birth, name, devices) is there again, and a first Watch on another computer keeps the birth.
+#[test]
+fn deep_read_card_typed_back_brings_its_state_back() {
+    let scan = |m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore| {
+        sc.clear();
+        run_first_obs(
+            m,
+            node,
+            sc,
+            || {
+                script_h(sc, TIP, utc(2026, 12, 14));
+                script_block(sc, 301_099 - 144);
+            },
+            || observe(sc, 301_300, Some(&[]), None),
+        );
+    };
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    scan(&mut m, &mut node, &sc);
+    let before = state(&m);
+    assert_eq!(before["birth"]["name"], "Owner and Heir");
+
+    let (mut node, sc, mut r) = reopen(&m);
+    let card = r.card_field().text().to_owned();
+    r.edit_card(&format!("{card}q"));
+    assert!(r.wallet_state_record().is_none(), "another card has no state");
+    assert_eq!(r.left_name(), Some("Owner and Heir"));
+    // A second slip still names the wallet of the file.
+    r.edit_card(&format!("{card}qq"));
+    assert_eq!(r.left_name(), Some("Owner and Heir"));
+    r.edit_card(&card);
+    let back = (r.left_name().map(str::to_owned), r.wallet_state_record());
+    ws::check(&mut r, &mut node, &sc);
+    scan(&mut r, &mut node, &sc);
+    assert_eq!(state(&r)["birth"], before["birth"], "after the next Watch");
+    assert_eq!(back, (None, m.wallet_state_record()), "before it");
+}

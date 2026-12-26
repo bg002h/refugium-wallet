@@ -1369,12 +1369,16 @@ fn another_card_over_an_opened_wallet_says_how_to_go_back() {
         .clone();
     assert_eq!(session.another_card_line(&restore), None);
     let card = restore.card_field().text().to_owned();
-    // A slip of the hand: one character more; then the card as it was.
+    // A slip of the hand: one character more; then the card as it was, and all of it is back.
     restore.edit_card(&format!("{card}q"));
     let line = format!("Another card: open the file again to go back to {name}.");
-    assert_eq!(session.another_card_line(&restore), Some(line.clone()));
-    restore.edit_card(&card);
     assert_eq!(session.another_card_line(&restore), Some(line));
+    if let Some(job) = session.begin_save_with(&create, &restore) {
+        session.finish_save(job.run());
+    }
+    restore.edit_card(&card);
+    assert_eq!(session.another_card_line(&restore), None);
+    assert!(restore.wallet_state().is_some());
     if let Some(job) = session.begin_save_with(&create, &restore) {
         session.finish_save(job.run());
     }

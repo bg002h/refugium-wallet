@@ -306,8 +306,21 @@ pub struct RestoreModel {
     device_epoch: Option<(refugium_node::node::Tip, Vec<String>, Option<u64>)>,
     /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
     catch_up_done: bool,
-    /// The name of the wallet whose state went when another card was typed over its own.
-    left_name: Option<String>,
+    /// What went when another card was typed over its own.
+    left: Option<Left>,
+}
+
+/// The state that belongs to a card another one was typed over: it comes back with that card, so a
+/// slip of the hand never costs the wallet its birth, name and devices.
+#[derive(Debug)]
+struct Left {
+    /// The card, as [`RestoreModel::card_values`] had it.
+    card: Vec<String>,
+    wallet_state: state::WalletState,
+    birth_line: Option<String>,
+    catch_up_done: bool,
+    /// The name of its birth, empty when the state named none.
+    name: String,
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
@@ -807,23 +820,42 @@ impl RestoreModel {
         self.roles_known = false;
         let before = self.card_values();
         let refused = self.edit_with(|m| m.card.edit(raw));
-        if self.card_values() != before
-            && let Some(state) = self.wallet_state.take()
-        {
-            // The state (birth, name, scan start, devices) is the card's before the edit. Code 1
-            // read before a first card is kept: no state is held then.
-            self.birth_line = None;
-            self.catch_up_done = false;
-            self.device = None;
-            self.left_name = Some(state.birth.map(|b| b.name).unwrap_or_default());
+        let after = self.card_values();
+        if after != before {
+            if let Some(left) = self.left.take_if(|l| l.card == after) {
+                self.wallet_state = Some(left.wallet_state);
+                self.birth_line = left.birth_line;
+                self.catch_up_done = left.catch_up_done;
+                self.device = None;
+            } else if let Some(state) = self.wallet_state.take() {
+                // The state (birth, name, scan start, devices) is the card's before the edit.
+                // Code 1 read before a first card is kept: no state is held then.
+                let birth_line = self.birth_line.take();
+                let catch_up_done = std::mem::take(&mut self.catch_up_done);
+                self.device = None;
+                // What was left first is the opened wallet's: a state made for a card typed since
+                // does not take its place.
+                self.left.get_or_insert_with(|| Left {
+                    card: before,
+                    name: state
+                        .birth
+                        .as_ref()
+                        .map(|b| b.name.clone())
+                        .unwrap_or_default(),
+                    wallet_state: state,
+                    birth_line,
+                    catch_up_done,
+                });
+            }
         }
         refused
     }
 
     /// The name of the wallet whose state went when another card was typed over its own (empty
-    /// when the state named none); `None` once another wallet is opened.
+    /// when the state named none); `None` once that card is typed again or another wallet is
+    /// opened.
     pub fn left_name(&self) -> Option<&str> {
-        self.left_name.as_deref()
+        self.left.as_ref().map(|l| l.name.as_str())
     }
 
     /// Card strings as the field holds it.
