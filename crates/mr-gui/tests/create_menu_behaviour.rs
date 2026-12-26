@@ -1213,6 +1213,67 @@ fn hot_cold_tick_on_screen_mints() {
     );
 }
 
+/// Warning F on the page: two people who must both sign are told so, and Continue waits for the
+/// tick, which the holder sets on the screen.
+#[test]
+fn the_tick_of_people_who_are_always_needed_on_screen() {
+    use slint::Model;
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let alice = b.get_people().row_data(0).unwrap().id;
+    b.invoke_set_person_name(alice, "Alice".into());
+    let bob = b.invoke_add_person();
+    b.invoke_set_person_name(bob, "Bob".into());
+    b.invoke_tick_role(bob, 1, true);
+    assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
+    b.invoke_add_refuge(2);
+    let refuge = || {
+        let all: Vec<_> = b
+            .get_bands()
+            .iter()
+            .flat_map(|x| x.refuges.iter().collect::<Vec<_>>())
+            .collect();
+        assert_eq!(all.len(), 1, "one refuge");
+        all[0].clone()
+    };
+    let add = |kind: PathKind| {
+        b.invoke_open_picker(refuge().id);
+        for who in [alice, bob] {
+            b.invoke_picker_tick(who, true);
+        }
+        let k = PathKind::ALL.iter().position(|x| *x == kind).unwrap();
+        b.invoke_picker_choose(k as i32);
+        b.invoke_picker_add();
+        b.invoke_close_editor();
+        settle(&app);
+    };
+    add(PathKind::Multisig);
+    let label = "I understand that these coins need Alice and Bob.";
+    let warning = "Every way to spend from this refuge needs both Alice and Bob. If one of them dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Decaying multisig avoids this: once the coins have waited, one of the two can spend alone, whichever it is.";
+    all_shown(&app, &[warning.to_owned(), label.to_owned()]);
+    let tick = || {
+        let t = by_role(&app, label, AccessibleRole::Checkbox);
+        assert_eq!(t.len(), 1, "one tick");
+        t[0].clone()
+    };
+    assert_eq!(tick().accessible_checked(), Some(false));
+    assert!(!b.invoke_open_step(4), "Continue waits for the tick");
+    settle(&app);
+    tick().invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(tick().accessible_checked(), Some(true));
+    assert!(b.invoke_open_step(4), "the tick opens the next step");
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    // Decaying in place of it: nothing to say, nothing to tick.
+    b.invoke_remove_path(refuge().paths.row_data(0).unwrap().id);
+    add(PathKind::Decaying);
+    assert!(by_role(&app, label, AccessibleRole::Checkbox).is_empty());
+    assert!(!has_label(&app, warning));
+}
+
 /// The text the bridge (so the model) gives the open editor's part of `kind`
 /// (4: Wait, 5: Not before, 3: DecayWait), in the first refuge's first path.
 fn bridge_part_text(app: &AppWindow, kind: i32) -> String {

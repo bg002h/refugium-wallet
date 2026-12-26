@@ -40,6 +40,7 @@ pub mod kits;
 pub mod late;
 pub mod menu;
 pub mod minted;
+pub mod needs;
 mod overview;
 pub mod phone;
 mod preset_set;
@@ -711,6 +712,8 @@ pub struct CreateModel {
     heir_date: heir_date::DateAnswer,
     /// The own paths whose far-date note was answered.
     dates_answered: Vec<menu::path::PathId>,
+    /// The ticks set under Warning F.
+    needs_ticked: Vec<needs::Ticked>,
     cleared: Option<ClearedNotice>,
     /// Test seam, never saved: the key fields take typed records, as the sitting's hand-back
     /// fills them (steps 6 to 10 of this interim build; RW-2 removes both).
@@ -849,6 +852,7 @@ impl CreateModel {
             approved_owner_heir: false,
             heir_date: heir_date::DateAnswer::default(),
             dates_answered: Vec::new(),
+            needs_ticked: Vec::new(),
             cleared: None,
             key_ids: Vec::new(),
             keys_by_hand: false,
@@ -892,6 +896,7 @@ impl CreateModel {
                     self.plane.set_classic(r, false);
                 }
             }
+            self.drop_old_needs_ticks();
             self.sync_seeds();
             self.sync_menu_seats();
             // A change at steps 1 to 3 also clears a refused Mint's result;
@@ -2086,7 +2091,7 @@ impl CreateModel {
         v
     }
 
-    /// A refuge's warnings (S4-6 A, B and D), in amber on its card.
+    /// A refuge's warnings (S4-6 A, B, D, E and F), in amber on its card.
     pub fn refuge_warnings(&self, id: menu::RefugeId) -> Vec<String> {
         self.plane
             .ordered()
@@ -2107,6 +2112,7 @@ impl CreateModel {
             self.level == Level::Advanced,
             self.now,
         );
+        items.extend(self.needs_items());
         if self.minted.is_none()
             && let Some((id, why)) = self
                 .plane

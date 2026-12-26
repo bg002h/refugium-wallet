@@ -244,7 +244,8 @@ order is the shapes file's (S4-8) and so mr's "refuge <k>".
   added. This is the template's order (S4-8). mr may list a refuge's paths in another
   order, and its own lines keep its numbering (S4-9).
 - **Its warnings** (S4-6), each in amber with the warning icon, each its own selectable
-  block. Warning A's come first, then B's, then D's (architect s4-build-choices-4 Q3).
+  block. Warning A's come first, then B's, then D's (architect s4-build-choices-4 Q3), then
+  E's, then F's with its tick under it.
 - **"Add the first spending path"** (W72) while the refuge has no path, and **"Add a
   spending path"** once it has one. Both are primary-styled secondary buttons that open
   the person picker (S4-5).
@@ -505,6 +506,27 @@ compare them with a date; on a tie, the upper row). A wait after each deposit do
 and Continue is not blocked. Mint prints mr's own warning for it too. While it shows, no path of that refuge shows the
 note of S4-5 "A far Not before". Warnings D and E can both show, D first.
 
+**Warning F. A person the coins always need** (paper walk of a dead co-signer, 2026-12-25). It fires for a refuge
+whose paths name two or more people, when there is a person without whose seeds no path can ever be satisfied. It
+counts people (rows of step 2), never keys: one person who holds every key of a refuge gets no warning, no tick and
+nothing new. A path can be satisfied without a person when the keys of its other people are as many as it asks for
+at its fewest: a Decaying multisig's keys after its wait, a Multisig's keys, one for any other type. A wait or a Not
+before changes nothing: a path that another person can satisfy later is a way to spend. The people it names stand in
+step 2's row order.
+- The refuge names exactly two people and needs both: "Every way to spend from this refuge needs both <A> and <B>.
+  If one of them dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be
+  moved. Decaying multisig avoids this: once the coins have waited, one of the two can spend alone, whichever it is."
+- Otherwise: "Every way to spend from this refuge needs <names>. If one of them dies, disappears or refuses, and
+  nobody has a plate of that person's seed, its coins can never be moved. Ask for fewer signatures, choose Decaying
+  multisig, or add an heir." With one name, "If one of them dies" reads "If <name> dies".
+
+Under it stands a tick: "I understand that these coins need <names>." It is a warning with a tick, not a refusal: the
+type offered for two people stays Multisig, and the tick opens Continue (gate item 14). The tick is set for the
+refuge's paths and people as they are: any change of a path of this refuge, or of the name or the roles of a person on
+it, takes it back, and changing back does not set it again; so does removing the refuge. A copy of a refuge asks
+for its own. Setting or taking back the tick changes nothing else. It is saved in the draft ("needs_ticked"), as the answers to the far-date notes are; it is
+never in an offline approval, which is written only once every such tick is set, and an import keeps the desktop's own.
+
 ### Step 3's gate
 
 "Continue to Seeds and keys" is enabled when none of the following applies. Otherwise
@@ -538,6 +560,9 @@ the bar's reason is the first that applies, in this order:
 11. "<later refuge name> is the same as <earlier refuge name>: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one." (the first refuge, in plane order, whose shapes-file block (S4-8) equals an earlier refuge's block in every line but `name`; <earlier refuge name> is the lowest such refuge; mr's "shapes a and b are equal", row S4-M20)
 12. "<refuge name> has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead." (the first refuge, in plane order, whose S4-8 template mr-codec's own work-limit test refuses: `mr_codec::cost::path_limit` (at crates/mr-codec/src/cost.rs@34e5a635:69 "pub fn path_limit") on the root of `mr_codec::walk::unit_walk` (at crates/mr-codec/src/walk.rs@34e5a635:256 "pub fn unit_walk") of the descriptor of `mr_codec::template::parse_template(<template>, Keys::Synthetic, <the session's network>)` (at crates/mr-codec/src/template.rs@34e5a635:261 "pub fn parse_template") returns `Error::TooManyPaths`; any other result leaves the refuge to Mint; no key is needed, so the holder sees it before step 4; row S4-M21). Items 11 and 12 build blocks and templates at height 0, so a Blocks after Mint o is `after(o)`; neither the equality nor the path count depends on the height (architect s4-build-choices-4 Q3).
 13. "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2." (n is S4-8's seat count, over 32; mr refuses a 33rd seat with "@32 is out of range: a card holds at most 32 keys", rows S4-M22 and S4-M22b; erratum S4-E1, the architect's plan-r1 ruling on plan review r1 I-5. Why: without it a request that passes every other item asks for every key at step 4 and is then refused at Mint with a text whose remedy is at step 3)
+14. "Read the warning of <refuge name> and tick "<the tick's label>"" (the first refuge, in plane order, whose Warning F
+    tick is not set; not while a card is Minted). It shows only as the bar's reason: the warning and the tick stand on
+    the refuge's card.
 
 Items 2 to 8 and 12 also show in amber under the item they name. Items 9, 10, 11 and 13 show at the top
 of the plane. Item 1 shows only as the bar's reason (architect s4-build-choices-6 Q1). Each is its own selectable block.
@@ -1349,6 +1374,9 @@ because the item it names does not exist:
 | s4_dominated_path_warning | S4-6 Warning A: the primary/secondary same-heir case, the creator-multisig case, the emergency-seed non-case; the Secondary heir added before the Primary heir (path 1 warned, naming path 2); two equal paths (only the later warned) |
 | s4_short_heir_wait_warning | S4-6 Warning B: 13,139 blocks warns, 13,140 does not; 90 days warns |
 | s4_creator_never_spends_warning | S4-6 Warning D: shown for a refuge whose paths all lack the Creator, not when an Emergency key path has them; Continue stays enabled |
+| needs_warning.rs (the file's rows) | S4-6 Warning F: both texts and the one-name form; none for one person with every key, for 2 of 3 people, or beside a later path of somebody else; the tick opens Continue, is taken back by a change and is kept in the draft; 500 random wallets against a second calculation made from the warning's own sentence |
+| a_ticked_wallet_goes_through_its_sitting | S4-6 Warning F: no plan before the tick; the approval does not carry it; the return is accepted and keeps it |
+| the_tick_of_people_who_are_always_needed_on_screen | S4-6 Warning F on the page: warning and tick whole, the tick opens step 4, both go when the path becomes Decaying |
 | s4_refuges_gate_order | S4-6: items 1 to 13 in order; item 10 at 17 seeds, with and without an emergency key; item 11 for the Everyday offer pressed twice ("Everyday 2 is the same as Everyday: …"), and not for those two refuges with slot tables none and classic; item 12 for a Decaying multisig of 10 people at the default keys (6, then 1) and of 8 people needing 8, then 1, and not for 9 people at the default; item 12 fires exactly where `mr create` prints "more than 4,096 spending paths", over one Decaying multisig of n = 2 to 12 people at every k0 and k1 and over two Decaying multisigs in one refuge; item 13 for row S4-M22's refuge (33 seats) and not for row S4-M22b's (32 seats) |
 | s4_seed_letters | S4-7: seed order, default letters, a taken letter disabled with its reason, the help's shared-letter sentences |
 | s4_seat_derivation | S4-8: the Vault's seats B,F,G,P; a shared seat across refuges; a second seat within one refuge |

@@ -4603,7 +4603,7 @@ nobody has answered. The note holds the text PN-1, the text PN-2 and two buttons
 "Keep block <h>". <n> is 1,260,000 less the largest whole number of 52,560 blocks that leaves <n> at least 105,120
 blocks above the tip; without such an <n> there is no note. "Use" writes <n> to every preset's heir date in the round
 and to each preset added later; "Keep" changes nothing. The answer is for the round and is saved in the draft. The answers to the far-date notes ("heir_date",
-"dates_answered") are saved in the draft only. They are never in an offline approval, and an import keeps the desktop's own answers. Each of
+"dates_answered") and the ticks of SPEC_w14s2_s4_create S4-6 Warning F ("needs_ticked") are saved in the draft only. They are never in an offline approval, and an import keeps the desktop's own answers. Each of
 these is also the answer "Keep": Continue, or leaving Start by the rail, while the note shows; editing a preset's date.
 If Start had no live tip, the same note stands at the top of the Seeds step, with the same rules. The note never
 blocks Continue. Once a preset's date is not 1,260,000, its row in Start's list has the line "Heir from <D>".

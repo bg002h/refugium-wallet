@@ -2331,13 +2331,17 @@ pub fn scan_the_compactseedqr_on_seed_s(l: impl std::fmt::Display) -> String {
     )
 }
 pub fn type_the_24_words_from_seed(l: impl std::fmt::Display) -> String {
-    format!("Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed {l}'s backup page into the signing device.")
+    format!(
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed {l}'s backup page into the signing device."
+    )
 }
 pub fn on_the_offline_computer_regrow_seed(
     l: impl std::fmt::Display,
     n: impl std::fmt::Display,
 ) -> String {
-    format!("On the offline computer, regrow seed {l} from root {n}'s backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up.")
+    format!(
+        "On the offline computer, regrow seed {l} from root {n}'s backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up."
+    )
 }
 pub fn register_on_the_device_open_its(name: impl std::fmt::Display) -> String {
     format!("Register {name} on the device: open its registration file or QR code, and accept it.")
@@ -2352,7 +2356,9 @@ pub fn the_device_holds_another_seed_or(letter: impl std::fmt::Display) -> Strin
     )
 }
 pub fn the_device_holds_another_seed_or_2(letter: impl std::fmt::Display) -> String {
-    format!("The device holds another seed or passphrase. Load seed {letter} on a new or empty device. Do not wipe this one unless its own seed is backed up.")
+    format!(
+        "The device holds another seed or passphrase. Load seed {letter} on a new or empty device. Do not wipe this one unless its own seed is backed up."
+    )
 }
 pub fn this_devices_address_for_differs_so(
     name: impl std::fmt::Display,
@@ -2510,6 +2516,38 @@ pub fn nobody_can_move_its_coins(phrase: impl std::fmt::Display) -> String {
     format!(
         "Nobody can move the coins of this refuge for years: every spending path has a Not before, and the first opens {phrase}. That holds even if Bitcoin by then needs a new kind of address. To avoid it, add a spending path without Not before, or choose a nearer one."
     )
+}
+/// Warning F: the refuge's two people are both needed, always.
+pub fn every_way_to_spend_needs_both(
+    a: impl std::fmt::Display,
+    b: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Every way to spend from this refuge needs both {a} and {b}. If one of them dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Decaying multisig avoids this: once the coins have waited, one of the two can spend alone, whichever it is."
+    )
+}
+/// Warning F: one person is needed, always.
+pub fn every_way_to_spend_needs_one(name: impl std::fmt::Display) -> String {
+    format!(
+        "Every way to spend from this refuge needs {name}. If {name} dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Ask for fewer signatures, choose Decaying multisig, or add an heir."
+    )
+}
+/// Warning F in every other case: all of `names` are needed, always.
+pub fn every_way_to_spend_needs(names: impl std::fmt::Display) -> String {
+    format!(
+        "Every way to spend from this refuge needs {names}. If one of them dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Ask for fewer signatures, choose Decaying multisig, or add an heir."
+    )
+}
+/// Warning F's tick.
+pub fn i_understand_these_coins_need(names: impl std::fmt::Display) -> String {
+    format!("I understand that these coins need {names}.")
+}
+/// Why Continue waits for Warning F's tick.
+pub fn read_the_warning_and_tick(
+    refuge: impl std::fmt::Display,
+    tick: impl std::fmt::Display,
+) -> String {
+    format!("Read the warning of {refuge} and tick \"{tick}\"")
 }
 pub fn heir_from(when: impl std::fmt::Display) -> String {
     format!("Heir from {when}")

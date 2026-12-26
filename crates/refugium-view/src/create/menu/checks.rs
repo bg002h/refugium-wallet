@@ -125,7 +125,7 @@ fn tested_wait(p: &Path, now: u64) -> Option<u32> {
     w
 }
 
-/// Warnings A, B and D of a refuge, in that order, each in path order.
+/// Warnings A, B, D, E and F of a refuge, in that order, each in path order.
 pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
     let mut v = Vec::new();
     for (j, i) in dominated(r, now) {
@@ -172,7 +172,61 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
     if let Some(first) = nobody_can_move(r, now) {
         v.push(refugium_words::create::nobody_can_move_its_coins(first));
     }
+    v.extend(needed_always_text(r, people));
     v
+}
+
+/// The number of the item that waits for Warning F's tick (`CreateModel::needs_tick`).
+pub const NEEDS_TICK: u8 = 16;
+
+/// Warning F: the people without whose seeds no path of `r` can ever be satisfied, in step 2's
+/// order. Empty when the refuge names one person alone. It counts people, never keys, and a path
+/// that waits is a way to spend like any other.
+pub fn needed_always(r: &Refuge, people: &People) -> Vec<RowId> {
+    let named: Vec<RowId> = people
+        .ids()
+        .into_iter()
+        .filter(|x| r.paths.iter().any(|p| p.people().contains(x)))
+        .collect();
+    if named.len() < 2 {
+        return Vec::new();
+    }
+    // The fewest keys the path ever asks for: a decaying multisig's after its wait.
+    let fewest = |p: &Path| match p.kind() {
+        PathKind::Multisig => p.keys(),
+        PathKind::Decaying => p.keys().min(p.keys_after()),
+        _ => 1,
+    };
+    // The others' keys on the path are enough for it.
+    let opens_without = |p: &Path, x: RowId| {
+        let others = p.people().iter().filter(|y| **y != x).count();
+        u32::try_from(others).unwrap_or(u32::MAX) >= fewest(p)
+    };
+    named
+        .into_iter()
+        .filter(|&x| !r.paths.iter().any(|p| opens_without(p, x)))
+        .collect()
+}
+
+/// Warning F's text.
+fn needed_always_text(r: &Refuge, people: &People) -> Option<String> {
+    let names: Vec<String> = needed_always(r, people)
+        .into_iter()
+        .map(|x| people.title(x))
+        .collect();
+    let named = people
+        .ids()
+        .into_iter()
+        .filter(|x| r.paths.iter().any(|p| p.people().contains(x)))
+        .count();
+    match names.as_slice() {
+        [] => None,
+        [a, b] if named == 2 => Some(refugium_words::create::every_way_to_spend_needs_both(a, b)),
+        [one] => Some(refugium_words::create::every_way_to_spend_needs_one(one)),
+        _ => Some(refugium_words::create::every_way_to_spend_needs(
+            super::path::join_names(&names),
+        )),
+    }
 }
 
 /// Warning E: when every path has a Not before two years or more away, the first one's phrase.
@@ -200,7 +254,7 @@ pub const PRESET_REFUSED: u8 = 15;
 /// One thing that stops step 3's Continue (S4-6 "Step 3's gate").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
-    /// The item's number, 1 to 14, or [`PRESET_REFUSED`].
+    /// The item's number, 1 to 14, [`PRESET_REFUSED`] or [`NEEDS_TICK`].
     pub n: u8,
     /// The text.
     pub text: String,

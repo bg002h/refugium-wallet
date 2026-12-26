@@ -446,10 +446,12 @@ impl CreateModel {
         });
         d["sitting"] = settings;
         d["step"] = json!(1);
-        // The far-date answers are the desktop's own and set nothing in the wallet.
+        // The far-date answers and Warning F's ticks are the desktop's own and set nothing in the
+        // wallet.
         if let Some(o) = d.as_object_mut() {
             o.remove("heir_date");
             o.remove("dates_answered");
+            o.remove("needs_ticked");
         }
         Ok(d)
     }
@@ -800,6 +802,8 @@ impl CreateModel {
         if !m.from_draft(draft.to_string().as_bytes()) {
             return Err(INVALID.into());
         }
+        // An approval is written only once Warning F's ticks were set; it does not carry them.
+        m.tick_every_need();
         m.approved_owner_heir = policy_has_owner_heir(a);
         m.consents = serde_json::from_value(a["consents"].clone()).map_err(|_| INVALID)?;
         let bytes = a["plan"].as_str().ok_or(INVALID)?.as_bytes();
@@ -1561,6 +1565,7 @@ impl CreateModel {
         next.sibling = self.sibling;
         next.heir_date = self.heir_date;
         next.dates_answered.clone_from(&self.dates_answered);
+        next.needs_ticked.clone_from(&self.needs_ticked);
         next.sitting.folder = self.sitting.folder.clone();
         next.sitting.exported = Some(Exported {
             accepted: Some(id),

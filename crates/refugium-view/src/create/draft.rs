@@ -330,6 +330,8 @@ impl CreateModel {
             approved_owner_heir: _,
             heir_date,
             dates_answered,
+            // Written by its refuges' ids: what each was set for is the draft's own Shape.
+            needs_ticked: _,
         } = self;
         let mut v = json!({
             "schema": SCHEMA,
@@ -354,6 +356,10 @@ impl CreateModel {
         }
         if !dates_answered.is_empty() {
             v["dates_answered"] = json!(dates_answered.iter().map(|p| p.0).collect::<Vec<_>>());
+        }
+        let needs = self.needs_ticked_ids();
+        if !needs.is_empty() {
+            v["needs_ticked"] = json!(needs);
         }
         // Schema 5 has no key records of its own (4.7). Interim, until the Mint page goes in RW-2:
         // a key field the sitting's hand-back filled is still kept (public keys only), so a
@@ -572,6 +578,12 @@ impl CreateModel {
                 .iter()
                 .map(|p| Some(PathId(u32::try_from(p.as_u64()?).ok()?)))
                 .collect::<Option<_>>()?;
+        }
+        // People and plane are read above, so each tick is set for what the draft holds.
+        if let Some(x) = top.get("needs_ticked") {
+            for id in x.as_array()? {
+                m.set_needs_tick(RefugeId(u32_of(id)?), true);
+            }
         }
         if let Some(x) = top.get("step") {
             let n = u8::try_from(x.as_u64()?)

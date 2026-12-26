@@ -2114,7 +2114,8 @@ fn s4_creator_never_spends_warning() {
         m.refuge_parts(e),
         [Part::Name, Part::Paths, Part::AddPath, Part::Remove]
     );
-    // Continue stays enabled.
+    // Continue stays enabled (the refuge of Carol and Dan needs both: Warning F's tick).
+    m.set_needs_tick(x, true);
     assert_eq!(
         m.refuges_gate().reason,
         None,
@@ -5999,6 +6000,7 @@ fn s4_override_hot_cold_offered_through_mint() {
         add_path(&mut m, e, &[a], PathKind::Multisig);
         let q = m.add_refuge(B::Middle).unwrap();
         add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
+        m.set_needs_tick(q, true);
         hc_letters(&mut m, a, d, None);
         let words = hc_words(a, d, None);
         support::records_everywhere(&mut m);

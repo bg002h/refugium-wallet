@@ -3918,6 +3918,50 @@ fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
     assert!(ex.m.import_offline_result(&changed).is_err());
 }
 
+/// Warning F's tick never enters the approval; the sitting's return is accepted all the same, the
+/// import keeps the tick, and the card is asked nothing more.
+#[test]
+fn a_ticked_wallet_goes_through_its_sitting() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    let second = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(
+        !matches!(
+            ex.m.export_plan(&idle_node(), &RealApi),
+            ExportOutcome::Written(_)
+        ),
+        "no sitting before the tick"
+    );
+    ex.m.set_needs_tick(second, true);
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert!(a["configuration"].get("needs_ticked").is_none());
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.minted().is_some(), "the card came");
+    assert!(ex.m.needs_tick(second).unwrap().ticked);
+    assert_eq!(ex.m.refuges_gate().reason, None);
+}
+
 // ---- rw#257 fold (Brian 2026-12-06): approval locks, chain reference, photo, edits ----
 
 /// Brian 12-06 (stale approval): a retained approval keeps its tip and locks; a later tip
@@ -5209,6 +5253,7 @@ fn rv_finalizer_returns_refuges_and_executors() {
     let second = ex.m.add_refuge(Band::Vault).unwrap();
     ex.m.set_refuge_name(second, "Vault two");
     add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    ex.m.set_needs_tick(second, true);
     let guide = ex.m.sitting_refuge_seats();
     let kits = ex.m.sitting_public_kits();
     let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);

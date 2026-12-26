@@ -1797,6 +1797,7 @@ fn bands(
                             )),
                         })
                         .collect();
+                    let needs = model.needs_tick(r);
                     CrRefuge {
                         catalog_policy: model.refuge_is_preset(r),
                         id: id_i32(r.0),
@@ -1808,6 +1809,8 @@ fn bands(
                         name_refusal: model.refuge_name_refusal(r).unwrap_or_default().into(),
                         paths: ModelRc::new(VecModel::from(paths)),
                         warnings: strings_of(model.refuge_warnings(r)),
+                        needs_ticked: needs.as_ref().is_some_and(|t| t.ticked),
+                        needs_label: needs.map(|t| t.label).unwrap_or_default().into(),
                         add_path_label: model.add_path_label(r).into(),
                         remove_spoken: model.remove_refuge_spoken(r).into(),
                         picker: picker_of(model, r),
@@ -1995,6 +1998,10 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         act(&w, &c, |m| {
             m.answer_path_date(PathId(u32::try_from(p).unwrap_or(u32::MAX)), take)
         });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_needs_tick(move |r, on| {
+        act(&w, &c, |m| m.set_needs_tick(refuge_id(r), on));
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_refuge(move |r| {
