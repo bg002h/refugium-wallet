@@ -4,10 +4,8 @@
 mod support {
     #[allow(dead_code)]
     pub mod family;
-    #[allow(dead_code)]
     pub mod kits;
 }
-#[allow(dead_code)]
 mod tie_support;
 
 use refugium_view::kits::people::Names;

@@ -14,12 +14,9 @@
 mod support {
     #[allow(dead_code)]
     pub mod family;
-    #[allow(dead_code)]
     pub mod kits;
 }
-#[allow(dead_code)]
 mod tie_support;
-#[allow(dead_code)]
 mod watch_support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -773,13 +770,15 @@ fn addresses(
     let mut own = Vec::new();
     for change in [false, true] {
         for index in [0, 1] {
-            let mut a = AddressRequest::default();
-            a.card = x.card.clone();
-            a.shape = (x.templates.len() > 1).then_some(k);
-            a.index = index;
-            a.change = change;
-            a.keys = KeyRequest {
-                keys: keys.clone(),
+            let mut a = AddressRequest {
+                card: x.card.clone(),
+                shape: (x.templates.len() > 1).then_some(k),
+                index,
+                change,
+                keys: KeyRequest {
+                    keys: keys.clone(),
+                    ..Default::default()
+                },
                 ..Default::default()
             };
             a.seat_checks.seat_check = checks

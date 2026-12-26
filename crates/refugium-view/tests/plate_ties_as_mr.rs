@@ -1,9 +1,7 @@
 //! Each kind of plate set through mr's own `verify` and through Restore: where mr refuses, Restore
 //! stops; where mr says that the plates name no wallet, Restore warns.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-#[allow(dead_code)]
 mod tie_support;
-#[allow(dead_code)]
 mod watch_support;
 
 use mr_codec::api::{self, KeyRequest, Network, ScriptedIo, VerifyRequest};

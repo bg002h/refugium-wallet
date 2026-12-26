@@ -1,9 +1,7 @@
 //! What the key plates name (spec SPEC_mk1_optional_wallet_tie, section 7, the rows of step 9):
 //! Restore compares it once every key is there, from the plates as they were read.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-#[allow(dead_code)]
 mod tie_support;
-#[allow(dead_code)]
 mod watch_support;
 
 use refugium_node::fake::ScriptedCore;

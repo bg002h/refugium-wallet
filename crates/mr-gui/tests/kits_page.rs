@@ -2713,8 +2713,13 @@ fn minted(output: &str) -> Vec<Record> {
             checks.push(value);
         }
     }
-    let plates = mr_codec::api::record_plates(card.clone(), keys, mr_codec::Network::Signet, mr_codec::api::PlateUse::Cut)
-        .expect("plates");
+    let plates = mr_codec::api::record_plates(
+        card.clone(),
+        keys,
+        mr_codec::Network::Signet,
+        mr_codec::api::PlateUse::Cut,
+    )
+    .expect("plates");
     let mut records = vec![
         support::record(support::CARD_TEXT, card.join("\n")),
         support::record(support::CARD_DIGEST, digest.to_owned()),
