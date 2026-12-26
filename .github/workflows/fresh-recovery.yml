@@ -82,6 +82,31 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
           set -euo pipefail
+          # Every 60 s print memory and disk. Names and crate names only: no command lines in a public log.
+          # A runner that is about to run out loses the whole log, so end the largest process first.
+          watch_room() {
+            set +e +o pipefail
+            while :; do
+              echo "--- room $(date -u +%H:%M:%S)"
+              free -m
+              df -h /
+              ps -eo rss=,pid=,etimes=,comm= --sort=-rss | head -n 3 | while read -r rss pid secs comm; do
+                crate=$(tr '\0' '\n' 2>/dev/null < "/proc/$pid/cmdline" | grep -A1 -x -e '--crate-name' | tail -n 1)
+                echo "rss_MB=$((rss / 1024)) pid=$pid secs=$secs $comm $crate"
+              done
+              room=$(free -m | awk '/^Mem:/{m=$7} /^Swap:/{s=$4} END{print m+s}')
+              disk=$(df -BM --output=avail / | tail -n 1 | tr -dc 0-9)
+              if ((room < 1500 || disk < 2048)); then
+                big=$(ps -eo pid= --sort=-rss | head -n 1)
+                echo "::error::out of room (memory+swap ${room} MB, disk ${disk} MB): ending pid $((big))"
+                sudo kill -9 $((big))
+              fi
+              sleep 60
+            done
+          }
+          watch_room &
+          watcher=$!
+          trap 'pkill -P "$watcher" || true; kill "$watcher" 2>/dev/null || true' EXIT
           # Build outside the checkout: a stray Cargo.toml above it would make cargo treat the tool checkouts as workspace members.
           export FRESH_BUILD_ROOT="$RUNNER_TEMP/fresh-build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$FRESH_BUILD_ROOT"
