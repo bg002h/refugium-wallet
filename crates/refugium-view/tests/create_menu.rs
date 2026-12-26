@@ -6170,7 +6170,12 @@ fn s2_i1_key_plate_of_another_wallet_policy_refused_at_intake() {
     let e = m
         .scan_public_records(&n, &format!("@0={plate}"))
         .unwrap_err();
-    assert!(e.contains("different wallet policy"), "{e}");
+    // Its key is refused by the fingerprint that this card declares. One plate alone is not
+    // compared with the wallet: that waits for every key (`plate_ties.rs`).
+    assert!(
+        e.contains("This key plate fits no seat on the current card."),
+        "{e}"
+    );
     assert!(m.plates().is_empty());
 }
 

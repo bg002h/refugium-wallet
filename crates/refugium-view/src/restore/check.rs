@@ -14,6 +14,7 @@ use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
 use refugium_node::node::{Clock, NodeValues, Ticket, Tip};
 
+use super::ties::PlateTies;
 use crate::mr_panel::Panel;
 
 /// Default for callers that model a standalone Signet example.
@@ -81,7 +82,7 @@ pub(crate) struct Inputs {
 /// The inputs with every key as its seat's `mk1` codes, or mr's refusal.
 pub(crate) fn prepared(mut inputs: Inputs, network: Network) -> Result<Inputs, String> {
     match inputs.prepare_plates(network) {
-        Ok(()) => Ok(inputs),
+        Ok(_) => Ok(inputs),
         Err(failure) => {
             let o: Outcome<()> = Outcome {
                 report: Default::default(),
@@ -102,12 +103,18 @@ impl Inputs {
 
     /// Resolve the public lines from the kit once on the Check worker. Verify,
     /// the watch export and subsequent address reads must use the same plates.
-    pub(crate) fn prepare_plates(&mut self, network: Network) -> Result<(), api::Failure> {
+    /// A plate made here from a key names no wallet: named by the keys at hand,
+    /// it would vouch for another wallet's plate beside it. The keys as they were
+    /// given, one for each plate, when one was no plate.
+    pub(crate) fn prepare_plates(
+        &mut self,
+        network: Network,
+    ) -> Result<Option<Vec<String>>, api::Failure> {
         // A key record, with or without its seat label, and a `seat key:` line.
         if !self.keys.iter().any(|key| {
             key.starts_with(mr_codec::seatkey::PREFIX) || key.contains("=[") || key.starts_with('[')
         }) {
-            return Ok(());
+            return Ok(None);
         }
         if self
             .keys
@@ -123,13 +130,13 @@ impl Inputs {
                 }
             }
         }
-        self.keys = api::record_plates(
+        let made = api::record_plates(
             self.card.clone(),
             self.keys.clone(),
             network,
             api::PlateUse::Read,
         )?;
-        Ok(())
+        Ok(Some(std::mem::replace(&mut self.keys, made)))
     }
 
     pub(crate) fn seat_checks(&self) -> SeatCheckRequest {
@@ -183,6 +190,17 @@ fn called<T>(o: &Outcome<T>, io: &ScriptedIo, descriptors: Vec<WatchDescriptor>)
     }
 }
 
+impl Called {
+    /// The call without mr's lines on what the key plates name: it was given
+    /// plates that this wallet made from keys, and those say nothing of a wallet.
+    fn without_tie_lines(mut self) -> Called {
+        use mr_codec::ties::VERDICT_LEAD;
+        self.stdout.retain(|l| !l.starts_with(VERDICT_LEAD));
+        self.panel = self.panel.without(VERDICT_LEAD);
+        self
+    }
+}
+
 /// A Check job, started: the lock it holds and the inputs it checks.
 #[derive(Debug)]
 pub struct CheckCall {
@@ -216,6 +234,8 @@ pub struct CheckDone {
     /// The seats the card uses, each with its seed's letter; `None` when verify
     /// did not pass.
     pub(crate) seats: Option<Vec<(u8, char)>>,
+    /// What the key plates, as they were given, say of the wallet.
+    pub(crate) ties: PlateTies,
     pub(crate) generation: u64,
 }
 
@@ -252,19 +272,26 @@ pub fn run_check(
     } = c;
     let network = mr_network(ticket.network());
     let mut io = ScriptedIo::new("");
+    let mut ties = PlateTies::Nothing;
+    let mut made = false;
     let o = match inputs.prepare_plates(network) {
-        Ok(()) => api.verify(inputs.verify_request(), network, &mut io),
+        Ok(read) => {
+            made = read.is_some();
+            let read = read.as_ref().unwrap_or(&inputs.keys);
+            ties = super::ties::of_check(&inputs.card, read, &inputs.keys, network);
+            api.verify(inputs.verify_request(), network, &mut io)
+        }
         Err(failure) => Outcome {
             report: Default::default(),
             result: Err(failure),
         },
     };
-    let verify = called(&o, &io, Vec::new());
+    let shown = |c: Called| if made { c.without_tie_lines() } else { c };
+    let verify = shown(called(&o, &io, Vec::new()));
     drop(o);
-    let seats = (verify.code == 0)
-        .then(|| used_seats(&inputs.card, network))
-        .flatten();
-    let (end, export) = if verify.code == 0 {
+    let passed = verify.code == 0 && ties != PlateTies::Wrong;
+    let seats = passed.then(|| used_seats(&inputs.card, network)).flatten();
+    let (end, export) = if passed {
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let export = match (read, run.tip()) {
@@ -276,7 +303,7 @@ pub fn run_check(
                     .as_ref()
                     .map(|(_, d)| d.clone())
                     .unwrap_or_default();
-                Some(called(&o, &io, descriptors))
+                Some(shown(called(&o, &io, descriptors)))
             }
             _ => None,
         };
@@ -291,6 +318,7 @@ pub fn run_check(
         verify,
         export,
         seats,
+        ties,
         generation,
     }
 }

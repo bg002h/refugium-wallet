@@ -2,7 +2,7 @@
 //! notes, even when no corresponding mk1 entries have been saved in Restore.
 use super::{PublicKit, PublicKitRecord, append_seat_records};
 use crate::create::{finish, kits};
-use crate::restore::HeldInputs;
+use crate::restore::{HeldInputs, ties};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl PublicKit {
@@ -31,9 +31,28 @@ fn bound_plate(line: &str) -> Option<(usize, Vec<String>)> {
     .then_some((seat.parse().ok()?, parts))
 }
 
+/// The wallets that a recipe's flags name, rising: `--tie` and 8 hex, once or
+/// more, or `--untied` alone, for none. Any other flag is refused.
+fn named(flags: &str) -> Option<Vec<[u8; 4]>> {
+    let mut words = flags.split_whitespace();
+    let mut ties = BTreeSet::new();
+    while let Some(flag) = words.next() {
+        if flag == "--untied" {
+            return (ties.is_empty() && words.next().is_none()).then(Vec::new);
+        }
+        let tie = words.next().filter(|_| flag == "--tie")?;
+        if tie.len() != 8 || !tie.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        ties.insert(u32::from_str_radix(tie, 16).ok()?.to_be_bytes());
+    }
+    (!ties.is_empty()).then(|| ties.into_iter().collect())
+}
+
 /// Parse only the precise public recipe emitted by mr. Shell syntax, arbitrary
 /// options and embedded commands never enter either the renderer or a process.
-fn recipe(line: &str) -> Option<(usize, String)> {
+/// The seat, its key and the wallets that its plate names.
+fn recipe(line: &str) -> Option<(usize, String, Vec<[u8; 4]>)> {
     let (seat, rest) = line
         .strip_prefix("kit mk1 plate for seat @")?
         .split_once(": `mk encode --xpub ")?;
@@ -53,18 +72,8 @@ fn recipe(line: &str) -> Option<(usize, String)> {
     } else {
         origin.strip_prefix("--origin-fingerprint ")?
     };
-    let (path, stubs) = rest.split_once("\" ")?;
-    let mut flags = stubs.split_whitespace();
-    flags.clone().next()?;
-    while let Some(flag) = flags.next() {
-        let stub = flags.next()?;
-        if flag != "--policy-id-stub"
-            || stub.len() != 8
-            || !stub.bytes().all(|b| b.is_ascii_hexdigit())
-        {
-            return None;
-        }
-    }
+    let (path, flags) = rest.split_once("\" ")?;
+    let ties = named(flags)?;
     let origin = if path == "m" {
         fp.to_owned()
     } else {
@@ -72,7 +81,7 @@ fn recipe(line: &str) -> Option<(usize, String)> {
     };
     let record = format!("[{origin}]{xpub}");
     mr_codec::plates::parse_record(1, &record).ok()?;
-    Some((usize::from(seat), format!("@{seat}={record}")))
+    Some((usize::from(seat), record, ties))
 }
 
 fn read_saved(notes: &str, inputs: &HeldInputs) -> Option<Vec<PublicKit>> {
@@ -123,35 +132,60 @@ fn read_saved(notes: &str, inputs: &HeldInputs) -> Option<Vec<PublicKit>> {
             return None;
         }
     }
-    let mut recipes = BTreeMap::new();
+    // Each seat's key, the wallets its printed line names, and every plate as it was read.
+    let mut records: BTreeMap<u8, String> = BTreeMap::new();
+    let mut lines_name: BTreeMap<usize, Vec<[u8; 4]>> = BTreeMap::new();
+    let mut read: Vec<String> = Vec::new();
+    for (seat, parts) in &plates {
+        records.insert((*seat).try_into().ok()?, ties::record_of(parts)?.0);
+        read.push(parts.join(" "));
+    }
     for line in lines
         .iter()
         .filter(|l| l.starts_with("kit mk1 plate for seat @"))
     {
-        let (seat, record) = recipe(line)?;
-        if recipes
-            .insert(seat, record.clone())
+        let (seat, record, names) = recipe(line)?;
+        // One key a seat, and one form of its plate in every kit.
+        let plate = ties::plate_of(&record, &names)?;
+        let record = ties::record_of(&plate)?.0;
+        if records
+            .insert(seat.try_into().ok()?, record.clone())
             .is_some_and(|prev| prev != record)
+            || lines_name
+                .insert(seat, names.clone())
+                .is_some_and(|prev| prev != names)
         {
             return None;
         }
+        read.push(plate.join(" "));
     }
-    let converted = mr_codec::api::record_plates(
-        inputs.card.clone(),
-        recipes.into_values().collect(),
-        network,
-        mr_codec::api::PlateUse::Cut,
-    );
-    if let Ok(converted) = converted {
-        for item in converted {
-            let (seat, parts) = bound_plate(&item)?;
-            if plates
-                .insert(seat, parts.clone())
-                .is_some_and(|prev| prev != parts)
-            {
-                return None;
-            }
+    // A key whose plate goes into no kit is in its own holder's `seat key:` line.
+    let fps = mr_codec::app::seat::card_fingerprints(&card);
+    for line in lines.iter().map(|l| l.trim()) {
+        if !line.starts_with(mr_codec::seatkey::PREFIX) {
+            continue;
         }
+        let Ok(bound) = mr_codec::seatkey::as_record(line, None, false, Some(&fps)) else {
+            continue;
+        };
+        if let Some((seat, record)) = bound.strip_prefix('@').and_then(|b| b.split_once('=')) {
+            let record = ties::record_of(&ties::plate_of(record, &[])?)?.0;
+            records.entry(seat.parse().ok()?).or_insert(record);
+        }
+    }
+    // One call with every key: a printed line that names another wallet than these keys
+    // make is no line of this card.
+    for (seat, made) in ties::made_again(&inputs.card, network, &records, &read).ok()? {
+        let seat = usize::from(seat);
+        let plate = match lines_name.get(&seat) {
+            Some(names) if names.is_empty() => ties::plate_of(&ties::record_of(&made)?.0, &[])?,
+            Some(names) if *names != ties::record_of(&made)?.1 => return None,
+            Some(_) => made,
+            // Only its holder's own line gives this key: no kit has its plate.
+            None if !plates.contains_key(&seat) => continue,
+            None => made,
+        };
+        plates.insert(seat, plate);
     }
     let all_checks = finish::seat_checks(&lines, &set);
     allocated

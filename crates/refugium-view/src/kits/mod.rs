@@ -146,6 +146,8 @@ struct Key {
     fingerprint: Option<Fingerprint>,
     path: DerivationPath,
     xpub: Xpub,
+    /// The wallets that the plate names, as it was read.
+    names: Vec<[u8; 4]>,
 }
 
 /// One wallet of the card.
@@ -891,10 +893,10 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         .map(|&l| mr_codec::header::letter_char(l))
         .collect();
 
-    let mut held = crate::restore::HeldInputs {
+    let held = crate::restore::HeldInputs {
         card: card.clone(),
         digest: entries.digest_value().unwrap_or_else(|| digest.clone()),
-        plates: plate_entries(&entries.plate_values(), &card, network),
+        plates: Vec::new(),
         seat_checks: Vec::new(),
         born: None,
     };
@@ -913,12 +915,16 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     );
     let halves = key_halves(&values, &set);
     let mut found: BTreeMap<u8, Vec<Key>> = BTreeMap::new();
-    for plate in &held.plates {
-        if let Some((seat, key)) = key_of(plate, &card, &decoded, &slots, &halves, network) {
+    // The plates as they were read: a key record is none.
+    let mut read = Vec::new();
+    for (value, plate) in key_entries(&entries.plate_values(), &card, network) {
+        if let Some((seat, key)) = key_of(&value, &card, &decoded, &slots, &halves, network) {
+            if plate {
+                read.push(key.strings.join(" "));
+            }
             found.entry(seat).or_default().push(key);
         }
     }
-    held.plates.clear();
     for kit in crate::create::public_kit::PublicKit::from_saved(&notes, &held) {
         let mut by_seat: BTreeMap<u8, Vec<String>> = BTreeMap::new();
         for r in &kit.records {
@@ -935,11 +941,12 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
                 &halves,
                 network,
             ) {
+                read.push(key.strings.join(" "));
                 found.entry(seat).or_default().push(key);
             }
         }
     }
-    let keys = one_key_each(found);
+    let keys = of_one_form(one_key_each(found), &card, network, &read);
     let checks = checked_seats(
         &values,
         decoded.set_id().as_bytes(),
@@ -1121,34 +1128,70 @@ fn code_form(s: &str) -> String {
     mr_codec::codex32::strip_separators(s).to_ascii_lowercase()
 }
 
-/// Restore's key entries, each key one value with its label kept: mr joins a plate typed in
-/// groups or string by string, as Restore's Check does. A value mr refuses stays as it is.
-fn plate_entries(values: &[String], card: &[String], network: mr_codec::Network) -> Vec<String> {
+/// The keys with every kit's plates made again in one call, so that each names the wallets
+/// that the keys make, or none does: no kit gets a plate of one form and another kit one of
+/// the other. A plate that names other wallets, where none names these, is not taken for this
+/// Refugium's key.
+fn of_one_form(
+    mut keys: BTreeMap<u8, Key>,
+    card: &[String],
+    network: mr_codec::Network,
+    read: &[String],
+) -> BTreeMap<u8, Key> {
+    use crate::restore::ties::{NotMade, made_again};
+    let records = keys
+        .iter()
+        .map(|(seat, k)| {
+            let fp = k.fingerprint.unwrap_or_default();
+            (*seat, format!("[{fp}/{}]{}", k.path, k.xpub))
+        })
+        .collect();
+    match made_again(card, network, &records, read) {
+        Ok(made) => {
+            for (seat, strings) in made {
+                if let Some(k) = keys.get_mut(&seat) {
+                    k.strings = strings;
+                }
+            }
+        }
+        Err(NotMade::NotOfOne(own)) => {
+            keys.retain(|_, k| k.names.is_empty() || k.names.iter().any(|t| own.contains(t)));
+        }
+        Err(NotMade::Refused) => keys.clear(),
+    }
+    keys
+}
+
+/// Restore's key entries, each key one value with its label kept, and whether it is a plate:
+/// mr joins a plate typed in groups or string by string, as Restore's Check does. A value mr
+/// refuses stays as it is.
+fn key_entries(
+    values: &[String],
+    card: &[String],
+    network: mr_codec::Network,
+) -> Vec<(String, bool)> {
+    let one_each = |keys: &[String]| {
+        let made = mr_codec::api::record_plates(
+            card.to_vec(),
+            keys.to_vec(),
+            network,
+            mr_codec::api::PlateUse::Read,
+        )
+        .ok()?;
+        let read = mr_codec::app::keys::read("--keys", keys, None, &mut Default::default()).ok()?;
+        let plates = read.inputs.iter().map(|k| k.is_plate());
+        Some(made.into_iter().zip(plates).collect::<Vec<_>>())
+    };
     let (lines, keys): (Vec<String>, Vec<String>) = values
         .iter()
         .cloned()
         .partition(|v| v.starts_with(mr_codec::seatkey::PREFIX));
-    let mut out = match mr_codec::api::record_plates(
-        card.to_vec(),
-        keys.clone(),
-        network,
-        mr_codec::api::PlateUse::Cut,
-    ) {
-        Ok(one_each) => one_each,
-        Err(_) => keys
-            .into_iter()
-            .flat_map(|v| {
-                mr_codec::api::record_plates(
-                    card.to_vec(),
-                    vec![v.clone()],
-                    network,
-                    mr_codec::api::PlateUse::Cut,
-                )
-                .unwrap_or_else(|_| vec![v])
-            })
-            .collect(),
-    };
-    out.extend(lines);
+    let mut out = one_each(&keys).unwrap_or_else(|| {
+        keys.into_iter()
+            .flat_map(|v| one_each(std::slice::from_ref(&v)).unwrap_or_else(|| vec![(v, true)]))
+            .collect()
+    });
+    out.extend(lines.into_iter().map(|l| (l, false)));
     out
 }
 
@@ -1186,7 +1229,7 @@ fn key_of(
             card.to_vec(),
             vec![line],
             network,
-            mr_codec::api::PlateUse::Cut,
+            mr_codec::api::PlateUse::Read,
         )
         .ok()?
         .pop()?
@@ -1246,6 +1289,7 @@ fn key_of(
                 .or(slot.and_then(|s| s.fingerprint).filter(known)),
             path: key.origin_path,
             xpub: key.xpub,
+            names: key.wallet_ties,
         },
     ))
 }

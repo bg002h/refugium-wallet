@@ -1084,24 +1084,44 @@ fn check_plate_of_another_wallet() {
     check(&mut m, &mut node, &sc, &api);
     let s = m.step5(&node);
     assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    // Plate 1 names the wallet that it makes with the right plate of seat @1.
+    assert_eq!(s.lead[0], refugium_words::restore::KEY_PLATES_NOT_OF_ONE);
     assert!(
-        s.lead[0]
+        s.lead[1]
             .starts_with("mr: seat @1: plate 2 has sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c"),
         "{:?}",
         s.lead
     );
     assert!(api.exports().is_empty());
-    // Without one: verify's last line says the seat is only filled (amber).
+    // Without one: the plates alone show it.
     let mut m = model(
         CARD,
         &[&format!("@0={PLATE0}"), &format!("@1={OTHER1}")],
         &[],
     );
     check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    assert_eq!(s.lead[0], refugium_words::restore::KEY_PLATES_NOT_OF_ONE);
+    assert!(api.exports().is_empty());
+    // With a key record at seat @0 no plate names a wallet: verify's last line says the
+    // seat is only filled (amber).
+    let mut m = model(
+        CARD,
+        &[&format!("@0={RECORD0}"), &format!("@1={OTHER1}")],
+        &[],
+    );
+    check(&mut m, &mut node, &sc, &api);
     let last = verify_last_line(&m, &node);
     assert!(last.starts_with("verify: passed, but "), "{last}");
     assert!(last.contains("@1"), "{last}");
-    not_tied(&m, &node, NOT_TIED, &[], "another key at seat @1");
+    not_tied(
+        &m,
+        &node,
+        refugium_words::restore::NO_WALLET_NOT_TIED_TEXT,
+        &[],
+        "another key at seat @1",
+    );
     // The same key under its own fingerprint: the card declares 5d388376 for
     // seat @1, so mr refuses it even without a seat check (STOP 1).
     let mut m = model(

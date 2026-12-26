@@ -84,6 +84,18 @@ pub const NOT_TIED_SEATS_TEXT: &str = "mr checked the Refugium plate, but not ev
 pub const NOT_COMPARED_TEXT: &str =
     "Checked, but not everything was compared. mr's message below names what is missing.";
 
+/// Step 5's text for key plates that name no wallet, in place of [`CHECKED_TEXT`],
+/// [`NOT_TIED_TEXT`] and [`NOT_COMPARED_TEXT`]: [`KEY_PLATES_NAME_NO_WALLET`],
+/// then those texts' own advice, word for word. It never says that the plates
+/// were checked.
+pub const NO_WALLET_NOT_TIED_TEXT: &str = "These key plates name no wallet. Compare the first two addresses with ones you know. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again.";
+/// [`NO_WALLET_NOT_TIED_TEXT`] where mr's lines name what was not compared.
+pub const NO_WALLET_NOT_TIED_NOT_COMPARED_TEXT: &str = "These key plates name no wallet. Compare the first two addresses with ones you know. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. mr's message below names what was not compared.";
+/// [`NO_WALLET_NOT_TIED_TEXT`] where a seat had no key plate or key record.
+pub const NO_WALLET_NOT_TIED_SEATS_TEXT: &str = "These key plates name no wallet. Compare the first two addresses with ones you know. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again. The lines below name what was not compared.";
+/// [`KEY_PLATES_NAME_NO_WALLET`] where mr also compared something with nothing.
+pub const NO_WALLET_NOT_COMPARED_TEXT: &str = "These key plates name no wallet. Compare the first two addresses with ones you know. mr's message below names what is missing.";
+
 /// Step 5's text where mr passed, but compared no key plate or key record for some
 /// seat of the Refugium (amber; PROPOSED wording). [`seats_not_compared`] names them.
 pub const NOT_EVERY_KEY_TEXT: &str = "mr checked the Refugium plate, but not every key plate.";
@@ -456,8 +468,13 @@ pub fn the_seat_key_line_does_not(seat: impl std::fmt::Display) -> String {
     format!("The seat-key line does not fit this card's seat @{seat}.")
 }
 pub const THESE_PARTS_DO_NOT_FORM_A: &str = "These parts do not form a valid public key plate.";
-pub const THIS_KEY_PLATE_BELONGS_TO_A: &str =
-    "This key plate belongs to a different wallet policy.";
+/// Key plates of which none names the wallet that all the keys make, though one
+/// names another.
+pub const KEY_PLATES_NOT_OF_ONE: &str =
+    "These key plates are not of one Refugium. A plate of another wallet may be among them.";
+/// Key plates that name no wallet: nothing on them shows whose they are.
+pub const KEY_PLATES_NAME_NO_WALLET: &str =
+    "These key plates name no wallet. Compare the first two addresses with ones you know.";
 pub const THIS_KEY_PLATE_FITS_NO_SEAT: &str = "This key plate fits no seat on the current card.";
 pub fn the_original_mint_check_for_seat(seat: impl std::fmt::Display) -> String {
     format!("The original mint check for seat @{seat} differs from the collected keys.")
