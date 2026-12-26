@@ -317,6 +317,9 @@ struct Parked {
     plates: Vec<Entry>,
     seat_checks: Vec<Entry>,
     birth_line: Option<String>,
+    month: (u8, String),
+    wallet_state: Option<state::WalletState>,
+    catch_up_done: bool,
 }
 
 /// What Create's finish gives Restore (SP-4 item 3): the Minted card, its digest, its plates and
@@ -696,6 +699,9 @@ impl RestoreModel {
                 plates: std::mem::take(&mut self.plates),
                 seat_checks: std::mem::take(&mut self.seat_checks),
                 birth_line: self.birth_line.take(),
+                month: std::mem::take(&mut self.month),
+                wallet_state: self.wallet_state.take(),
+                catch_up_done: std::mem::take(&mut self.catch_up_done),
             }));
         }
         let text = |v: &str| {
@@ -737,6 +743,9 @@ impl RestoreModel {
             self.plates = p.plates;
             self.seat_checks = p.seat_checks;
             self.birth_line = p.birth_line;
+            self.month = p.month;
+            self.wallet_state = p.wallet_state;
+            self.catch_up_done = p.catch_up_done;
             self.current = p.current;
             self.kit_notes = p.kit_notes;
             self.roles_known = p.roles_known;

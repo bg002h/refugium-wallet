@@ -43,16 +43,26 @@ pub(super) struct R2State {
     found: Vec<Found>,
     selected: usize,
     none_for: Option<String>,
+    /// The node's choices when the search began.
+    since: Option<u64>,
 }
 
 impl RestoreModel {
+    /// A search starts: a node the holder types or connects before it ends is kept.
+    pub fn begin_search(&mut self, node: &Node) {
+        self.r2.since = Some(node.choices());
+    }
+
     /// A search ended: one synced node is connected and R2 is passed by; one
     /// unsynced node is connected and R2 stays (today's syncing line); several
     /// are listed; none shows the form with its two lines.
     pub fn apply_discovery(&mut self, node: &mut Node, network: Network, discovery: Discovery) {
-        self.r2 = R2State::default();
-        // The holder connected a node while the search ran: it stays, as no search starts then.
-        if node.state() == &NodeState::Synced && !node.connected_by_start_up() {
+        let since = std::mem::take(&mut self.r2).since;
+        // The holder typed or connected a node while the search ran: it stays, and its fields
+        // with it.
+        if since.is_some_and(|n| n != node.choices())
+            || (node.state() == &NodeState::Synced && !node.connected_by_start_up())
+        {
             return;
         }
         match discovery {

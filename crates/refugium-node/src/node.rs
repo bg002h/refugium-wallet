@@ -332,6 +332,8 @@ pub struct Node {
     port_text: String,
     cookie_text: String,
     cookie_edited: bool,
+    /// Moves each time Port or Cookie file is edited, and at each Connect but the start-up one.
+    choices: u64,
     state: NodeState,
     latest: Option<Latest>,
     session_tip: Option<Tip>,
@@ -360,6 +362,7 @@ impl Node {
             port_text: network.default_port().to_string(),
             cookie_text: default_cookie.display().to_string(),
             cookie_edited: false,
+            choices: 0,
             state: NodeState::NotConnected,
             latest: None,
             session_tip: None,
@@ -456,12 +459,14 @@ impl Node {
     /// The holder edited Port. Nothing else changes until a Connect runs.
     pub fn edit_port(&mut self, text: &str) {
         self.port_text = text.to_owned();
+        self.choices += 1;
     }
 
     /// The holder edited Cookie file: from now on no Connect re-resolves it.
     pub fn edit_cookie_file(&mut self, text: &str) {
         self.cookie_text = text.to_owned();
         self.cookie_edited = true;
+        self.choices += 1;
     }
 
     /// The Port field's port, when it holds one: the text, spaces removed at
@@ -626,7 +631,15 @@ impl Node {
     /// The Node screen's Connect, or a node state's Retry (row N7): a Connect
     /// with the Node screen's values as they are now.
     pub fn begin_connect(&mut self, resolve: &dyn Fn() -> PathBuf) -> Result<Ticket, Refusal> {
-        self.begin(resolve, false)
+        let ticket = self.begin(resolve, false)?;
+        self.choices += 1;
+        Ok(ticket)
+    }
+
+    /// The count of the node's choices so far: a search that ends compares it with the count at
+    /// its start, so a node typed or connected meanwhile stays.
+    pub fn choices(&self) -> u64 {
+        self.choices
     }
 
     /// The start-up try (row N1): one Connect with the defaults.

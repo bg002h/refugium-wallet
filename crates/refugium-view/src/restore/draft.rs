@@ -76,7 +76,11 @@ impl RestoreModel {
             data: vec![self.parked.as_ref().map_or(self.current, |p| p.current)],
         });
         // MOH: the wallet's state (birth, scan start, the missing-payments line, seats).
-        if let Some(data) = self.wallet_state_record() {
+        let state = match &self.parked {
+            Some(p) => p.wallet_state.as_ref(),
+            None => self.wallet_state.as_ref(),
+        };
+        if let Some(data) = state.map(super::state::WalletState::to_record) {
             records.push(Record {
                 kind: KIND_WALLET_STATE,
                 tier: 2,

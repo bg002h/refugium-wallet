@@ -704,6 +704,7 @@ fn w2_wire_guide_keeps_plan_bytes_and_launch() {
     // Back leaves the held plan untouched, and launches nothing.
     common::by_label(&r.app, "Back to seeds").invoke_accessible_default_action();
     settle(&r.app);
+    assert!(!b.get_sitting_guide_open());
     assert_eq!(model_plan(), at_guide);
     assert!(!stubs.0.join("sit.argv").exists());
     // An unchanged re-export passes through the guide with the same bytes.

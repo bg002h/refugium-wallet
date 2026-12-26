@@ -4477,6 +4477,12 @@ fn s5_role_values_keep_emergency_seed() {
             ("Dave (Heir)".to_owned(), vec![1, 2]),
         ]
     );
+    // A helper's kit holds none of a person's own seeds, so it needs every key plate.
+    m.tick_role(d, Role::Helper, true);
+    assert!(
+        m.sitting_public_kits()
+            .contains(&("Dave (Executor)".to_owned(), vec![0, 1, 2, 3]))
+    );
 }
 
 #[test]

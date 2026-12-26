@@ -563,6 +563,11 @@ fn search_nodes(w: &slint::Weak<AppWindow>, c: &Shared) {
     if node.with_ref(|n| n.state() == &NodeState::Synced && !n.connected_by_start_up()) {
         return;
     }
+    {
+        let mut guard = c.borrow_mut();
+        let model = &mut guard.model;
+        node.with_ref(|n| model.begin_search(n));
+    }
     let (c2, w2, node2) = (c.clone(), w.clone(), node.clone());
     node.discover(Box::new(move |d| {
         {

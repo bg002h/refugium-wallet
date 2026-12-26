@@ -3518,6 +3518,19 @@ fn heir_view(
     typed: &str,
     fee: &str,
 ) -> (serde_json::Map<String, Value>, send::SendView) {
+    heir_view_from(lock, later, psbt_lock, typed, fee, false)
+}
+
+/// [`heir_view`]; with `back`, no wallet takes deposits, so the change goes back to member (0, 0)
+/// once the holder has typed the sentence.
+fn heir_view_from(
+    lock: u32,
+    later: Option<u32>,
+    psbt_lock: u32,
+    typed: &str,
+    fee: &str,
+    back: bool,
+) -> (serde_json::Map<String, Value>, send::SendView) {
     use miniscript::{DefiniteDescriptorKey, Descriptor, bitcoin::Psbt};
     let receive = owner_heir(HEIR_OWNER, HEIR_HEIR, lock);
     let change_desc = owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, lock);
@@ -3540,6 +3553,9 @@ fn heir_view(
         descs.push(wd("", &owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, later), true));
         api = api.first(refugium_view::balance::FirstEpoch::Epoch(1));
     }
+    if back {
+        api = api.first(refugium_view::balance::FirstEpoch::None);
+    }
     let script = receive
         .parse::<Descriptor<DefiniteDescriptorKey>>()
         .unwrap()
@@ -3553,6 +3569,14 @@ fn heir_view(
     assert!(!s.edit_pay_to(PAY));
     assert!(!s.edit_amount("0.0015"));
     assert!(!s.edit_fee(typed));
+    if back {
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
+        s.edit_sentence("I know my heir can spend this immediately");
+        assert!(view(&s, &b, &m, &node).build.enabled, "the sentence");
+    }
     script_tip(&sc);
     script_validate(&sc, PAY, true);
     script_addressinfo(&sc, PAY, false);
@@ -3628,6 +3652,13 @@ fn send_heir_change_line() {
             "{lines:#?}"
         );
     }
+    // The change goes back to the wallet spent from: a later wallet's block is not its lock.
+    let (_, v) = heir_view_from(324_700, Some(377_260), 324_700, "1.5", "0.00000340", true);
+    let lines = v.review.unwrap().lines;
+    assert!(
+        !lines.iter().any(|l| l.contains("If you are the heir")),
+        "{lines:#?}"
+    );
 }
 
 /// R2d row 1 (R2a, R2b): the lock is reached (h == the tip): `locktime` is h and the Not

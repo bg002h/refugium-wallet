@@ -1759,3 +1759,144 @@ fn moh_r2_late_search_keeps_the_holders_own_node() {
         }
     }
 }
+
+/// The same for a node typed or connected while the search runs and not (yet) synced: neither the
+/// node nor its fields change. A search that starts after the typing is the holder's own.
+#[test]
+fn moh_r2_late_search_keeps_a_node_typed_meanwhile() {
+    let net = Network::signet();
+    let (own, a) = (cand("/own", 38400), cand("/a", 38332));
+    let found = discover::discover(
+        net,
+        std::slice::from_ref(&a),
+        &*fleet(&[(&a, good())]),
+        &FixedClock,
+    );
+    let syncing = Fake {
+        synced: false,
+        ..good()
+    };
+    for (what, answers) in [
+        ("not connected yet", None),
+        ("connecting", Some(None)),
+        ("still syncing", Some(Some(syncing))),
+        ("no answer", Some(Some(Fake { ..good() }))),
+    ] {
+        let mut node = Node::new(net, resolve());
+        let mut m = RestoreModel::new();
+        m.begin_search(&node);
+        node.edit_port("38400");
+        node.edit_cookie_file("/own/signet/.cookie");
+        let mut running = None;
+        match answers {
+            None => {}
+            Some(None) => running = Some(node.begin_connect(&resolve).unwrap()),
+            Some(Some(f)) => {
+                let nodes = [(&own, f)];
+                let nodes = if what == "no answer" {
+                    &[][..]
+                } else {
+                    &nodes[..]
+                };
+                node.connect_with(&*fleet(nodes), &FixedClock, &resolve)
+                    .unwrap();
+            }
+        }
+        let before = (node.state().clone(), node.connected_to().map(|c| c.0));
+        m.apply_discovery(&mut node, net, found.clone());
+        assert_eq!(node.port_field(), "38400", "{what}");
+        assert_eq!(node.cookie_field(), "/own/signet/.cookie", "{what}");
+        assert_eq!(
+            (node.state().clone(), node.connected_to().map(|c| c.0)),
+            before,
+            "{what}"
+        );
+        assert_eq!(m.current_step(), 1, "{what}");
+        assert_eq!(node.running().is_some(), running.is_some(), "{what}");
+    }
+    let mut node = Node::new(net, resolve());
+    let mut m = RestoreModel::new();
+    node.edit_port("38400");
+    m.begin_search(&node);
+    m.apply_discovery(&mut node, net, found);
+    assert_eq!(node.connected_to().map(|c| c.0), Some(38332));
+}
+
+/// Create's finish watches its own wallet with the holder's wallet set aside: neither the birth
+/// nor the scan start it finds may enter the holder's saved work. That wallet, restored on
+/// another Core, would start its scan after its first payments.
+#[test]
+fn moh_5_3_create_finish_leaves_the_holders_wallet_state() {
+    use refugium_view::restore::HeldInputs;
+    use refugium_view::saveload::format::Record;
+    let mut birth = birth_json(301_234, false);
+    birth["name"] = json!("Wallet A");
+    let mine = json!({"schema": 1, "birth": birth, "scan_from": 301_090, "missing": null,
+        "seats": []});
+    let state_of = |m: &RestoreModel| -> Option<Value> {
+        m.to_draft()
+            .iter()
+            .find(|r| r.kind == KIND_WALLET_STATE)
+            .map(|r| serde_json::from_slice(&r.data).unwrap())
+    };
+    let restored_scan = |saved: &[Record]| {
+        let (mut node, sc) = node_at(TIP);
+        let mut m = RestoreModel::new();
+        assert!(m.from_draft(saved));
+        let b = state_of(&m).unwrap()["birth"].clone();
+        let d = chrono::NaiveDate::parse_from_str(b["date"].as_str().unwrap(), "%Y-%m-%d");
+        let date = d.unwrap().and_hms_opt(0, 0, 0).unwrap().and_utc();
+        ws::check(&mut m, &mut node, &sc);
+        sc.clear();
+        run_first(&mut m, &mut node, &sc, || {
+            let h = script_h(&sc, TIP, date.timestamp() as u64);
+            script_block(&sc, h.min(b["height"].as_u64().unwrap()) - 144);
+        });
+        import_stamps_and_passes(&sc).1
+    };
+    for (saved, first_import) in [(true, true), (true, false), (false, true), (false, false)] {
+        let what = format!("saved {saved}, first import {first_import}");
+        let (mut node, sc) = node_at(TIP);
+        let base = read_and_check(None, &mut node, &sc);
+        let texts = |v: Vec<&refugium_view::field_guard::GuardedText>| -> Vec<String> {
+            v.iter().map(|t| t.text().to_owned()).collect()
+        };
+        let given = HeldInputs {
+            card: base.card_values(),
+            digest: base.digest_value().unwrap_or_default(),
+            plates: texts(base.plates()),
+            seat_checks: texts(base.seat_checks()),
+            born: None,
+        };
+        let mut draft = base.to_draft();
+        if saved {
+            draft.push(Record {
+                kind: KIND_WALLET_STATE,
+                tier: 2,
+                data: serde_json::to_vec(&mine).unwrap(),
+            });
+        }
+        let mut m = RestoreModel::new();
+        assert!(m.from_draft(&draft), "{what}");
+        let before = state_of(&m);
+        assert_eq!(before.is_some(), saved, "{what}");
+        m.hold(given);
+        ws::check(&mut m, &mut node, &sc);
+        sc.clear();
+        let after = || observe(&sc, 311_000, Some(&[]), Some(310_856));
+        if first_import {
+            run_first_obs(&mut m, &mut node, &sc, || script_block(&sc, 300_000), after);
+        } else if saved {
+            watch_reopened(&mut m, &mut node, &sc, after);
+        } else {
+            watch_reopened(&mut m, &mut node, &sc, || {});
+        }
+        let during = m.to_draft();
+        if saved {
+            assert_eq!(restored_scan(&during), [json!(300_955)], "{what}");
+        }
+        assert_eq!(state_of(&m), before, "{what}: saved during the finish");
+        m.release_held();
+        assert_eq!(state_of(&m), before, "{what}: after it");
+    }
+}
