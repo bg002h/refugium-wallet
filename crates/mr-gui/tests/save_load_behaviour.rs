@@ -2874,6 +2874,49 @@ fn deep_read_save_as_during_a_mint_keeps_its_card() {
     assert!(lock_held(&dir, &second) && !lock_held(&dir, &path));
 }
 
+/// Work that no file holds: the Mint ends under the question, which spoke of the draft alone. The
+/// first press tells of the card and ends nothing; the second is the person's word.
+#[test]
+fn deep_read_a_card_minted_under_a_question_is_told_before_close_without_saving() {
+    let dir = root("mint_under_question_no_file");
+    let knobs = Arc::new(Knobs::default());
+    let sc = ScriptedCore::new().synced(now());
+    let release = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc, services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(5));
+    press(&app, "Mint");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    let q = |a: &AppWindow| a.global::<SaveLoadBridge>().get_open_question();
+    pump_until(&app, "the question", |a| !q(a).is_empty());
+    assert!(!q(&app).contains("the Refugium you minted"), "{}", q(&app));
+    release.send(()).unwrap();
+    pump_until(&app, "the card", |a| {
+        a.global::<CreateBridge>().get_minted()
+    });
+    settle(&app);
+    press_id(&app, OQ_CLOSE);
+    assert!(
+        app.global::<CreateBridge>().get_minted(),
+        "the card is lost"
+    );
+    assert!(
+        q(&app).contains("the Refugium you minted is not saved anywhere"),
+        "{}",
+        q(&app)
+    );
+    press_id(&app, OQ_CLOSE);
+    assert!(!app.global::<CreateBridge>().get_minted());
+}
+
 /// The Mint ends while a question stands: a button that spoke of no loss does not lose its card.
 #[test]
 fn deep_read_a_mint_that_ends_under_a_question_is_told_before_it_is_lost() {
