@@ -588,6 +588,15 @@ fn seed_rule_list_layouts_refused() {
     // A piece of punctuation alone breaks a run (E6): 3 + 3 words are not 6.
     assert!(!refused("bacon flag gas - slice summer they"));
     assert!(!refused("bacon flag gas ... slice summer they"));
+    // Do not stitch words inside folder names to words in the next
+    // folder. A phrase inside a filename or a sequence of single-word
+    // directories still counts.
+    assert!(!refused(
+        "/tmp/save_load_behaviour_slp4_gui_failed_close_other_screen_save_again/other_save_again/home/work.dat"
+    ));
+    assert!(refused("/tmp/bacon_flag_gas_slice_summer_they.txt"));
+    assert!(refused("/tmp/bacon/flag/gas/slice/summer/they"));
+    assert!(refused("bacon/flag_gas.slice+summer/they"));
     // A path is one word: `/`, `_`, `-` and `.` inside a word do not split it.
     assert!(!refused(
         "/home/ann/other_save_again/home/work-save-again.dat"

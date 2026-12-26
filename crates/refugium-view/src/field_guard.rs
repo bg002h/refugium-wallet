@@ -217,22 +217,40 @@ fn formatted_seed(text: &str) -> bool {
             run = 0;
             continue;
         }
-        for part in piece.split(['|', '｜', '/', '.', '+', '_', '(', ')', ',', ';', ':', '=']) {
-            let word = match part.strip_prefix('#') {
-                Some(rest) => rest.trim_start_matches(|c: char| c.is_ascii_digit()),
-                None => after_list_number(part),
-            }
-            .trim_matches(|c: char| !c.is_alphanumeric());
-            if word.is_empty() {
-                continue;
-            }
-            if is_list_word(word) {
-                run += 1;
-                if run >= SEED_RUN {
-                    return true;
+        // For absolute paths check the file names individually, as well
+        // as consecutive single-word path components. Combining runs
+        // across unrelated folder names can reject an ordinary Save path.
+        let path = piece.starts_with('/') && piece.contains(['_', '.', '+']);
+        let mut components = 0;
+        for segment in piece.split('/').filter(|s| !s.is_empty()) {
+            if path {
+                if is_list_word(segment) {
+                    components += 1;
+                    if components >= SEED_RUN {
+                        return true;
+                    }
+                } else {
+                    components = 0;
                 }
-            } else {
                 run = 0;
+            }
+            for part in segment.split(['|', '｜', '.', '+', '_', '(', ')', ',', ';', ':', '=']) {
+                let word = match part.strip_prefix('#') {
+                    Some(rest) => rest.trim_start_matches(|c: char| c.is_ascii_digit()),
+                    None => after_list_number(part),
+                }
+                .trim_matches(|c: char| !c.is_alphanumeric());
+                if word.is_empty() {
+                    continue;
+                }
+                if is_list_word(word) {
+                    run += 1;
+                    if run >= SEED_RUN {
+                        return true;
+                    }
+                } else {
+                    run = 0;
+                }
             }
         }
     }
