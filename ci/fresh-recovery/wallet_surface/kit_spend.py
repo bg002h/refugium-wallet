@@ -341,11 +341,23 @@ def scan_window(text, window):
         if not line.startswith("printf "):
             continue
         words = shlex.split(line)
+        # The first form is printed by mr up to the pinned 4123588e; the one with
+        # -rpcclienttimeout=0 by mr from mnemonic-refugium ffb0c39 (master ba9e527f).
         require(
             words[:2] == ["printf", "%s\\n"]
-            and words[3:]
-            == ["|", "bitcoin-cli", "-regtest", "-stdin", "scantxoutset", "start"],
-            "unexpected export scan command",
+            and words[3:5] == ["|", "bitcoin-cli"]
+            and words[5:]
+            in (
+                ["-regtest", "-stdin", "scantxoutset", "start"],
+                [
+                    "-regtest",
+                    "-rpcclienttimeout=0",
+                    "-stdin",
+                    "scantxoutset",
+                    "start",
+                ],
+            ),
+            f"unexpected export scan command: {line}",
         )
         objects = json.loads(words[2])
         require(
