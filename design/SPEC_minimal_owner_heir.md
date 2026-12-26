@@ -1262,7 +1262,7 @@ already holds my seed" to W2r; "Only a page titled ROOT 1" to W1g. No default.
 > Instruction: Type the 24 words from your SEED page into the device, or scan its words QR.
 
 Button "My device now holds my seed" (primary) to W2r; "Back" to W1r. More: "A page titled ROOT 1 never goes on a signing
-device. If you loaded it, wipe the device now. If the device also holds another seed, do not wipe it unless its own seed is backed up." (W1s keeps one More: by RW-6's test it holds an act, wipe.) A restored wallet
+device. If you loaded it, do not wipe the device yet: first make sure that every seed on it, and the words of ROOT 1, are written down elsewhere. Only then wipe it." (W1s keeps one More: by RW-6's test it holds an act, wipe.) A restored wallet
 holds no approval, so it cannot know the Words QR switch (A4): W1s offers the words QR for a page that has one (logged choice).
 
 **W1g. Regrow from root 1.**
@@ -1348,7 +1348,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
 | E12 | The sitting cannot draw a page (line mode, or no RAM folder) | B7's second form; B8's by-hand line |
 | E13 | A seed's passphrase is turned on | STOP-2 (a): B5p after the last roll; B10, B11, their `d` line and W2 tell the holder to type the passphrase on the device; the fingerprint shown is the one with the passphrase |
 | E14 | Kits made on a later day | A10 opens from the wallet page any day; the wallet restore pages come from the accepted result |
-| E15 | A holder loads root 1 (ROOT 1: OFFLINE COMPUTER ONLY) onto a device | W1r's answers send a ROOT 1 page to W1g; root 1's fingerprint matches no seat, so W2r's no-match lines send the holder to another device, new or empty; W1s's More says to wipe the device, and not one that also holds another seed unless its own seed is backed up |
+| E15 | A holder loads root 1 (ROOT 1: OFFLINE COMPUTER ONLY) onto a device | W1r's answers send a ROOT 1 page to W1g; root 1's fingerprint matches no seat, so W2r's no-match lines send the holder to another device, new or empty; W1s's More says not to wipe the device before every seed on it, and the words of ROOT 1, are written down elsewhere |
 | E16 | A typed height (no node) does not fit the date, or is below the release checkpoint, or the date is before the checkpoint's day (a wrong computer clock) | A6 shows C1's one line (it names the height and the date); Approve stays disabled until either is retyped to fit or "These values are right" is pressed. A6 shows one line at a time in the order H1, H2, H3, then C1 |
 | E17 | Kits not made | Only for a wallet made from an approval with `preset owner-heir`: until every kit row's Packed (or Sealed) box is ticked, added kits included, A9 and the wallet page show "Kits not made yet. Make each kit's wallet restore page from Kits."; the checks and boxes are saved in the `.refugium` file at each change. A restored wallet shows no E17 line |
 | E18 | Desktop lost before any wallet restore page is made and checked | Only a wallet made from an approval with `preset owner-heir` has this rule; every other wallet's Receive is unchanged (a wallet from another preset, the legacy plan route or Build my own, and a restored wallet). Until one kit page is made and checked, "Receive" is off and A9 and the wallet page show "No kit page is made and checked yet: until one is, this wallet lives only on this computer."; K2 shows its own reminder (W-27); A8 opens A10 first. A skipped check (K2) does not count, and ticking Packed does not make it count; W4's More says not to send coins here. A restored wallet is exempt (R4) |
@@ -1393,7 +1393,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
   characters 0-9 or A-F (its format line); no other refusal. Warnings added: R3's and H3's never-scan line (before the fact: it
   names the pages not to scan, "ROOT" and "SEED"); R2's no-node line (it names "Try again"); R4's amber NOT_TIED_TEXT for a page
   that lacks a seat's check (today's text); the missing-payments line (it names the scan from the floor); R5's no-device line (the
-  primary button is the next step); W1s's More (wipe the device now); W2r's no-match lines (type the passphrase, or another device and load
+  primary button is the next step); W1s's More (write down every seed on the device, only then wipe it); W2r's no-match lines (type the passphrase, or another device and load
   again). Removed: R4's More, W3's More, R2's own form when a node is found. Heights show with thousands separators; no holder
   screen shows a Unix time.
 - Removed prompts: listed under "Not shown for this preset" (3.2) and A6's removal of G12's fields.

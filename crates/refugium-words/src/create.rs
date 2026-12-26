@@ -2365,7 +2365,7 @@ pub fn this_devices_address_for_differs_so(
     net: impl std::fmt::Display,
 ) -> String {
     format!(
-        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Send nothing to {name} until this device shows the same address."
+        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched. On the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Send nothing to {name} until this device shows the same address."
     )
 }
 pub const IF_THIS_DEVICE_HELD_THIS_SEED: &str = " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the sitting's backup on a new or empty device, and not on this one unless its own seed is backed up.";
@@ -2452,7 +2452,7 @@ pub fn which_of_these_does_the_app(first: impl std::fmt::Display) -> String {
 }
 pub fn this_devices_fingerprint_matched_so_its(name: impl std::fmt::Display) -> String {
     format!(
-        " This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device."
+        " This device's fingerprint matched. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device."
     )
 }
 pub const TEST_RECEIVE_AND_SPEND: &str = "Test receive and spend";

@@ -793,7 +793,7 @@ fn moh_p_w1s_line_and_w1g_more() {
     press_button(app, "A page titled SEED B or SEED P");
     assert!(shows_line(
         app,
-        "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now. If the device also holds another seed, do not wipe it unless its own seed is backed up."
+        "A page titled ROOT 1 never goes on a signing device. If you loaded it, do not wipe the device yet: first make sure that every seed on it, and the words of ROOT 1, are written down elsewhere. Only then wipe it."
     ));
     press_button(app, "Back");
     press_button(app, "Only a page titled ROOT 1");

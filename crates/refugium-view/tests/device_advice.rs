@@ -118,25 +118,21 @@ fn every_step_that_loads_a_seed_says_which_device() {
     );
 }
 
-/// The sources' own texts, read whole: a new text that says "wipe" of a device fails here.
-#[test]
-fn no_text_says_to_wipe_a_device_without_its_condition() {
-    fn scan(dir: &Path, found: &mut Vec<String>) {
+/// Every source line of the program that holds a text and that `says` it, with its place.
+fn texts_that(says: fn(&str) -> bool) -> Vec<String> {
+    fn scan(dir: &Path, says: fn(&str) -> bool, found: &mut Vec<String>) {
         for e in std::fs::read_dir(dir).unwrap() {
             let p = e.unwrap().path();
             if p.is_dir() {
-                scan(&p, found);
+                scan(&p, says, found);
                 continue;
             }
             if !matches!(p.extension().and_then(|x| x.to_str()), Some("rs" | "slint")) {
                 continue;
             }
             for (i, line) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
-                let said = line.contains('"') && !line.trim_start().starts_with("//");
-                let wipes = line
-                    .split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
-                    .any(|w| w.eq_ignore_ascii_case("wipe"));
-                if said && wipes {
+                let text = line.contains('"') && !line.trim_start().starts_with("//");
+                if text && says(line) {
                     found.push(format!("{}:{}: {}", p.display(), i + 1, line.trim()));
                 }
             }
@@ -150,8 +146,56 @@ fn no_text_says_to_wipe_a_device_without_its_condition() {
         "mr-gui/src",
         "mr-gui-ui/ui",
     ] {
-        scan(&crates.join(c), &mut found);
+        scan(&crates.join(c), says, &mut found);
     }
+    found
+}
+
+/// A device that holds ROOT 1 may hold another seed too, or the only copy of ROOT 1: what must be
+/// written down stands before the wiping.
+#[test]
+fn a_device_with_root_1_is_wiped_only_after_every_seed_is_written_down() {
+    assert_eq!(
+        refugium_words::restore::W1S_MORE,
+        "A page titled ROOT 1 never goes on a signing device. If you loaded it, do not wipe the device yet: first make sure that every seed on it, and the words of ROOT 1, are written down elsewhere. Only then wipe it."
+    );
+}
+
+/// A matched fingerprint is said as what it is, and the advice after it stays.
+#[test]
+fn a_matched_fingerprint_does_not_say_that_the_seed_is_right() {
+    use refugium_words::{create, restore};
+    let differs = "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched. On the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Send nothing to Savings until this device shows the same address.";
+    assert_eq!(
+        create::this_devices_address_for_differs_so("Savings", "signet"),
+        differs
+    );
+    assert_eq!(
+        restore::this_devices_address_for_differs_so_2("Savings", "signet"),
+        differs
+    );
+    let refused = " This device's fingerprint matched. If it says the policy is too large or not supported, this device type cannot hold Savings: register Savings on another type of device.";
+    assert_eq!(
+        create::this_devices_fingerprint_matched_so_its("Savings"),
+        refused
+    );
+    assert_eq!(
+        restore::this_devices_fingerprint_matched_so_its_2("Refused.", "Savings"),
+        format!("Refused.{refused}")
+    );
+    assert_eq!(
+        texts_that(|l| l.contains("seed is right")),
+        Vec::<String>::new()
+    );
+}
+
+/// The sources' own texts, read whole: a new text that says "wipe" of a device fails here.
+#[test]
+fn no_text_says_to_wipe_a_device_without_its_condition() {
+    let mut found = texts_that(|l| {
+        l.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
+            .any(|w| w.eq_ignore_ascii_case("wipe"))
+    });
     // Not of a signing device: the SeedHammer's payload, a sitting's sticks, freed memory.
     let other = [
         "wipe payload",
@@ -164,7 +208,9 @@ fn no_text_says_to_wipe_a_device_without_its_condition() {
     assert!(found.len() >= 4, "the scan reads the texts: {found:#?}");
     for l in &found {
         assert!(
-            l.contains(BACKED_UP) || l.contains("Do not wipe this device: it may hold the only"),
+            l.contains(BACKED_UP)
+                || l.contains("Do not wipe this device: it may hold the only")
+                || l.contains("are written down elsewhere. Only then wipe it."),
             "{l}"
         );
     }

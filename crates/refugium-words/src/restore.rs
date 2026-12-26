@@ -278,7 +278,7 @@ pub const W1R_QUESTION: &str = "What do you have for this signing device?";
 pub const W1R_HOLDS: &str = "A device that already holds my seed";
 pub const W1R_ROOT: &str = "Only a page titled ROOT 1";
 pub const W1S_LINE: &str = "Use a new or empty device. Loading a seed replaces the one the device holds now, and money of that seed is lost if its words are written down nowhere else. Type the 24 words from your SEED page into the device, or scan its words QR.";
-pub const W1S_MORE: &str = "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now. If the device also holds another seed, do not wipe it unless its own seed is backed up.";
+pub const W1S_MORE: &str = "A page titled ROOT 1 never goes on a signing device. If you loaded it, do not wipe the device yet: first make sure that every seed on it, and the words of ROOT 1, are written down elsewhere. Only then wipe it.";
 pub const W1G_LINE: &str = "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below. Load it on a new or empty device, and on no other unless its own seed is backed up.";
 pub const NO_OFFLINE_LINE: &str =
     "No offline computer? You can make one from a spare computer and two USB sticks.";
@@ -318,7 +318,7 @@ pub fn this_devices_fingerprint_matched_so_its_2(
     name: impl std::fmt::Display,
 ) -> String {
     format!(
-        "{} This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device.",
+        "{} This device's fingerprint matched. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device.",
         p1
     )
 }
@@ -327,7 +327,7 @@ pub fn this_devices_address_for_differs_so_2(
     net: impl std::fmt::Display,
 ) -> String {
     format!(
-        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Send nothing to {name} until this device shows the same address."
+        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched. On the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Send nothing to {name} until this device shows the same address."
     )
 }
 pub fn seed_s_device_is_registered_for_2(

@@ -154,7 +154,7 @@ fn rv_open_address_differs_not_counted() {
     assert_eq!(
         w.answer_addr('A', 0, false).as_deref(),
         Some(
-            "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Send nothing to Savings until this device shows the same address."
+            "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched. On the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Send nothing to Savings until this device shows the same address."
         )
     );
     assert!(
@@ -434,7 +434,7 @@ fn rv_open_load_and_register_texts() {
     let t = w.reg_refused_text('A', 1);
     assert!(t.starts_with("The signer refused it."), "{t}");
     assert!(t.ends_with(
-        " This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold Spare: register Spare on another type of device."
+        " This device's fingerprint matched. If it says the policy is too large or not supported, this device type cannot hold Spare: register Spare on another type of device."
     ));
 }
 
