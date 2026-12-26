@@ -192,6 +192,8 @@ jobs:
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
+    env:
+      CARGO_BUILD_JOBS: '3'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -199,6 +201,24 @@ jobs:
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
       - name: Enter the devShell once (realises it; fails early without Nix)
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
+      - name: Add swap for the build (12 GB, if the disk has room)
+        run: |
+          free -h
+          df -h
+          swapon --show
+          read -r avail dir < <(df -B1G --output=avail,target / /mnt | tail -n +2 | sort -rn | head -n 1)
+          if (( avail - 12 < 30 )); then
+            echo "swap file skipped: $dir has ${avail} GB free, so less than 30 GB would stay free"
+          else
+            swapfile="${dir%/}/ci-swapfile"
+            sudo fallocate -l 12G "$swapfile"
+            sudo chmod 600 "$swapfile"
+            sudo mkswap "$swapfile"
+            sudo swapon "$swapfile"
+          fi
+          free -h
+          df -h
+          swapon --show
       # The tests that print and run an mr-sitting command (create_6_9's
       # rv_printed_sitting_commands_use_plan_network) spawn the pinned helper
       # named by MR_SITTING_BIN; a missing binary fails them, never skips.
@@ -220,6 +240,11 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo test --locked --workspace --doc
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/w38-xvfb-diag.sh
+      - name: Memory after the build, and out-of-memory kills
+        if: always()
+        run: |
+          free -h
+          sudo dmesg | grep -E 'Out of memory|oom-kill' || echo 'no out-of-memory lines'
 
   clippy:
     # clippy, native (CI speed-up B3: its own job, so it runs beside the test
@@ -230,6 +255,8 @@ jobs:
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
+    env:
+      CARGO_BUILD_JOBS: '3'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -239,18 +266,43 @@ jobs:
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
       - name: Fetch dependencies
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
+      - name: Add swap for the build (12 GB, if the disk has room)
+        run: |
+          free -h
+          df -h
+          swapon --show
+          read -r avail dir < <(df -B1G --output=avail,target / /mnt | tail -n +2 | sort -rn | head -n 1)
+          if (( avail - 12 < 30 )); then
+            echo "swap file skipped: $dir has ${avail} GB free, so less than 30 GB would stay free"
+          else
+            swapfile="${dir%/}/ci-swapfile"
+            sudo fallocate -l 12G "$swapfile"
+            sudo chmod 600 "$swapfile"
+            sudo mkswap "$swapfile"
+            sudo swapon "$swapfile"
+          fi
+          free -h
+          df -h
+          swapon --show
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets -- -D warnings
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib -- -D warnings
+      - name: Memory after the build, and out-of-memory kills
+        if: always()
+        run: |
+          free -h
+          sudo dmesg | grep -E 'Out of memory|oom-kill' || echo 'no out-of-memory lines'
   clippy-windows-gnu:
     # clippy cross for the shipped x86_64-pc-windows-gnu target through the
     # devShell's mingw. Nightly only (alpha mode, Brian 2026-11-24): runs on the
     # schedule and on a manual run with `full` set. A red nightly run gates
     # nothing.
     name: clippy (windows-gnu; nightly)
-    timeout-minutes: 25
+    timeout-minutes: 35
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
     runs-on: ubuntu-24.04
+    env:
+      CARGO_BUILD_JOBS: '3'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -260,8 +312,31 @@ jobs:
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
       - name: Fetch dependencies
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
+      - name: Add swap for the build (12 GB, if the disk has room)
+        run: |
+          free -h
+          df -h
+          swapon --show
+          read -r avail dir < <(df -B1G --output=avail,target / /mnt | tail -n +2 | sort -rn | head -n 1)
+          if (( avail - 12 < 30 )); then
+            echo "swap file skipped: $dir has ${avail} GB free, so less than 30 GB would stay free"
+          else
+            swapfile="${dir%/}/ci-swapfile"
+            sudo fallocate -l 12G "$swapfile"
+            sudo chmod 600 "$swapfile"
+            sudo mkswap "$swapfile"
+            sudo swapon "$swapfile"
+          fi
+          free -h
+          df -h
+          swapon --show
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets --target x86_64-pc-windows-gnu -- -D warnings
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib --target x86_64-pc-windows-gnu -- -D warnings
+      - name: Memory after the build, and out-of-memory kills
+        if: always()
+        run: |
+          free -h
+          sudo dmesg | grep -E 'Out of memory|oom-kill' || echo 'no out-of-memory lines'
   windows:
     # The shipped target, natively: the 1.92.0 gnu host toolchain.
     name: windows (nextest; x86_64-pc-windows-gnu)
@@ -395,10 +470,12 @@ jobs:
 
   recovery:
     name: wallet recovery drill (nightly)
-    timeout-minutes: 20
+    timeout-minutes: 30
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
     runs-on: ubuntu-24.04
+    env:
+      CARGO_BUILD_JOBS: '3'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -423,6 +500,24 @@ jobs:
           helper_rev=$(git -C "$helper_dir/source" rev-parse HEAD)
           echo "RW_DRILL_HELPER_REV=$helper_rev" >> "$GITHUB_ENV"
           echo "Wallet $(git rev-parse HEAD), helper $helper_rev, Bitcoin Core 31.1" >> "$GITHUB_STEP_SUMMARY"
+      - name: Add swap for the build (12 GB, if the disk has room)
+        run: |
+          free -h
+          df -h
+          swapon --show
+          read -r avail dir < <(df -B1G --output=avail,target / /mnt | tail -n +2 | sort -rn | head -n 1)
+          if (( avail - 12 < 30 )); then
+            echo "swap file skipped: $dir has ${avail} GB free, so less than 30 GB would stay free"
+          else
+            swapfile="${dir%/}/ci-swapfile"
+            sudo fallocate -l 12G "$swapfile"
+            sudo chmod 600 "$swapfile"
+            sudo mkswap "$swapfile"
+            sudo swapon "$swapfile"
+          fi
+          free -h
+          df -h
+          swapon --show
       - name: Build the pinned helper offline
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo build --offline --locked --manifest-path "$RECOVERY_HELPER/source/Cargo.toml" --target-dir "$RECOVERY_HELPER/build" -p mr-sitting
       - name: Recover current and archived practice kits on Core 31.1
@@ -433,6 +528,11 @@ jobs:
         run: bash ci/regtest/check-recovery-helper-test.sh
       - name: Check the tested helper pin against upstream
         run: ci/regtest/check-recovery-helper.sh "$RECOVERY_HELPER/source"
+      - name: Memory after the build, and out-of-memory kills
+        if: always()
+        run: |
+          free -h
+          sudo dmesg | grep -E 'Out of memory|oom-kill' || echo 'no out-of-memory lines'
       - name: Restore user namespace settings
         if: ${{ always() && env.RECOVERY_PREVIOUS_USERNS != '' }}
         run: sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$RECOVERY_PREVIOUS_USERNS"
