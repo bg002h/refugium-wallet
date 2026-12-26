@@ -289,7 +289,13 @@ fn issuer_files(
     // Keep the creator's actual issued addresses with the test funder, outside the kit.
     let src = m.finish_source().unwrap();
     let issued = big(|| {
-        let keys = api::record_plates(src.card.clone(), src.keys, MrNetwork::Signet).unwrap();
+        let keys = api::record_plates(
+            src.card.clone(),
+            src.keys,
+            MrNetwork::Signet,
+            api::PlateUse::Cut,
+        )
+        .unwrap();
         let req = ExportRequest {
             card: src.card,
             keys: KeyRequest {

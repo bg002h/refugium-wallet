@@ -1616,7 +1616,7 @@ fn send_change_address() {
         assert!(r.seeds_empty);
         // SP-10: the guards are min_lead 180 and no accepted deadline (the epoch is d(k) = 0).
         assert_eq!((r.min_lead, r.accept_deadline), (180, false));
-        assert!(!r.accept_stub_mismatch && !r.accept_unconfirmed_seeds);
+        assert!(!r.accept_tie_mismatch && !r.accept_unconfirmed_seeds);
         assert_eq!(
             r.seat_checks,
             vec![

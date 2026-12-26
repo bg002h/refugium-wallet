@@ -82,7 +82,14 @@ pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
     // `record_plates` reads the card with mr's own stack need (§4.1.1 "Calling convention").
     let plates = std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(move || mr_codec::api::record_plates(card, keys, crate::restore::session_network()))
+        .spawn(move || {
+            mr_codec::api::record_plates(
+                card,
+                keys,
+                crate::restore::session_network(),
+                mr_codec::api::PlateUse::Cut,
+            )
+        })
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "record_plates did not finish".to_owned())?

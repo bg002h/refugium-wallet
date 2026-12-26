@@ -308,11 +308,11 @@ fn red_key_parts_with_two_part_counts_refused() {
     else {
         panic!("fixture must have two parts")
     };
-    // The same key group id, carrying more policy stubs, so framed in more parts.
+    // The same key group id, naming more wallets, so framed in more parts.
     let mut longer = decode(&PLATE0.split_whitespace().collect::<Vec<_>>()).unwrap();
     longer
-        .policy_id_stubs
-        .extend((1..=8u8).map(|b| [b, b, b, b]));
+        .wallet_ties
+        .extend((1..=8u8).map(|b| [0xff, b, b, b]));
     let longer = encode_with_chunk_set_id(&longer, chunk_set_id).unwrap();
     assert_ne!(
         longer.len(),

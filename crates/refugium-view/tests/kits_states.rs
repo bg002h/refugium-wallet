@@ -553,16 +553,32 @@ const WAITS_CARD: &str = include_str!("fixtures/kits_care/waits_card.txt");
 fn waits_records() -> Vec<Record> {
     let card: Vec<String> = WAITS_CARD.lines().map(str::to_owned).collect();
     let decoded = mr_codec::chunked::decode_strings(&card, Network::Signet).unwrap();
-    let stub = mr_codec::plates::card_stub(decoded.descriptor()).unwrap();
     let id = decoded.set_id();
-    let (mut kept, mut xpubs) = (vec![], vec![]);
-    for plate in plates().into_iter().take(3) {
-        let strings: Vec<&str> = plate.split_whitespace().collect();
-        let k = mk_codec::decode(&strings).unwrap();
-        let again = mk_codec::KeyCard::new(vec![stub], k.origin_fingerprint, k.origin_path, k.xpub);
-        kept.push(mk_codec::encode(&again).unwrap().join(" "));
-        xpubs.push(k.xpub);
-    }
+    let keys: Vec<mk_codec::KeyCard> = plates()
+        .into_iter()
+        .take(3)
+        .map(|plate| {
+            let strings: Vec<&str> = plate.split_whitespace().collect();
+            mk_codec::decode(&strings).unwrap()
+        })
+        .collect();
+    let xpubs: Vec<_> = keys.iter().map(|k| k.xpub).collect();
+    // Each plate names the wallets of this card that use its key.
+    let ties =
+        mr_codec::ties::CardTies::of_card_with(&decoded, &|i| xpubs.get(usize::from(i)).copied())
+            .unwrap();
+    let kept: Vec<String> = (0u8..)
+        .zip(keys)
+        .map(|(i, k)| {
+            let again = mk_codec::KeyCard::new(
+                ties.for_seat(i),
+                k.origin_fingerprint,
+                k.origin_path,
+                k.xpub,
+            );
+            mk_codec::encode(&again).unwrap().join(" ")
+        })
+        .collect();
     let mut out = vec![
         record(CARD_TEXT, card.join("\n")),
         record(CARD_DIGEST, decoded.digest().to_hex()),

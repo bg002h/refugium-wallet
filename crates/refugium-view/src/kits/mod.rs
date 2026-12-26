@@ -1128,13 +1128,23 @@ fn plate_entries(values: &[String], card: &[String], network: mr_codec::Network)
         .iter()
         .cloned()
         .partition(|v| v.starts_with(mr_codec::seatkey::PREFIX));
-    let mut out = match mr_codec::api::record_plates(card.to_vec(), keys.clone(), network) {
+    let mut out = match mr_codec::api::record_plates(
+        card.to_vec(),
+        keys.clone(),
+        network,
+        mr_codec::api::PlateUse::Cut,
+    ) {
         Ok(one_each) => one_each,
         Err(_) => keys
             .into_iter()
             .flat_map(|v| {
-                mr_codec::api::record_plates(card.to_vec(), vec![v.clone()], network)
-                    .unwrap_or_else(|_| vec![v])
+                mr_codec::api::record_plates(
+                    card.to_vec(),
+                    vec![v.clone()],
+                    network,
+                    mr_codec::api::PlateUse::Cut,
+                )
+                .unwrap_or_else(|_| vec![v])
             })
             .collect(),
     };
@@ -1172,12 +1182,17 @@ fn key_of(
         } else {
             held.to_owned()
         };
-        mr_codec::api::record_plates(card.to_vec(), vec![line], network)
-            .ok()?
-            .pop()?
-            .split_whitespace()
-            .map(str::to_owned)
-            .collect()
+        mr_codec::api::record_plates(
+            card.to_vec(),
+            vec![line],
+            network,
+            mr_codec::api::PlateUse::Cut,
+        )
+        .ok()?
+        .pop()?
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect()
     };
     let strings: Vec<String> = strings
         .into_iter()

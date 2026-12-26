@@ -140,6 +140,7 @@ fn read_saved(notes: &str, inputs: &HeldInputs) -> Option<Vec<PublicKit>> {
         inputs.card.clone(),
         recipes.into_values().collect(),
         network,
+        mr_codec::api::PlateUse::Cut,
     );
     if let Ok(converted) = converted {
         for item in converted {

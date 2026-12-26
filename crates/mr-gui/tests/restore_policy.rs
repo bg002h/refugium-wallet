@@ -415,7 +415,7 @@ fn open_key_export() -> (usize, String) {
             let req = ExportRequest {
                 card: card.clone(),
                 keys: KeyRequest {
-                    keys: mr_codec::api::record_plates(card, plates, network).unwrap(),
+                    keys: mr_codec::api::record_plates(card, plates, network, mr_codec::api::PlateUse::Cut).unwrap(),
                     ..Default::default()
                 },
                 seat_checks: SeatCheckRequest {

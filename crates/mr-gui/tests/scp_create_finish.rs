@@ -464,7 +464,7 @@ fn plates_of(card: &[String], keys: &[String]) -> Vec<String> {
     let (card, keys) = (card.to_vec(), keys.to_vec());
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(move || mr_codec::api::record_plates(card, keys, MrNetwork::Signet).unwrap())
+        .spawn(move || mr_codec::api::record_plates(card, keys, MrNetwork::Signet, mr_codec::api::PlateUse::Cut).unwrap())
         .unwrap()
         .join()
         .unwrap()

@@ -247,7 +247,7 @@ fn receive_api_address_request() {
     assert!(!r.accept_tip);
     assert!(!r.change);
     assert_eq!((r.min_lead, r.accept_deadline), (180, false), "SP-9 guards");
-    assert!(!r.accept_stub_mismatch);
+    assert!(!r.accept_tie_mismatch);
     assert!(!r.accept_unconfirmed_seeds);
     assert_eq!(
         r.seat_checks,

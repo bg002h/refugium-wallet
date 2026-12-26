@@ -420,11 +420,6 @@ impl Kit {
                 return Err(refugium_words::restore::A_SEAT_CHECK_BELONGS_TO_ANOTHER.into());
             }
         }
-        let stubs = card
-            .as_ref()
-            .map(plates::CardStubSet::of_card)
-            .transpose()
-            .map_err(|_| refugium_words::restore::COULD_NOT_READ_THE_WALLET_POLICY)?;
         let mut covered = BTreeMap::new();
         let mut cover = |seat: u8, key: &Xpub| -> Result<(), String> {
             if let Some(previous) = covered.insert(seat, *key)
@@ -485,11 +480,6 @@ impl Kit {
                 mr_codec::Error::KeyUnread { text, .. } => text,
                 _ => refugium_words::restore::THESE_PARTS_DO_NOT_FORM_A.to_owned(),
             })?;
-            if let (Some(expected), plates::KeySource::Plate { stubs }) = (&stubs, &key.source)
-                && !expected.matched_by(stubs)
-            {
-                return Err(refugium_words::restore::THIS_KEY_PLATE_BELONGS_TO_A.into());
-            }
             plated.push(key.xpub);
             if let Some(c) = &card {
                 let seats: Vec<_> = (0..c.card_seats().paths.len())

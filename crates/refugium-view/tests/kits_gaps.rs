@@ -42,8 +42,7 @@ fn held(print: &str, with: bool) -> Held {
         }
     });
     let decoded = mr_codec::chunked::decode_strings(&card, Network::Signet).unwrap();
-    let stub = mr_codec::plates::card_stub(decoded.descriptor()).unwrap();
-    let (mut plates, mut xs) = (vec![], vec![]);
+    let (mut held, mut xs) = (vec![], vec![]);
     for line in KEYS.lines() {
         // `@0 [fp/path]xpub`
         let (origin, xpub) = line.split_once('[').unwrap().1.split_once(']').unwrap();
@@ -51,10 +50,20 @@ fn held(print: &str, with: bool) -> Held {
         let x: Xpub = xpub.parse().unwrap();
         let path: DerivationPath = path.parse().unwrap();
         let fp: Fingerprint = fp.parse().unwrap();
-        let k = mk_codec::KeyCard::new(vec![stub], with.then_some(fp), path, x);
-        plates.push(mk_codec::encode(&k).unwrap().join(" "));
+        held.push((with.then_some(fp), path));
         xs.push(x);
     }
+    // Each plate names the wallet that all the keys make.
+    let ties =
+        mr_codec::ties::CardTies::of_card_with(&decoded, &|i| xs.get(usize::from(i)).copied())
+            .unwrap();
+    let plates: Vec<String> = (0u8..)
+        .zip(held.into_iter().zip(&xs))
+        .map(|(i, ((fp, path), x))| {
+            let k = mk_codec::KeyCard::new(ties.for_seat(i), fp, path, *x);
+            mk_codec::encode(&k).unwrap().join(" ")
+        })
+        .collect();
     let id = decoded.set_id();
     let checks = (0..xs.len())
         .map(|i| {

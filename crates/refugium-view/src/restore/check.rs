@@ -123,7 +123,12 @@ impl Inputs {
                 }
             }
         }
-        self.keys = api::record_plates(self.card.clone(), self.keys.clone(), network)?;
+        self.keys = api::record_plates(
+            self.card.clone(),
+            self.keys.clone(),
+            network,
+            api::PlateUse::Read,
+        )?;
         Ok(())
     }
 

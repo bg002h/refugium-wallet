@@ -62,8 +62,13 @@ fn minted(output: &str) -> Vec<Record> {
             checks.push(value);
         }
     }
-    let plates = mr_codec::api::record_plates(card.clone(), keys, mr_codec::Network::Signet)
-        .expect("plates");
+    let plates = mr_codec::api::record_plates(
+        card.clone(),
+        keys,
+        mr_codec::Network::Signet,
+        mr_codec::api::PlateUse::Cut,
+    )
+    .expect("plates");
     let mut v = vec![
         record(CARD_TEXT, card.join("\n")),
         record(CARD_DIGEST, digest),

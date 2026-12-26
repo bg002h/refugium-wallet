@@ -28,7 +28,12 @@ impl PlateSource for MrPlates {
         std::thread::Builder::new()
             .stack_size(mr_codec::par::STACK_BYTES)
             .spawn(move || {
-                mr_codec::api::record_plates(card, keys, crate::restore::session_network())
+                mr_codec::api::record_plates(
+                    card,
+                    keys,
+                    crate::restore::session_network(),
+                    mr_codec::api::PlateUse::Cut,
+                )
             })
             .map_err(|e| e.to_string())?
             .join()

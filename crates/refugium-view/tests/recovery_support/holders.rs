@@ -112,7 +112,6 @@ fn public_kit(dir: &Path, owner: usize, masters: &[Xpriv; 3]) -> Card {
             .expect("missing Refugium card digest in recipient public kit"),
         format!("card digest: {}", card.digest().to_hex())
     );
-    let stubs = mr_codec::plates::CardStubSet::of_card(&card).unwrap();
     let secp = Secp256k1::new();
     let keys: Vec<_> = masters
         .iter()
@@ -124,6 +123,7 @@ fn public_kit(dir: &Path, owner: usize, masters: &[Xpriv; 3]) -> Card {
             ))
         })
         .collect();
+    let ties = mr_codec::ties::CardTies::of_card_with(&card, &|i| keys[usize::from(i)]).unwrap();
     let checks =
         mr_codec::render::seat_checks_used(card.set_id().as_bytes(), &keys, &BTreeSet::new())
             .unwrap();
@@ -159,7 +159,10 @@ fn public_kit(dir: &Path, owner: usize, masters: &[Xpriv; 3]) -> Card {
                 Some(masters[seat].fingerprint(&secp))
             );
             assert_eq!(kc.xpub, xpub, "full extended public key at seat {seat}");
-            assert_eq!(kc.policy_id_stubs, stubs.for_seat(seat as u8));
+            let mut named = ties.for_seat(seat as u8);
+            named.sort_unstable();
+            assert!(!named.is_empty(), "the card names its wallets");
+            assert_eq!(kc.wallet_ties, named);
         } else if owner == 2 {
             let line = mr_codec::seatkey::line_text(
                 2,

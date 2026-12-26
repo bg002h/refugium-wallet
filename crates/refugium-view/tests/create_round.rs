@@ -4712,7 +4712,7 @@ fn create_request_fields_exhaustive() {
             min_lead,
             accept_deadline,
             small_delta,
-            accept_stub_mismatch,
+            accept_tie_mismatch,
             accept_tip,
             slots,
             preset: _,
@@ -4793,7 +4793,7 @@ fn create_request_fields_exhaustive() {
         assert_eq!(*min_lead, 30, "{case}");
         assert_eq!(*accept_deadline, d.accept_deadline, "{case}");
         assert_eq!(*small_delta, d.small_delta, "{case}");
-        assert_eq!(*accept_stub_mismatch, d.accept_stub_mismatch, "{case}");
+        assert_eq!(*accept_tie_mismatch, d.accept_tie_mismatch, "{case}");
         assert_eq!(*accept_tip, d.accept_tip, "{case}");
         assert_eq!(*slots, d.slots, "{case}");
         assert_eq!(*anchor_height, d.anchor_height, "{case}");

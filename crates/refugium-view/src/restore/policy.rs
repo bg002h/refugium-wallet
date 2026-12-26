@@ -357,8 +357,9 @@ mod tests {
         differs.inputs.keys.remove(2);
         differs.inputs.keys.extend(
             [
-                "mk1qp7l40pqqsqs464zagqqqqqplcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7pz60rtlkuahylhy9nryuxt0qzzusy6ach3j8dax4fmghtp4rt7",
-                "mk1qp7l40pprvc3ampcdjkta6jvf8vlt5qrsx5g9sydl2gnjremd8n74ed9h6tzc3usfnntj2zacsqlkreyudkl06hhru5up6x8zxd9gd20l",
+                "mk1ppw0gtzqpcpvsef8w0hxxurfqqqqqq07q0xtmyyqpzqcpqyqpzpgpqyqpqzrtp70sgknc6lah8de8aepvce8pjmcqshyqsqwrm373sdde7tw",
+                "mk1ppw0gtzpnthz7xgmxy0wcwrv4jlw5nzfm86aqqup4zpvpr06jyus7wmful4wtfd7jcky0yzvu6ujshwyq8as7f8rd4eaqm80a9k4cem0up5d",
+                "mk1ppw0gtzzk7qqex3dr3m8n6efu",
             ]
             .map(str::to_owned),
         );

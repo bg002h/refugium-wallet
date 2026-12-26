@@ -143,21 +143,21 @@ pub fn mint(template: &str, seats: usize, height: u32, time: u32, delta: Delta) 
             Ok((0, Some(c))) => c,
             other => panic!("create: {:?}\n{err}", other.map(|(c, m)| (c, m.is_some()))),
         };
-        // `(0, 0) stub: 53ca9de2 (the `--policy-id-stub 53ca9de2` of every `mk encode` line)`.
-        let stub_hex = out
-            .split("--policy-id-stub ")
+        // `wallet tie: 7cb27ebf (the --tie 7cb27ebf of every mk encode line)`.
+        let tie_hex = out
+            .split("--tie ")
             .nth(1)
             .and_then(|r| r.get(..8))
-            .expect("create prints the card's policy-id stub");
-        let mut stub = [0u8; 4];
-        for (i, b) in stub.iter_mut().enumerate() {
-            *b = u8::from_str_radix(&stub_hex[2 * i..2 * i + 2], 16).unwrap();
+            .expect("create prints the wallet's tie");
+        let mut tie = [0u8; 4];
+        for (i, b) in tie.iter_mut().enumerate() {
+            *b = u8::from_str_radix(&tie_hex[2 * i..2 * i + 2], 16).unwrap();
         }
         let plates = (0..seats)
             .map(|i| {
                 let s = seed(i);
                 let kc = mk_codec::KeyCard::new(
-                    vec![stub],
+                    vec![tie],
                     Some(Fingerprint::from_str(&s.master_fingerprint().to_string()).unwrap()),
                     path(i),
                     s.xpub_at(&path(i), Network::Signet).unwrap(),
