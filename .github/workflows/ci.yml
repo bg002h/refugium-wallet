@@ -123,6 +123,8 @@ env:
   # every job that builds Rust inherits it, including through `nix develop -c`.
   CARGO_PROFILE_TEST_DEBUG: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
+  # No incremental data: it costs compile memory and no job reuses it.
+  CARGO_INCREMENTAL: '0'
 
 jobs:
   decide:
@@ -188,7 +190,7 @@ jobs:
     # real-window tests and the Linux no-write test (REVIEW R1 I9): the real
     # launcher, UI child and message-only child under Xvfb.
     name: linux (fmt, nextest, doctest, xvfb)
-    timeout-minutes: 65
+    timeout-minutes: 80
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ubuntu-24.04
@@ -234,6 +236,10 @@ jobs:
           test -x "$RECOVERY_HELPER/build/debug/mr-sitting"
           echo "MR_SITTING_BIN=$RECOVERY_HELPER/build/debug/mr-sitting" >> "$GITHUB_ENV"
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo fmt --all --check
+      # The generated UI module needs most of the runner's memory: build it first, alone (one job).
+      # mr-gui is named too, so the features match the test build below, which finds it done.
+      - name: Build the UI module alone
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo build --locked --jobs 1 -p mr-gui -p mr-gui-ui --lib
       # Debug profile at opt-level 2: debug_assertions (and the test hooks)
       # stay on. Never --release here.
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --exclude mr-gui-ui --all-targets --no-fail-fast

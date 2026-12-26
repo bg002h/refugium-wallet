@@ -192,7 +192,11 @@ run_case() {
         return 1
     fi
 }
+# The generated UI module (mr-gui-ui) needs most of a small runner's memory: build it first, alone
+# (one job, so nothing compiles beside it). mr-gui is named too, so the features match the cases' build.
+(cd "$wallet" && cargo build --locked --offline --jobs 1 -p mr-gui -p mr-gui-ui --lib)
 run_case w2_cross_repo_sitting::ceremony::public_canary_detects_case_and_layout_changes all
+echo "mr-gui-ui compiles in the first wallet case: $(grep -c 'Compiling mr-gui-ui ' "$scratch/gui.log" || true)"
 run_case w2_sitting_wiring::fresh::fresh_approved_sitting_reaches_real_helper only
 echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer through the production launcher; the helper refused the line terminal before any draw'
 # The -2 route refuses a line terminal: the PTY approval driver types the helper's screens while

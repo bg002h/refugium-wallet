@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 120
     env:
       CARGO_BUILD_JOBS: '3'
+      CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -83,7 +84,6 @@ jobs:
         run: |
           set -euo pipefail
           # Every 60 s print memory and disk. Names and crate names only: no command lines in a public log.
-          # A runner that is about to run out loses the whole log, so end the largest process first.
           watch_room() {
             set +e +o pipefail
             while :; do
@@ -94,13 +94,6 @@ jobs:
                 crate=$(tr '\0' '\n' 2>/dev/null < "/proc/$pid/cmdline" | grep -A1 -x -e '--crate-name' | tail -n 1)
                 echo "rss_MB=$((rss / 1024)) pid=$pid secs=$secs $comm $crate"
               done
-              room=$(free -m | awk '/^Mem:/{m=$7} /^Swap:/{s=$4} END{print m+s}')
-              disk=$(df -BM --output=avail / | tail -n 1 | tr -dc 0-9)
-              if ((room < 1500 || disk < 2048)); then
-                big=$(ps -eo pid= --sort=-rss | head -n 1)
-                echo "::error::out of room (memory+swap ${room} MB, disk ${disk} MB): ending pid $((big))"
-                sudo kill -9 $((big))
-              fi
               sleep 60
             done
           }
