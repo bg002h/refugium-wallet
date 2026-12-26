@@ -168,8 +168,7 @@ def issue():
             [
                 mk,
                 "encode",
-                "--from-md1-set",
-                policy,
+                "--untied",
                 "--origin-path",
                 PATH,
                 "--origin-fingerprint",
