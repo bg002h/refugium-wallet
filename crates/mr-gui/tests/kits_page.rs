@@ -2667,11 +2667,18 @@ use refugium_view::kits::record::{GivenWord, Pack, SeedEntry};
 use refugium_view::kits::states::State;
 
 /// `getblockchaininfo` of a synced signet node at `blocks`.
+/// A block's median time never changes, however often and however late Core is asked: the first
+/// use sets it for the whole test.
+fn median() -> u64 {
+    static MEDIAN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MEDIAN.get_or_init(|| now() - 600)
+}
+
+/// Core's answer with the tip at `blocks`: the same each time.
 fn chain(blocks: u64) -> serde_json::Value {
-    let now = now();
     json!({
-        "chain": "signet", "blocks": blocks, "headers": blocks, "time": now,
-        "mediantime": now - 600, "initialblockdownload": false, "pruned": false,
+        "chain": "signet", "blocks": blocks, "headers": blocks, "time": median() + 600,
+        "mediantime": median(), "initialblockdownload": false, "pruned": false,
         "bestblockhash": format!("{blocks:064x}"),
     })
 }
@@ -4328,7 +4335,7 @@ fn kits_page_of_an_incomplete_read_has_every_epoch() {
 /// takes every epoch up to the one in use and the coin's.
 #[test]
 fn kits_page_of_an_incomplete_read_keeps_a_seen_later_epoch() {
-    let watched = family_descriptors(1_000_000, u32::try_from(now() - 600).unwrap());
+    let watched = family_descriptors(1_000_000, u32::try_from(median()).unwrap());
     let parent = watched
         .iter()
         .find(|d| {
@@ -4381,7 +4388,7 @@ fn kits_pack_without_an_owner_says_why() {
 /// P-B177: the watched read with a coin: the page takes the policy of the epoch that holds it.
 #[test]
 fn kits_page_of_a_watched_read_with_a_coin() {
-    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let watched = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = watched[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
@@ -4487,7 +4494,7 @@ fn watched_page_from(
     sc.reply(
         Method::ListDescriptors,
         json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(opened, u32::try_from(now() - 600).unwrap()) }),
+            "descriptors": family_descriptors(opened, u32::try_from(median()).unwrap()) }),
     );
     // The Balance read of the opening.
     balance_reply(&sc, &usable, u64::from(opened), "[]", "0.00000000");
@@ -4932,7 +4939,7 @@ fn watched_on(
     let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": 0,
         "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
-    let sc = ScriptedCore::new().synced(now());
+    let sc = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, chain(324_700));
     sc.reply(Method::GetBlockchainInfo, chain(324_700));
     sc.reply(Method::ListWallets, json!([wallet]));
     sc.reply(Method::GetWalletInfo, usable.clone());
@@ -4940,7 +4947,7 @@ fn watched_on(
     sc.reply(
         Method::ListDescriptors,
         json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
+            "descriptors": family_descriptors(324_700, u32::try_from(median()).unwrap()) }),
     );
     let balances = format!(
         "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": {immature}}}}}"
@@ -5104,7 +5111,7 @@ fn kits_moved_sees_mined_coins() {
 /// stored, and the danger lines say what is at risk.
 #[test]
 fn kits_moved_sees_a_coin() {
-    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let watched = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = watched[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
@@ -5247,7 +5254,7 @@ fn kits_switch_is_on() {
 /// block.
 #[test]
 fn kits_gone_page_drops_old_amounts() {
-    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let listed = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = listed[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
@@ -5294,7 +5301,7 @@ fn kits_gone_page_drops_old_amounts() {
 /// and only a complete one.
 #[test]
 fn kits_gone_page_says_the_amount() {
-    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let listed = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = listed[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
