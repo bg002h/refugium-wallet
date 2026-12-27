@@ -142,3 +142,9 @@ worktree`, use a clone or `path:` (Nix's libgit2 cannot read worktree objects).
 `nix develop` gives a shell with the pinned toolchain, pkg-config, fontconfig,
 cargo-nextest, cargo-deny and the mingw cross compiler (CI's Linux jobs run in it);
 `nix develop .#xvfb` adds Xvfb, the X11 set, Mesa and a private fontconfig.
+
+## Licence
+
+At your option, the [MIT License](LICENSE) or the [Unlicense](UNLICENSE): SPDX `MIT OR Unlicense`. This covers this repository's
+own code and text. Other people's work in it keeps its own terms: the fonts in `crates/mr-gui-ui/ui/fonts/` (see the
+licence files beside them) and `third_party/accesskit_atspi_common/` (`MIT OR Apache-2.0`).
