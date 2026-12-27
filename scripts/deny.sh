@@ -11,7 +11,11 @@
 set -euo pipefail
 
 # Bump deliberately, after reading what changed upstream.
-ADVISORY_DB_REV=c3bc49d6e15567a54597cb9be2abb292001b7f6e
+# 2026-12-27: bc59f0e1 is the newest commit before RUSTSEC-2026-0724 (zbus
+# 5.19.0, D-Bus denial of service; fixed in zbus >= 6.9.0, reached through
+# slint's accessibility stack under the slint =1.18.1 pin). The next bump needs
+# a ruling on that advisory (an `ignore` in deny.toml, or a Slint upgrade).
+ADVISORY_DB_REV=bc59f0e1a3b483937cc168f612e1fee83e0216ec
 MAX_AGE_DAYS=30
 
 root=$(git rev-parse --show-toplevel)
