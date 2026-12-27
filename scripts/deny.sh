@@ -11,10 +11,13 @@
 set -euo pipefail
 
 # Bump deliberately, after reading what changed upstream.
-# 2026-12-27: bc59f0e1 is the newest commit before RUSTSEC-2026-0724 (zbus
-# 5.19.0, D-Bus denial of service; fixed in zbus >= 6.9.0, reached through
-# slint's accessibility stack under the slint =1.18.1 pin). The next bump needs
-# a ruling on that advisory (an `ignore` in deny.toml, or a Slint upgrade).
+# 2026-12-27: bc59f0e1 is the newest commit before the advisory
+# RUSTSEC-2026-0724 (zbus 5.19.0, a D-Bus denial of service, fixed only in
+# zbus >= 6.9.0). On Linux, zbus comes in through Slint: its accessibility
+# stack (accesskit_unix, atspi) and i-slint-backend-winit's desktop-settings
+# watcher. No released Slint (up to 1.19.1) or accesskit_unix (up to 0.24.2)
+# accepts zbus 6, so the next bump needs a ruling on an `ignore` in deny.toml:
+# FOLLOWUPS rw-deny-zbus-0724.
 ADVISORY_DB_REV=bc59f0e1a3b483937cc168f612e1fee83e0216ec
 MAX_AGE_DAYS=30
 
