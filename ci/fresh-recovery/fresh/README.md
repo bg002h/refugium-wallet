@@ -1,5 +1,8 @@
 # Fresh-input wallet recovery
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 The PR run tests a public vector and fresh entropy on the affected surfaces. The nightly run exercises all four surfaces. Wallet entropy and the products’ production RNGs are independent of the public scenario seed. Replaying a scenario repeats the conditions and generates new private keys.
 
 From the drill repository, with a prepared five-tool environment and Bitcoin Core 31.1:

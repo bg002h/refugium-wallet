@@ -1,5 +1,8 @@
 # Designing the recovery package and journal together
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 The [five-sheet signet practice kit](practice-kit.html) uses an existing desktop rehearsal with new example names. Alice is the creator. Bob is the heir and receives a kit with a sealed packet. Give Bob only the first sheet. Alice keeps the three journal front pages and the repeatable dated entry with the creator’s notes and card copy, apart from the root plate. An estate letter tells the family where to find the journal.
 
 ## What the current software and manual say

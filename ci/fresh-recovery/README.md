@@ -1,5 +1,8 @@
 # Five-tool Bitcoin recovery drill
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 Run these tests on Linux with Bitcoin Core 31.1, Python 3.11+, bubblewrap with user/network namespaces, Cargo, the repository Rust toolchains, cargo-nextest and the vendored dependencies. Issuer and holder processes use private regtest nodes. The four-CLI case creates new random practice seeds on each run. The MR case uses the wallet project's repeatable practice sitting.
 
 ## Fresh wallet, GUI and engraving acceptance
