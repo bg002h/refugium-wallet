@@ -767,7 +767,7 @@ fn wrap_trial(p: &[u8; 32], slot: u16, salt: &[u8; SALT_LEN], bytes: &[u8]) -> O
         &bytes[at..at + WRAP_LEN],
     );
     #[cfg(any(test, feature = "test-kdf"))]
-    format::seam::note_wrap_trial();
+    format::seam::note_wrap_trial(slot, opened.is_some());
     opened
 }
 
@@ -1030,9 +1030,10 @@ impl OpenFile {
         let Some(p) = derived.p.as_key() else {
             return Err(OpenError::Unreadable);
         };
-        // Both trials always run, so the work does not depend on the password.
+        // Both trials always run, so the work does not depend on the password, and a version that
+        // builds tier 2 does the same work.
         let wrap0 = wrap_trial(p, 0, &salt, &bytes);
-        let _derived_slot = wrap_trial(p, derived.slot, &salt, &bytes);
+        let _tier2 = wrap_trial(p, format::TIER2_SLOT, &salt, &bytes);
         drop(derived);
         let k1 = wrap0
             .and_then(|w| w.as_slice().get(..32).map(|k| SecretBytes::new(k.to_vec())))

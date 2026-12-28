@@ -9,7 +9,7 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use super::file::Random;
 
-/// The whole file: salt, slot 0, 48 hidden slots.
+/// The whole file: salt, then 4 sections of one size: slot 0 (tier 1) and 3 more.
 pub const FILE_SIZE: usize = 4_194_336;
 /// The salt's length, at offset 0.
 pub const SALT_LEN: usize = 32;
@@ -17,10 +17,13 @@ pub const SALT_LEN: usize = 32;
 pub const SLOT0_OFFSET: usize = 32;
 /// Slot 0's length.
 pub const SLOT0_LEN: usize = 1_048_576;
-/// A hidden slot's length.
-pub const HIDDEN_SLOT_LEN: usize = 65_536;
-/// How many hidden slots follow slot 0.
-pub const HIDDEN_SLOTS: usize = 48;
+/// The length of each of sections 1 to 3, slot 0's.
+pub const HIDDEN_SLOT_LEN: usize = 1_048_576;
+/// How many sections follow slot 0. They are filled from the CSPRNG at creation and never
+/// written again.
+pub const HIDDEN_SLOTS: usize = 3;
+/// Tier 2's section. Reserved: this version never writes it after creation.
+pub const TIER2_SLOT: u16 = 1;
 /// A wrap block: nonce, ciphertext, tag.
 pub const WRAP_LEN: usize = 168;
 /// The wrap's plaintext.
@@ -31,8 +34,8 @@ pub const NONCE_LEN: usize = 24;
 pub const TAG_LEN: usize = 16;
 /// Slot 0's body plaintext.
 pub const BODY_PLAINTEXT_LEN: usize = 1_048_368;
-/// A hidden slot's body plaintext.
-pub const HIDDEN_BODY_PLAINTEXT_LEN: usize = 65_328;
+/// The body plaintext of each of sections 1 to 3.
+pub const HIDDEN_BODY_PLAINTEXT_LEN: usize = 1_048_368;
 /// The most bytes of records a body holds (its plaintext less the u32 length).
 pub const RECORDS_MAX: usize = 1_048_364;
 /// Where slot 0's body block (nonce, ciphertext, tag) starts in the file.
@@ -45,7 +48,8 @@ pub const VERSION: u8 = 0;
 pub const PART_WRAP: u8 = 0;
 /// The part byte of a body.
 pub const PART_BODY: u8 = 1;
-/// The KDF's output: P (32 bytes) then 8 bytes for the slot index.
+/// The KDF's output: P (32 bytes) then 8 bytes that are not used. The length stays, since
+/// Argon2's output depends on it.
 pub const KDF_OUT_LEN: usize = 40;
 /// Item record kind (SL-2).
 pub const KIND_ITEM: u16 = 0x0001;
@@ -168,12 +172,10 @@ impl Password {
     }
 }
 
-/// What the KDF gives: P and the derived slot index (1 to 48).
+/// What the KDF gives: P.
 pub struct Derived {
     /// P, the wrap key.
     pub p: SecretBytes,
-    /// The derived slot index.
-    pub slot: u16,
 }
 
 /// The KDF failed (a parameter outside Argon2's range).
@@ -241,16 +243,10 @@ pub fn derive(
     Ok(derived)
 }
 
-/// P (bytes 0..32) and the slot index, 1 + (bytes 32..40 as a little-endian
-/// u64) mod 48.
+/// P: bytes 0..32. Bytes 32..40 are not used.
 pub fn split_kdf_output(out: &[u8; KDF_OUT_LEN]) -> Derived {
-    let mut index = [0u8; 8];
-    index.copy_from_slice(&out[32..]);
-    // `% 48` is below 48, so the cast to u16 is exact.
-    let slot = 1 + (u64::from_le_bytes(index) % HIDDEN_SLOTS as u64) as u16;
     Derived {
         p: SecretBytes::new(out[..32].to_vec()),
-        slot,
     }
 }
 
@@ -264,7 +260,7 @@ pub fn aad(slot: u16, part: u8, salt: &[u8; SALT_LEN]) -> Vec<u8> {
     v
 }
 
-/// Where slot `slot` (0 to 48) starts in the file.
+/// Where slot `slot` (0 to 3) starts in the file; a number above 3 is held at 3.
 pub fn slot_offset(slot: u16) -> usize {
     match slot {
         0 => SLOT0_OFFSET,
@@ -538,7 +534,7 @@ pub mod seam {
     struct State {
         kdf_calls: usize,
         kdf_last: Option<KdfParams>,
-        wrap_trials: usize,
+        wrap_trials: Vec<(u16, bool)>,
         skip: bool,
         zeroized: usize,
         unzeroed: usize,
@@ -566,7 +562,15 @@ pub mod seam {
     }
     /// How many wrap trials ran.
     pub fn wrap_trials() -> usize {
-        with(|s| s.wrap_trials)
+        with(|s| s.wrap_trials.len())
+    }
+    /// The slot of each wrap trial, in the order they ran.
+    pub fn wrap_trial_slots() -> Vec<u16> {
+        with(|s| s.wrap_trials.iter().map(|t| t.0).collect())
+    }
+    /// Whether each wrap trial opened its wrap, in the order they ran.
+    pub fn wrap_trials_opened() -> Vec<bool> {
+        with(|s| s.wrap_trials.iter().map(|t| t.1).collect())
     }
     /// While set, the KDF records its call and returns zeros without running.
     pub fn skip_kdf(skip: bool) {
@@ -589,9 +593,9 @@ pub mod seam {
             s.skip
         })
     }
-    /// A wrap trial ran.
-    pub(crate) fn note_wrap_trial() {
-        with(|s| s.wrap_trials += 1);
+    /// A wrap trial of `slot` ran; `opened` when the wrap authenticated.
+    pub(crate) fn note_wrap_trial(slot: u16, opened: bool) {
+        with(|s| s.wrap_trials.push((slot, opened)));
     }
     /// A secret buffer was dropped; `zero` when it read all zero after zeroizing.
     pub(super) fn note_drop(zero: bool) {
