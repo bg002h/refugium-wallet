@@ -267,7 +267,7 @@ Pressing "Open" checks, in this order:
 2. The lock is held by another window: T11 "This file is already open in another Refugium Wallet window. Close it there first." (walk step 7, at coordinator/journeys/walk-save-load-2026-11-07.md:L71-L72 "This file is already open in another mr-gui window. Close it there").
    The lock is checked before the key derivation, so this costs no wait.
 3. Otherwise the dialog shows T12 "Opening…" with its buttons disabled and opens the file
-   (§SL-2). On the one failure of §SL-2 "Opening": T13 "Wrong password, or this is not a readable Refugium Wallet save file." (walk step 3 (b), at coordinator/journeys/walk-save-load-2026-11-07.md:L47 "Wrong password, or this is not a readable mr-gui save file."),
+   (§SL-2). On the one failure of §SL-2 "Opening": T13 "Wrong password, or this is not a readable Refugium Wallet save file. A damaged file and a file from a newer version give the same message." (walk step 3 (b), at coordinator/journeys/walk-save-load-2026-11-07.md:L47 "Wrong password, or this is not a readable mr-gui save file."),
    the password field is cleared, the lock is released, and the holder may try again
    without limit (at coordinator/journeys/walk-save-load-2026-11-07.md:L43-L44 "field cleared; unlimited").
    A read error that is not that failure (permission denied, say) shows §SL-7's read text.
