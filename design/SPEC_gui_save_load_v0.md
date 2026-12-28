@@ -20,8 +20,8 @@ file plan A5 would build; this file specifies its first version, v0, and the err
 **What v0 does.** The holder can save the work typed into Create (and, from phase 4,
 Restore) to a file they name, encrypted under a password they choose, and open it again in
 a later session. The file is the container of the deniable-file idea with only tier 1 used
-(architect §2: one format serving both), so a later version adds hidden tiers without
-changing any v0 byte layout.
+(architect §2: one format serving both). Slot 1 is kept for tier 2 (SL-E42, SL-E46), so a
+later version adds it without another change of the layout.
 
 **What v0 does not do.** No hidden tiers, no second password, no seed or other secret in
 the file (the hot seed is out, architect §4), no auto-lock, no locked memory arena and no
@@ -76,17 +76,17 @@ Every byte of a save file is CSPRNG output or ciphertext.
 |---|---|---|
 | 0 | 32 | salt, from the OS CSPRNG at creation, never rewritten |
 | 32 | 1,048,576 | slot 0 (tier 1) |
-| 1,048,608 | 48 × 65,536 | hidden slots 1 to 48: CSPRNG fill in v0, written only at creation |
+| 1,048,608 | 3 × 1,048,576 | slots 1 to 3, slot n at 32 + n × 1,048,576: CSPRNG fill, written only at creation (SL-E42, SL-E43) |
 
 Each slot is a wrap block of 168 bytes (nonce 24, ciphertext 128, tag 16) and then a body
-(nonce 24, ciphertext, tag 16). Slot 0's body plaintext is 1,048,368 bytes; a hidden slot's
-is 65,328 bytes.
+(nonce 24, ciphertext, tag 16). The body plaintext of every slot is
+1,048,368 bytes, so all slots have one size (SL-E42).
 
 **Key derivation.** Argon2id (version 0x13) of the password's UTF-8 bytes after Unicode NFKD normalization
 (as BIP-39 does for its passphrase), with the salt,
 associated data `refugium-wallet-file` (20 ASCII bytes) followed by the version byte 0x00,
 memory 262,144 KiB (256 MiB), 3 passes, 1 lane, output 40 bytes. P is the first 32 bytes;
-the derived slot index is 1 + (the next 8 bytes read as a little-endian u64, mod 48). The
+the last 8 bytes are not used (SL-E44). The
 parameters are fixed per format version and stored nowhere in the file (architect §1):
 phase 1's build keeps the memory and raises the passes until one unlock of the release build takes at least 1 s on the reference machine (an Intel Core i7-13700K under Linux x86_64, otherwise idle; plan A5a's benchmark), so at least 1 s on the slowest supported machine too, and the values are frozen when v0 ships. A later version with new parameters is a new format version.
 
@@ -100,7 +100,7 @@ bytes) is K1, then 64 zero bytes, then two little-endian u16 zeros, then 28 zero
 wrap is sealed under P; the body is sealed under K1. The password is never the body key.
 
 **Opening.** Opening runs the key derivation once for each format version this build
-supports (v0 only), then always tries both slot 0's wrap and the derived slot's wrap, so
+supports (v0 only), then always tries both slot 0's wrap and slot 1's wrap (SL-E44), so
 the work is the same for any password. The open succeeds only when slot 0's wrap and then
 slot 0's body authenticate. Any other result (a wrong password, a damaged file, a file of
 the wrong size, a file this format did not write) is one failure, shown with one text
@@ -117,7 +117,7 @@ place, on every save. Phase 1's kinds:
 | 0x0001 | item | 1 | item id (16 bytes from the OS CSPRNG at the item's first save), item kind (u8: 1 Create draft, 2 Restore draft, 3 finished setup), saved at (u64 LE, Unix seconds) |
 | 0x0002 | Create draft | 2 | the draft (§SL-4 "What a Create draft holds"), UTF-8 JSON whose schema the plan fixes, with a schema number |
 
-The Create draft's home tier is 2 because a draft reveals the setup's policy (at coordinator/journeys/walk-save-load-2026-11-07.md:L8 "home tier 2, reveals policy").
+The Create draft's home tier is 2 because a draft reveals the setup's policy (at coordinator/journeys/walk-save-load-2026-11-07.md:L8 "home tier 2, reveals policy"). A record's home tier is that number and nothing else: a record of every kind of this spec stands in slot 0, home tier 2 included, and has nothing to do with the tier 2 of SL-E46.
 
 **Writing.** A save reads the whole open file, refuses unless it is 4,194,336 bytes long and
 its salt is the salt it was opened with (§SL-7 "Changed"), seals slot 0's body again with a
@@ -475,7 +475,7 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl1_file_size_fixed | A save file is exactly 4,194,336 bytes, the same for every v0 file: | A new file and the same file after 3 saves are each 4,194,336 bytes | 1 |
 | sl1_kdf_params | memory 262,144 KiB (256 MiB), 3 passes, 1 lane, output 40 bytes. | The KDF call takes these values (or the benchmark's raised ones), and the file holds none of them | 1 |
 | sl1_wrap_k1 | The password is never the body key. | Slot 0's body opens with K1 from the wrap and not with P | 1 |
-| sl1_open_constant_work | then always tries both slot 0's wrap and the derived slot's wrap, so the work is the same for any password. | Both wrap trials run for a right and a wrong password (counted by a test seam) | 1 |
+| sl1_open_constant_work | then always tries both slot 0's wrap and slot 1's wrap (SL-E44), so the work is the same for any password. | Both wrap trials run for a right and a wrong password (counted by a test seam) | 1 |
 | sl1_unknown_kinds_kept | A record of a kind this build does not know is kept byte for byte, in its place, on every save. | A planted kind 0x7fff record is byte-identical after a save | 1 |
 | sl1_save_keeps_other_bytes | A save never writes bytes outside [32, 1,048,608) differently from the bytes it read. | Bytes outside [32, 1,048,608) identical before and after a save | 1 |
 | sl1_atomic_write | writes the result to `<file name>.tmp` beside it, flushes it, renames it over the file | A save of `work.dat` writes `work.dat.tmp` then renames; a failed rename leaves the old file whole | 1 |
@@ -620,6 +620,11 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E39 (Brian 2026-11-23, product point P11; FIX_saveload_export_same_file).** §SL-6 "Exports and the open file" (at design/SPEC_gui_save_load_v0.md@origin/main:L136 "While a window has a save file open it holds an exclusive OS advisory lock on") also refuses any name of this window's open save file by file identity (Unix device and inode, Windows volume serial number and file index), whether or not its `.lock` is there, and refuses with the new T49 when the identity cannot be read; the export list names Refresh the wait and Move forward's PSBT Save, which already checked (balance_round.rs:557). Why: a hard link, stream name, short name or bind mount of the open file has no `.lock` under its name, so Replace wrote the export over the open save file (security sweep row `rw-saveload-hardlink-export-overwrite`, graded I); Brian: "i will forget if we don't fix it now."
 - **SL-E40 (architect ruling 2026-11-23 under Brian's P11; FIX_saveload_export_same_file).** §SL-6 "Exports and the open file" (at design/SPEC_gui_save_load_v0.md@origin/main:L136 "While a window has a save file open it holds an exclusive OS advisory lock on") also refuses, with the new T50, a path that is any name of a file another window holds open: every window holds a shared lock on its open save file itself (flock on Unix; on Windows one byte at 2^62), moved to the new file at each save, and the export tries an exclusive lock on its path; a failure to take or test that lock fails closed (T19, T17, T49). Why: SL-E39's identity check sees only this process's open files, and each window is its own process, so a hard link, stream name, short name or bind mount of another window's open file, or that file with its `.lock` deleted, was still written over by Replace; Brian: "i will forget if we don't fix it now."
 - **SL-E41 (Codex audit 2026-12-05 item rwa-2, graded I; FIX_cx1205_rw_saveload).** §SL-7 "Changed" (at design/SPEC_gui_save_load_v0.md@origin/main:L318 "A save finds the open file missing, of another size, with another salt, or with a slot 0 body nonce other than the one this window last read or wrote") also refuses a slot 0 wrap other than the one this window last read or wrote. Why: a save into a file whose wrap had changed on disk re-sealed the body under the key this window holds and reported success, and the password then no longer opened the file (row rwa2_save_refuses_a_damaged_wrap).
+- **SL-E42 (Brian 2026-12-27; SPEC_save_file_tiers_v0_2 §2.1).** §SL-2 "Layout" (at design/SPEC_gui_save_load_v0.md@origin/main:L79 "48 × 65,536 | hidden slots 1 to 48: CSPRNG fill in v0, written only at creation") becomes three slots of slot 0's size: slots 1, 2 and 3, each 1,048,576 bytes, at 1,048,608, 2,097,184 and 3,145,760, each with a body plaintext of 1,048,368 bytes, where a hidden slot had (at design/SPEC_gui_save_load_v0.md@origin/main:L83 "is 65,328 bytes."). Slot 1 is kept for tier 2; slots 2 and 3 are spare. The salt, slot 0, the file's size and the version byte 0x00 do not change, so every older file opens. Why: Brian, "Reserve space for private keys. Remember we want plausible deniability so file size in total and in each section must be the same for all wallets."; the 48 small slots were never used.
+- **SL-E43 (SPEC_save_file_tiers_v0_2 §2.2).** §SL-2 "Writing" (at design/SPEC_gui_save_load_v0.md@origin/main:L128 "A save never writes bytes outside [32, 1,048,608) differently from the bytes it read.") gains: slots 1 to 3 are written when a file is created and never again, by any version of the program; a later version that adds, changes or removes keys, or changes a password, writes a new file with a new salt, a new K1 and new fill. Why: two copies of one file, from different days, then never differ outside slot 0, so a backup or a synced folder cannot show that keys were added.
+- **SL-E44 (SPEC_save_file_tiers_v0_2 §2.4, §4.2).** No slot index is derived: §SL-2 "Key derivation" (at design/SPEC_gui_save_load_v0.md@origin/main:L89 "the derived slot index is 1 + (the next 8 bytes read as a little-endian u64, mod 48).") leaves the last 8 bytes unused, and §SL-2 "Opening" (at design/SPEC_gui_save_load_v0.md@origin/main:L103 "then always tries both slot 0's wrap and the derived slot's wrap, so") tries slot 1's wrap second, for every password. The output stays 40 bytes, because Argon2's output depends on its length. Why: tier 2 has one fixed place, and a version that builds tier 2 does the same work as this one.
+- **SL-E45 (SPEC_save_file_tiers_v0_2 §4.3).** T13 in §SL-5 (at design/SPEC_gui_save_load_v0.md@origin/main:L270 "Wrong password, or this is not a readable Refugium Wallet save file.") gains, in place: "A damaged file and a file from a newer version give the same message." Why: a file carries no version, so the program cannot say which of the three it is, and the holder should know that the password may be right.
+- **SL-E46 (SPEC_save_file_tiers_v0_2 §2.3).** §SL-0 (at design/SPEC_gui_save_load_v0.md@origin/main:L26 "No hidden tiers, no second password") gains what is kept for tier 2, private key material under a second password, which no version writes yet: it lives in slot 1, always; the second password goes through the same key derivation with the same salt and cost, and its wrap key is the first 32 bytes; slot 1's wrap plaintext is K2, then K1, then 64 zero bytes (K2 is 32 bytes from the OS CSPRNG; with K1 there, the second password alone opens both tiers), and K2 seals slot 1's body; record kinds 0x0100 to 0x01FF are for private key material and stand in slot 1's body only; nothing in slot 0 and no text says whether a tier 2 exists. Until it is built, a private key is refused in every slot, as today; then the rule is lifted for slot 1 only, and a private key in slot 0 stays refused for good. Why: the format then need not change when tier 2 is built.
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -682,6 +687,7 @@ One line per ruling: does it contradict existing spec or plan text?
 | Architect rw#163 I-1, the save file and `.lock` created 0600 on Unix | No spec text affected (new sentences in §SL-2 "Writing" and "The lock") |
 | Brian 2026-11-23 P11, exports refuse the open save file by file identity, this window's or another's | Yes: SL-E39, SL-E40 |
 | Codex audit grading 2026-12-05 rwa-2, a save also checks slot 0's wrap | Yes: SL-E41 |
+| Brian 2026-12-27, two tiers, sections of one size, tier 2 only reserved (SPEC_save_file_tiers_v0_2) | Yes: SL-E42 to SL-E46 |
 
 ## SL-17 Tests
 
@@ -765,7 +771,7 @@ The texts and words below are in neither source: they stand as written, auto-app
 Brian's ruling of 2026-10-14 (wordings deferred), and go on the wording-review master list
 (§SL-18 item 9):
 - the texts T2, T3, T4, T5, T6b, T7, T8b, T9, T10, T12, T14, T15, T16, T17b, T18, T19, T20, T21,
-  T23, T25, T26, T27, T28, T29, T49 (SL-E39), T50 (SL-E40), T30 and T31, T15's and T16's "Restore" forms (§SL-10), T32 to T35 and T33's and T34's Restore forms (§SL-5), T38 to T46 with T39R, T43R and T44R, T47a to T47c and T48a to T48g (SL-E38; the texts are the Brian-less wording of design/FIX_file_workflow.md §2, logged for the wording review);
+  T23, T25, T26, T27, T28, T29, T49 (SL-E39), T50 (SL-E40), T13's second sentence (SL-E45), T30 and T31, T15's and T16's "Restore" forms (§SL-10), T32 to T35 and T33's and T34's Restore forms (§SL-5), T38 to T46 with T39R, T43R and T44R, T47a to T47c and T48a to T48g (SL-E38; the texts are the Brian-less wording of design/FIX_file_workflow.md §2, logged for the wording review);
 - the field labels "Save to", "Password", "Password again" and "Open from", the spoken
   ", hidden", "Saving…" and "Opening…", the header button "Close", the header button "Save as…", the start screen's "Return to your work", the buttons "Close and open", "Close and start" and "Close without saving" (§SL-5, §SL-6), the question's buttons "Continue at <step>" and "Open in Restore" (§SL-11), and the order
   of the Save and Open checks;

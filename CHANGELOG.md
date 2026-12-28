@@ -116,6 +116,10 @@ the crates still take version 0.1.0-alpha.1.
   warns for a card minted with no open file.
 - A text field refuses and clears an over-long value (past 200, 4,096 or 16,384
   characters by field); a password field takes at most 100 characters.
+- The message for a password that does not open a save file says that a damaged
+  file and a file from a newer version give the same message. The unused part of
+  a save file is divided in another way; its size does not change, and older
+  files open.
 - A save file that holds a private key, in any item, record or name, is not
   opened and is not changed, and the Open dialog says why. No save writes a
   whole private key to a file.
