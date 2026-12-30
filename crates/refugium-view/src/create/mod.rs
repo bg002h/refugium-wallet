@@ -676,8 +676,9 @@ struct Minted {
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
     consents: [bool; 6],
-    /// The set-end box's words when the card was made.
+    /// The worded boxes' words when the card was made.
     set_end: Option<String>,
+    hot_cold: Option<String>,
     /// The Creator's seed letter M and emergency key letter E as the Mint's request had
     /// them (S6-4); never re-read from the live model.
     creator_letters: Option<(Option<char>, Option<char>)>,
@@ -719,6 +720,8 @@ pub struct CreateModel {
     /// `mr`'s own words that the set ends before the planned years, as its latest refusal or
     /// made card printed them: the `accept_set_end` tick's label.
     set_end: Option<String>,
+    /// The `hot_cold_seed` box's words as it was ticked: the seeds the tick covers.
+    hot_cold: Option<String>,
     /// The open person picker (S4-5).
     picker: Option<menu::path::Picker>,
     /// The path whose editor is open (one at a time).
@@ -863,6 +866,7 @@ impl CreateModel {
             letter_moved: None,
             refusal_tip: None,
             set_end: None,
+            hot_cold: None,
             picker: None,
             editor: None,
             plane_notices: Vec::new(),
@@ -4222,7 +4226,10 @@ impl CreateModel {
             wallet: self.wallet.clone(),
             generation: self.generation.clone(),
             now: self.now,
-            set_end: self.set_end.clone(),
+            shown: run::BoxWords {
+                set_end: self.set_end.clone(),
+                hot_cold: self.hot_cold.clone(),
+            },
         })
     }
 
@@ -4367,6 +4374,17 @@ impl CreateModel {
         } else if self.set_end.is_none() {
             self.set_end = words;
         }
+        // The same for the hot/cold box; its words are recomputed, as it shows them.
+        let hot_cold = Consent::HotColdSeed.index();
+        if r.code != 0 && consents[hot_cold] && run::asks_hot_cold(&r.panel) {
+            let now = r.tip.and_then(|t| self.hot_cold_label(t));
+            let now = now.unwrap_or_else(|| Consent::HotColdSeed.flag().to_owned());
+            if self.hot_cold.as_ref() != Some(&now) {
+                self.consents[hot_cold] = false;
+                self.hot_cold = None;
+                self.clear_card();
+            }
+        }
         let shown_code = r.shown_code();
         match (r.code, r.card) {
             (0, Some(card)) => {
@@ -4375,6 +4393,11 @@ impl CreateModel {
                     self.consents[set_end] = false;
                     self.named[set_end] = false;
                     self.set_end = None;
+                }
+                if !consents[hot_cold] {
+                    self.consents[hot_cold] = false;
+                    self.named[hot_cold] = false;
+                    self.hot_cold = None;
                 }
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
                 if same.is_none() {
@@ -4451,6 +4474,7 @@ impl CreateModel {
                     kit_saved,
                     consents,
                     set_end: self.set_end.clone(),
+                    hot_cold: self.hot_cold.clone(),
                     creator_letters,
                     now,
                     late: late::Late::default(),
@@ -4520,10 +4544,17 @@ impl CreateModel {
             return Err(gate);
         }
         let i = c.index();
+        // The tick is for the words the box shows now.
+        if c == Consent::HotColdSeed && !self.consents[i] {
+            self.hot_cold = Some(self.consent_label(c));
+        }
         let kept = self.minted.as_ref().filter(|m| m.consents[i]);
-        // A card made under other set-end words is not the one this tick is for.
-        let other_words =
-            c == Consent::AcceptSetEnd && kept.is_some_and(|m| m.set_end != self.set_end);
+        // A card made under other words is not the one this tick is for.
+        let other_words = kept.is_some_and(|m| match c {
+            Consent::AcceptSetEnd => m.set_end != self.set_end,
+            Consent::HotColdSeed => m.hot_cold != self.hot_cold,
+            _ => false,
+        });
         let retick = !self.consents[i] && kept.is_some() && !other_words;
         self.consents[i] = true;
         if retick {
@@ -4594,10 +4625,14 @@ impl CreateModel {
                 None => refugium_words::create::I_ACCEPT_THE_SET_ENDS.to_owned(),
             };
         }
-        if c == Consent::HotColdSeed
-            && let Some(l) = self.refusal_tip.and_then(|t| self.hot_cold_label(t))
-        {
-            return l;
+        if c == Consent::HotColdSeed {
+            // A ticked box keeps the words it was ticked with.
+            if let Some(l) = self.hot_cold.as_ref().filter(|_| self.consents[c.index()]) {
+                return l.clone();
+            }
+            if let Some(l) = self.refusal_tip.and_then(|t| self.hot_cold_label(t)) {
+                return l;
+            }
         }
         c.flag().to_owned()
     }

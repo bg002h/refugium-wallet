@@ -15,6 +15,9 @@ the crates still take version 0.1.0-alpha.1.
   dates about a year or more apart can do this), and the page now offers a box to
   accept that. The tick holds only for the words the box showed: when a later Mint
   would give other words, it makes no card and offers the box again, unticked.
+- Create: the tick for a seed that can spend alone and is also a key of a multisig
+  covers only the seeds its box named: when another seed joins them, no card is made
+  and the box is offered again, unticked.
 - A wallet with a wait that somebody else can spend from now (a second path of its
   policy is open at any time) no longer says "Plenty of time". Its page lists "Who
   can spend, and from when", as the page of a wallet without a wait does, and the

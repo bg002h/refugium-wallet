@@ -201,6 +201,9 @@ impl CreateModel {
         let label = m.sitting.label;
         let hot = m.sitting.hot.clone();
         m.set_end = done.set_end;
+        m.hot_cold = replay.consents[Consent::HotColdSeed.index()]
+            .then(|| m.hot_cold_label(replay.tip))
+            .flatten();
         m.take_result(called, done.consents, done.creator_letters, replay.now);
         if hot.backup_binding.is_some() && m.sitting.hot.backup_binding == hot.backup_binding {
             m.sitting.hot.backups = hot.backups;

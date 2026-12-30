@@ -6035,6 +6035,191 @@ fn s4_override_hot_cold_offered_through_mint() {
     }
 }
 
+/// Every seat's key, from its seed's word.
+fn hc_keys_in(m: &mut CreateModel, words: &[(SeedId, &'static str)]) {
+    support::records_everywhere(m);
+    for (s, sd) in m.seat_seeds().into_iter().enumerate() {
+        let w = words.iter().find(|(x, _)| *x == sd).unwrap().1;
+        m.edit_key(s, menu_records::record(w, s as u32));
+    }
+    m.set_sibling_tick(true);
+}
+
+/// No card, and the hot/cold box unticked with the seeds `mr` refuses for now.
+fn hc_asks(m: &CreateModel, node: &Node) -> String {
+    use refugium_view::create::Consent;
+    assert!(m.minted().is_none(), "no card is made or kept");
+    let lines = s4_override_panel(m);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("mr: ") && l.contains("--hot-cold-seed")),
+        "{lines:?}"
+    );
+    let offers = m.consent_offers(node);
+    assert_eq!(
+        offers.iter().map(|o| o.consent).collect::<Vec<_>>(),
+        [Consent::HotColdSeed]
+    );
+    assert!(!offers[0].ticked, "the box is offered again, unticked");
+    let label = offers[0].label.to_string();
+    assert_eq!(Some(&label), m.hot_cold_label(G4_TIP).as_ref());
+    label
+}
+
+/// The box names the seeds that can spend alone. A tick covers those: a seed that joins
+/// them is asked about, and `mr`'s refusal, which names one pair, does not show it.
+#[test]
+fn hot_cold_tick_covers_the_seeds_its_box_named() {
+    use refugium_view::create::{Consent, menu::Band as B};
+    let (mut m, a, d, _) = hc_model(true, false);
+    let d = d.unwrap();
+    let everyday = m.add_refuge(B::Everyday).unwrap();
+    add_path(&mut m, everyday, &[a], PathKind::Multisig);
+    let middle = m.add_refuge(B::Middle).unwrap();
+    let quorum = add_path(&mut m, middle, &[a, d], PathKind::Multisig);
+    m.set_needs_tick(middle, true);
+    hc_letters(&mut m, a, Some(d), None);
+    let words = hc_words(a, Some(d), None);
+    hc_keys_in(&mut m, &words);
+    let (mut node, sc) = connected(324_700);
+    let press_at_g4 = |m: &mut CreateModel, node: &mut Node| {
+        press(m, node, &sc, &RealApi, NOW, 324_700, u64::from(TIP_TIME))
+    };
+    press_at_g4(&mut m, &mut node);
+    let one = hc_asks(&m, &node);
+    assert!(one.contains("Alice") && !one.contains("Dan"), "{one}");
+    s4_override_tick(&mut m, Consent::HotColdSeed, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "made with the tick");
+
+    // Dan's seed now spends alone too.
+    let vault = m.add_refuge(B::Vault).unwrap();
+    add_path(&mut m, vault, &[d], PathKind::Multisig);
+    m.set_needs_tick(vault, true);
+    hc_keys_in(&mut m, &words);
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers[0].label, one, "a ticked box keeps its words");
+    press_at_g4(&mut m, &mut node);
+    let both = hc_asks(&m, &node);
+    assert!(both.contains("Alice") && both.contains("Dan"), "{both}");
+    s4_override_tick(&mut m, Consent::HotColdSeed, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    assert_eq!(m.consent_offers(&node)[0].label, both);
+
+    // The same seeds after another change: no second question.
+    set_wait(&mut m, quorum, "26280");
+    m.set_needs_tick(middle, true);
+    assert!(m.minted().is_none(), "a change clears the card");
+    hc_keys_in(&mut m, &words);
+    press_at_g4(&mut m, &mut node);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    assert!(m.consent_ticked(Consent::HotColdSeed));
+    assert_eq!(m.consent_offers(&node)[0].label, both);
+    assert!(m.mint_replay().unwrap().consents[4]);
+
+    // A save opened again keeps the ticked words and does not ask for them again.
+    let replay = m.mint_replay().unwrap();
+    let draft = m.to_draft();
+    let notes = m.save_text().unwrap();
+    let minted = m.minted().unwrap();
+    let (card, digest) = (minted.strings.join("\n"), minted.digest.clone());
+    let call = CreateModel::replay_call(&draft, &replay).expect("the draft loads");
+    let done = big(|| refugium_view::create::run_replay(call, &RealApi));
+    let mut again = CreateModel::new()
+        .replayed(&draft, &replay, done, &card, &digest, &notes)
+        .expect("the card is made again");
+    assert_eq!(again.consent_offers(&node)[0].label, both);
+    press_at_g4(&mut again, &mut node);
+    assert!(
+        again.consent_ticked(Consent::HotColdSeed),
+        "{:?}",
+        again.job_text()
+    );
+    assert_eq!(again.minted().expect("made").strings.join("\n"), card);
+
+    // No seed spends alone: the card is made and the box goes.
+    m.remove_refuge(everyday);
+    m.remove_refuge(vault);
+    hc_keys_in(&mut m, &words);
+    press_at_g4(&mut m, &mut node);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    assert!(m.consent_offers(&node).is_empty(), "the box goes away");
+    assert!(!m.mint_replay().unwrap().consents[4]);
+}
+
+/// Dan's key in the decaying multisig counts once its second wait outlasts the time left
+/// to the date. As the tip moves on the box then names him too, and the card made for Alice
+/// alone is not taken back by a tick.
+#[test]
+fn hot_cold_kept_card_of_other_words_is_made_again() {
+    use refugium_view::create::{Consent, menu::Band as B};
+    let (mut m, a, d, b) = hc_model(true, true);
+    let (d, b) = (d.unwrap(), b.unwrap());
+    let everyday = m.add_refuge(B::Everyday).unwrap();
+    add_path(&mut m, everyday, &[a], PathKind::Multisig);
+    add_path(&mut m, everyday, &[d], PathKind::Multisig);
+    let middle = m.add_refuge(B::Middle).unwrap();
+    add_path(&mut m, middle, &[a, b], PathKind::Multisig);
+    let vault = m.add_refuge(B::Vault).unwrap();
+    let decaying = add_path(&mut m, vault, &[d, b], PathKind::Decaying);
+    m.set_path_unit(decaying, Unit::Days);
+    m.set_wait_on(decaying, true);
+    m.set_field(decaying, Field::Wait, "10");
+    assert_eq!(m.field_refusal(decaying, Field::Wait), None);
+    m.set_field(decaying, Field::DecayWait, "100");
+    assert_eq!(m.field_refusal(decaying, Field::DecayWait), None);
+    m.set_nb_on(decaying, true);
+    m.set_nb_mode(decaying, NbMode::Date);
+    m.set_field(decaying, Field::NotBefore, "2027-10-03");
+    assert_eq!(m.field_refusal(decaying, Field::NotBefore), None);
+    for r in [everyday, middle, vault] {
+        m.set_needs_tick(r, true);
+    }
+    hc_letters(&mut m, a, Some(d), Some(b));
+    hc_keys_in(&mut m, &hc_words(a, Some(d), Some(b)));
+    // Forty days before the date.
+    let later = Tip {
+        blocks: 371_500,
+        mediantime: G4_TIP.mediantime + 325 * 86_400,
+    };
+    let later_now = NOW + 325 * 86_400;
+    let (mut node, sc) = connected(324_700);
+    let press_at = |m: &mut CreateModel, node: &mut Node, tip: Tip, now: u64| {
+        press(m, node, &sc, &RealApi, now, tip.blocks, tip.mediantime)
+    };
+    press_at(&mut m, &mut node, G4_TIP, NOW);
+    let one = m.consent_offers(&node)[0].label.to_string();
+    assert!(one.contains("Alice") && !one.contains("Dan"), "{one}");
+    s4_override_tick(&mut m, Consent::HotColdSeed, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    m.untick_consent(Consent::HotColdSeed);
+    press_at(&mut m, &mut node, later, later_now);
+    assert!(m.minted().is_some(), "an unticked refusal keeps the card");
+    let both = m.consent_offers(&node)[0].label.to_string();
+    assert!(both.contains("Alice") && both.contains("Dan"), "{both}");
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(later_now, later.blocks, later.mediantime),
+    );
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::HotColdSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(later_now),
+            &RealApi,
+        )
+    })
+    .unwrap();
+    assert_eq!(
+        m.minted().expect("a card").tip,
+        later,
+        "the tick is for the new words, not for the old card: {:?}",
+        s4_override_panel(&m)
+    );
+}
+
 #[cfg(unix)]
 fn mode600(p: &std::path::Path) {
     use std::os::unix::fs::PermissionsExt;
