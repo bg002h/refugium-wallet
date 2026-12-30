@@ -578,6 +578,29 @@ fn kits_foreign_key_is_not_a_seats_key() {
     assert_eq!(missing(&with_seat_0_plates(&[labelled])), []);
 }
 
+/// The same plate with its path in the short form.
+fn short_form(plate: &str) -> String {
+    let parts: Vec<&str> = plate.split_whitespace().collect();
+    let mut card = mk_codec::decode(&parts).unwrap();
+    card.short_path = true;
+    mk_codec::encode(&card).unwrap().join(" ")
+}
+
+#[test]
+fn kits_short_path_plate_is_the_seats_key() {
+    let long = plates()[0].clone();
+    let short = short_form(&long);
+    assert!(short.len() < long.len(), "{short}");
+    for held in [
+        vec![short.clone()],
+        vec![format!("@0={short}")],
+        // One key held in both forms is one key.
+        vec![long, short],
+    ] {
+        assert_eq!(missing(&with_seat_0_plates(&held)), [], "{held:?}");
+    }
+}
+
 #[test]
 fn kits_two_keys_for_one_seat_take_none() {
     let good = plates()[0].clone();
