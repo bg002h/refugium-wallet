@@ -1609,7 +1609,7 @@ the hot seed passes only through `hot_public_record`, the online build's one see
 stated warning; a test that both dump calls were made; a test per OS of the named
 crash-dump control; a check that the portal folder and file choosers still open with `PR_SET_DUMPABLE` 0 (run on GNOME and KDE); a test that the hot-seed path calls no other seed function (the file parser's fuzz target and the KDF benchmark are A5a's). Risk set (hot seed).
 
-**A5c. Hidden save-file tiers.** Hidden save-file tiers (product-goals item 4): a second password opening one of the 48 hidden slots of SPEC_gui_save_load_v0. Depends: A5a, A5b, Brian. Done when: its spec's TRACE rows pass.
+**A5c. Save-file tiers.** The save file's layout has a section reserved for tier 2, private key material under a second password (SPEC_save_file_tiers_v0_2). Depends: A5a, Brian. Done when: its spec's rows pass.
 
 **A6. Payload manifest and digest.** From the minted strings: the ordered manifest, the
 cut at card boundaries (never splitting a card, chunked cards included), the 255-record
@@ -4542,7 +4542,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | A4 | M0b, A1, A5 |
 | A5a | A0 |
 | A5b | A0, M0d, A5a |
-| A5c | A5a, A5b, Brian |
+| A5c | A5a, Brian |
 | A8 | A0 |
 | A6 | A0, E1, E2, M0b |
 | A7 | A0, M-1 |

@@ -457,11 +457,7 @@ fn sl1_save_keeps_other_bytes() {
         before[BODY0_OFFSET..1_048_608],
         after[BODY0_OFFSET..1_048_608]
     );
-    assert_eq!(
-        before[1_048_608..],
-        after[1_048_608..],
-        "hidden slots and the tail"
-    );
+    assert_eq!(before[1_048_608..], after[1_048_608..], "sections 1 to 3");
 }
 
 #[test]
@@ -603,7 +599,7 @@ fn sl1_wrong_password() {
     }
     assert_eq!(
         texts::T13,
-        "Wrong password, or this is not a readable Refugium Wallet save file, or a newer version of the program made it."
+        "Wrong password, or this is not a readable Refugium Wallet save file. A damaged file and a file from a newer version give the same message."
     );
     // A truncated file and a random file give the same failure.
     let bytes = fs::read(&path).unwrap();
@@ -673,30 +669,17 @@ fn slp1_xchacha_vector() {
 
 #[test]
 fn slp1_slot_index_arithmetic() {
-    // SLOTS pairs `u64:slot` of the plan's D-7.
-    let slots: [(u64, u16); 6] = [
-        (0, 1),
-        (47, 48),
-        (48, 1),
-        (95, 48),
-        (18_446_744_073_709_551_615, 16),
-        (72_623_859_790_382_856, 25),
-    ];
-    for (n, want) in slots {
+    // The name is from before SL-E44: bytes 32..40 chose a slot. Whatever they are, only P comes out.
+    for n in [0, 47, 48, 95, u64::MAX, 72_623_859_790_382_856] {
         let mut out = [0u8; KDF_OUT_LEN];
         for (i, b) in out.iter_mut().take(32).enumerate() {
             *b = i as u8 + 1;
         }
         out[32..].copy_from_slice(&n.to_le_bytes());
         let d = format::split_kdf_output(&out);
-        assert_eq!(d.slot, want, "u64 {n}");
         let expect_p: Vec<u8> = (1..=32).collect();
         assert_eq!(d.p.as_slice(), expect_p.as_slice(), "P is bytes 0..32");
     }
-    // The big-endian reading of the same 8 bytes would give another slot.
-    let mut out = [0u8; KDF_OUT_LEN];
-    out[32..].copy_from_slice(&72_623_859_790_382_856u64.to_le_bytes());
-    assert_eq!(format::split_kdf_output(&out).slot, 25);
 }
 
 #[test]
@@ -725,7 +708,7 @@ fn slp1_wrap_plaintext_layout() {
     assert_eq!(format::wrap_plaintext(&k1).as_slice(), plain.as_slice());
     // The body sizes the layout names.
     assert_eq!(BODY_PLAINTEXT_LEN, 1_048_368);
-    assert_eq!(HIDDEN_BODY_PLAINTEXT_LEN, 65_328);
+    assert_eq!(HIDDEN_BODY_PLAINTEXT_LEN, 1_048_368);
 }
 
 #[test]
@@ -2770,16 +2753,16 @@ fn mint_of_a_closed_wallet_never_lands_in_the_next_one() {
 
 // ---- survivors of the P1 mutation gate (f56b64d vs cabc794e) --------------------
 
-// SL-2 "Layout": slot 0 at 32, slot k (1 to 48) at 32 + 1,048,576 + (k - 1) x
-// 65,536; a slot index above 48 is held at 48.
+// SL-2 "Layout" with SL-E42: slot k (0 to 3) at 32 + k x 1,048,576; a slot number above 3 is
+// held at 3.
 #[test]
 fn slp1_slot_offset_table() {
     assert_eq!(format::slot_offset(0), 32);
     assert_eq!(format::slot_offset(1), 1_048_608);
-    assert_eq!(format::slot_offset(2), 1_048_608 + 65_536);
-    assert_eq!(format::slot_offset(3), 1_048_608 + 2 * 65_536);
-    assert_eq!(format::slot_offset(48), 1_048_608 + 47 * 65_536);
-    assert_eq!(format::slot_offset(49), format::slot_offset(48));
+    assert_eq!(format::slot_offset(2), 2_097_184);
+    assert_eq!(format::slot_offset(3), 3_145_760);
+    assert_eq!(format::slot_offset(4), 3_145_760);
+    assert_eq!(format::slot_offset(u16::MAX), 3_145_760);
 }
 
 // SL-2 "Blocks": a block is a 24-byte nonce, the ciphertext and a 16-byte tag,
@@ -2820,7 +2803,7 @@ fn slp1_body_parse_bounds() {
 }
 
 // The test seam's skip: while set, the KDF returns zeros without running, so
-// P is 32 zero bytes and the slot is 1 (SL-2 "Key derivation", D-7).
+// P is 32 zero bytes (SL-2 "Key derivation").
 #[test]
 fn slp1_skip_kdf_returns_zeros() {
     seam::reset();
@@ -2829,7 +2812,6 @@ fn slp1_skip_kdf_returns_zeros() {
     seam::skip_kdf(false);
     let d = derived.expect("derive");
     assert_eq!(d.p.as_slice(), &[0u8; 32][..]);
-    assert_eq!(d.slot, 1);
     assert_eq!(seam::kdf_calls(), 1);
 }
 
@@ -6405,8 +6387,18 @@ fn nonces_of(bytes: &[u8]) -> ([u8; 24], [u8; 24]) {
     )
 }
 
+/// The OS CSPRNG, keeping a copy of what it gave.
+struct FillLog(Mutex<Vec<Vec<u8>>>);
+
+impl Random for FillLog {
+    fn fill(&self, buf: &mut [u8]) {
+        OsRandom.fill(buf);
+        self.0.lock().unwrap().push(buf.to_vec());
+    }
+}
+
 // SL-2 "Layout" and "Creating": every byte of a new file is CSPRNG output or
-// ciphertext; the hidden slots are CSPRNG fill; K1 and both nonces come from
+// ciphertext; sections 1 to 3 are CSPRNG fill; K1 and both nonces come from
 // the CSPRNG, so two files made alike share none of them.
 #[test]
 fn slp1_create_bytes_from_csprng() {
@@ -6424,7 +6416,7 @@ fn slp1_create_bytes_from_csprng() {
         assert_ne!(
             hidden[..HIDDEN_SLOT_LEN],
             hidden[HIDDEN_SLOT_LEN..2 * HIDDEN_SLOT_LEN],
-            "{name}: hidden slots 1 and 2 are one block"
+            "{name}: sections 1 and 2 are one block"
         );
         let distinct = bytes[..SALT_LEN]
             .iter()
@@ -6438,14 +6430,36 @@ fn slp1_create_bytes_from_csprng() {
         // 3,145,728 uniform bytes hold 12,288 zeros on average (sigma 111).
         assert!(
             (11_000..13_600).contains(&zeros),
-            "{name}: {zeros} zero bytes in the hidden slots"
+            "{name}: {zeros} zero bytes in sections 1 to 3"
         );
+    }
+    // The salt, both nonces and every byte of sections 1 to 3 are what the random source gave,
+    // unchanged, for an item of each kind.
+    for kind in 1..=3 {
+        let log = Arc::new(FillLog(Mutex::new(Vec::new())));
+        let mut logged = std_services();
+        logged.random = log.clone();
+        let c = dir.join(format!("c{kind}.dat"));
+        drop(OpenFile::create(&logged, &c, pw("pw"), kind, vec![draft(1, 10)]).unwrap());
+        let c = fs::read(&c).unwrap();
+        let fills = log.0.lock().unwrap();
+        let rest = SLOT0_OFFSET + SLOT0_LEN;
+        assert!(
+            fills.iter().any(|f| f.len() == FILE_SIZE
+                && f[..SALT_LEN] == c[..SALT_LEN]
+                && f[rest..] == c[rest..]),
+            "kind {kind}: the salt or sections 1 to 3 are not the random source's bytes"
+        );
+        let (wrap, body) = nonces_of(&c);
+        for n in [wrap, body] {
+            assert!(fills.iter().any(|f| f[..] == n), "kind {kind}: a nonce");
+        }
     }
     assert_ne!(a[..SALT_LEN], b[..SALT_LEN], "the salt");
     assert_ne!(
         a[SLOT0_OFFSET + SLOT0_LEN..],
         b[SLOT0_OFFSET + SLOT0_LEN..],
-        "the hidden slots"
+        "sections 1 to 3"
     );
     let (k1a, k1b) = (k1_of(&a, "pw"), k1_of(&b, "pw"));
     assert_ne!(k1a, [0u8; 32], "K1 is from the CSPRNG");
@@ -6527,8 +6541,254 @@ fn slp1_derive_known_answer() {
     );
     let d = format::derive(&KdfParams::TEST, &pw(typed), &salt).unwrap();
     assert_eq!(d.p.as_slice(), &want[..32], "P");
-    let index = u64::from_le_bytes(want[32..].try_into().unwrap());
-    assert_eq!(u64::from(d.slot), 1 + index % 48, "the derived slot");
+}
+
+// ---- rows: two tiers (SPEC_save_file_tiers_v0_2 section 5.1) ----------------------------
+
+/// Seal a valid tier 2 wrap under `password` into section 1 of `bytes` (section 2.3 of that
+/// spec: K2, then K1, then 64 zero bytes).
+fn seal_tier2_wrap(bytes: &mut [u8], password: &str, k1: &[u8; 32]) {
+    let salt: [u8; SALT_LEN] = bytes[..SALT_LEN].try_into().unwrap();
+    let d = format::derive(&KdfParams::TEST, &pw(password), &salt).unwrap();
+    let mut plain = vec![0u8; WRAP_PLAINTEXT_LEN];
+    plain[..32].copy_from_slice(&[0x22; 32]);
+    plain[32..64].copy_from_slice(k1);
+    let aad = format::aad(1, PART_WRAP, &salt);
+    let wrap = format::seal(d.p.as_key().unwrap(), &OsRandom, &aad, &plain);
+    assert_eq!(wrap.len(), WRAP_LEN);
+    bytes[1_048_608..1_048_608 + WRAP_LEN].copy_from_slice(&wrap);
+}
+
+#[test]
+fn tier_layout() {
+    assert_eq!(FILE_SIZE, SALT_LEN + 4 * 1_048_576);
+    assert_eq!(HIDDEN_SLOTS, 3);
+    assert_eq!(HIDDEN_SLOT_LEN, SLOT0_LEN);
+    assert_eq!(HIDDEN_BODY_PLAINTEXT_LEN, BODY_PLAINTEXT_LEN);
+    assert_eq!(RECORDS_MAX, 1_048_364);
+    let at: Vec<usize> = (0..5).map(format::slot_offset).collect();
+    assert_eq!(at, [32, 1_048_608, 2_097_184, 3_145_760, 3_145_760]);
+}
+
+#[test]
+fn tier_sections_written_once() {
+    let dir = scratch("tier-once");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let before = fs::read(&path).unwrap();
+    let id = item_id(&f);
+    for (n, len) in [(2u8, 0usize), (3, 500_000), (4, 30)] {
+        f.save(id, &[draft(n, len)]).unwrap();
+        let after = fs::read(&path).unwrap();
+        assert_eq!(after.len(), FILE_SIZE, "save {n}");
+        assert!(
+            before[..SALT_LEN] == after[..SALT_LEN],
+            "save {n}: the salt"
+        );
+        assert!(
+            before[1_048_608..] == after[1_048_608..],
+            "save {n}: sections 1 to 3"
+        );
+        assert!(
+            before[BODY0_OFFSET..1_048_608] != after[BODY0_OFFSET..1_048_608],
+            "save {n}: section 0's body is new"
+        );
+    }
+    // Every other change of the body, and a save by a window that opened the file.
+    let same = |what: &str| {
+        let after = fs::read(&path).unwrap();
+        assert!(
+            before[..SALT_LEN] == after[..SALT_LEN] && before[1_048_608..] == after[1_048_608..],
+            "{what}: the salt or sections 1 to 3"
+        );
+    };
+    f.convert(id, 3, &[draft(5, 40)]).unwrap();
+    same("convert");
+    f.set_inputs(id, &[]).unwrap();
+    same("set_inputs");
+    let kits = Record {
+        kind: format::KIND_KITS,
+        tier: 2,
+        data: b"{}".to_vec(),
+    };
+    f.set_kits(id, kits).unwrap();
+    same("set_kits");
+    let second = f.add_item(1, &[draft(6, 40)]).unwrap();
+    same("add_item");
+    f.delete_item(1, second).unwrap();
+    same("delete_item");
+    drop(f);
+    let mut f = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    same("open");
+    f.save(id, &[draft(7, 40)]).unwrap();
+    same("a save after opening");
+}
+
+// "Save as…" of the same draft, with the same password.
+#[test]
+fn tier_save_as_new_fill() {
+    let dir = scratch("tier-saveas");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let (old, new) = (dir.join("a.dat"), dir.join("b.dat"));
+    let create = owner_heir();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &old, "pw");
+    assert!(ok, "{:?}", d.message());
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&new));
+    d.set_password("pw");
+    d.set_again("pw");
+    let job = d
+        .press_save_as(&svc, &session, &create, &RestoreModel::new())
+        .expect("the checks pass");
+    assert!(d.finish(job.run(), &mut session));
+    session.close();
+    assert_eq!(
+        peek(&svc, &old)[0].records,
+        peek(&svc, &new)[0].records,
+        "one content"
+    );
+    let (a, b) = (fs::read(&old).unwrap(), fs::read(&new).unwrap());
+    assert_ne!(a[..SALT_LEN], b[..SALT_LEN], "the salt");
+    for n in 1..4 {
+        let at = SALT_LEN + n * 1_048_576;
+        assert!(
+            a[at..at + 1_048_576] != b[at..at + 1_048_576],
+            "section {n} has the same fill"
+        );
+    }
+}
+
+#[test]
+fn tier_two_trials_any_password() {
+    let dir = scratch("tier-trials");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    drop(create_file(&svc, &path, "first", vec![draft(1, 8)]));
+    let mut bytes = fs::read(&path).unwrap();
+    let k1 = k1_of(&bytes, "first");
+    seal_tier2_wrap(&mut bytes, "second", &k1);
+    fs::write(&path, bytes).unwrap();
+    for (password, opens) in [("first", true), ("wrong", false), ("second", false)] {
+        seam::reset();
+        let r = OpenFile::open(&svc, &path, pw(password));
+        assert_eq!(r.is_ok(), opens, "{password}");
+        assert_eq!(
+            (seam::kdf_calls(), seam::wrap_trials()),
+            (1, 2),
+            "{password}"
+        );
+    }
+}
+
+#[test]
+fn tier_second_trial_slot() {
+    let dir = scratch("tier-trialslot");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    drop(create_file(&svc, &path, "right", vec![draft(1, 8)]));
+    let mut bytes = fs::read(&path).unwrap();
+    let k1 = k1_of(&bytes, "right");
+    seal_tier2_wrap(&mut bytes, "second", &k1);
+    fs::write(&path, bytes).unwrap();
+    // Which trial opens its wrap shows that the second one reads section 1's bytes.
+    for (password, opened) in [
+        ("right", [true, false]),
+        ("wrong", [false, false]),
+        ("second", [false, true]),
+    ] {
+        seam::reset();
+        drop(OpenFile::open(&svc, &path, pw(password)));
+        assert_eq!(seam::wrap_trial_slots(), [0, 1], "{password}");
+        assert_eq!(seam::wrap_trials_opened(), opened, "{password}");
+    }
+}
+
+#[test]
+fn tier_two_wrap_does_not_open() {
+    let dir = scratch("tier-wrap");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    drop(create_file(&svc, &path, "first", vec![draft(1, 8)]));
+    let mut bytes = fs::read(&path).unwrap();
+    let k1 = k1_of(&bytes, "first");
+    seal_tier2_wrap(&mut bytes, "second", &k1);
+    fs::write(&path, &bytes).unwrap();
+    assert!(matches!(
+        OpenFile::open(&svc, &path, pw("second")),
+        Err(OpenError::Unreadable)
+    ));
+    assert!(fs::read(&path).unwrap() == bytes, "the file is unchanged");
+    assert!(lock_is_free(&path), "the lock is released");
+}
+
+// A file of the version before the tiers, sealed here after SL-2 with literal numbers: 32 bytes
+// of salt, section 0 (wrap and body), then fill.
+#[test]
+fn tier_todays_file_opens() {
+    let dir = scratch("tier-today");
+    let path = dir.join("work.dat");
+    let mut bytes = vec![0u8; 4_194_336];
+    OsRandom.fill(&mut bytes);
+    let salt = bytes[..32].to_vec();
+    let mut out = [0u8; 40];
+    format::argon2id(
+        b"pw",
+        &salt,
+        &[],
+        b"refugium-wallet-file\x00",
+        &KdfParams::TEST,
+        &mut out,
+    )
+    .unwrap();
+    let p: [u8; 32] = out[..32].try_into().unwrap();
+    // The name, the version, slot 0 as a u16, the part (0 wrap, 1 body), the salt.
+    let aad = |part: u8| [b"refugium-wallet-file\x00\x00\x00", &[part][..], &salt].concat();
+    let k1 = [0x11u8; 32];
+    let mut wrap = vec![0u8; 128];
+    wrap[..32].copy_from_slice(&k1);
+    let mut recs = item_record_bytes(7, 1, 1_234);
+    recs.extend(record_bytes(2, 2, b"a draft"));
+    let body = body_with_l(recs.len() as u32, &recs);
+    let (n1, n2) = ([0x31u8; 24], [0x32u8; 24]);
+    let mut section = n1.to_vec();
+    section.extend(format::seal_with_nonce(&p, &n1, &aad(0), &wrap));
+    assert_eq!(section.len(), 168);
+    section.extend_from_slice(&n2);
+    section.extend(format::seal_with_nonce(&k1, &n2, &aad(1), &body));
+    assert_eq!(section.len(), 1_048_576);
+    bytes[32..1_048_608].copy_from_slice(&section);
+    fs::write(&path, bytes).unwrap();
+    let f = OpenFile::open(&std_services(), &path, pw("pw")).unwrap();
+    let item = &f.body().items[0];
+    assert_eq!((item.id, item.kind, item.saved_at), ([7; 16], 1, 1_234));
+    assert_eq!(item.records.len(), 1);
+    assert_eq!(item.records[0].data, b"a draft");
+}
+
+#[test]
+fn tier_equal_content_equal_size() {
+    let dir = scratch("tier-size");
+    let svc = std_services();
+    let size = |p: &Path| fs::metadata(p).unwrap().len();
+    let empty = dir.join("empty.dat");
+    drop(create_file(&svc, &empty, "pw", vec![draft(0, 0)]));
+    // A finished setup (item kind 3) with kit notes that fill the body.
+    let full = dir.join("full.dat");
+    let notes = Record {
+        kind: format::KIND_KIT_NOTES,
+        tier: 2,
+        data: vec![b'n'; RECORDS_MAX - 7 - 25 - 7],
+    };
+    drop(OpenFile::create(&svc, &full, pw("pw"), 3, vec![notes]).unwrap());
+    let keyed = dir.join("keyed.dat");
+    drop(create_file(&svc, &keyed, "pw", vec![draft(1, 10)]));
+    let mut bytes = fs::read(&keyed).unwrap();
+    let k1 = k1_of(&bytes, "pw");
+    seal_tier2_wrap(&mut bytes, "second", &k1);
+    fs::write(&keyed, bytes).unwrap();
+    assert_eq!([size(&empty), size(&full), size(&keyed)], [4_194_336; 3]);
 }
 
 // ---- FIX_gui_reopen_unengraved rows ---------------------------------------------------
