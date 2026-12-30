@@ -107,6 +107,8 @@ pub fn mint(template: &str, seats: usize, height: u32, time: u32, delta: Delta) 
         a.time = Some(time);
         a.accept_tip = true;
         a.accept_deadline = true;
+        // Where the small locks end slot 0 before the tip plus the horizon, `create` asks.
+        a.accept_set_end = true;
         match delta {
             Delta::None => {}
             Delta::Blocks(d) => a.delta_blocks = Some(d),
