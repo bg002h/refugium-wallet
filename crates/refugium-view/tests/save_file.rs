@@ -1982,7 +1982,8 @@ fn slp1_draft_schema_refusals() {
     assert!(!m.from_draft(&[0xff, 0xfe, 0x00]));
     assert!(!m.from_draft(b""));
     assert_eq!(m.to_draft(), before);
-    // A missing key takes the field's default; an extra key is ignored.
+    // A missing key takes the field's default; an extra key is one of a later
+    // release: the draft is refused, since the next save would drop it.
     let mut missing = good.clone();
     missing.as_object_mut().unwrap().remove("sibling");
     let mut m = owner_heir();
@@ -1991,8 +1992,8 @@ fn slp1_draft_schema_refusals() {
     let mut extra = good.clone();
     extra["from_the_future"] = json!({"a": [1, 2, 3]});
     let mut m = CreateModel::new();
-    assert!(m.from_draft(&bytes(&extra)));
-    assert_eq!(m.to_draft(), base.to_draft());
+    assert!(!m.from_draft(&bytes(&extra)));
+    assert_eq!(m.to_draft(), CreateModel::new().to_draft());
 }
 
 // ---- P1b rows: slp1, the dialogs ---------------------------------------------

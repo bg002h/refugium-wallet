@@ -367,3 +367,68 @@ fn a_finished_wallet_with_a_later_state_is_not_opened_as_if_it_had_none() {
         "opened, and the wallet knows no birth, no scan start and no device"
     );
 }
+
+/// Every object of `v` that holds members of the draft's own, by its JSON pointer.
+fn objects(v: &Value, at: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(o) => {
+            out.push(at.to_owned());
+            for (k, x) in o.iter().filter(|(k, _)| *k != "plates") {
+                objects(x, &format!("{at}/{k}"), out);
+            }
+        }
+        Value::Array(a) => {
+            for (i, x) in a.iter().enumerate() {
+                objects(x, &format!("{at}/{i}"), out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A draft with a member that this release does not know, at any depth, is not read: its next save
+/// would drop the member, and a wallet could be made without it.
+#[test]
+fn a_draft_with_a_member_of_a_later_release_is_refused_whole() {
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
+    let draft = m.to_draft();
+    let v: Value = serde_json::from_slice(&draft).unwrap();
+    assert!(CreateModel::new().from_draft(&draft), "as it is");
+    let mut places = Vec::new();
+    objects(&v, "", &mut places);
+    assert!(places.len() >= 20, "{places:?}");
+    let mut read = Vec::new();
+    for p in &places {
+        let mut later = v.clone();
+        later.pointer_mut(p).unwrap()["later"] = json!(1);
+        if CreateModel::new().from_draft(&serde_json::to_vec(&later).unwrap()) {
+            read.push(p);
+        }
+    }
+    assert!(read.is_empty(), "read without the new member: {read:?}");
+}
+
+/// The one record of a Restore draft with objects of its own is the wallet state. A member that a
+/// later release wrote at any of them is never dropped: the draft is refused, or the next save
+/// keeps the member.
+#[test]
+fn a_restore_draft_with_a_member_of_a_later_release_never_loses_it() {
+    let mut places = Vec::new();
+    let (_, plain) = saved_with(|_| {});
+    objects(&serde_json::from_slice(&plain).unwrap(), "", &mut places);
+    assert_eq!(places, ["", "/birth", "/seats/0"]);
+    let mut lost = Vec::new();
+    for p in &places {
+        let (records, _) = saved_with(|v| v.pointer_mut(p).unwrap()["later"] = json!(1));
+        if let Some(after) = open_and_save("restore-later", &records) {
+            let kept = after
+                .and_then(|d| serde_json::from_slice::<Value>(&d).ok())
+                .is_some_and(|v| v.pointer(p).is_some_and(|o| o["later"] == 1));
+            if !kept {
+                lost.push(p);
+            }
+        }
+    }
+    assert!(lost.is_empty(), "read and lost at the save: {lost:?}");
+}

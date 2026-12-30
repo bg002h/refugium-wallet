@@ -20,6 +20,109 @@ use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_e
 /// and first-word ticks. Schemas 1 to 4 are refused (SH-0, RF-G9).
 pub(super) const SCHEMA: u64 = 5;
 
+/// Every member a schema 5 draft can hold, at any depth. A new member goes in here with its writer:
+/// a release that does not know a member refuses the draft, since its next save would drop it.
+const MEMBERS: [&str; 79] = [
+    "account",
+    "backup_binding",
+    "backups",
+    "band",
+    "catalog",
+    "catalog_terms",
+    "classic",
+    "closing",
+    "creator_photo",
+    "dates_answered",
+    "decay",
+    "declined",
+    "entry",
+    "executor",
+    "exported_to",
+    "folder",
+    "handback",
+    "height",
+    "heir_card",
+    "heir_date",
+    "held",
+    "holder",
+    "hot",
+    "id",
+    "key_ids",
+    "keys",
+    "keys_after",
+    "kind",
+    "known",
+    "label",
+    "letter",
+    "letters",
+    "level",
+    "make",
+    "mint_at",
+    "name",
+    "nb",
+    "nb_mode",
+    "nb_on",
+    "needs_ticked",
+    "network",
+    "next_id",
+    "next_path",
+    "now",
+    "numbers",
+    "offline_approval",
+    "offline_consents",
+    "offline_result",
+    "offline_superseded",
+    "on",
+    "parent",
+    "passphrase",
+    "paths",
+    "people",
+    "person",
+    "photo_offer",
+    "plan",
+    "plane",
+    "plate",
+    "plates",
+    "preset",
+    "refuges",
+    "rows",
+    "schema",
+    "seats",
+    "seed",
+    "sets",
+    "sibling",
+    "sitting",
+    "slot",
+    "step",
+    "ticks",
+    "time",
+    "unit",
+    "use",
+    "wait",
+    "wait_on",
+    "words",
+    "words_qr",
+];
+
+/// Whether this release knows every member of `v`. The approval, its consents and the backups'
+/// receipt have a form of their own, which their readers judge; a plate's name is no member.
+///
+/// One limit: the list holds names, not places. A known name that a later release writes in a new
+/// place is not seen.
+fn knows_all(v: &Value) -> bool {
+    match v {
+        Value::Object(o) => o.iter().all(|(k, x)| {
+            MEMBERS.contains(&k.as_str())
+                && (matches!(
+                    k.as_str(),
+                    "backups" | "offline_approval" | "offline_consents" | "plates"
+                ) || knows_all(x))
+        }),
+        Value::Array(a) => a.iter().all(knows_all),
+        _ => true,
+    }
+}
+
 // ---- writing ---------------------------------------------------------------
 
 fn letter(c: char) -> Value {
@@ -432,6 +535,7 @@ impl CreateModel {
         let schema = top.get("schema")?.as_u64()?;
         if schema != SCHEMA
             || top.get("network")?.as_str()? != refugium_node::node::Network::session().chain()
+            || !knows_all(&v)
         {
             return None;
         }
