@@ -4530,7 +4530,7 @@ fn slp3_unopenable_items_hidden() {
 // ---- an item this version cannot read is named above the list ---------------------------
 
 /// The ruled line above the list of a file that holds saved work this version cannot read.
-const T41H_RULED: &str = "<file name> also holds saved work that this version of Refugium Wallet cannot read, so it is not in this list. A newer version may have made it. It stays in the file. This version keeps one Refugium in each file: open one, then Save puts it in a file of its own. Only Delete changes <file name>.";
+const T41H_RULED: &str = "<file name> also holds saved work that this window cannot open, so it is not in this list. A newer or an earlier version may have made it, or it is for another network. It stays in the file. This version keeps one Refugium in each file: open one, then Save puts it in a file of its own. Only Delete changes <file name>.";
 
 /// `data` (a JSON object) with a member that this version does not know.
 fn with_later_member(data: &[u8]) -> Vec<u8> {
