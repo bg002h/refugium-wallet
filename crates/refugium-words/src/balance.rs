@@ -94,6 +94,10 @@ pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium\nNot read yet";
 pub const RECEIVE_NEEDS_TEXT: &str =
     "Receive needs a synced node and this Refugium's amounts read.";
 
+/// Above a Receive address: a saved setup of the open file holds this card, and its draft does not
+/// read here (W2-10 "Receive").
+pub const RECEIVE_SETUP_UNREAD_TEXT: &str = "This version of Refugium Wallet cannot read the saved setup of this card, so it cannot say whether its plates were checked. A newer version may have made it.";
+
 /// T-EN-02: the dashboard panel's button with no kept results.
 pub const ENTER_RESTORE_LABEL: &str = "Check and open wallet";
 

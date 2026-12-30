@@ -112,7 +112,8 @@ pub fn receive_descriptor(descs: &[WatchDescriptor]) -> Option<&WatchDescriptor>
 
 /// W2-10 "Receive": the warnings above the address of a Receive read of `card` (its
 /// strings), from the saved minted Create items of the open file `body` that hold the
-/// same card, in file order.
+/// same card, in file order. An item whose draft record does not read, or stands there twice, gives
+/// one line that says so: no line would say that its plates were checked.
 pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -> Vec<String> {
     use crate::create::CreateModel;
     use crate::saveload::format::{KIND_CARD_TEXT, KIND_CREATE_DRAFT};
@@ -137,15 +138,17 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
             let first = all.next()?;
             all.next().is_none().then_some(first)
         };
-        let (Some(text), Some(draft)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
+        let Some(text) = one(KIND_CARD_TEXT) else {
             continue;
         };
-        if !same(&text.data) {
+        let any = item.records.iter().any(|r| r.kind == KIND_CREATE_DRAFT);
+        if !same(&text.data) || !any {
             continue;
         }
         let mut m = CreateModel::new();
-        if m.from_draft(&draft.data) {
-            out.extend(m.receive_plate_warnings());
+        match one(KIND_CREATE_DRAFT) {
+            Some(draft) if m.from_draft(&draft.data) => out.extend(m.receive_plate_warnings()),
+            _ => out.push(refugium_words::balance::RECEIVE_SETUP_UNREAD_TEXT.to_owned()),
         }
     }
     out

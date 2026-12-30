@@ -2375,6 +2375,58 @@ fn w2_receive_warns() {
     assert!(receive_warnings(&hot_body(json!("pass")), &card).is_empty());
 }
 
+/// A saved setup of this card that this version cannot read (a newer one wrote a member of its own
+/// into the draft, or the item holds the draft record twice): Receive cannot say whether its plates
+/// were checked, and says that once for each such item. It never says nothing.
+#[test]
+fn w2_receive_warns_of_a_saved_setup_it_cannot_read() {
+    use refugium_view::balance::receive_warnings;
+    use refugium_view::saveload::format::{Body, KIND_CREATE_DRAFT};
+    const UNREAD: &str = "This version of Refugium Wallet cannot read the saved setup of this card, so it cannot say whether its plates were checked. A newer version may have made it.";
+    let card: Vec<String> = vec!["mk1 first string".into(), "mk1 second string".into()];
+    let other: Vec<String> = vec!["mk1 another set's string".into()];
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _b, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, &handback_with(|h| h.keys[2].verified = false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    let before = receive_warnings(
+        &Body {
+            items: vec![minted_item(&card, ex.m.to_draft())],
+        },
+        &card,
+    );
+    assert!(!before.is_empty() && !before.contains(&UNREAD.to_owned()));
+    let later = {
+        let mut v = draft_json(&ex.m);
+        v["later"] = json!(1);
+        v.to_string().into_bytes()
+    };
+    let unread = minted_item(&card, later.clone());
+    let body = |items: Vec<_>| Body { items };
+    assert_eq!(
+        receive_warnings(&body(vec![unread.clone()]), &card),
+        [UNREAD]
+    );
+    assert!(receive_warnings(&body(vec![unread.clone()]), &other).is_empty());
+    // The draft record twice: once for the item, whatever either record holds.
+    let mut twice = minted_item(&card, ex.m.to_draft());
+    twice.records.push(twice.records[1].clone());
+    assert_eq!(receive_warnings(&body(vec![twice]), &card), [UNREAD]);
+    // Once for each item, in file order with the lines of the items that do read.
+    let mut want = vec![UNREAD.to_owned()];
+    want.extend(before.clone());
+    want.push(UNREAD.to_owned());
+    let readable = minted_item(&card, ex.m.to_draft());
+    assert_eq!(
+        receive_warnings(&body(vec![unread.clone(), readable, unread.clone()]), &card),
+        want
+    );
+    // An item with no draft record says nothing.
+    let mut bare = unread;
+    bare.records.retain(|r| r.kind != KIND_CREATE_DRAFT);
+    assert!(receive_warnings(&body(vec![bare]), &card).is_empty());
+}
+
 /// An heir who joined after the export takes the letter the sitting gave: the hand-back is
 /// refused, and no two seeds share a letter.
 #[test]
