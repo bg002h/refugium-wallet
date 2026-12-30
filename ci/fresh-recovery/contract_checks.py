@@ -144,8 +144,7 @@ def md_checks(directory, tools, case):
         [
             mk,
             "encode",
-            "--from-md1-set",
-            refs / "policy",
+            "--untied",
             "--origin-path",
             ORIGIN,
             "--origin-fingerprint",

@@ -26,8 +26,8 @@ use slint::{ComponentHandle, Model, Timer, TimerMode};
 
 /// The restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.3).
 const CARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
-const PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
-const PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const PLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7rpmzutcucy57627 mk1pppf4dppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5s56ks9yxxaz0jljm740axm";
+const PLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
@@ -946,6 +946,30 @@ fn ratify_item_36_not_tied_warns_receive() {
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
 }
 
+/// A key plate that was made for another wallet, beside a right one: step 5 is amber and says so
+/// before mr's lines, and the Refugium can be watched.
+#[test]
+fn a_plate_of_another_wallet_is_named_first_in_amber() {
+    /// The key of `PLATE1`, on a plate that names the wallet 5a010203 only.
+    const OTHER1: &str = "mk1ppsq0wpqpcq45qgzqdwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jjy05ulx4w3hyyvs mk1ppsq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3cq8hvdydm2w6rwm2t5zasy";
+    const LINE: &str = "Key plate 2 was made for another wallet. Its key may be in both wallets, or the plate may have been put in by mistake. Compare the first two addresses with ones you know.";
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    b.invoke_edit_card(CARD.into());
+    for (seat, plate) in [PLATE0, OTHER1].iter().enumerate() {
+        let i = b.invoke_add_plate();
+        b.invoke_edit_plate(i, format!("@{seat}={plate}").into());
+    }
+    assert!(b.invoke_open_step(5));
+    check_unless_auto(&app);
+    settle(&app);
+    assert!(b.get_s5_amber(), "{}", b.get_s5_text());
+    assert_eq!(b.get_s5_lines().row_data(0).as_deref(), Some(LINE));
+    assert!(common::shows_line(&app, LINE));
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+}
+
 /// Every step of Restore, empty, filled, checked and watching, at 1440 x 900
 /// and 1440 x 700: the wheel brings the step's last control inside the page.
 #[test]
@@ -1144,7 +1168,7 @@ fn restore_not_tied_line_above_the_fold() {
 const ADDENDUM: &str =
     "mr1prft47vdtdk4rngupqsyggyqpqrrzft027ejqpqggqpsgvzzshsjxce4v2j50ksey54lqj70usz4jz";
 const ADDENDUM_PLATES: [&str; 3] = [
-    "mk1qp8fwcpqqsq6yd0wwk63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ahmdvsnjp4u9jwq9zk2c4509y7xjzn77me6rtaud9q08dm532c mk1qp8fwcppwtwjud3m927cz5d0xw264zgrjf0st59e0sagu3zgp6dsyd2zlzw2yk4f6zd770e5nrx66tnfvjfr5hvzwgrdlu6hslmqnmy6v",
+    "mk1ppmpw0pqpj63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ahmdvsnjp4u9jwq9zk2c4509y7xjzn77me6uka9cmrkdhy9nn745av7ahx mk1ppmpw0pp927cz5d0xw264zgrjf0st59e0sagu3zgp6dsyd2zlzw2yk4f6zd770e5nrx66tnfvjfdsh8anuceh56zyfppxahn3",
     "[8d8cd58a/270028'/1'/0']tpubDCSyV8fcd1oNEcJw79V5UU7W7FfDM23aWhfGsthryftxeZ2A8eqwpNAAzqSHhNr83JRh68uHnK9tDyz478dHvFyznU8LLcqV7DfAWZAVws1",
     "[2a3ed0c9/270028'/1'/3']tpubDDph5qffE6cweGfhTzhVbQiUtvgniirkXjEQcF1Yb2iEGnxhR1k4tguXpDxJj5mcC6AUHco8C1G6TGZ99hHoUVvycDGpDG8QJ11Mp8Kgpwu",
 ];
@@ -1388,8 +1412,8 @@ fn restore_warning_of_both_calls_shown_once_when_checked() {
 fn restore_many_strays_all_reachable() {
     let sc = script();
     let strays = [
-        "mk1qpvw7spqqsq6yd0wwhqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2xd8x2w4j2fva8tl mk1qpvw7sppyheamfks3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x80gx8g5fl8xncqdmxfw6f",
-        "mk1qp3e4cpqqsq6yd0ww4tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatgne0z9847vsxpht8 mk1qp3e4cppe83pgyraz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hcu6u2gc43u6pdvkfu80uku",
+        "mk1ppd54vpqpnqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2f0nmkndqw75nslz6fq92683 mk1ppd54vpp3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x62kvz5kv243f33vvw48yj",
+        "mk1ppds00pqp3tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatfj0zzsg867ms8gxmhkj6ux4x mk1ppds00ppz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hkc8h5fq9dky7aj7635570w",
     ];
     let second = FOREIGN_CHECK.replace("0000000000000000", "1111111111111111");
     let app = addendum_checked(

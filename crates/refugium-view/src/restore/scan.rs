@@ -470,11 +470,6 @@ impl Kit {
                 return Err(refugium_words::restore::A_SEAT_CHECK_BELONGS_TO_ANOTHER.into());
             }
         }
-        let stubs = card
-            .as_ref()
-            .map(plates::CardStubSet::of_card)
-            .transpose()
-            .map_err(|_| refugium_words::restore::COULD_NOT_READ_THE_WALLET_POLICY)?;
         let mut covered = BTreeMap::new();
         let mut cover = |seat: u8, key: &Xpub| -> Result<(), String> {
             if let Some(previous) = covered.insert(seat, *key)
@@ -516,6 +511,10 @@ impl Kit {
             }
         }
         let mut plated = Vec::new();
+        // Each complete plate that Check will be given, as it was read, and its group.
+        let mut read = Vec::new();
+        let mut groups = Vec::new();
+        // The plates of another network that are set aside.
         let mut aliases = Vec::new();
         let network = miniscript::bitcoin::NetworkKind::from(net.to_bitcoin());
         for (id, k) in &mut self.keys {
@@ -523,19 +522,15 @@ impl Kit {
                 continue;
             }
             let rows: Vec<_> = k.parts.rows.values().map(String::as_str).collect();
-            let key = plates::read_key(1, &rows).map_err(|e| match e {
+            let key = plates::read_key(read.len() + 1, &rows).map_err(|e| match e {
                 mr_codec::Error::KeyUnread { text, .. } if k.typed_complete => {
                     refugium_words::restore::an_existing_manual_entry_is_not_read(&text)
                 }
-                // The codec's sentence alone for keys completed by this scan.
+                // The codec's sentence alone for keys completed by this scan: the position is
+                // this reader's own.
                 mr_codec::Error::KeyUnread { text, .. } => text,
                 _ => refugium_words::restore::THESE_PARTS_DO_NOT_FORM_A.to_owned(),
             })?;
-            if let (Some(expected), plates::KeySource::Plate { stubs }) = (&stubs, &key.source)
-                && !expected.matched_by(stubs)
-            {
-                return Err(refugium_words::restore::THIS_KEY_PLATE_BELONGS_TO_A.into());
-            }
             plated.push(key.xpub);
             if let Some(c) = &card {
                 let seats: Vec<_> = (0..c.card_seats().paths.len())
@@ -572,6 +567,8 @@ impl Kit {
                             .is_some_and(|l| same(&l[0].xpub)))
                     {
                         aliases.push(id.clone());
+                        // Not in `read`: Check never sees a plate that is set aside, so what it
+                        // names must not decide here either.
                         continue;
                     }
                     // The physical plate and the holder's printed seat line may
@@ -583,7 +580,10 @@ impl Kit {
             } else if let Some(seat) = k.seat {
                 cover(seat, &key.xpub)?;
             }
+            read.push(key);
+            groups.push(id.clone());
         }
+        let mut of = ties::OfPlates::default();
         if let Some(c) = &card {
             let used: BTreeSet<u8> = (0..c.shape_count())
                 .filter_map(|i| c.shape(i).ok())
@@ -592,6 +592,11 @@ impl Kit {
             let mut keys = c.card_seats().xpubs.clone();
             for (i, xpub) in &covered {
                 keys[usize::from(*i)] = Some(*xpub);
+            }
+            // Which wallet the plates name can be compared only when every key is there.
+            of = ties::once_complete(c, net, &keys, &read).unwrap_or_default();
+            if of.said == ties::PlateTies::Wrong {
+                return Err(refugium_words::restore::KEY_PLATES_NOT_OF_ONE.into());
             }
             let unused: BTreeSet<_> = (0..keys.len())
                 .map(|i| i as u8)
@@ -624,7 +629,21 @@ impl Kit {
         {
             self.last_label = refugium_words::restore::public_key_seat(seat);
         }
-        Ok(self.progress(net).text)
+        let mut text = self.progress(net).text;
+        if of.said == ties::PlateTies::NoWallet {
+            text.push(' ');
+            text.push_str(refugium_words::restore::KEY_PLATES_NAME_NO_WALLET);
+        }
+        // Step 3 lists the groups in this order, before every other key.
+        for id in of.strays.iter().filter_map(|k| groups.get(k - 1)) {
+            if let Some(at) = self.keys.keys().position(|k| k == id) {
+                text.push(' ');
+                text.push_str(&refugium_words::restore::key_plate_of_another_wallet(
+                    at + 1,
+                ));
+            }
+        }
+        Ok(text)
     }
 
     fn commit(self, m: &mut RestoreModel) {

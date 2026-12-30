@@ -25,12 +25,21 @@ ignore = [
     { id = "RUSTSEC-2026-0192", reason = "transitive via winit/sctk-adwaita under the slint =1.18.1 pin; re-check on Slint upgrade" },
     # zvariant, zbus_names and zvariant_derive are unmaintained (announcement:
     # https://github.com/z-galaxy/zbus/issues/2043). They are transitive via
-    # slint's accessibility stack (accesskit_unix / atspi-common / zbus 5.19.0)
-    # under the slint =1.18.1 pin (G-1). No upgrade exists inside the pin;
-    # re-checked at every Slint upgrade.
+    # zbus 5.19.0, which Slint uses on Linux in its accessibility stack
+    # (accesskit_unix, atspi) and in i-slint-backend-winit's desktop-settings
+    # watcher, under the slint =1.18.1 pin (G-1). No upgrade exists inside the
+    # pin; re-checked at every Slint upgrade.
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
+    # zbus 5.19.0 stops reading its D-Bus connection at a message with an unknown
+    # header field or flag, so another program in the user's session can cut the
+    # wallet off from the bus: it loses screen-reader support and live theme
+    # updates until a restart. Availability only. Linux only, by the two routes
+    # above. Fixed only in zbus 6.9.0, which no released Slint (up to 1.19.1) or
+    # accesskit_unix (up to 0.24.2) accepts. Ignored by Brian's ruling of
+    # 2026-12-27; re-checked at every Slint upgrade (rw-deny-zbus-0724).
+    { id = "RUSTSEC-2026-0724", reason = "zbus D-Bus denial of service, availability only; transitive via accesskit_unix/atspi and i-slint-backend-winit under the slint =1.18.1 pin; no released Slint accepts the fixed zbus 6.9.0; re-check on Slint upgrade" },
     # pin-utils 0.1.1 is unmaintained. It comes only through spin_on 0.1.1, which
     # slint-build 1.18.1 (a build-dependency of mr-gui-ui) and slint-macros 1.18.1
     # (-> slint -> mr-gui) use, under the slint =1.18.1 pin (G-1). No upgrade

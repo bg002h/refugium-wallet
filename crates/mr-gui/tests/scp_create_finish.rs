@@ -464,7 +464,15 @@ fn plates_of(card: &[String], keys: &[String]) -> Vec<String> {
     let (card, keys) = (card.to_vec(), keys.to_vec());
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(move || mr_codec::api::record_plates(card, keys, MrNetwork::Signet).unwrap())
+        .spawn(move || {
+            mr_codec::api::record_plates(
+                card,
+                keys,
+                MrNetwork::Signet,
+                mr_codec::api::PlateUse::Cut,
+            )
+            .unwrap()
+        })
         .unwrap()
         .join()
         .unwrap()
@@ -1686,6 +1694,8 @@ fn moh_w_dash_1_finished_owner_heir_create_opens_a_one_view_dashboard() {
 
 /// G5-N2 (board D7 frame 3): on Create's step 9 with the ready note (step 9 current and done) its
 /// disc holds the numeral "9" and the discs of steps 1 to 8 hold the check.
+// Unix only: `minted_preset` imports a sitting's result through `common::imported`.
+#[cfg(unix)]
 #[test]
 fn g5_n2_create_step9_current_numeral() {
     let sc = script();

@@ -37,6 +37,7 @@ pub use scan::MAX_SCAN_BYTES;
 pub mod scan_record;
 pub mod state;
 pub mod texts;
+pub(crate) mod ties;
 mod watch;
 
 use mr_codec::seatcheck::{self, SeatCheckArg};
@@ -136,6 +137,10 @@ pub struct Step5 {
     pub text: Option<&'static str>,
     /// §4.1.1's lines before the panels of a refusal or usage state.
     pub lead: Vec<String>,
+    /// This wallet's own line for each key plate that was made for another wallet
+    /// ([`key_plate_of_another_wallet`]), though a plate names this one. Said before
+    /// mr's lines.
+    pub strays: Vec<String>,
     /// mr's lines an amber state repeats, verbatim, verify's last line last;
     /// before it every line of verify's that says a given value was not
     /// compared. Empty otherwise.
@@ -161,6 +166,11 @@ struct Results {
     export: Option<check::Called>,
     /// The seats the card uses, with their seeds' letters, of a verify that passed.
     seats: Option<Vec<(u8, char)>>,
+    /// What the key plates say of the wallet.
+    ties: ties::PlateTies,
+    /// The key plates that name only other wallets though a plate names this one, each by
+    /// its entry's number at step 3.
+    strays: Vec<usize>,
     /// The node's [`Node::results_epoch`] when they were taken.
     epoch: u64,
 }
@@ -176,9 +186,18 @@ impl Results {
         Some(seats)
     }
 
+    /// Whether nothing is to be said of what the key plates name.
+    fn plates_are_right(&self) -> bool {
+        self.ties == ties::PlateTies::Nothing && self.strays.is_empty()
+    }
+
     /// Whether every seat of the card had its key plate or key record compared,
-    /// and no given one was compared with nothing.
+    /// and no given one was compared with nothing: a plate that names no wallet
+    /// was not compared with this one, and one of another wallet is not right.
     fn every_key_compared(&self) -> bool {
+        if !self.plates_are_right() {
+            return false;
+        }
         let Some(state) = self.verified_state() else {
             return false;
         };
@@ -197,7 +216,7 @@ impl Results {
         if self.verify.code != 0 {
             return None;
         }
-        let every_seat = self.seats_without_a_key()?.is_empty();
+        let every_seat = self.seats_without_a_key()?.is_empty() && self.plates_are_right();
         match self.verify.stdout.last()?.as_str() {
             VERIFY_PASSED if every_seat => Some(Step5State::Checked),
             VERIFY_PASSED => Some(Step5State::NotEverythingCompared),
@@ -219,17 +238,38 @@ impl Results {
         })
     }
 
-    /// Everything step 5 says in amber, in its order: the seats' line, then
-    /// [`Self::lines`]. What the screens after Watch repeat.
+    /// [`Step5::strays`].
+    fn stray_lines(&self) -> impl Iterator<Item = String> + '_ {
+        self.strays.iter().map(|k| key_plate_of_another_wallet(*k))
+    }
+
+    /// Everything step 5 says in amber, in its order: that the key plates name
+    /// no wallet, those of another wallet, the seats' line, then [`Self::lines`].
+    /// What the screens after Watch repeat.
     fn amber_lines(&self, state: Step5State) -> Vec<String> {
-        self.seats_line(state)
+        (self.ties == ties::PlateTies::NoWallet && state.amber())
+            .then(|| KEY_PLATES_NAME_NO_WALLET.to_owned())
             .into_iter()
+            .chain(self.stray_lines().filter(|_| state.amber()))
+            .chain(self.seats_line(state))
             .chain(self.lines(state))
             .collect()
     }
 
-    /// [`Step5::lines`] of a Check that ended in `state`.
+    /// [`Step5::lines`] of a Check that ended in `state`: mr's, and its note on a
+    /// wallet that the key plates name and that was not compared.
     fn lines(&self, state: Step5State) -> Vec<String> {
+        let mut lines = self.mr_lines(state);
+        if let ties::PlateTies::NotCompared(note) = &self.ties
+            && state.amber()
+            && !lines.contains(note)
+        {
+            lines.insert(0, note.clone());
+        }
+        lines
+    }
+
+    fn mr_lines(&self, state: Step5State) -> Vec<String> {
         match (state, self.verify.stdout.last()) {
             // mr's plain pass names nothing: the seats' line says what is missing.
             (_, Some(last)) if last == VERIFY_PASSED => Vec::new(),
@@ -1128,11 +1168,21 @@ impl RestoreModel {
             None => {
                 self.interrupted = None;
                 self.serial += 1;
+                // The values checked are the entries that are not empty (`plate_values`).
+                let entries: Vec<usize> = (1..=self.plates.len())
+                    .filter(|n| {
+                        let text = self.plates[n - 1].text.text();
+                        matches!(plate_check(*n, text), PlateCheck::Plate(_))
+                    })
+                    .collect();
+                let page = |k: &usize| entries.get(k - 1).copied().unwrap_or(*k);
                 self.results = Some(Results {
                     inputs: done.inputs,
                     verify: done.verify,
                     export: done.export,
                     seats: done.seats,
+                    strays: done.ties.strays.iter().map(page).collect(),
+                    ties: done.ties.said,
                     epoch: node.results_epoch(),
                 });
             }
@@ -1164,6 +1214,10 @@ impl RestoreModel {
         if r.verify.code != 0 {
             return Step5State::VerifyRefused(CallState::of_code(r.verify.code));
         }
+        // mr's verify refuses these itself; nothing goes on without it.
+        if r.ties == ties::PlateTies::Wrong {
+            return Step5State::VerifyRefused(CallState::Refused);
+        }
         let Some(tied) = r.verified_state() else {
             return Step5State::VerifyRefused(CallState::Usage);
         };
@@ -1194,6 +1248,7 @@ impl RestoreModel {
             state: Step5State::WaitsForCheck,
             text: None,
             lead: Vec::new(),
+            strays: Vec::new(),
             lines: Vec::new(),
             seats: None,
             set_id: None,
@@ -1210,6 +1265,9 @@ impl RestoreModel {
             return s;
         };
         s.state = Self::state_of(r);
+        if !matches!(s.state, Step5State::VerifyRefused(_)) {
+            s.strays = r.stray_lines().collect();
+        }
         s.lines = r.lines(s.state);
         s.seats = r.seats_line(s.state);
         s.set_id = first_with(&r.verify.stdout, SET_ID_PREFIX);
@@ -1224,15 +1282,28 @@ impl RestoreModel {
         if let Some(e) = &r.export {
             s.panels.push(call_panel(Call::Export, e));
         }
+        let no_wallet = r.ties == ties::PlateTies::NoWallet;
         s.text = match s.state {
+            Step5State::NotEveryTied if no_wallet => Some(match s.lines.split_last() {
+                _ if s.seats.is_some() => NO_WALLET_NOT_TIED_SEATS_TEXT,
+                Some((_, named)) if !named.is_empty() => NO_WALLET_NOT_TIED_NOT_COMPARED_TEXT,
+                _ => NO_WALLET_NOT_TIED_TEXT,
+            }),
+            Step5State::NotEverythingCompared if no_wallet => Some(if s.lines.is_empty() {
+                KEY_PLATES_NAME_NO_WALLET
+            } else {
+                NO_WALLET_NOT_COMPARED_TEXT
+            }),
             Step5State::Checked => Some(CHECKED_TEXT),
             Step5State::NotEveryTied => Some(match s.lines.split_last() {
-                _ if s.seats.is_some() => NOT_TIED_SEATS_TEXT,
+                _ if s.seats.is_some() || !s.strays.is_empty() => NOT_TIED_SEATS_TEXT,
                 Some((_, named)) if not_compared::names_a_key(named) => NOT_TIED_NOT_EVERY_KEY_TEXT,
                 Some((_, named)) if !named.is_empty() => NOT_TIED_NOT_COMPARED_TEXT,
                 _ => NOT_TIED_TEXT,
             }),
-            Step5State::NotEverythingCompared if s.lines.is_empty() => Some(NOT_EVERY_KEY_TEXT),
+            Step5State::NotEverythingCompared if s.lines.is_empty() || !s.strays.is_empty() => {
+                Some(NOT_EVERY_KEY_TEXT)
+            }
             Step5State::NotEverythingCompared => Some(NOT_COMPARED_TEXT),
             Step5State::NothingToWatch => Some(NOTHING_TEXT),
             _ => None,
@@ -1251,6 +1322,9 @@ impl RestoreModel {
                 }
                 _ => p.shown.lead().to_vec(),
             };
+        }
+        if r.ties == ties::PlateTies::Wrong {
+            s.lead.insert(0, KEY_PLATES_NOT_OF_ONE.to_owned());
         }
         s
     }

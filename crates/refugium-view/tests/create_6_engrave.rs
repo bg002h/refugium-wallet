@@ -143,7 +143,7 @@ fn c6ep_payload_counts() {
     assert_eq!(p[0].counts, "4 cards, 6 records.");
 }
 
-/// The unsealed systemwide vectors of mnemonic-engrave at aa1bc2db
+/// The unsealed systemwide vectors of mnemonic-engrave at ef553168
 /// (`crates/me-cli/testdata/sysw_vectors.json`): the records and the digest of S-A, S-I, S-J,
 /// copied from that file.
 const S_I: &str = "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq";
@@ -153,9 +153,9 @@ const S_J: [&str; 8] = [
     "md1pesneqsgq9fat27l2sc9n3pdxa5hc4ggerjvn0dl5ag9ktn2k4g26xfap6qtaefe",
     "md1p6d0h3gqyz80tcggqpsgwzyxp0nzdx5fvq25xmtjfzgnpx0g27rck0vf5y4ydhf5fwltsu3f2m867ctprk",
     "md1pqqgqpsqw3qj3kpgceney",
-    "mk1qpzg69pqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kx98j76m4mjlwphf",
-    "mk1qpzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3dpug2mmjtfel6x",
-    "mk1qpykrepqqspjtpuhfqjc096gykrewjy6dgjcqpcy3zepaggqseet8ky6z2jxm56yh04m5mqslrmueekdmecm0js2h978k03jfvkwz2rxj8r8",
+    "mk1ppzg69pqpcqes5vwzw4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kpcs7kp2sgck9u5j",
+    "mk1ppzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83a0vn07txc3pmnyyd52jd",
+    "mk1ppykrepqpcqjtpuhfzdx5fvqquzg3vs75yqgvu4nmzdp9frd6dzth6a6dsg03a7vumxauudheg9tjlrm6mxahd48msp02htmy0zzluem0fj0",
 ];
 
 #[test]
@@ -186,7 +186,7 @@ fn c6e_payload_digest() {
     let sj: Vec<String> = S_J.iter().map(|s| (*s).to_owned()).collect();
     assert_eq!(
         payload_digest(&sj),
-        "bb02 172b ff23 b4ad 25f7 59a8 92c0 274d"
+        "2ffa 93db 2ea5 47ff ac9d 2268 e8d4 4934"
     );
 }
 
@@ -233,9 +233,9 @@ fn c6e_handshake_line() {
         got,
         [
             "Card 1 of 4: mr1, begins mr1ppgqs, ends rukv",
-            "Card 2 of 4: mk1, begins mk1qplq0, ends 8pfq",
+            "Card 2 of 4: mk1, begins mk1ppr2d, ends 32fe",
             "Card 3 of 4: mr1, begins mr1ppgqs, ends rukv",
-            "Card 4 of 4: mk1, begins mk1qpe88, ends yfdq",
+            "Card 4 of 4: mk1, begins mk1pppf4, ends 0axm",
         ]
     );
 }

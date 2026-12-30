@@ -125,6 +125,8 @@ run_personal_kits() {
         grep -E "$outcome" "$scratch/heir.log" || true
         # Keep exception values and screen dumps in the private log.
         sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/heir.log" | tail -3 >&2 || true
+        # One exception line is public descriptor text: a refused scan command, printed whole.
+        grep -m1 '^RuntimeError: unexpected export scan command: ' "$scratch/heir.log" >&2 || true
         sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/heir.log" | tail -4 >&2 || true
         echo 'FAIL approved owner/heir personal-kit spending drill' >&2
         exit 1
@@ -203,7 +205,11 @@ run_case() {
         return 1
     fi
 }
+# The generated UI module (mr-gui-ui) needs most of a small runner's memory: build it first, alone
+# (one job, so nothing compiles beside it). mr-gui is named too, so the features match the cases' build.
+(cd "$wallet" && cargo build --locked --offline --jobs 1 -p mr-gui -p mr-gui-ui --lib)
 run_case w2_cross_repo_sitting::ceremony::public_canary_detects_case_and_layout_changes all
+echo "mr-gui-ui compiles in the first wallet case: $(grep -c 'Compiling mr-gui-ui ' "$scratch/gui.log" || true)"
 run_case w2_sitting_wiring::fresh::fresh_approved_sitting_reaches_real_helper only
 echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer through the production launcher; the helper refused the line terminal before any draw'
 # The -2 route refuses a line terminal: the PTY approval driver types the helper's screens while

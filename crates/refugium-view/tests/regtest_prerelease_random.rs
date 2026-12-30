@@ -19,7 +19,7 @@ use std::str::FromStr;
 
 use mr_codec::api::{
     self, AddressRequest, CreateRequest, ExportRequest, GuardRequest, KeyRequest, Network,
-    ScriptedIo, SeatCheckRequest, TipRequest,
+    PlateUse, ScriptedIo, SeatCheckRequest, TipRequest,
 };
 use refugium_node::node::Tip;
 use refugium_view::balance::{AddressApi, FirstEpoch, RealAddressApi, epoch_calls, title};
@@ -294,8 +294,9 @@ fn mint(refuges: &[Refuge], seats: usize, name: &str) -> Result<Made, String> {
     std::fs::remove_file(&file).unwrap();
     match o.result {
         Ok((0, Some(c))) => {
-            let keys = api::record_plates(c.strings.clone(), records, Network::Signet)
-                .unwrap_or_else(|_| panic!("the plates"));
+            let keys =
+                api::record_plates(c.strings.clone(), records, Network::Signet, PlateUse::Cut)
+                    .unwrap_or_else(|_| panic!("the plates"));
             let mut set = [0u8; 8];
             for (i, b) in set.iter_mut().enumerate() {
                 *b = u8::from_str_radix(&c.set_id[2 * i..2 * i + 2], 16).unwrap();

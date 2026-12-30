@@ -1173,8 +1173,11 @@ fn draw(app: &AppWindow, c: &Shared) {
             .lines
             .split_last()
             .map_or(("", &[][..]), |(last, named)| (last.as_str(), named));
-        // Before them, the seats no key plate or key record was compared for.
-        let named: Vec<&str> = s.seats.iter().chain(named).map(String::as_str).collect();
+        // Before them, the plates of another wallet and the seats no key plate or key record was
+        // compared for.
+        let named: Vec<&str> = (s.strays.iter().chain(&s.seats).chain(named))
+            .map(String::as_str)
+            .collect();
         b.set_s5_lines(strings(&named));
         b.set_s5_tie(tie.into());
         // A warning both verify and the export print, or one shown above, once.
