@@ -533,8 +533,8 @@ impl RestoreModel {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use super::super::run::StartPlan;
     use super::*;
     use refugium_node::fake::ScriptedCore;
