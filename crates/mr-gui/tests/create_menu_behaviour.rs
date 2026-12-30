@@ -1288,9 +1288,9 @@ fn the_tick_of_people_with_long_names_is_not_cut() {
     ids.push(b.invoke_add_person());
     ids.push(b.invoke_add_person());
     let names = [
-        "Alexandra Katharina von Hohenstein",
-        "Bartholomew Montgomery Featherstone",
-        "Christina Magdalena Oberhauser",
+        "Alexandra Katharina Wilhelmina von Hohenstein-Sigmaringen",
+        "Bartholomew Montgomery Featherstone-Harrington of Westmorland",
+        "Christina Magdalena Theresia Oberhauser-Lindenbrandt",
     ];
     for (id, name) in ids.iter().zip(names) {
         b.invoke_set_person_name(*id, name.into());
@@ -1327,7 +1327,7 @@ fn the_tick_of_people_with_long_names_is_not_cut() {
     b.invoke_set_path_keys(path, 0, 3);
     b.invoke_close_editor();
     settle(&app);
-    let label = "I understand that these coins need Alexandra Katharina von Hohenstein, Bartholomew Montgomery Featherstone and Christina Magdalena Oberhauser.";
+    let label = "I understand that these coins need Alexandra Katharina Wilhelmina von Hohenstein-Sigmaringen, Bartholomew Montgomery Featherstone-Harrington of Westmorland and Christina Magdalena Theresia Oberhauser-Lindenbrandt.";
     let tick = by_role(&app, label, AccessibleRole::Checkbox);
     assert_eq!(tick.len(), 1, "one tick");
     let (top, high) = (tick[0].absolute_position().y, tick[0].size().height);
