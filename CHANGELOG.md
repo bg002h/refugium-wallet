@@ -5,6 +5,15 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- Restore and the kits read key plates whose path is in the short form.
+- Cards that hold keys, made by an earlier build, do not read any more (`md1 field
+  0x02 is not one this release reads`), and earlier builds do not read the new ones.
+  Make such a card again with `mr upgrade` from the new `md1`. A later card of such a
+  set: then run its `mr create` command again, with the new card in place of the old
+  one. Cards without keys do not change.
+- Create: `mr` refuses a wallet whose set ends before the tip plus 10 years (two
+  dates about a year or more apart can do this), and the page now offers a box to
+  accept that.
 - A wallet with a wait that somebody else can spend from now (a second path of its
   policy is open at any time) no longer says "Plenty of time". Its page lists "Who
   can spend, and from when", as the page of a wallet without a wait does, and the
