@@ -967,9 +967,10 @@ impl CreateModel {
                 .get("backup_binding")
                 .and_then(Value::as_str)
                 .map(str::to_owned);
-            h.backups = o
-                .get("backups")
-                .and_then(|v| super::backups::parse_receipt(v.clone()));
+            h.backups = match o.get("backups") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(super::backups::parse_receipt(v.clone())?),
+            };
             h.on = o.get("on")?.as_bool()?;
             h.holder = match o.get("holder")? {
                 Value::Null => None,

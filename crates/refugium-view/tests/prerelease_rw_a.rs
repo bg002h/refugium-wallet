@@ -409,6 +409,28 @@ fn a_draft_with_a_member_of_a_later_release_is_refused_whole() {
     assert!(read.is_empty(), "read without the new member: {read:?}");
 }
 
+/// The receipt of the backups' check: the forms this release reads come back at the next save, and
+/// a form it does not read refuses the draft.
+#[test]
+fn a_backup_receipt_of_a_later_form_refuses_the_draft() {
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
+    let v: Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    let with = |x: Value| {
+        let mut v = v.clone();
+        v["sitting"]["hot"]["backups"] = x;
+        let mut m = CreateModel::new();
+        m.from_draft(&serde_json::to_vec(&v).unwrap()).then(|| {
+            let out: Value = serde_json::from_slice(&m.to_draft()).unwrap();
+            out["sitting"]["hot"]["backups"].clone()
+        })
+    };
+    let now = json!(["id", "paper", [[true, false]], true, [false]]);
+    assert_eq!(with(now.clone()), Some(now.clone()));
+    assert_eq!(with(json!(["id", "paper", [[true, false]], true])), Some(now));
+    assert_eq!(with(json!(["id", "paper", [[true, false]], true, [false], 1])), None);
+}
+
 /// Every member that a writer of the wallet state's seat entries has ever written.
 const SEAT_MEMBERS: [&str; 6] = [
     "letter",
