@@ -566,7 +566,13 @@ fn unordered_b1() {
         }
         let w = fx.read();
         has(&w.card, 0, "reached");
-        assert_eq!(w.card.len(), 2, "the date is still ahead: {:?}", w.card);
+        assert_eq!(
+            w.card.len(),
+            1,
+            "the wait came first, so the date row is gone: {:?}",
+            w.card
+        );
+        assert!(!w.card.iter().any(|row| row.contains("if that comes first")));
     }
     // The date in the past at creation, the wait ahead.
     let t = unix() - 30 * DAY;
