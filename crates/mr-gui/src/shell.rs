@@ -123,7 +123,7 @@ pub fn install_round_with_clipboard(
         // The (k, e) limit of Receive (spec 3.3.8, D8, D9) replaces the step-9 wait.
         Rc::new(move |card, refuge, epoch| limited.receive_limit(card, refuge, epoch)),
         // E18 and E17: the kit page lines, and Receive off until a page is made and checked.
-        Rc::new(move |card| gated.receive_gate(card)),
+        Rc::new(move |card| gated.kit_gate(card)),
     );
     let (v, w, c) = (view.clone(), app.as_weak(), create.clone());
     app.global::<ShellBridge>().on_navigate(move |r| {

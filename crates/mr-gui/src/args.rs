@@ -98,6 +98,9 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
             }
             "--software-render" => opts.software_only = true,
             "--diagnostic" => opts.diagnostic = true,
+            "--check-libs" | "--version" | "-h" | "--help" if i + 1 < args.len() => {
+                return Mode::Usage(args[i + 1].clone());
+            }
             "--check-libs" => return Mode::CheckLibs,
             "--version" => return Mode::Version,
             "-h" | "--help" => return Mode::Help,
@@ -309,6 +312,12 @@ mod tests {
 
     #[test]
     fn tools() {
+        for tool in ["--help", "-h", "--version", "--check-libs"] {
+            for extra in ["--bogus", "extra"] {
+                assert_eq!(parse(&s(&[tool, extra]), false), Mode::Usage(extra.into()));
+            }
+        }
+        assert_eq!(parse(&s(&["--version"]), false), Mode::Version);
         assert_eq!(parse(&s(&["--check-libs"]), false), Mode::CheckLibs);
         assert_eq!(parse(&s(&["-h"]), false), Mode::Help);
         assert_eq!(parse(&s(&["--help"]), false), Mode::Help);

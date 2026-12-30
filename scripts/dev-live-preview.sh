@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Development only. The live-preview dependencies (including notify and the
+# Slint interpreter) are not pinned in the normal workspace lock. A locked
+# invocation may refuse rather than modifying the shipping dependency set.
 # Runs the wallet with Slint's live preview: the UI is read from crates/mr-gui-ui/ui
 # at run time and reloads when a .slint file is saved, so a UI edit costs no
 # rebuild.
@@ -11,6 +14,14 @@
 #
 # Own target directory, so the normal build is not recompiled on each switch.
 set -euo pipefail
+for arg in "$@"; do
+    case "$arg" in
+        --) break ;;
+        --release|-r|--profile|--profile=*)
+            echo "Do not pass $arg to scripts/dev-live-preview.sh. Live preview is for debug builds only." >&2
+            exit 2 ;;
+    esac
+done
 cd "$(dirname "$0")/.."
 export SLINT_LIVE_PREVIEW=1
 export CARGO_TARGET_DIR=target/live-preview

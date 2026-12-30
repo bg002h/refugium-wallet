@@ -988,9 +988,19 @@ static CONFIG_REDIRECTED: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 pub fn redirect_config_env() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("config-redirect-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+        std::fs::create_dir_all(root).unwrap();
+        // A previous process may have used this PID. Never trust an existing marker.
+        let dir = (0u64..)
+            .find_map(|n| {
+                let path = root.join(format!("config-redirect-{}-{n}", std::process::id()));
+                match std::fs::create_dir(&path) {
+                    Ok(()) => Some(path),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
+                    Err(e) => panic!("cannot create test config folder: {e}"),
+                }
+            })
+            .unwrap();
         // SAFETY: called before the window and its worker threads exist.
         unsafe {
             std::env::set_var("APPDATA", &dir);
@@ -1000,29 +1010,19 @@ pub fn redirect_config_env() {
     });
 }
 
-/// The guard, after a save through the window that began at `since`. After
-/// [`redirect_config_env`]: the services wrote `last-save-path` into the redirected folder (so the
-/// window was made after the redirect). Without it: the process's own folder (the real one, unless
-/// the test gave its services a scratch one) was not written since `since`.
-pub fn assert_config_redirected(since: std::time::SystemTime) {
+/// Require redirection before the window saves. Never inspect real config timestamps.
+pub fn assert_config_redirected(_since: std::time::SystemTime) {
     use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+    assert!(
+        CONFIG_REDIRECTED.load(std::sync::atomic::Ordering::SeqCst),
+        "call common::redirect_config_env() before AppWindow::new()"
+    );
     let dir = config_dir(ConfigOs::this(), &ConfigEnv::from_process())
         .expect("a folder: APPDATA or XDG_CONFIG_HOME is set");
-    let file = dir.join("last-save-path");
-    if CONFIG_REDIRECTED.load(std::sync::atomic::Ordering::SeqCst) {
-        assert!(
-            dir.starts_with(env!("CARGO_TARGET_TMPDIR")) && file.is_file(),
-            "the save did not write last-save-path into the redirected folder {dir:?}: the window was made before redirect_config_env, so its services name the real folder"
-        );
-    } else {
-        let written = std::fs::metadata(&file)
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| t >= since);
-        assert!(
-            !written,
-            "the save wrote last-save-path into the REAL app-data folder {dir:?}: call common::redirect_config_env() before AppWindow::new()"
-        );
-    }
+    assert!(
+        dir.starts_with(env!("CARGO_TARGET_TMPDIR")) && dir.join("last-save-path").is_file(),
+        "the save did not write last-save-path into the redirected folder {dir:?}"
+    );
 }
 
 /// MOH A5: Restore's "Watch this Refugium" opens the Save dialog first. This answers it: the file

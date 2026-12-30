@@ -423,7 +423,7 @@ fn walk_i1_continue_returns_to_the_page_the_rail_left() {
         app.navigate(Route::Node).unwrap();
         assert_eq!(app.continue_to(), (from, label.to_owned()), "from {from:?}");
     }
-    for from in [Route::Refresh, Route::MoveForward] {
+    for from in [Route::Refresh, Route::MoveForward, Route::MoveIn] {
         let mut app = AppView::new(fixtures::profiles());
         app.navigate(Route::Dashboard).unwrap();
         app.open_wallet(0, 2, "Family vault");

@@ -636,6 +636,7 @@ export component SendScreen inherits Rectangle {
         send-export-path := GuardedField {
             label: SendBridge.save-field-label;
             in-page: false;
+            holds-path: true;
             text <=> SendBridge.save-path;
         }
         if SendBridge.save-message != "": send-save-message := SelectableNotice { text: SendBridge.save-message; in-page: false; }

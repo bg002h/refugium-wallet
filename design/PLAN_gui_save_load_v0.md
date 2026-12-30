@@ -191,7 +191,11 @@ an item this list lacks is a STOP. Compile-checked at 380d31a: the refugium-view
 - **`saveload::model`** (all `pub`; every P1 signature is unchanged):
   - `OpenDialog::finish`: one listed item loads into Create as today; two or more give `true` with the file
     the session's, no item open, Create untouched and `session.list()` `Some` (the caller shows the list,
-    not Create); none gives T14 as today.
+    not Create); none gives T14 as today. An item that has no row is one this version cannot read:
+    a file that holds one beside one or more rows gives the list in the same way, so one listed item loads
+    into Create only when it is the file's only item; the file is read only as long as it is open (FIX D8),
+    T41H stands above the list in place of T41, and a Delete never removes such an item (after the last
+    row's Delete the list is empty and T41H still shows).
   - `SaveSession::press_open`: no file open: as today (T8 when `create.has_input()`); a file open and an
     item open or `create.has_input()`: `None` and `open_refusal()` `Some(T8C)`; a file open and neither:
     `None`, no text, and `list()` `Some` (no password asked).
@@ -357,13 +361,15 @@ the spec delegates to the plan are marked (spec).
   | `KeyField`: `cleared` | not saved (notices a change raised) |
   Ids and counters: every id is saved as it is, and each `next_*` counter is saved; on load each counter becomes the larger of its saved value and one more than the highest loaded id of its kind (`CreateModel.next_id`: row ids; `People.next_id`: person ids; `Plane.next_id`: refuge ids; `Plane.next_path`: path ids of every refuge). Loading: `from_draft` loads into the existing model (`&mut self`), never a new one: it parses the whole draft first and, on any T14 outcome (D-6), leaves the model unchanged; otherwise it sets every saved field, sets each not-saved field to `CreateModel::new()`'s value except the four the table keeps or moves, and calls no change path (`changed`, `sync_menu_seats`), so no loaded key field is cleared. P1b widens to `pub(in crate::create)` the fields of `People` and `Person` (create/menu/people.rs), `Plane` (create/menu/plane.rs), `Letters` (create/menu/seeds.rs) and `KeyField` (create/keys.rs), and changes nothing else in those files. `slp1_draft_fields_accounted` asserts this table.
 - **D-6 Draft JSON (spec: the plan fixes the schema).** Built by hand as `serde_json::Value` (no serde
-  derive, no new crate). Top level: `schema` (number, 1), `network` (`"signet"`), `step` (the number
+  derive, no new crate). Top level: `schema` (number, 5), `network` (`"signet"`), `step` (the number
   `current_step()` gives), and one key per input group by field name. Enums are the variant's name in
   lower snake case; options are `null` or the value; a struct is a JSON object of its fields by name (`SeedId` and `Row` included, as they are at P1b's base); `HeirCard::Executor` is `{"executor": <row id or null>}`; a letter is a one-character string; an id (RowId, PathId, RefugeId) is its number; a set is an array in ascending order; an Option<char> is a one-character string or null; a tuple is an object of its parts (`Letters.held` and `key_ids`: `{"seed": <SeedId>, "letter": ...}`); `ticks` and `numbers` (of `Person` and of `Row`) are arrays of four in `Role::ALL` order; a `Row`'s `sets` is an array of three sets, in the order Creator, Co-signer, Heir, and each of a row's six keys is required. S5 and Preset's G3 (which changed `Row`) reached main before P1b and no build that wrote a draft had shipped, so schema 1 is the `SeedId` and `Row` of P1b's merged base, with no reader of any earlier shape (architect saveload-merge-row Q1). Text is a JSON string (key text as typed).
-  Loading: a `schema` other than 1, a `network` other than `signet`, a `step` outside 1 to 6, a wrong-typed value or an unknown enum
-  word gives T14 (it holds nothing this version can open); a missing key takes the field's default; an extra
-  key is ignored. A changed meaning of a field bumps `schema`; a build reads every schema it ever wrote.
-  r1-m7 is closed this way.
+  Loading: a `schema` other than 5, a `network` other than `signet`, a `step` outside 1 to 6, a wrong-typed value, an unknown enum
+  word or a key that this release does not know, at any depth, gives T14 (it holds nothing this version can open); a missing key
+  takes the field's default. A reader refuses whole a form with a key that it does not know and never drops one in silence
+  (SL-2; until 2026-12-29 an extra key was ignored). The keys are `MEMBERS` in `create/draft.rs`: a new key goes in there with its
+  writer. A known key in a new place is not seen. A changed meaning of a field bumps `schema`; a build reads every schema it ever
+  wrote. r1-m7 is closed this way.
 - **D-7 Slot arithmetic rows.** The gate recomputes the six `SLOTS` pairs below in python; the test uses
   the same six inputs (the little-endian u64 read from 8 bytes).
 - **D-8 Failed parse and T14 (spec: SL-2 "Opening").** An authenticated body that does not parse is "a
@@ -376,7 +382,9 @@ the spec delegates to the plan are marked (spec).
 - **D-10 Restore draft payloads (spec: the plan fixes the Restore draft's schema).** Each record 0x0004 to
   0x0007 holds the UTF-8 of one entry's typed text, in order; 0x0008 holds the step as one byte. The records
   carry the tiers of SL-10. Public data only. If the Restore model's entries hold more than their text,
-  STOP.
+  STOP. The wallet state (0x0012) of a Restore draft or a finished setup is refused whole when it holds a
+  member that this release does not know, in a seat entry too (`SEAT_MEMBERS` in `restore/state.rs`:
+  a new member goes in there with its writer).
 - **D-11 zxcvbn pair.** P7 picks a password pair that straddles score 3 at build time (twelve or more
   characters, one scoring 2, one scoring 3) and writes both scores in the test; if no pair exists in the
   crate's version, STOP. (A pair exists in 3.1.1: `correcthorse` scores 2 and `horsestaple9` 3, both 12
@@ -797,14 +805,14 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp1_draft_roundtrip` | A model with every input group set (all steps, both entries, every key field, ticks) saves to a draft record (kind 0x0002, tier byte 2, schema 1) and loads to a model that saves to the byte-identical draft; after the load, renaming a row (`set_name`; in a Build my own model `set_person_name`) leaves every key field's text and no cleared notice, as in a model never saved (pattern: `create_keys_kept_on_other_step2_change`), and adding a person still clears them all; the next row, person, refuge and path ids are above every loaded id; and a path or Mint result called before the load gives no result | a field dropped by the conversion; a counter reset to its start, key fields cleared by a rename, a result from the replaced model accepted |
 | `slp1_draft_fields_accounted` | Every field of the Create model is, by an exhaustive destructuring without `..`, in the draft, derived on load, or not saved (D-5 table) | a new model field silently left out |
 | `slp1_draft_no_results` | No Mint result, consent tick, mr call result, open editor, picker or Show details state appears in the draft text | result state saved as input |
-| `slp1_draft_schema_refusals` | A draft of schema 2, of network mainnet, of a wrong-type value, of an unknown enum word or with a row lacking one of its six keys (a pre-Preset row of `role`, `number`, `letters`) loads as T14 and opens nothing (D-6); a missing top-level key takes the field's default; an extra key is ignored | a panic, or a half-loaded model |
+| `slp1_draft_schema_refusals` | A draft of schema 2, of network mainnet, of a wrong-type value, of an unknown enum word or with a row lacking one of its six keys (a pre-Preset row of `role`, `number`, `letters`) loads as T14 and opens nothing (D-6); a missing top-level key takes the field's default; an extra key, one of a later release, is T14 too | a panic, a half-loaded model, or a member dropped at the next save |
 | `slp1_save_dialog_gating` | Save is disabled with an empty path or one ending in a separator, reason T4; enabled otherwise, with empty passwords | T4 missing or the empty password refused |
 | `slp1_save_dialog_check_order` | With mismatching passwords and a reserved name T5 shows; with a reserved name and an existing file T6b shows; then T6; a file that appears at the path during the key derivation gives T6 and writes nothing; a `<name>.lock` held by another window gives T11 in the Save dialog | checks in another order |
 | `slp1_open_dialog_gating` | Open is disabled with an empty path, reason T9; a path with no file gives T10 and changes nothing else | T9 or T10 missing |
 | `slp1_t11_before_kdf` | Check order of Open is T10, then T11, then T12; a lock held elsewhere with a wrong password still gives T11 | T11 after the wait |
 | `slp1_t14_no_create_draft` | A valid file with no Create draft gives T14 in the dialog's message line, the dialog stays open, the lock is released, no file is open, the save line stays empty (D-8) | T14 followed by the T2 line |
-| `slp1_open_first_create_item` | A file whose first item is of another kind (kind 3, holding an unknown record and a draft record) and whose second is a Create item opens the Create item's draft; a save after an edit rewrites only that item's draft and the first item reopens unchanged (SL-5 "What opens") | the draft of a non-Create item loaded, or a save written into the first item of any kind |
-| `slp1_open_saves_to_opened_item` | A file whose first item is a Create item without a draft record and whose second holds the Create draft opens the second; a save after an edit rewrites that item's draft and the first item reopens unchanged (SL-5 "What opens") | a save written into another item than the one opened |
+| `slp1_open_first_create_item` | A file whose first item is of another kind (kind 3, holding an unknown record and a draft record) and whose second is a Create item lists the Create item alone, under T41H; choosing it loads its draft; an edit is not written and both items reopen unchanged | the draft of a non-Create item loaded, or a file with an item that has no row written |
+| `slp1_open_saves_to_opened_item` | A file whose first item is a Create item without a draft record and whose second holds the Create draft lists the second alone, under T41H; choosing it loads its draft; an edit is not written and both items reopen unchanged | the item without a draft loaded, or the file written |
 | `slp1_t18_read_failed` | An unreadable file (permission) gives T18 with the path and error; not T13 | a read error shown as the wrong-password text |
 | `slp1_t19_lock_failed` | A folder that refuses locks gives T19; nothing is opened or created | a file created without its lock |
 | `slp1_t20_missing_or_size` | A save finding the file missing, of another size or with another salt gives T20, writes nothing and closes the open file (lock released, K1 zeroized) | a save that recreates the file |
@@ -870,7 +878,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `slp3_item_names` | Names are made as SL-9 says: entry and ", started YYYY-MM-DD", "Restore, started ...", "Setup " and 8 characters of the set id; 0x0003 holds them (tier 1) | a name asked or not stored |
 | `slp3_name_made_at_list` | An item with no name record gets one made when the list is shown and written at its next save, its date the local date of the item's saved-at before that save | a nameless row |
 | `slp3_list_local_time` | Last saved reads YYYY-MM-DD HH:MM in the injected zone (+0 and +5:30 cases) | UTC shown |
-| `slp3_unopenable_items_hidden` | A Create draft and an item of item kind 9 open the draft directly, no list; two Create drafts and a kind-9 item list two rows; only kind-9 items give T14 and no file open; a save keeps the kind-9 item's records byte-identical | a row or a count for an item this build cannot open, or that item dropped at save |
+| `slp3_unopenable_items_hidden` | A Create draft and an item of item kind 9 list one row, read only: an edit is not written and the file's bytes are unchanged; two Create drafts and a kind-9 item list two rows; only kind-9 items give T14 and no file open | a row for an item this build cannot open, or a file that holds one written |
 | `slp3_empty_list_after_last_delete` | Deleting the only listed draft leaves the list with no rows and Go back, and the file open; after Go back, opening the file gives T14 | a list that closes itself, a row left, or the file deleted |
 | `slp3_name_follows_entry` | A draft first saved 2026-11-07 with Build my own reads "Build my own, started 2026-11-07"; after choose_preset("owner-heir") and a save it reads "Owner and heir, started 2026-11-07" (the card's title); a draft saved with no preset reads "Create draft, started <date>"; a name not ending ", started YYYY-MM-DD" is unchanged by a save | a stale entry in the name, a changed date, or a name made from nothing |
 | `slp3_gui_list_screen` | The list screen shows rows with Open, Delete only on drafts, and Go back that closes the file | a list the keyboard cannot reach |

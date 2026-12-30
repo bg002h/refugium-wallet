@@ -85,9 +85,11 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
     });
 
     let (tx, rx) = mpsc::channel();
-    let w = app.as_weak();
+    let (w, c) = (app.as_weak(), ctl.clone());
     b.on_import_public_kit(move || {
         let Some(app) = w.upgrade() else { return };
+        // The file chosen is for the wallet that was open at the press.
+        let wallet = c.borrow().model.wallet().clone();
         let b = app.global::<RestoreBridge>();
         let epoch = b.get_scan_epoch().wrapping_add(1);
         b.set_scan_epoch(epoch);
@@ -104,7 +106,7 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
                 let Some(path) = d.pick_file() else {
                     return;
                 };
-                if tx.send((epoch, read_kit(&path))).is_ok() {
+                if tx.send((epoch, wallet, read_kit(&path))).is_ok() {
                     let _ = reply.upgrade_in_event_loop(|app| {
                         app.global::<RestoreBridge>().invoke_kit_file_ready()
                     });
@@ -118,10 +120,15 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
     b.on_kit_file_ready(move || {
         let Some(app) = w.upgrade() else { return };
         let b = app.global::<RestoreBridge>();
-        for (epoch, result) in rx.try_iter() {
-            if epoch != b.get_scan_epoch()
-                || app.global::<ShellBridge>().get_route() != Route::Restore
-            {
+        for (epoch, wallet, result) in rx.try_iter() {
+            if wallet != *c.borrow().model.wallet() {
+                continue;
+            }
+            if !current_kit_reply(
+                epoch,
+                b.get_scan_epoch(),
+                app.global::<ShellBridge>().get_route(),
+            ) {
                 continue;
             }
             match result {
@@ -132,4 +139,40 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
             }
         }
     });
+}
+
+fn current_kit_reply(epoch: i32, current: i32, route: Route) -> bool {
+    epoch == current && route == Route::Restore
+}
+
+#[test]
+fn import_only_answers_the_same_restore() {
+    assert!(current_kit_reply(8, 8, Route::Restore));
+    assert!(!current_kit_reply(7, 8, Route::Restore));
+    assert!(!current_kit_reply(8, 8, Route::Wallet));
+}
+
+#[test]
+fn public_kit_file_boundary() -> std::io::Result<()> {
+    let path = std::env::temp_dir().join(format!("public-kit-test-{}", std::process::id()));
+    std::fs::create_dir(&path)?;
+    let file = path.join("example.txt");
+    let max = refugium_view::restore::MAX_SCAN_BYTES;
+    assert!(read_kit(&path).is_err());
+    std::fs::write(&file, vec![b'a'; max])?;
+    assert_eq!(read_kit(&file).as_ref().map(|s| s.len()), Ok(max));
+    std::fs::write(&file, vec![b'a'; max + 1])?;
+    assert_eq!(
+        read_kit(&file).err(),
+        Some(format!(
+            "Choose a public kit text file of at most {max} bytes."
+        ))
+    );
+    std::fs::write(&file, [0xff])?;
+    assert_eq!(
+        read_kit(&file).err().as_deref(),
+        Some("Could not read the file as UTF-8 public kit text.")
+    );
+    std::fs::remove_file(file)?;
+    std::fs::remove_dir(path)
 }

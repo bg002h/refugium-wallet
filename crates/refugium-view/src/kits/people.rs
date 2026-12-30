@@ -264,6 +264,9 @@ pub fn name_refusal(name: &str) -> Option<String> {
     if let Some(c) = name.chars().find(|c| !name_char(*c)) {
         return Some(KP_96.replace("<character>", &c.to_string()));
     }
+    if let Err(e) = crate::field_guard::check(name) {
+        return Some(e.text().to_owned());
+    }
     let n = name.chars().count();
     (n > NAME_MAX).then(|| KP_96A.replace("<n>", &n.to_string()))
 }

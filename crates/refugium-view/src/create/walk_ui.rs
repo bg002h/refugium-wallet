@@ -50,6 +50,14 @@ pub struct WalkUi {
     notice: Option<String>,
 }
 
+/// Whether a seed's screen is shown now: OP-COUNTED only once the device counts for its refuge.
+fn shows(w: &Walk, screen: SeedScreen) -> bool {
+    match screen {
+        SeedScreen::Counted(l, k) => w.is_counted(l, k),
+        _ => true,
+    }
+}
+
 impl WalkUi {
     /// Not inside any seed's screens.
     #[must_use]
@@ -172,7 +180,11 @@ impl WalkUi {
                     title: refugium_words::create::FINISH.to_owned(),
                     text: with_notice(f.ready_note),
                     rows: Vec::new(),
-                    buttons: vec![f.button],
+                    // What was put off at Signing devices is done there later (Receive names it).
+                    buttons: vec![
+                        f.button,
+                        refugium_words::create::SIGNING_DEVICES_2.to_owned(),
+                    ],
                 }
             }
         }
@@ -218,6 +230,9 @@ impl WalkUi {
             (Screen::Phone, Some(_), _) => self.notice = Some(w.answer_phone(None)),
             (_, None, "Skip") => w.skip(),
             (Screen::Node, None, "Connect") => return Some(WalkAction::Connect),
+            (Screen::Finish, None, refugium_words::create::SIGNING_DEVICES_2) => {
+                w.back_to_devices();
+            }
             (Screen::Finish, None, _) => w.leave(),
             (_, None, "Done") => w.done(),
             _ => {}
@@ -241,8 +256,10 @@ impl WalkUi {
     /// To the seed's next screen, or out of its screens after the last.
     fn forward(&mut self, w: &Walk) {
         if let Some((letter, register_only, at)) = self.seed {
-            let last = w.seed_screens(letter, register_only).len();
-            self.seed = (at + 1 < last).then_some((letter, register_only, at + 1));
+            let screens = w.seed_screens(letter, register_only);
+            self.seed = (at + 1..screens.len())
+                .find(|i| shows(w, screens[*i]))
+                .map(|i| (letter, register_only, i));
         }
     }
 
@@ -250,11 +267,10 @@ impl WalkUi {
         let (letter, register_only, at) = self.seed?;
         match (screen, label) {
             (_, "Back") => {
-                if at == 0 {
-                    self.seed = None;
-                } else {
-                    self.seed = Some((letter, register_only, at - 1));
-                }
+                let screens = w.seed_screens(letter, register_only);
+                self.seed = (0..at.min(screens.len()))
+                    .rfind(|i| shows(w, screens[*i]))
+                    .map(|i| (letter, register_only, i));
             }
             (SeedScreen::Fp(l), "It matches") => {
                 let _ = w.answer_fp(l, true);
@@ -282,7 +298,12 @@ impl WalkUi {
                 self.notice = w.answer_addr(l, k, false);
                 self.forward(w);
             }
-            (_, "Done" | "My device now holds my seed" | "Skip") => self.forward(w),
+            (_, "Done" | "My device now holds my seed" | "Skip") => {
+                if let SeedScreen::Reg(_, k) = screen {
+                    w.clear_address_line(k);
+                }
+                self.forward(w);
+            }
             _ => {}
         }
         None

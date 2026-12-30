@@ -5,6 +5,9 @@
 //! call uses [`mr_call`], which also gives the thread mr's stack.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use refugium_view::mr_panel;
 use slint::ComponentHandle;
 
@@ -55,6 +58,39 @@ where
     W: FnOnce() -> T + Send + 'static,
     D: FnOnce(&C, T) + Send + 'static,
 {
+    mr_call_shown(window, Arc::default(), work, done)
+}
+
+/// Whether the working line of an mr call was taken away before the call's end.
+pub type Hidden = Arc<AtomicBool>;
+
+/// The working line of the call with this mark goes now, once: the window has stopped waiting
+/// for it. The call itself runs to its end.
+pub fn hide_call<C>(window: &C, hidden: &Hidden)
+where
+    C: ComponentHandle,
+    for<'a> RoundBridge<'a>: slint::Global<'a, C>,
+{
+    if !hidden.swap(true, Ordering::SeqCst) {
+        call_ended(window);
+    }
+}
+
+/// [`mr_call`] whose working line [`hide_call`] can take away while it runs.
+pub fn mr_call_shown<C, T, W, D>(
+    window: &C,
+    hidden: Hidden,
+    work: W,
+    done: D,
+) -> Result<(), WorkerError>
+where
+    C: ComponentHandle + 'static,
+    for<'a> RoundBridge<'a>: slint::Global<'a, C>,
+    T: Send + 'static,
+    W: FnOnce() -> T + Send + 'static,
+    D: FnOnce(&C, T) + Send + 'static,
+{
+    let theirs = hidden.clone();
     let bridge = window.global::<RoundBridge>();
     bridge.set_working_text(mr_panel::WORKING.into());
     bridge.set_mr_running(bridge.get_mr_running().saturating_add(1));
@@ -66,7 +102,7 @@ where
             let result = work();
             let back = slint::invoke_from_event_loop(move || {
                 if let Some(w) = weak.upgrade() {
-                    call_ended(&w);
+                    hide_call(&w, &theirs);
                     done(&w, result);
                 }
             });
@@ -77,7 +113,7 @@ where
     match spawned {
         Ok(_) => Ok(()),
         Err(e) => {
-            call_ended(window);
+            hide_call(window, &hidden);
             Err(WorkerError::Spawn(e))
         }
     }

@@ -1,5 +1,8 @@
 # Refugium wallet fresh-input drill
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 Run `wallet_surface/run.sh` from a prepared five-tool environment. Set `CORE_BIN` to Bitcoin Core 31.1's bin directory, `MR` to the mr CLI, and `MR_SITTING` to its physical-backup-capable sibling. `FIVE_TOOL_ENV` can provide the latter two settings. Linux needs Python 3, bubblewrap, util-linux user/mount/network namespaces, writable tmpfs at `/dev/shm`, the wallet's pinned Rust toolchain, its normal native build dependencies and Cargo nextest. The GUI uses Slint's testing backend without a display server. The window's approved route ("Approve and start sitting") is checked as far as the real helper and its offline finalizer, which refuse the harness's line terminal before any draw; the funded A and B kits come from the real helper on a pty: `scripts/offline-sitting-journey.py ab` types its SI-1 to SI-10 screens (approval route) while one wallet window imports each result. `scripts/offline-sitting-journey.py` also drives the Brian and Liz journey.
 
 `prepare.sh` reconstructs the tested wallet tree at the revision in `wallet-tests.rev`. It fetches the public upstream base `e517af61440e9140c7caadc0f73251be1b6fcc55` from `WALLET_DRILL_SRC` when supplied, otherwise from the official refugium-wallet repository. The small Git bundle carries the earlier recovery fixtures and all five commits on top of that base. Inspect the changes with `git -C "$(wallet_surface/prepare.sh)" log -5 --stat`. Preparing a clean source checkout and fetching locked dependencies are the only steps that may require network access. `FRESH_WALLET_SRC` selects another integrated checkout explicitly. `FRESH_WALLET_BUILD_ROOT` and `FRESH_WALLET_TARGET` select disk locations for source preparation and Cargo builds.
@@ -25,10 +28,9 @@ DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$PWD" \
   nix develop .#fresh-recovery -c ci/fresh-recovery/ci-fresh.sh nightly wallet
 ```
 
-
 ### Blind CLI discovery from Liz’s kit
 
-Selecting `nightly cli` or `nightly wallet` runs the personal-kit journey once. A separate issuer funds a random change index from 1,000 through 1,999 and retains the expected outpoint. Liz receives only her freshly captured kit photo and a clean copy of the public chain at that block. She runs `mr export` for the Refugium wallet. Both the main scan and its end-of-window probe must finish empty before the drill follows the printed next-window instruction. The heir derives the matching signing descriptor, builds a payment from the discovered coin, and signs it. The issuing node compares the outpoint, amount, change address and index to its own record and confirms the payment after the heir lock matures.
+Selecting `nightly cli` or `nightly wallet` runs the personal-kit journey once. A separate issuer funds a random change index from 1,000 through 1,999 and retains the expected outpoint. Liz receives only her freshly captured kit photo and a clean copy of the public chain at that block. She runs `mr export` for the Refugium wallet. For that Refugium wallet, both the main scan and its end-of-window probe must finish empty before the drill follows the printed next-window instruction. The heir derives the matching signing descriptor, builds a payment from the discovered coin, and signs it. The issuing node compares the outpoint, amount, change address and index to its own record and confirms the payment after the heir lock matures.
 
 The test exercises one additional 1,000-address window. An empty window can also precede funds farther away. The scenario excludes auxiliary BIP85 child wallets.
 

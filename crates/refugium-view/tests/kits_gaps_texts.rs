@@ -45,6 +45,13 @@ fn kits_missing_list() {
 
 #[test]
 fn kits_name_refused() {
+    for name in [
+        "bacon flag gas slice summer they",
+        "xprv123456789012345678901234",
+    ] {
+        assert!(name_refusal(name).is_some());
+    }
+    assert_eq!(name_refusal("bacon flag gas slice summer"), None);
     for ok in [
         "Bob",
         "O'Brien-Ray, Jr. (2_x)",

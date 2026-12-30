@@ -45,8 +45,8 @@ use slint::{Color, ComponentHandle};
 
 /// The restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.3).
 const CARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
-const PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
-const PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const PLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7rpmzutcucy57627 mk1pppf4dppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5s56ks9yxxaz0jljm740axm";
+const PLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 /// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
@@ -58,8 +58,6 @@ const N: &str = "watch-52f7710e";
 const DESCRIPTORS: usize = 34;
 /// BIP 173's testnet example (a signet address).
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-/// BIP 174's magic and two more bytes, as `walletcreatefundedpsbt` gives
-/// them in base64.
 /// mr's change address at index 0 of the restore set (member (0, 0)'s change chain): the PSBT
 /// bytes pay it, so the scripted Build asserts the export gives it.
 const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
@@ -4384,8 +4382,9 @@ fn round_no_call_on_mock_time() {
             found_wide.push((name, nw));
         }
     }
-    // `sitting_spawn.rs` 1 (W2 A4): the 20 ms poll of the `mr sit` child's `try_wait`
-    // in its start watch; a real process deadline the mock clock cannot drive.
+    // `sitting_spawn.rs` 3: the 10 s limit of the format probe (its output, then its exit), and
+    // (W2 A4) the 20 ms poll of the `mr sit` child's `try_wait`
+    // in its start watch; real process deadlines the mock clock cannot drive.
     // `picker.rs` 3: `#[cfg(test)]` rows only (rw#160 review I1 off-thread bound, M1
     // panic row); production picker code has no timer.
     // `create_round/sitting.rs` 1 (four patterns) and 4 (wider patterns) (rw#152 H-12): the
@@ -4400,7 +4399,7 @@ fn round_no_call_on_mock_time() {
                 .filter(|(f, n)| {
                     !((f == "child.rs" && *n == child)
                         || (f == "launcher.rs" && *n == launcher)
-                        || (f == "sitting_spawn.rs" && *n == 1)
+                        || (f == "sitting_spawn.rs" && *n == 3)
                         || (f == "create_round/sitting.rs" && *n == sitting)
                         || (f == "picker.rs" && *n == 3))
                 })

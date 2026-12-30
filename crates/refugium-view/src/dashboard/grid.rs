@@ -12,7 +12,8 @@ pub mod texts;
 
 use crate::balance::FirstEpoch;
 use crate::epoch::{EpochValues, Kind};
-use crate::wallet::{Lock, PartKind, Reading, read_label};
+use crate::wallet::label::date_can_come_first;
+use crate::wallet::{Lock, PartKind, Passed, Reading, read_label};
 
 /// One counted output of a wallet of the grid.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +26,8 @@ pub struct GridCoin {
     pub txid: String,
     /// Its output index.
     pub vout: u32,
+    /// The time of the block that holds it (Unix seconds), when Core gave it.
+    pub time: Option<u64>,
 }
 
 /// One receive member (e, s) of shape k, with its label and counted outputs.
@@ -98,6 +101,9 @@ pub struct First {
     pub slot: usize,
     /// The opening path.
     pub path: Path,
+    /// When the coin opens (Unix seconds), when that wait counts time: `f` then only places it,
+    /// at 600 seconds a block.
+    pub timed: Option<u64>,
 }
 
 /// A calendar cell's date and placement height (GR-2).
@@ -136,13 +142,16 @@ pub struct Cell {
     pub funded: bool,
     /// The cell's first coins; none for an empty cell, a calendar cell or no opening.
     pub first: Option<First>,
-    /// The SP-2 kind; none when d(k) is refused.
+    /// The SP-2 kind; none when d(k) or o(k) is refused.
     pub kind: Option<Kind>,
     /// The epoch date H of wallet (k, e).
     pub epoch_date: Option<i64>,
     pub calendar: Option<Calendar>,
     /// A cell with no opening (GR-5.4).
     pub no_opening: bool,
+    /// The opening known of a cell where one heir's wait could not be counted (then `first` is
+    /// none): the coins open there at the latest.
+    pub at_latest: Option<u64>,
     pub tag: Option<Tag>,
     /// The opening height of a coin confirmed in the next block (`<NEW WHEN>`, GR-2), by wallet (k, e).
     pub new_opening: Option<u64>,
@@ -153,19 +162,25 @@ pub struct Cell {
     pub oldest_open: Option<u64>,
     /// N of the first coins: the smallest N among the wallets that hold them (GR-6, ruling Q2).
     pub first_n: Option<u64>,
-    /// Some wallet of the cell holding coins has a floor (SP-2): epoch e being open does not open its coins
+    /// Some heir of a wallet of the cell holding coins waits beside a block or date (SP-2): epoch e being open does not open its coins
     /// (GR-5.4, rw#155 class B s1 I-2).
     pub floored: bool,
     /// Move forward has a target (GR-5.4): d(k) is an epoch and the read lists wallet (k, t).
     pub move_target: bool,
-    /// The epoch is open and its calendar date is reached: only then does a text say the date
-    /// is past.
+    /// The epoch is open and its calendar date (its calendar floor, when it has no such date) is
+    /// reached: only then does a text say the date is past.
     pub calendar_reached: bool,
+    /// The epoch is open and its calendar floor is reached.
+    pub floor_reached: bool,
     /// The epoch is open and a date its label names is reached (or it names none): the kind alone
     /// never says the epoch opened (rw-open-kind-claims-anchor-only).
     pub date_reached: bool,
     /// Who the cell's sentences name, when somebody else can spend its wait wallet now.
     pub who: Option<CellWho>,
+    /// The calendar date (or calendar floor) of a funded wait cell when it is still ahead and
+    /// epoch e is inside the lead, or open by its height alone. The date can open the coins
+    /// before `first`, which counts heights only, so the cell says Move soon.
+    pub soon_date: Option<Calendar>,
 }
 
 /// The names in the sentences of a wait cell that somebody else can spend from now
@@ -204,7 +219,7 @@ impl Cell {
         }
         let amber = self.warns();
         let none = Some(Ring { arc: None, amber });
-        if self.kind.is_none() || !self.funded || self.no_opening {
+        if self.kind.is_none() || !self.funded || self.no_opening || self.soon_date.is_some() {
             return none;
         }
         match self.first {
@@ -328,26 +343,22 @@ impl Grid {
                 .map(|e| {
                     let mut c = build_cell(read, k, *e);
                     // Move forward has a target (GR-5.4): d(k) is an epoch and the read lists wallet (k, t).
-                    c.move_target =
-                        crate::action::target_epoch(crate::action::ActionKind::Move, *e, &d_k)
-                            .is_some_and(|t| {
-                                read.epochs
-                                    .limit
-                                    .get(k)
-                                    .copied()
-                                    .flatten()
-                                    .is_none_or(|l| t <= l)
-                                    && read
-                                        .wallets
-                                        .iter()
-                                        .any(|w| w.k == k && w.e == t && w.s == 0)
-                            });
+                    c.move_target = crate::balance::listed_move(
+                        *e,
+                        &d_k,
+                        read.epochs.limit.get(k).copied().flatten(),
+                        |t| {
+                            read.wallets
+                                .iter()
+                                .any(|w| w.k == k && w.e == t && w.s == 0)
+                        },
+                    );
                     c
                 })
                 .collect();
             let total = cells.iter().fold(0u64, |t, c| t.saturating_add(c.amount));
             let axis = axis_of(read, k);
-            let d = read.epochs.d.get(k).cloned().unwrap_or(FirstEpoch::None);
+            let d = d_k;
             let o = read.epochs.o.get(k).cloned().unwrap_or(FirstEpoch::None);
             let refused =
                 matches!(d, FirstEpoch::Refused(_)) || matches!(o, FirstEpoch::Refused(_));
@@ -467,39 +478,102 @@ fn axis_of(read: &GridRead, k: usize) -> Axis {
     }
 }
 
-/// The opening heights of a coin confirmed at `h` (`None`: unconfirmed) under `r` (GR-2): on the
-/// date path (parts with a `from` lock and no wait) and on the wait path (parts with a wait).
-/// A part opens at the latest of its locks; a part with a date lock counts only once the date is
-/// reached (`open`: the epoch open and its time deadline passed) and only for the label's earliest
-/// date, and then a part of nothing but that date opens at `blocks`.
-fn openings(r: &Reading, h: Option<u64>, blocks: u64, open: bool) -> (Option<u64>, Option<u64>) {
-    let mut date = None::<u64>;
-    let mut wait = None::<u64>;
-    let earliest = r.earliest_date();
-    for p in r.parts.iter().filter(|p| p.kind != PartKind::Open) {
+/// When a part opens: the height it is placed at, and the time when a wait that counts time
+/// decides it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Opening {
+    f: u64,
+    timed: Option<u64>,
+}
+
+/// A coin's openings under its wallet's label.
+#[derive(Clone, Debug, Default)]
+struct Openings {
+    /// The first of the date path (parts with a `from` lock and no wait).
+    date: Option<Opening>,
+    /// The first of the wait path (parts with a wait).
+    wait: Option<Opening>,
+    /// Each part that has an opening, by its place in the label.
+    parts: Vec<(usize, u64)>,
+    /// A part waits for a time counted from the coin's block, and that block's time is not known.
+    uncounted: bool,
+}
+
+/// The tip a read is counted at.
+#[derive(Clone, Copy, Debug)]
+struct Now {
+    blocks: u64,
+    mediantime: u64,
+}
+
+/// The openings of a coin confirmed at height and time `coin` (`None`: unconfirmed) under `r`
+/// (GR-2). A part opens at the latest of its locks; a part with a date lock counts only once that
+/// date is `passed`, and a part of nothing but passed dates opens at the tip. A wait that counts
+/// time (BIP 68) runs from the time of the coin's block to the tip's median time; what is left of
+/// it is placed at 600 seconds a block.
+fn openings(
+    r: &Reading,
+    coin: Option<(u64, Option<u64>)>,
+    now: Now,
+    passed: Passed<'_>,
+) -> Openings {
+    let blocks = now.blocks;
+    let mut found = Openings::default();
+    // The parts whose date is still ahead and whose own wait ends after it.
+    let mut waits_longer = vec![];
+    for (i, p) in r.parts.iter().enumerate() {
+        if p.kind == PartKind::Open {
+            continue;
+        }
         let mut at = 0u64;
+        let mut timed = None;
         let mut only_date = true;
         let mut ok = true;
+        let mut ahead: Option<&str> = None;
         for l in &p.locks {
             match l {
-                Lock::Wait { n, seconds } => {
+                Lock::Wait { n, seconds: false } => {
                     only_date = false;
-                    match (h, seconds) {
-                        (Some(h), false) => at = at.max(h.saturating_add(*n)),
-                        _ => ok = false,
+                    match coin {
+                        Some((h, _)) => {
+                            let f = h.saturating_add(*n);
+                            if f > at {
+                                (at, timed) = (f, None);
+                            }
+                        }
+                        None => ok = false,
+                    }
+                }
+                Lock::Wait { n, seconds: true } => {
+                    only_date = false;
+                    match coin {
+                        Some((_, Some(time))) => {
+                            let end = time.saturating_add(*n);
+                            let left = end.saturating_sub(now.mediantime).div_ceil(600);
+                            let f = blocks.saturating_add(left);
+                            if f > at {
+                                (at, timed) = (f, Some(end));
+                            }
+                        }
+                        Some((_, None)) => {
+                            ok = false;
+                            found.uncounted = true;
+                        }
+                        None => ok = false,
                     }
                 }
                 Lock::FromHeight(x) => {
                     only_date = false;
                     match u64::try_from(*x) {
-                        Ok(x) => at = at.max(x),
+                        Ok(x) if x > at => (at, timed) = (x, None),
+                        Ok(_) => {}
                         Err(_) => ok = false,
                     }
                 }
                 Lock::FromDate(d) => {
-                    // Only the earliest date is the one a reached date reaches (rw#143 C-A).
-                    if !open || Some(d.as_str()) != earliest {
-                        ok = false;
+                    // Each heir can have a date of their own, so every date is judged by itself.
+                    if !passed.date(d) {
+                        ahead = ahead.max(Some(d));
                     }
                 }
                 Lock::FromNever => ok = false,
@@ -509,17 +583,48 @@ fn openings(r: &Reading, h: Option<u64>, blocks: u64, open: bool) -> (Option<u64
         if !ok {
             continue;
         }
+        if let Some(d) = ahead {
+            if p.kind == PartKind::Floored && passed.passed_by(d, at) {
+                waits_longer.push((i, Opening { f: at, timed }));
+            }
+            continue;
+        }
         if only_date {
             at = blocks;
         }
+        found.parts.push((i, at));
         let slot = if p.kind == PartKind::Date {
-            &mut date
+            &mut found.date
         } else {
-            &mut wait
+            &mut found.wait
         };
-        *slot = Some(slot.map_or(at, |s| s.min(at)));
+        if slot.is_none_or(|s| at < s.f) {
+            *slot = Some(Opening { f: at, timed });
+        }
     }
-    (date, wait)
+    // While every part waits for a date there is no one height ([`Reading::coin_open_height_reached`]).
+    if found.date.is_some() || found.wait.is_some() {
+        for (i, o) in waits_longer {
+            found.parts.push((i, o.f));
+            if found.wait.is_none_or(|s| o.f < s.f) {
+                found.wait = Some(o);
+            }
+        }
+    }
+    found
+}
+
+/// The dates of `w`'s label `r` that are passed at the read. mr's time deadline (`open`) is the main
+/// wallet's; a variant can have a date of its own, judged by its day.
+fn passed_of<'a>(w: &GridWallet, r: &'a Reading, now: Now, open: bool, known: bool) -> Passed<'a> {
+    let passed = if w.s == 0 {
+        r.passed(open, now.mediantime)
+    } else if known {
+        Passed::by_day(now.mediantime)
+    } else {
+        Passed::default()
+    };
+    passed.at_tip(now.blocks, now.mediantime)
 }
 
 fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
@@ -530,7 +635,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         .filter(|w| w.k == k && w.e == e)
         .collect();
     let slot0 = wallets.iter().find(|w| w.s == 0);
-    let r0 = slot0.and_then(|w| reading_of(w));
+    let mut r0 = slot0.and_then(|w| reading_of(w));
     // With o(k) refused the cell shows no tag and no open claim, as with d(k) refused (GR-5.4, Brian 2026-11-20).
     let o_refused = matches!(read.epochs.o.get(k), Some(FirstEpoch::Refused(_)));
     let kind = if o_refused {
@@ -555,41 +660,73 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         .filter(|w| w.s > 0 && w.coins.iter().any(|c| c.sats > 0))
         .count();
     let funded = amount > 0;
-    let calendar = r0.as_ref().and_then(|r| {
-        let date = time_lock_date(r)?;
+    let placed = |date: String| {
         let hp = i64::try_from(blocks)
             .ok()?
             .checked_add((date_unix(&date)? - i64::try_from(read.epochs.mediantime).ok()?) / 600)?;
         Some(Calendar { date, hp })
-    });
+    };
+    let calendar = r0.as_ref().and_then(time_lock_date).and_then(placed);
     // The first coins: the smallest opening over every coin of every wallet of the cell.
     let mut first: Option<First> = None;
     let mut first_who: Option<String> = None;
+    let mut uncounted = false;
+    // The earliest date still ahead that opens a coin before the opening it is given here: that of an
+    // heir who waits for the date too, and whose own wait ends sooner.
+    let mut sooner: Option<String> = None;
+    let now = Now {
+        blocks,
+        mediantime: read.epochs.mediantime,
+    };
     let mut cands: Vec<(u64, Option<u64>)> = vec![];
     if calendar.is_none() {
         for w in wallets.iter().filter(|w| !w.coins.is_empty()) {
             let Some(r) = reading_of(w) else { continue };
+            let passed = passed_of(w, &r, now, open, kind.is_some());
             for c in &w.coins {
                 let h = (c.confirmations > 0).then(|| (blocks + 1).saturating_sub(c.confirmations));
-                let (date, wait) = openings(&r, h, blocks, open);
+                let found = openings(&r, h.map(|h| (h, c.time)), now, passed);
+                uncounted |= found.uncounted;
+                let (date, wait) = (found.date, found.wait);
                 // An unconfirmed coin's wait path opens no sooner than its confirmation in the next
                 // block plus N, a height not yet known: the date counts only if it is no later than
                 // that bound, else the coin has no opening yet (W-E5).
                 if h.is_none() {
-                    let bound = openings(&r, Some(blocks + 1), blocks, open).1;
+                    let next = Some((blocks + 1, Some(now.mediantime)));
+                    let bound = openings(&r, next, now, passed).wait;
                     if let (None, Some(b)) = (wait, bound)
-                        && date.is_none_or(|d| d > b)
+                        && date.is_none_or(|d| d.f > b.f)
                     {
                         continue;
                     }
                 }
-                let (f, path) = match (date, wait) {
-                    (Some(d), Some(x)) if d <= x => (d, Path::Date),
+                let (Opening { f, timed }, path) = match (date, wait) {
+                    (Some(d), Some(x)) if d.f <= x.f => (d, Path::Date),
                     (Some(_), Some(x)) => (x, Path::Wait),
                     (Some(d), None) => (d, Path::Date),
                     (None, Some(x)) => (x, Path::Wait),
                     (None, None) => continue,
                 };
+                if let Some(h) = h.filter(|_| f > blocks) {
+                    let every = Passed::by_day(i64::MAX.unsigned_abs());
+                    let by_date = openings(&r, Some((h, c.time)), now, every).parts;
+                    let ahead = by_date
+                        .iter()
+                        .filter(|(_, at)| *at < f)
+                        .filter_map(|(i, _)| r.parts.get(*i))
+                        .filter(|p| p.kind == PartKind::Floored)
+                        .flat_map(|p| &p.locks)
+                        .filter_map(|l| match l {
+                            Lock::FromDate(d)
+                                if !passed.date(d)
+                                    && date_can_come_first(d, f, (blocks, now.mediantime)) =>
+                            {
+                                Some(d.clone())
+                            }
+                            _ => None,
+                        });
+                    sooner = sooner.into_iter().chain(ahead).min();
+                }
                 cands.push((f, r.wait_blocks));
                 let better = match first {
                     None => true,
@@ -598,18 +735,35 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                     }
                 };
                 if better {
-                    first_who = crate::wallet::others(&w.label, read.roles_known)
-                        .map(|o| o.first(h.unwrap_or(blocks + 1), open));
+                    first_who = crate::wallet::others(&w.label, read.roles_known).map(|o| {
+                        if r.seconds_wait {
+                            let at = |(_, at): &&(usize, u64)| *at == f;
+                            let parts = found.parts.iter().filter(at).map(|(i, _)| *i);
+                            o.at_parts(&parts.collect::<Vec<_>>())
+                        } else {
+                            o.first(h.unwrap_or(blocks + 1), passed)
+                        }
+                    });
                     first = Some(First {
                         f,
                         l: i64::try_from(f).unwrap_or(i64::MAX)
                             - i64::try_from(blocks).unwrap_or(0),
                         slot: w.s,
                         path,
+                        timed,
                     });
                 }
             }
         }
+    }
+    // It stands in the cell as the epoch's own date does.
+    let mut sooner_named = false;
+    if let (Some(r), Some(d)) = (r0.as_mut(), sooner)
+        && r.is_wait
+        && r.calendar_date.as_ref().is_none_or(|own| d < *own)
+    {
+        r.calendar_date = Some(d);
+        sooner_named = true;
     }
     // N of the first coins: the smallest N among the wallets that hold first coins (ruling Q2).
     let first_n = first.and_then(|fc| {
@@ -623,10 +777,19 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         None
     } else {
         r0.as_ref().and_then(|r| {
-            let (d, w) = openings(r, Some(blocks + 1), blocks, open);
-            match (d, w) {
-                (Some(d), Some(w)) => Some(d.min(w)),
-                (d, w) => d.or(w),
+            // A deposit made now; a wallet whose every wait counts time has no height to show.
+            let blocks_too = r.parts.iter().any(|p| {
+                let height = |l: &Lock| !matches!(l, Lock::Wait { seconds: true, .. });
+                p.kind != PartKind::Open && p.locks.iter().all(height)
+            });
+            let time = blocks_too.then_some(now.mediantime);
+            let passed = r
+                .passed(open, now.mediantime)
+                .at_tip(blocks, now.mediantime);
+            let o = openings(r, Some((blocks + 1, time)), now, passed);
+            match (o.date, o.wait) {
+                (Some(d), Some(w)) => Some(d.f.min(w.f)),
+                (d, w) => d.or(w).map(|o| o.f),
             }
         })
     };
@@ -657,20 +820,32 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     let no_opening = calendar.is_none()
         && first.is_none()
         && considered.iter().all(|w| {
-            reading_of(w).is_none_or(|r| r.epoch_date.is_none() && r.wait_blocks.is_none())
+            reading_of(w).is_none_or(|r| {
+                r.epoch_date.is_none() && r.wait_blocks.is_none() && !(funded && r.is_wait)
+            })
         });
     let path = if calendar.is_some() {
         Some(Path::Date)
     } else {
         first.map(|f| f.path)
     };
-    let floored = considered
-        .iter()
-        .any(|w| reading_of(w).is_some_and(|r| r.floor != crate::wallet::Floor::None));
-    let has_date = r0.as_ref().is_some_and(|r| {
-        r.calendar_date.is_some() || matches!(r.floor, crate::wallet::Floor::Calendar(_))
+    let floored = considered.iter().any(|w| {
+        reading_of(w).is_some_and(|r| r.parts.iter().any(|p| p.kind == PartKind::Floored))
     });
-    let calendar_reached = open && has_date;
+    // The epoch's calendar date and its calendar floor, each judged by itself: they can belong to
+    // different heirs.
+    let date = r0.as_ref().and_then(|r| r.calendar_date.as_deref());
+    let floor = r0.as_ref().and_then(|r| match &r.floor {
+        crate::wallet::Floor::Calendar(d) => Some(d.as_str()),
+        _ => None,
+    });
+    let passed = |d: &&str| {
+        r0.as_ref()
+            .is_some_and(|r| r.passed(open, now.mediantime).date(d))
+    };
+    let has_date = date.is_some() || floor.is_some();
+    let floor_reached = floor.as_ref().is_some_and(passed);
+    let calendar_reached = date.as_ref().map_or(floor_reached, passed);
     let height_reached = epoch_date.is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
     let date_reached = kind == Some(Kind::Open)
         && (height_reached || calendar_reached || (epoch_date.is_none() && !has_date));
@@ -683,14 +858,52 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         path,
         floored,
     );
+    // A date still ahead of a wait cell, with epoch e inside the lead or open by its height
+    // alone: it can open the coins whatever their wait has left (architect rw169 Q1).
+    let soon_date = r0
+        .as_ref()
+        .filter(|r| {
+            r.is_wait
+                && (matches!(tag, Some(Tag::Funded | Tag::RefreshSoon))
+                    || (tag == Some(Tag::MoveSoon) && first.is_some_and(|f| f.timed.is_some())))
+        })
+        .filter(|_| matches!(kind, Some(Kind::InsideLead | Kind::Open)))
+        .and_then(|_| {
+            let ahead = [floor, date].into_iter().flatten().filter(|d| !passed(d));
+            ahead.min().map(str::to_owned)
+        })
+        .and_then(placed)
+        // The epoch's kind is not counted from this heir's date, so the lead is counted here.
+        .filter(|d| !sooner_named || d.hp.saturating_sub_unsigned(blocks) <= lead_blocks());
+    let tag = if soon_date.is_some() {
+        Some(Tag::MoveSoon)
+    } else {
+        tag
+    };
+    // A coin whose wait counts time, with no time known for its block: that heir may be able to
+    // spend it already, so the cell names no opening and never reads Funded. What is known to open
+    // inside the lead keeps its warning, and places the row.
+    let uncounted = uncounted && tag.is_some() && tag != Some(Tag::OpenToHeir);
+    let at_latest = first.filter(|_| uncounted).map(|f| f.f);
+    let (first, first_n, no_opening, tag) = if uncounted {
+        (None, None, true, tag.filter(|t| *t != Tag::Funded))
+    } else {
+        (first, first_n, no_opening, tag)
+    };
     let who = slot0
         .and_then(|w| crate::wallet::others(&w.label, read.roles_known))
         .map(|o| CellWho {
             open: o.open_lines(),
             first: first_who.unwrap_or_default(),
-            next: o.first(blocks + 1, open),
+            next: r0.as_ref().map_or_else(String::new, |r| {
+                let passed = r.passed(open, now.mediantime);
+                o.first(blocks + 1, passed.at_tip(blocks, now.mediantime))
+            }),
             wait: o.wait(),
-            calendar: o.calendar(),
+            calendar: r0
+                .as_ref()
+                .and_then(|r| r.calendar_date.as_deref())
+                .map_or_else(String::new, |d| o.calendar(d)),
             later: o.later(),
         });
     Cell {
@@ -706,6 +919,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         epoch_date,
         calendar,
         no_opening,
+        at_latest,
         tag,
         new_opening,
         reading: r0,
@@ -714,8 +928,10 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         floored,
         move_target: false,
         calendar_reached,
+        floor_reached,
         date_reached,
         who,
+        soon_date,
     }
 }
 
@@ -745,9 +961,13 @@ fn tag_of(
         // An open epoch whose date is still ahead (an anchor-only axis) still asks for a move.
         && (kind == Kind::InsideLead
             || (kind == Kind::Open && !floored)
-            || (soon && first.is_some_and(|f| f.slot > 0)))
+            || (soon && (kind == Kind::Open || first.is_some_and(|f| f.slot > 0))))
     {
-        // A variant's heir date can be earlier than slot 0's, which d(k) is counted from.
+        // An heir's block inside the lead warns whatever the epoch's kind: a variant's can be earlier
+        // than slot 0's, which d(k) is counted from, and another heir's date can have opened the epoch.
+        Tag::MoveSoon
+    } else if soon && first.is_some_and(|f| f.path == Path::Wait && f.timed.is_some()) {
+        // A wait that counts time ends on a date, and is warned as one.
         Tag::MoveSoon
     } else if !calendar && path == Some(Path::Wait) && soon {
         Tag::RefreshSoon

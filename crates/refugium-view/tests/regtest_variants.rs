@@ -141,6 +141,22 @@ fn vm_regtest_move_in() {
     a.finish_continue(&mut b, &s.m, &mut s.node, done);
     let v = a.view(&b, &s.m, &s.node).expect("view");
     assert!(a.at_step2(), "{:?} {:?}", v.result, v.changed);
+    let review = v.step2.expect("step 2");
+    let fee = review
+        .lines
+        .iter()
+        .find(|l| l.starts_with("Fee: "))
+        .expect("fee");
+    let (_, rate) = fee
+        .strip_suffix(" sat/vB)")
+        .and_then(|s| s.split_once(" sBTC ("))
+        .expect("paid rate");
+    let (whole, frac) = rate.split_once('.').expect("decimal rate");
+    assert_eq!(frac.len(), 3, "{fee}");
+    assert!(
+        frac.bytes().all(|b| b.is_ascii_digit()) && whole.parse::<u64>().unwrap() >= 2,
+        "{fee}"
+    );
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("refugium-view")
         .join(format!("move-in-{}", std::process::id()));

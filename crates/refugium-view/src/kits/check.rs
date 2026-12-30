@@ -46,6 +46,8 @@ pub enum CheckRefusal {
         name: String,
         /// S1 to S4.
         state: State,
+        /// The coins have moved: this Refugium makes no more kits (KP-98).
+        moved: bool,
     },
     /// A request this program did not save, or a changed one (KP-28).
     UnknownRequest,
@@ -73,18 +75,27 @@ impl CheckRefusal {
                 letter,
                 name,
                 state,
-            } => format!("{} {}", words::KP_97, words::KP_93)
-                .replace("<L>", &letter.to_string())
-                .replace("<name>", name)
-                .replace(
-                    "<gone, an old kit, given or packed>",
-                    match state {
-                        State::Gone => "gone",
-                        State::OldKit => words::AN_OLD_KIT,
-                        State::Given => "given",
-                        _ => "packed",
-                    },
-                ),
+                moved,
+            } => format!(
+                "{} {}",
+                words::KP_97,
+                if *moved {
+                    words::EXTRA_PLATE_OLD_KIT
+                } else {
+                    words::KP_93
+                }
+            )
+            .replace("<L>", &letter.to_string())
+            .replace("<name>", name)
+            .replace(
+                "<gone, an old kit, given or packed>",
+                match state {
+                    State::Gone => "gone",
+                    State::OldKit => words::AN_OLD_KIT,
+                    State::Given => "given",
+                    _ => "packed",
+                },
+            ),
             CheckRefusal::UnknownRequest => words::KP_28.to_owned(),
             CheckRefusal::Used { letter, day } => words::KP_29
                 .replace("<L>", &letter.to_string())
@@ -131,6 +142,7 @@ pub fn read(
             letter: file.letter,
             name: p.name.clone(),
             state: *s,
+            moved: record.moved.is_some(),
         });
     }
     let request = record

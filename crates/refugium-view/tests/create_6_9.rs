@@ -137,7 +137,9 @@ fn rv_fp_mismatch_not_counted() {
     let mut w = Walk::new(winput(abc(), vec![r]));
     assert_eq!(
         w.answer_fp('A', false).as_deref(),
-        Some("The device holds another seed or passphrase. Wipe it and load seed A again.")
+        Some(
+            "The device holds another seed or passphrase. Load seed A on a new or empty device. Do not wipe this one unless its own seed is backed up."
+        )
     );
     assert!(w.answer_addr('A', 0, true).is_none());
     assert!(!w.is_counted('A', 0));
@@ -152,7 +154,7 @@ fn rv_open_address_differs_not_counted() {
     assert_eq!(
         w.answer_addr('A', 0, false).as_deref(),
         Some(
-            "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+            "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched. On the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Send nothing to Savings until this device shows the same address."
         )
     );
     assert!(
@@ -168,7 +170,7 @@ fn rv_open_address_differs_not_counted() {
     w.answer_fp('A', true);
     let t = w.answer_addr('A', 0, false).unwrap();
     assert!(t.ends_with(
-        " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the device from the sitting's backup."
+        " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the sitting's backup on a new or empty device, and not on this one unless its own seed is backed up."
     ));
 }
 
@@ -194,11 +196,11 @@ fn rv_open_load_texts_after_skip() {
     let w = Walk::new(input);
     assert_eq!(
         w.seed_text(SeedScreen::Load('A')),
-        "Load seed A into Ann's signing device from the words written down at the sitting (shown once there, never checked). If seed A has a passphrase, set it on the device too. Type the words only on the device."
+        "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed A into Ann's signing device from the words written down at the sitting (shown once there, never checked). If seed A has a passphrase, set it on the device too. Type the words only on the device."
     );
     assert!(!w.seed_text(SeedScreen::Load('A')).contains("backup"));
     assert!(w.devices_intro().starts_with(
-        "Backups were skipped in the sitting (test network): load each seed from the words written down there."
+        "Backups were skipped in the sitting (test network): the only copy of each seed is the words written down there."
     ));
 }
 
@@ -369,17 +371,17 @@ fn rv_open_load_and_register_texts() {
     let w = Walk::new(winput(seeds, vec![r0, r1]));
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('A')),
-        "Type the 24 words from seed A's backup page into the signing device."
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed A's backup page into the signing device."
     );
     assert_eq!(
         w.seed_more(SeedScreen::Load('A')).as_deref(),
         Some(
-            "Load seed A into Ann's signing device from its backup SEED A. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed A has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+            "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed A into Ann's signing device from its backup SEED A. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed A has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
         )
     );
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('C')),
-        "On the offline computer, regrow seed C from root 2's backup with this command."
+        "On the offline computer, regrow seed C from root 2's backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up."
     );
     assert_eq!(
         w.seed_command(SeedScreen::Load('C')).as_deref(),
@@ -388,7 +390,7 @@ fn rv_open_load_and_register_texts() {
     assert_eq!(
         w.seed_more(SeedScreen::Load('C')).as_deref(),
         Some(
-            "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one. If root 2's passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
+            "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device (a new or empty one, and no other unless its own seed is backed up), with seed C's passphrase if it has one. If root 2's passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
         )
     );
     assert_eq!(
@@ -432,7 +434,7 @@ fn rv_open_load_and_register_texts() {
     let t = w.reg_refused_text('A', 1);
     assert!(t.starts_with("The signer refused it."), "{t}");
     assert!(t.ends_with(
-        " This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold Spare: register Spare on another type of device."
+        " This device's fingerprint matched. If it says the policy is too large or not supported, this device type cannot hold Spare: register Spare on another type of device."
     ));
 }
 
@@ -857,6 +859,83 @@ fn rv_walk_ui_buttons_answer_the_walk() {
     assert!(!w.record().devices.iter().any(|d| d.fp_matched));
 }
 
+/// The walk says "Seed <L>'s device is registered for <refuge>" only of a device that is counted
+/// there: not after "No, it is different", not after Skip on any screen, and not on the way Back.
+#[test]
+fn rv_walk_ui_never_says_registered_of_an_uncounted_device() {
+    use refugium_view::create::walk_ui::WalkUi;
+    const CLAIM: &str = "device is registered for";
+    fn press(ui: &mut WalkUi, w: &mut Walk, label: &str) {
+        let v = ui.view(w, &[]);
+        let b = v.buttons.iter().position(|b| b == label);
+        let b = b.unwrap_or_else(|| panic!("no button {label:?} on {v:?}"));
+        ui.press(w, &[], None, b);
+    }
+    // Two refuges, so that a screen follows the first refuge's; Ann alone spends from each.
+    let start = || {
+        let one = |n: &str| wrefuge(n, "A", vec![wpath(&[&[0]], false)]);
+        let mut w = Walk::new(winput(abc(), vec![one("Savings"), one("Spare")]));
+        let mut ui = WalkUi::new();
+        press(&mut ui, &mut w, "Skip");
+        ui.press(&mut w, &[], Some(0), 0);
+        press(&mut ui, &mut w, "My device now holds my seed");
+        (ui, w)
+    };
+    let mut said = Vec::new();
+    let mut look = |case: &str, ui: &WalkUi, w: &Walk| {
+        let text = ui.view(w, &[]).text;
+        if text.contains(CLAIM) {
+            said.push(format!("{case}: {text}"));
+        }
+    };
+
+    let (mut ui, mut w) = start();
+    for label in ["It matches", "Done", "No, it is different"] {
+        press(&mut ui, &mut w, label);
+    }
+    assert!(!w.is_counted('A', 0));
+    look("different", &ui, &w);
+    let text = ui.view(&w, &[]).text;
+    assert!(
+        text.starts_with("This device's address for Savings differs"),
+        "the walk's sentence stays on the next page: {text}"
+    );
+
+    // A mismatch is told too when the fingerprint screen was skipped.
+    let (mut ui, mut w) = start();
+    for label in ["Skip", "Done", "No, it is different"] {
+        press(&mut ui, &mut w, label);
+    }
+    look("different, fingerprint skipped", &ui, &w);
+    let text = ui.view(&w, &[]).text;
+    let told = text.contains("This device's address for Savings differs");
+
+    let (mut ui, mut w) = start();
+    for _ in 0..3 {
+        press(&mut ui, &mut w, "Skip");
+    }
+    assert!(w.record().devices.iter().all(|d| d.counts.is_empty()));
+    look("skipped", &ui, &w);
+
+    // From the second refuge's screens, Back passes over the first one's missing match too.
+    let (mut ui, mut w) = start();
+    while !ui.view(&w, &[]).text.contains("Spare") {
+        press(&mut ui, &mut w, "Skip");
+    }
+    press(&mut ui, &mut w, "Back");
+    look("back", &ui, &w);
+    assert!(said.is_empty(), "{said:#?}");
+    assert!(told, "the mismatch passed without a word");
+
+    // A match still ends on the sentence.
+    let (mut ui, mut w) = start();
+    for label in ["It matches", "Done", "Yes, it matches"] {
+        press(&mut ui, &mut w, label);
+    }
+    assert!(w.is_counted('A', 0));
+    assert!(ui.view(&w, &[]).text.contains(CLAIM));
+}
+
 /// R52 (DS-16): on testnet4 the plan's network line is `testnet`; OP-LOAD-ROOT and the 2575
 /// note print `--network testnet`, never `testnet4`, and the printed flag is one mr-sitting takes.
 #[test]
@@ -883,9 +962,9 @@ fn rv_printed_sitting_commands_use_plan_network() {
     assert!(printed.starts_with("mr-sitting child "), "{printed}");
     // mr-sitting is Linux only (the mnemonic-refugium README: "the `mr-sitting` binary (Linux
     // only)"; it builds on libc, memlock and a pty), so no helper ships for Windows. The spawns
-    // run where it ships (`cfg(unix)`, with MR_SITTING_BIN set by the CI linux job and a missing
+    // run where it ships (`cfg(target_os = "linux")`, with MR_SITTING_BIN set by the CI linux job and a missing
     // binary a failure there); the printed-text assertions run on every platform.
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     {
         let args: Vec<&str> = printed.split(' ').skip(1).collect();
         let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
@@ -904,7 +983,7 @@ fn rv_printed_sitting_commands_use_plan_network() {
         "{note}"
     );
     assert!(!note.contains("testnet4"), "{note}");
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     {
         let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
         let status = std::process::Command::new(bin)

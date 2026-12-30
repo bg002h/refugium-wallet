@@ -97,6 +97,63 @@ fn enter_in_the_save_dialogs_fields_presses_save() {
     }
 }
 
+/// Ctrl and `k`, as the keyboard sends them.
+fn ctrl(app: &AppWindow, k: &str) {
+    use slint::platform::Key;
+    let w = app.window();
+    w.dispatch_event(WindowEvent::KeyPressed {
+        text: Key::Control.into(),
+    });
+    w.dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    w.dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+    w.dispatch_event(WindowEvent::KeyReleased {
+        text: Key::Control.into(),
+    });
+    slint::platform::update_timers_and_animations();
+}
+
+/// Pre-release review B: a paste that a password field refuses for its length,
+/// then Ctrl+Z, ended the program (Slint keeps the refused edit's undo item),
+/// and with it all unsaved work. GuardedField has the same guard since rw#305.
+#[test]
+fn undo_after_a_refused_password_does_not_end_the_program() {
+    for (open, field) in [
+        (false, "Password, hidden"),
+        (false, "Password again, hidden"),
+        (true, "Password, hidden"),
+    ] {
+        let app = app(true);
+        let sl = app.global::<SaveLoadBridge>();
+        if open {
+            sl.set_open_open(true);
+        } else {
+            sl.set_save_open(true);
+        }
+        click_field(&app, field);
+        i_slint_core::context::with_global_context(
+            || Err(slint::PlatformError::NoPlatform),
+            |ctx| {
+                ctx.platform().set_clipboard_text(
+                    &"x".repeat(120),
+                    i_slint_core::platform::Clipboard::DefaultClipboard,
+                );
+            },
+        )
+        .unwrap();
+        ctrl(&app, "v");
+        let held = if open {
+            sl.get_open_password()
+        } else if field.starts_with("Password again") {
+            sl.get_save_again()
+        } else {
+            sl.get_save_password()
+        };
+        assert_eq!(held, "", "120 characters are refused in {field:?}");
+        ctrl(&app, "z");
+        ctrl(&app, "y");
+    }
+}
+
 #[test]
 fn enter_in_a_field_presses_nothing_while_the_default_is_disabled() {
     let app = app(false);

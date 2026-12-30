@@ -907,6 +907,7 @@ fn pre_29_testnet4_shows_no_challenge_line() {
     assert_eq!(node.challenge_line(), None);
 }
 
+// The regtest CI lane enables test-regtest. A default run omits this row.
 #[cfg(feature = "test-regtest")]
 #[test]
 fn pre_29_regtest_shows_challenge_not_shown_line() {

@@ -7,7 +7,7 @@ use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, Tip, epoch_numeral, epoch_title};
 use crate::dashboard::grid::lead_blocks;
 use crate::epoch::Kind;
-use crate::wallet::label::{Reading, read_label};
+use crate::wallet::label::{Passed, Reading, date_can_come_first, read_label};
 
 use super::ActionKind;
 
@@ -167,9 +167,15 @@ fn date_clause(r: &Reading, h: u64, e: &str) -> Option<String> {
     }
 }
 
+/// The new coin can first confirm in the next block. Its wait starts there.
+fn new_wait_end(f: &Facts, wait: u64) -> u64 {
+    f.blocks + 1 + wait
+}
+
 /// The time line under Refresh's picture (board SynthConfirm): "now ends <DATE>" the oldest coins'
 /// opening while a wait runs, "ended <DATE>" (coordinator wording 2026-11-25) when they are open
-/// already, and "will end <DATE>" the new wait's. The dates are the ones the Details rows give;
+/// already, and "will end <DATE>" the new wait. An ended wait can have a date here even
+/// when Details has no corresponding date outside an Open epoch;
 /// `None` when the new wait has no height to give or a date cannot be told.
 fn time_line(
     r: &Reading,
@@ -184,7 +190,7 @@ fn time_line(
         None if src_open => format!("ended {}", about(u64::try_from(r.epoch_date?).ok()?, f)?),
         None => format!("ended {}", about(open_now(r, f)?, f)?),
     };
-    let will = new_open.or_else(|| src_open.then(|| f.blocks + 1 + wait))?;
+    let will = new_open.or_else(|| src_open.then(|| new_wait_end(f, wait)))?;
     Some(TimeLine {
         now_ends,
         will_end: refugium_words::variants::will_end_2(&about(will, f)?),
@@ -239,7 +245,19 @@ fn calendar(e: u64, amber: bool) -> TileView {
 /// The coins' opening height now (`None`: no confirmed coin or no height answer).
 fn open_now(r: &Reading, f: &Facts) -> Option<u64> {
     let confirmation = f.blocks.saturating_add(1).saturating_sub(f.oldest?);
-    r.opening_at_tip(confirmation, f.mediantime)
+    one_opening(r, f, confirmation)
+}
+
+/// The opening height of a coin first confirmed at `confirmation`; none when an heir's date still
+/// ahead can open it sooner (the caption then gives every condition).
+fn one_opening(r: &Reading, f: &Facts, confirmation: u64) -> Option<u64> {
+    let passed = Passed::own_day(f.mediantime).at_tip(f.blocks, f.mediantime);
+    if r.date_before_height(confirmation, (f.blocks, f.mediantime), passed)
+        .is_some()
+    {
+        return None;
+    }
+    r.coin_open_height_reached(confirmation, passed)
 }
 
 /// The Before tile and caption of a wait wallet's coins.
@@ -265,7 +283,16 @@ fn before_wait(r: &Reading, f: &Facts) -> Option<(TileView, String, Option<u64>)
     let caption = if amber {
         NEARLY_OVER.to_owned()
     } else {
-        format!("Opens in {}", wait_in(l).unwrap_or_default())
+        let mut s = format!("Opens in {}", wait_in(l).unwrap_or_default());
+        if let Some(d) = r
+            .calendar_date
+            .as_ref()
+            .filter(|d| date_can_come_first(d, h, (f.blocks, f.mediantime)))
+        {
+            s.push_str(", ");
+            s.push_str(&refugium_words::variants::or_on_if_that_comes_first(d));
+        }
+        s
     };
     let arc = Some(
         u32::try_from((u128::from(l) * 1000 / u128::from(full.max(1))).min(1000)).unwrap_or(1000),
@@ -288,7 +315,7 @@ fn after_line(r: &Reading, f: &Facts, e: u64) -> (String, Option<u64>) {
     if r.independent_path_open(f.blocks, f.mediantime) {
         return (OPEN_NOW.to_owned(), None);
     }
-    let Some(h) = r.opening_at_tip(f.blocks.saturating_add(1), f.mediantime) else {
+    let Some(h) = one_opening(r, f, f.blocks.saturating_add(1)) else {
         return (r.spending_conditions(), None);
     };
     let Some(wait) = wait_in(h.saturating_sub(f.blocks)) else {
@@ -510,19 +537,23 @@ pub(crate) fn name_the_wait(
         ActionKind::Move | ActionKind::MoveIn { .. } => f.tgt_label,
     };
     let Some(label) = label else { return };
-    let (Some(o), Some(r)) = (crate::wallet::others(label, roles_known), read_label(label)) else {
+    let Some(o) = crate::wallet::others(label, roles_known) else {
         return;
     };
-    let reached = r
-        .earliest_date()
-        .is_some_and(|d| d <= crate::wallet::texts::block_date(f.mediantime).as_str());
-    let who = o.first(f.blocks.saturating_add(1), reached);
+    let passed = Passed::own_day(f.mediantime).at_tip(f.blocks, f.mediantime);
+    let who = o.first(f.blocks.saturating_add(1), passed);
     if let Some(p) = picture {
         p.after_caption = named(&p.after_caption, &who);
     }
     for row in details.iter_mut().filter(|r| r.label == OPENS_ROW) {
         row.label = named(&row.label, &who);
     }
+}
+
+/// Whether the After `line` gives every condition of a wait wallet that also has an heir's own block:
+/// that block alone would name the coins' opening too late.
+fn conditions_only(r: &Reading, line: &str, open: Option<u64>) -> bool {
+    open.is_none() && line != OPEN_NOW && r.is_wait && r.epoch_date.is_some()
 }
 
 /// The Details table.
@@ -548,7 +579,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                     // Canvas Q15 (board R5 f2 Details): the heirs can spend now, and the
                     // refresh does not change that.
                     if let Some(wait) = r.wait_blocks {
-                        let h = f.blocks + 1 + wait;
+                        let h = new_wait_end(f, wait);
                         rows.push(row(
                             "Their new wait ends",
                             match about(h, f) {
@@ -613,11 +644,23 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             let [fee, arrives] = fee_rows(f, crate::variants::ARRIVES_LABEL.to_owned());
             rows.extend([fee, arrives]);
             if let Some(rt) = f.tgt_label.and_then(read_label) {
-                let (_, open) = after_line(&rt, f, f.e);
+                let (line, open) = after_line(&rt, f, f.e);
                 let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
                 let k4 = crate::variants::opening_of(Some(&rt), rt.coin_open_height(f.blocks + 1))
                     == crate::variants::Opening::K4;
-                if let (Some(h), false) = (h, k4) {
+                // Open by an heir's date while another heir's own block is ahead: that block opens nothing.
+                let opened = rt.calendar_date.as_ref().filter(|_| {
+                    rt.independent_path_open(f.blocks, f.mediantime)
+                        && h.is_some_and(|h| h > f.blocks)
+                });
+                if !k4 && conditions_only(&rt, &line, open) {
+                    rows.push(row(OPENS_ROW, line));
+                } else if let (Some(date), false) = (opened, k4) {
+                    rows.push(row(
+                        "Your heirs can spend them",
+                        refugium_words::variants::now_opened_on(epoch_title(f.e), date),
+                    ));
+                } else if let (Some(h), false) = (h, k4) {
                     let mut value = match about(h, f) {
                         Some(a) => format!("{} · {a}", format::block(h as i64)),
                         None => format::block(h as i64),
@@ -643,9 +686,11 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                 fee_rows(f, refugium_words::variants::arrives_in(epoch_title(f.t)));
             rows.extend([fee, arrives]);
             if let Some(rt) = f.tgt_label.and_then(read_label) {
-                let (_, open) = after_line(&rt, f, f.t);
+                let (line, open) = after_line(&rt, f, f.t);
                 let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
-                if let Some(h) = h {
+                if conditions_only(&rt, &line, open) {
+                    rows.push(row(OPENS_ROW, line));
+                } else if let Some(h) = h {
                     let mut value = match about(h, f) {
                         Some(a) => format!("{} · {a}", format::block(h as i64)),
                         None => format::block(h as i64),

@@ -72,7 +72,10 @@ fn no_font_file_carries_a_reserved_name() {
     let mut files = 0usize;
     for e in std::fs::read_dir(&dir).unwrap() {
         let p = e.unwrap().path();
-        if p.extension().is_none_or(|x| x != "ttf") {
+        if p.extension()
+            .and_then(|x| x.to_str())
+            .is_none_or(|x| !x.eq_ignore_ascii_case("ttf") && !x.eq_ignore_ascii_case("otf"))
+        {
             continue;
         }
         files += 1;

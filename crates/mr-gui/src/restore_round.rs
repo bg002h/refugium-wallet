@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use refugium_node::node::{Node, NodeState, SystemClock};
+use refugium_node::node::{Clock, Node, NodeState, SystemClock};
 use refugium_view::create::warnings::warning_lines;
 use refugium_view::create::{Gate, RailStatus};
 use refugium_view::mr_panel::{LegendContext, Panel};
@@ -395,8 +395,12 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_check(move || {
-        if let Some(app) = w.upgrade() {
-            start_check(&app, &c);
+        if let Some(app) = w.upgrade()
+            && start_check(&app, &c)
+            && app.global::<crate::ui::ShellBridge>().get_route() == crate::ui::Route::CreateSetup
+            && c.borrow().model.held()
+        {
+            c.borrow_mut().finish = Some(Finish::Checking);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -559,6 +563,11 @@ fn search_nodes(w: &slint::Weak<AppWindow>, c: &Shared) {
     if node.with_ref(|n| n.state() == &NodeState::Synced && !n.connected_by_start_up()) {
         return;
     }
+    {
+        let mut guard = c.borrow_mut();
+        let model = &mut guard.model;
+        node.with_ref(|n| model.begin_search(n));
+    }
     let (c2, w2, node2) = (c.clone(), w.clone(), node.clone());
     node.discover(Box::new(move |d| {
         {
@@ -658,7 +667,13 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
     };
     match (state, i) {
         (Step6State::Ready, 0) => {
-            start_run(app, c, RestoreModel::begin_watch);
+            if start_run(app, c, RestoreModel::begin_watch)
+                && app.global::<crate::ui::ShellBridge>().get_route()
+                    == crate::ui::Route::CreateSetup
+                && c.borrow().model.held()
+            {
+                c.borrow_mut().finish = Some(Finish::Running);
+            }
         }
         (Step6State::WalletFile, 0) => {
             start_run(app, c, RestoreModel::begin_create_the_wallet);
@@ -842,19 +857,8 @@ fn check_ended(app: &AppWindow, c: &Shared) {
         )
     };
     // Only from the entry steps (2 to 4): a holder who moved to step 1 or 6 stays there.
-    let entering = (2..=4).contains(&c.borrow().model.current_step());
-    let shown = !synced
-        || step5.interrupted.is_some()
-        || matches!(
-            step5.state,
-            Step5State::Checked
-                | Step5State::NotEveryTied
-                | Step5State::NotEverythingCompared
-                | Step5State::VerifyRefused(_)
-                | Step5State::ExportRefused(_)
-                | Step5State::NothingToWatch
-        );
-    if idle && entering && shown {
+    let entry = c.borrow().model.current_step();
+    if idle && should_show_check(entry, synced, step5.interrupted.is_some(), step5.state) {
         c.borrow_mut().model.open_step(5);
         refresh(app, c);
     }
@@ -971,9 +975,10 @@ fn save_registration(model: &RestoreModel, node: &mut Node) -> String {
     let Some(dir) = config_dir(ConfigOs::this(), &env) else {
         return "mr-gui could not find its folder for the registration file.".to_owned();
     };
-    let path = dir.join(&file.0);
-    match std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, &file.1)) {
-        Ok(()) => format!("Saved the registration file to {}.", path.display()),
+    match std::fs::create_dir_all(&dir)
+        .and_then(|()| refugium_view::saveload::file::write_registration(&dir, &file))
+    {
+        Ok(done) => done.line(),
         Err(e) => format!("The registration file was not saved: {e}."),
     }
 }
@@ -1168,8 +1173,11 @@ fn draw(app: &AppWindow, c: &Shared) {
             .lines
             .split_last()
             .map_or(("", &[][..]), |(last, named)| (last.as_str(), named));
-        // Before them, the seats no key plate or key record was compared for.
-        let named: Vec<&str> = s.seats.iter().chain(named).map(String::as_str).collect();
+        // Before them, the plates of another wallet and the seats no key plate or key record was
+        // compared for.
+        let named: Vec<&str> = (s.strays.iter().chain(&s.seats).chain(named))
+            .map(String::as_str)
+            .collect();
         b.set_s5_lines(strings(&named));
         b.set_s5_tie(tie.into());
         // A warning both verify and the export print, or one shown above, once.
@@ -1252,7 +1260,11 @@ fn draw(app: &AppWindow, c: &Shared) {
                 .map_or("", |l| l.scan_again.as_str())
                 .into(),
         );
-        let watch_reason = watch.reason.unwrap_or_default();
+        // A month that has not come is refused as soon as it is typed, whatever Watch waits for.
+        let watch_reason = watch
+            .reason
+            .or_else(|| m.month_refusal(node, SystemClock.now()).map(str::to_owned))
+            .unwrap_or_default();
         b.set_finish_watch_reason(refugium_view::create::texts::on_create(&watch_reason).into());
         b.set_watch_reason(watch_reason.into());
 
@@ -1298,4 +1310,68 @@ fn draw(app: &AppWindow, c: &Shared) {
         ctl.elapsed
             .keep(m.elapsed_runs(), move || redraw(&weak, &again));
     });
+}
+
+fn should_show_check(entry: u8, synced: bool, interrupted: bool, state: Step5State) -> bool {
+    (2..=4).contains(&entry) && check_result_visible(synced, interrupted, state)
+}
+
+fn check_result_visible(synced: bool, interrupted: bool, state: Step5State) -> bool {
+    !synced
+        || interrupted
+        || matches!(
+            state,
+            Step5State::Checked
+                | Step5State::NotEveryTied
+                | Step5State::NotEverythingCompared
+                | Step5State::VerifyRefused(_)
+                | Step5State::ExportRefused(_)
+                | Step5State::NothingToWatch
+        )
+}
+
+#[test]
+fn revalidation_shows_every_refusal_and_an_empty_export() {
+    use refugium_view::mr_panel::CallState;
+    for state in [
+        Step5State::VerifyRefused(CallState::Refused),
+        Step5State::ExportRefused(CallState::Refused),
+        Step5State::NothingToWatch,
+    ] {
+        assert!(check_result_visible(true, false, state));
+    }
+    assert!(!check_result_visible(true, false, Step5State::Working));
+    assert!(!check_result_visible(
+        true,
+        false,
+        Step5State::WaitsForCheck
+    ));
+}
+
+#[test]
+fn automatic_check_only_leaves_an_entry_step_for_a_result_or_interruption() {
+    use refugium_view::mr_panel::CallState;
+    for step in 1..=6 {
+        let entering = (2..=4).contains(&step);
+        for state in [
+            Step5State::ExportRefused(CallState::Refused),
+            Step5State::NothingToWatch,
+        ] {
+            assert_eq!(should_show_check(step, true, false, state), entering);
+        }
+        assert_eq!(
+            should_show_check(step, true, true, Step5State::WaitsForCheck),
+            entering
+        );
+        assert_eq!(
+            should_show_check(step, false, false, Step5State::WaitsForCheck),
+            entering
+        );
+        assert!(!should_show_check(
+            step,
+            true,
+            false,
+            Step5State::WaitsForCheck
+        ));
+    }
 }

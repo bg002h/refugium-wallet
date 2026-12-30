@@ -16,13 +16,6 @@ pub const E18_RECEIVE_LINE: &str =
 /// new Create. It names the way to a Kits page instead.
 pub const E18_SAVED_RECEIVE_LINE: &str = refugium_words::create::RECEIVE_TURNS_ON_WHEN_ONE_KITS;
 
-/// Whether the line beside "Receive" is the one that names the "Kits" button (only a wallet this
-/// window's Create holds gets the button).
-#[must_use]
-pub fn line_offers_kits(line: &str) -> bool {
-    line == E18_RECEIVE_LINE
-}
-
 /// K2's reminder while E18 holds (W-27).
 pub const K2_RECEIVE_OFF: &str = refugium_words::create::K2_RECEIVE_OFF;
 

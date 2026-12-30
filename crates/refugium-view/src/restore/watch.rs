@@ -170,6 +170,9 @@ struct Latest {
     /// Row E38: at Watching, the refusal of the rescan the holder pressed
     /// (whole-diff r2 I1), shown under the offer.
     refusal: Option<String>,
+    /// At Watching, when Core's own scan of the wallet started later than this restore's start:
+    /// what the offer and the offer note say of it.
+    late: Option<Late>,
     /// Step 5's results serial when its run started.
     serial: u64,
     epoch: u64,
@@ -200,6 +203,30 @@ pub struct WatchStamp {
     run: u64,
     epoch: u64,
     generation: u64,
+}
+
+/// The texts of a scan of Core's that started later than the restore's own start.
+#[derive(Clone, Debug)]
+struct Late {
+    /// Step 6's offer.
+    offer: String,
+    /// The offer note on Balance, Receive and Send.
+    note: String,
+}
+
+/// [`Late`] after a scan of Core's that started at `since`, later than `plan`'s own start.
+fn late_text(since: u64, plan: run::StartPlan) -> Late {
+    let month = |t: u64| super::device::iso(t).chars().take(7).collect::<String>();
+    let from = match plan {
+        run::StartPlan::Birth { date, .. } => super::device::iso(date),
+        run::StartPlan::Month { first } => month(first),
+        run::StartPlan::Floor(h) => crate::dashboard::format::block(i64::try_from(h).unwrap_or(0)),
+        run::StartPlan::Whole => crate::dashboard::format::block(0),
+    };
+    Late {
+        offer: refugium_words::restore::bitcoin_core_may_have_looked_only(&month(since), &from),
+        note: refugium_words::restore::offer_note_looked_only_from(&month(since)),
+    }
 }
 
 /// Step 6's state and the session facts.
@@ -303,6 +330,7 @@ impl RestoreModel {
             plan: run::StartPlan::Whole,
             tip: 0,
             observe,
+            generation: self.generation,
         }
     }
 
@@ -345,9 +373,14 @@ impl RestoreModel {
     }
 
     /// §12.2 "The offer note": shown on Balance, Receive and Send while the
-    /// offer stands and they may show amounts (rescan ruling 2026-10-21).
-    pub fn offer_note(&self, node: &Node) -> Option<&'static str> {
-        (self.amounts(node) == Amounts::Watching && self.offered(node)).then_some(OFFER_NOTE)
+    /// offer stands and they may show amounts (rescan ruling 2026-10-21); after a scan of Core's
+    /// that began too late it names that cause, as step 6 does.
+    pub fn offer_note(&self, node: &Node) -> Option<String> {
+        if self.amounts(node) != Amounts::Watching || !self.offered(node) {
+            return None;
+        }
+        let late = self.latest(node).and_then(|l| l.late.as_ref());
+        Some(late.map_or_else(|| OFFER_NOTE.to_owned(), |l| l.note.clone()))
     }
 
     /// Whether the session fact "scanned" holds: set by row E13 under a
@@ -508,6 +541,7 @@ impl RestoreModel {
             plan,
             tip,
             observe,
+            generation: self.generation,
         })
     }
 
@@ -641,9 +675,23 @@ impl RestoreModel {
     /// A run ended, or waits at item 3's screen: the node takes its end (row
     /// N6), and step 6 and the session facts its outcome.
     pub fn finish_run(&mut self, node: &mut Node, done: RunDone) {
+        if done.call.generation != self.generation {
+            // Another wallet was opened while it ran: neither its birth nor its Watching is this
+            // one's. A run that waits at item 3's screen has nobody left to answer it.
+            self.watch.running = None;
+            if let (_, _, Some(call)) = done.finish(node) {
+                node.abandon(call.ticket);
+            }
+            return;
+        }
         let wallet = done.call.wallet.clone();
         let (started, run_tip) = (done.started, done.call.tip);
         let observed = done.observed.clone();
+        let late = done.held_late.map(|since| late_text(since, done.call.plan));
+        if late.is_some() {
+            // An end this session saw was another start's: the offer stands.
+            self.watch.scanned = None;
+        }
         let rescanned = done.call.observe.rescan_from.is_some()
             && matches!(
                 done.outcome,
@@ -724,6 +772,7 @@ impl RestoreModel {
             ended,
             txcount,
             refusal,
+            late: late.clone(),
             serial: self.serial,
             epoch: node.results_epoch(),
             generation: self.generation,
@@ -898,7 +947,11 @@ impl RestoreModel {
                     // Item 5a: the rescan offer (rescan ruling 2026-10-21),
                     // with row E38's refusal under it.
                     if self.offered(node) {
-                        s.lines = std::iter::once(OFFER_TEXT.to_owned())
+                        s.lines = std::iter::once(l.late.as_ref())
+                            .map(|late| {
+                                late.map(|l| l.offer.clone())
+                                    .unwrap_or_else(|| OFFER_TEXT.to_owned())
+                            })
                             .chain(l.refusal.clone())
                             .collect();
                         s.amber = true;

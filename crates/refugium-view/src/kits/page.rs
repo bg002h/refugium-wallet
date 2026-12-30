@@ -21,6 +21,7 @@ use super::request::{self, WriteError};
 use super::{KitsModel, NodeView, Read};
 use crate::balance::FirstEpoch;
 use crate::balance::receive::{self, RealAddressApi};
+use crate::field_guard;
 use crate::restore::check::{Inputs, prepared};
 use crate::saveload::format::{KIND_KIT_NOTES, Record};
 
@@ -118,6 +119,9 @@ pub struct Page {
     pub squares: Vec<String>,
     /// The whole file.
     pub html: String,
+    /// The names somebody typed that the page can print: the people's, the wallets', and every
+    /// name of `mr`'s notes.
+    pub names: Vec<String>,
     /// The box's seeds not checked when the box's page was made, as (letter, first seat), seats
     /// rising; empty on a person's page.
     pub unchecked: Vec<(char, u8)>,
@@ -144,7 +148,26 @@ impl Page {
     /// Write the file at `path`, replacing one that is there (the window asks first). Refused,
     /// with nothing written, when its text or a square holds what looks like a seed.
     pub fn save_to(&self, path: &Path) -> Result<(), WriteError> {
-        if request::holds_seed(&self.html) || self.squares.iter().any(|s| request::holds_seed(s)) {
+        // A name is held to the rule of every field. The page's own sentences and tables are
+        // not: with a person called Grace or Will they hold six list words in a row. There only
+        // a whole phrase counts.
+        let secret = |text: &str| {
+            field_guard::check_private_key(text).is_err() || field_guard::holds_phrase(text) || {
+                let mut joined = zeroize::Zeroizing::new(String::with_capacity(text.len()));
+                joined.extend(text.chars().filter(|c| !c.is_whitespace()));
+                request::holds_seed(&joined)
+            }
+        };
+        // Each text node alone: joined labels could make a phrase of public text.
+        if request::holds_seed(&self.html)
+            || self.names.iter().any(|n| field_guard::check(n).is_err())
+            || self
+                .html
+                .split('<')
+                .map(|p| p.split_once('>').map_or(p, |(_, body)| body))
+                .any(|body| secret(&unescape(body)))
+            || self.squares.iter().any(|s| secret(s))
+        {
             return Err(WriteError::Secret);
         }
         crate::saveload::file::write_private(path, self.html.as_bytes()).map_err(WriteError::Io)
@@ -575,19 +598,17 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
         .copied()
         .filter(|(k, _)| relative(*k))
         .max_by_key(|(_, v)| *v);
-    let until = at
-        .iter()
-        .filter_map(|paths| {
-            paths
-                .get(i)?
-                .locks
-                .iter()
-                .copied()
-                .filter(|(k, _)| !relative(*k))
-                .max_by_key(|(_, v)| *v)
-        })
-        .min_by_key(|(_, v)| *v);
-    let reached = until.is_some_and(|(kind, value)| {
+    let each = at.iter().filter_map(|paths| {
+        paths
+            .get(i)?
+            .locks
+            .iter()
+            .copied()
+            .filter(|(k, _)| !relative(*k))
+            .max_by_key(|(_, v)| *v)
+    });
+    let until = each.clone().min_by_key(|(_, v)| *v);
+    let reached = |(kind, value): (LockKind, i64)| {
         tip.is_some_and(|t| {
             let now = if kind == LockKind::Time {
                 t.mediantime
@@ -596,8 +617,8 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
             };
             i64::try_from(now).is_ok_and(|now| now >= value)
         })
-    });
-    let months = match (until, tip) {
+    };
+    let months = |until: Option<(LockKind, i64)>| match (until, tip) {
         (Some((LockKind::Height, height)), Some(t)) => {
             let at = mr_codec::eval::Tip {
                 height: i64::try_from(t.blocks).unwrap_or(0),
@@ -608,12 +629,17 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
         }
         _ => None,
     };
+    let newer = each
+        .max_by_key(|(_, v)| *v)
+        .filter(|last| Some(*last) != until && !reached(*last))
+        .map(|last| (last, months(Some(last))));
     Way {
         spend: spend.clone(),
         wait,
         until,
-        months,
-        reached,
+        months: months(until),
+        reached: until.is_some_and(reached),
+        newer,
     }
 }
 
@@ -835,6 +861,14 @@ fn escape(t: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// The text [`escape`] was given.
+fn unescape(t: &str) -> String {
+    t.replace("&quot;", "\"")
+        .replace("&gt;", ">")
+        .replace("&lt;", "<")
+        .replace("&amp;", "&")
+}
+
 fn paragraphs(out: &mut String, items: &[String]) {
     for p in items {
         out.push_str(&format!("<p>{}</p>\n", escape(p)));
@@ -953,7 +987,7 @@ pub fn page_of(
         arranged: states.iter().any(|s| s.arranged.is_some()),
         day,
         address: press.address.unwrap_or(ADDRESS_PLACE).to_owned(),
-        no_notes: kit_block(records, &person.name, &model.read.set).is_none(),
+        notes: kit_block(records, &person.name, &model.read.set),
     };
     let refused = |wallet: &str, line: &str| does_not_open(&person.name, wallet, line);
     let people = model.people();
@@ -1022,8 +1056,28 @@ pub fn page_of(
         table: parts.table,
         squares,
         html,
+        names: typed_names(records, model),
         unchecked: Vec::new(),
     })
+}
+
+/// The names of the page's people and wallets, and those `mr`'s notes give a kit: a creator who
+/// holds no seed and an executor without a letter are nobody on the Kits page.
+fn typed_names(records: &[Record], model: &KitsModel) -> Vec<String> {
+    let people = model.people().iter().map(|p| p.name.clone());
+    // not words: matched with the head of a kit in mr's notes.
+    let noted = super::text_of(records, KIND_KIT_NOTES)
+        .flat_map(str::lines)
+        .filter_map(|l| {
+            l.strip_prefix("kit ")?
+                .strip_suffix("):")?
+                .rsplit_once(" (")
+        })
+        .map(|(name, _)| name.to_owned());
+    people
+        .chain(model.read.names.iter().cloned())
+        .chain(noted)
+        .collect()
 }
 
 /// [Make <name>'s page].
@@ -1106,6 +1160,7 @@ pub fn box_page(
         table: Vec::new(),
         squares: Vec::new(),
         html,
+        names: typed_names(records, model),
         unchecked,
     })
 }
@@ -1128,4 +1183,13 @@ fn day_of(today: &str) -> String {
         // not words: a chrono format.
         .map(|d| d.format("%-d %B %Y").to_string())
         .unwrap_or_else(|_| today.to_owned())
+}
+
+#[test]
+fn refusal_with_no_diagnostic_reports_the_exit_code() {
+    let outcome = api::Outcome {
+        report: Default::default(),
+        result: Ok((7, ())),
+    };
+    assert_eq!(refusal(&outcome).as_deref(), Some("exit code 7"));
 }

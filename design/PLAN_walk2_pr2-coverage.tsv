@@ -65,7 +65,7 @@ UI	8.3 The action bar	Keyboard order: the page's controls first, then Back, then
 UI	8.3 The action bar	The in-page "Continue" buttons and step 4's in-page Mint are gone.	create_action_bar_on_screen
 UI	8.3 The action bar	"Back to start" stays in the header and keeps every entry (below).	not-this-plan: D23-3's build (unchanged: Back to start only changes the screen)
 UI	8.3 The rail	**The rail** [D24-E21] (W-23, W-28; PROVISIONAL owed-to-brian, P-19).	provisional
-UI	8.3 The rail	Under the rail's steps and their reason line, the note (hint role): "Go back to any step you have reached:	create_rail_on_screen, create_texts_are_the_specs
+UI	8.3 The rail	Removed by G5-N4. Under the rail's steps and their reason line, the note (hint role): "Go back to any step you have reached:	create_rail_on_screen, create_texts_are_the_specs
 UI	8.3 The rail	(True of this round: Create's entries live in memory from Refugium's start to its close, and Back to start	rationale
 UI	8.3 The rail	It is not a selectable block.	create_rail_on_screen
 UI	8.3 The rail	Each reached step's row (steps 1 to 5 that can be opened) shows its status after its title, also while it is	create_rail_on_screen, create_rail_statuses

@@ -11,9 +11,6 @@ pub const PLAIN_SEP: &str = " · ";
 /// A path with no lock, or one already open when mr wrote the label.
 pub const ANY_TIME: &str = "any time";
 
-/// A lock's seconds per block, as the title line's waits (540 s).
-const BLOCK_SECONDS: i128 = 540;
-
 /// `"@3"` -> 1 key; `"@0, @1"` -> 2 of 2; `"2 of @0, @1, @2"` -> 2 of 3;
 /// `"no key"` -> 0. Any other form (a mandatory key plus a group, "one of
 /// ... or ...") -> `None`.
@@ -55,16 +52,16 @@ fn whole(t: &str) -> Option<i128> {
         .then(|| digits.parse().ok())?
 }
 
-/// A relative wait in words: a block lock in the library's form, "<n> blocks
-/// (a to b days) after each deposit"; a seconds lock "about 2 days after each
-/// deposit", or under a day "<n> seconds after each deposit".
-fn after_deposit(n: i128, unit: &str, seconds: i128) -> String {
-    if unit == "block" {
-        refugium_words::balance::after_each_deposit_2(mr_codec::hot::blocks_wait_text(n))
-    } else if seconds >= 86_400 {
+/// Seconds waits use a day estimate from one day onward.
+fn seconds_after_deposit(seconds: i128) -> String {
+    if seconds >= 86_400 {
         refugium_words::balance::about_after_each_deposit(mr_codec::hot::days_text(seconds))
     } else {
-        refugium_words::balance::after_each_deposit_3(n, if n == 1 { "" } else { "s" }, unit)
+        refugium_words::balance::after_each_deposit_3(
+            mr_codec::tip::fmt_int(seconds),
+            if seconds == 1 { "" } else { "s" },
+            "second",
+        )
     }
 }
 
@@ -74,25 +71,27 @@ fn lock_words(w: &str) -> Option<String> {
         return Some(ANY_TIME.to_owned());
     }
     if let Some(rest) = w.strip_prefix("each UTXO's confirmation + ") {
-        // mr's block waits carry " (<a> to <b> <unit>)" after the word
-        // (`blocks_wait_text`); the line below recomputes it, so drop it here.
-        let rest = match rest.split_once(" (") {
-            Some((head, range)) => {
-                let (a, b) = range.strip_suffix(')')?.split_once(" to ")?;
-                let (b, u) = b.split_once(' ')?;
-                whole(a)?;
-                whole(b)?;
-                matches!(u, "days" | "hours" | "minutes").then_some(head)?
+        // Keep the short form used by earlier labels. If a range is present,
+        // require the exact interval for this count before describing the wait.
+        let head = rest.split_once(" (").map_or(rest, |(h, _)| h);
+        let (digits, unit) = head.rsplit_once(' ')?;
+        let n = whole(digits)?;
+        match unit {
+            "block" | "blocks" if (1..=65_535).contains(&n) => {
+                let wait = mr_codec::hot::blocks_wait_text(n);
+                if rest != wait && rest != mr_codec::tip::count_noun(n, "block") {
+                    return None;
+                }
+                return Some(refugium_words::balance::after_each_deposit_2(wait));
             }
-            None => rest,
-        };
-        let (n, unit) = rest.rsplit_once(' ')?;
-        let n = whole(n)?;
-        return match unit {
-            "block" | "blocks" => Some(after_deposit(n, "block", n * BLOCK_SECONDS)),
-            "second" | "seconds" => Some(after_deposit(n, "second", n)),
-            _ => None,
-        };
+            "second" | "seconds"
+                if (1..=65_535 * 512).contains(&n)
+                    && rest == mr_codec::tip::count_noun(n, "second") =>
+            {
+                return Some(seconds_after_deposit(n));
+            }
+            _ => return None,
+        }
     }
     let rest = w.strip_prefix("from ")?;
     if let Some(h) = rest.strip_prefix("height ") {
@@ -244,4 +243,30 @@ fn capital(s: &str) -> String {
     c.next()
         .map(|f| f.to_uppercase().chain(c).collect())
         .unwrap_or_default()
+}
+
+#[test]
+fn plain_wait_matches_the_count_and_its_range() {
+    let says = |tail: &str| lock_words(&format!("each UTXO's confirmation + {tail}"));
+    for valid in [
+        "1 block",
+        "1 block (9 to 11 minutes)",
+        "65,535 blocks",
+        "512 seconds",
+        "33,553,920 seconds",
+    ] {
+        assert!(says(valid).is_some(), "{valid}");
+    }
+    for bad in [
+        "1 blocks",
+        "26,280 block",
+        "512 seconds (9 to 11 minutes)",
+        "1 block (11 to 9 minutes)",
+        "1 block (8 to 11 minutes)",
+        "65,536 blocks",
+        "0 blocks",
+        "170141183460469231731687303715884105727 blocks",
+    ] {
+        assert_eq!(says(bad), None, "{bad}");
+    }
 }

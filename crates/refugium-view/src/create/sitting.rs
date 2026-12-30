@@ -6,6 +6,7 @@ pub mod offline;
 use std::path::{Path, PathBuf};
 
 use mr_codec::sitting::{handback, plan};
+use refugium_node::identity::Identity;
 use refugium_node::node::{Node, NodeState, Tip};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -478,7 +479,7 @@ pub(super) struct State {
     /// W2-HB-06 shows: a change made the hand-back stale (§W2-9).
     pub(super) stale: bool,
     /// The generation whose anchor call gave no result (a refused working file).
-    pub(super) anchor_refused: Option<u64>,
+    pub(super) anchor_refused: Option<Identity>,
     /// The plates' states, for the hand-back they were given for (§W2-10).
     pub(super) plates: Plates,
     /// The first Mint's `height`, `time` and shapes `now` (§W2-11).
@@ -1100,15 +1101,7 @@ impl CreateModel {
                     return Err(refuse(refugium_words::create::holds_another_file(&name)));
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                    let made = std::fs::OpenOptions::new()
-                        .write(true)
-                        .create_new(true)
-                        .open(path)
-                        .and_then(|mut f| std::io::Write::write_all(&mut f, bytes));
-                    if let Err(err) = made {
-                        let _ = std::fs::remove_file(path);
-                        return Err(refuse(err.to_string()));
-                    }
+                    publish_missing_copy(path, bytes).map_err(&refuse)?;
                 }
                 Err(err) => return Err(refuse(err.to_string())),
             }
@@ -1429,7 +1422,7 @@ impl CreateModel {
         if self.sitting.read.is_none()
             || self.path.is_some()
             || self.sitting.anchor.is_some()
-            || self.sitting.anchor_refused == Some(self.path_generation)
+            || self.sitting.anchor_refused.as_ref() == Some(&self.path_generation)
             || self.step3_gate_off().is_some()
         {
             return None;
@@ -1437,7 +1430,7 @@ impl CreateModel {
         Some(PathCall {
             inputs: self.inputs(),
             tip: sitting_anchor()?,
-            generation: self.path_generation,
+            generation: self.path_generation.clone(),
         })
     }
 
@@ -1448,7 +1441,7 @@ impl CreateModel {
             return;
         }
         if done.result.is_none() {
-            self.sitting.anchor_refused = Some(self.path_generation);
+            self.sitting.anchor_refused = Some(self.path_generation.clone());
         }
         self.sitting.anchor = done.result;
         self.refresh_handback();
@@ -1501,6 +1494,16 @@ impl CreateModel {
                 *k = KeyField::default();
             }
         }
+        self.apply_verdict(v);
+        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
+            set.retain(|s| !seats.contains(s));
+            if set.is_empty() {
+                self.cleared = None;
+            }
+        }
+    }
+
+    fn apply_verdict(&mut self, v: Verdict) {
         match v {
             Verdict::Window => {}
             Verdict::Stale => {
@@ -1522,12 +1525,6 @@ impl CreateModel {
                 {
                     self.open_step(self.seat_step() + 1);
                 }
-            }
-        }
-        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
-            set.retain(|s| !seats.contains(s));
-            if set.is_empty() {
-                self.cleared = None;
             }
         }
     }
@@ -1591,7 +1588,7 @@ impl CreateModel {
             let c = PathCall {
                 inputs: self.inputs(),
                 tip: sitting_anchor().ok_or_else(|| refused(Vec::new()))?,
-                generation: self.path_generation,
+                generation: self.path_generation.clone(),
             };
             let done = run::run_path_call(c, api);
             if let Some(t) = done.refusal {
@@ -2152,11 +2149,54 @@ pub fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<Vec<u8>>
     Ok(v)
 }
 
+// The preceding read saw a missing file. Another writer may have won since
+// then, so publish atomically without ever removing the destination.
+fn publish_missing_copy(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    offline::publish_identical(path, bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::create::Role;
     use crate::create::menu::{Band, path::PathKind};
+
+    #[test]
+    fn sitting_copy_does_not_remove_a_concurrent_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("plan");
+        // Another writer won between the missing-file check and publication.
+        std::fs::write(&path, b"other plan").unwrap();
+        assert!(publish_missing_copy(&path, b"this plan").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"other plan");
+
+        let fresh = folder.path().join("fresh");
+        publish_missing_copy(&fresh, b"this plan").unwrap();
+        assert_eq!(std::fs::read(&fresh).unwrap(), b"this plan");
+    }
+
+    #[test]
+    fn pending_handback_advance_is_one_shot() {
+        let mut m = CreateModel::new();
+        m.current = m.seat_step();
+        m.sitting.advance_after_read = true;
+        m.apply_verdict(Verdict::Window);
+        assert!(m.sitting.advance_after_read);
+        m.apply_verdict(Verdict::Stale);
+        assert!(!m.sitting.advance_after_read);
+        assert!(m.sitting.stale);
+
+        m.sitting.advance_after_read = true;
+        assert!(m.open_step(1));
+        assert!(!m.sitting.advance_after_read);
+
+        m.current = m.seat_step();
+        m.sitting.advance_after_read = true;
+        assert!(!m.all_records());
+        m.apply_verdict(Verdict::Current);
+        assert!(!m.sitting.advance_after_read);
+        assert_eq!(m.current_step(), m.seat_step());
+    }
 
     /// W2-X-02: a sitting seed with no letter is refused, naming the seed (row
     /// `w2p_export_refusal_missing`'s unit leg: the model's public calls never leave a

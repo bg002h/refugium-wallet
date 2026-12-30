@@ -187,6 +187,7 @@ pub(crate) struct Kits {
     /// answers nothing.
     generation: u64,
     chooser_open: bool,
+    chooser_reminder: bool,
     rows: Rc<VecModel<KitsRow>>,
     /// What stood at the top at the last drawing: the person, a question, the lines.
     top: Option<(Option<String>, bool, Vec<String>)>,
@@ -205,6 +206,7 @@ impl Default for Kits {
             unsaid: None,
             generation: 0,
             chooser_open: false,
+            chooser_reminder: false,
             rows: Rc::new(VecModel::default()),
             top: None,
             jobs: 0,
@@ -937,7 +939,19 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
                 r.button(&l, "save", false);
             }
         }
+        if kits.chooser_reminder {
+            r.warn(words::FINISH_CHOOSING);
+        }
         for line in top_lines(page) {
+            // render already supplies this notice for every newer record.
+            if line == words::KP_07
+                && page
+                    .model
+                    .as_ref()
+                    .is_ok_and(|m| m.notice() == Some(words::KP_07))
+            {
+                continue;
+            }
             gone::line(&mut r, &line);
         }
         render(&mut r, page);
@@ -1104,7 +1118,7 @@ fn render(r: &mut Rows, page: &Page) {
     }
     if let Some(Ask::Gone(step)) = page.ask {
         if let Some(i) = page.person_at() {
-            gone::question(r, model, i, step);
+            gone::question(r, model, i, step, page.reading.is_some());
         }
         return;
     }
@@ -1561,9 +1575,9 @@ fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], n
     let paper = state.form == Form::Paper;
     if !skip {
         r.head(words::STEP_SAVE);
-        r.text(words::KP_21);
         let can_print = !state.oldbag.unwrap_or(false) && !now.closed();
         if !paper {
+            r.text(words::KP_21);
             let nobody = model.plan_people().is_empty();
             r.button(words::SAVE_KITS, "plans", true);
             if nobody && let Some(last) = r.out.last_mut() {
@@ -2123,6 +2137,10 @@ fn choose(app: &AppWindow, c: &Shared, why: For) {
         let mut ctl = c.borrow_mut();
         // While one is open no second opens.
         if ctl.save.kits.chooser_open {
+            ctl.save.kits.chooser_reminder = true;
+            // The line stands at the top and the button pressed can be far below: the next
+            // drawing shows the page from its top.
+            ctl.save.kits.top = None;
             return;
         }
         ctl.save.kits.chooser_open = true;
@@ -2146,15 +2164,22 @@ fn choose(app: &AppWindow, c: &Shared, why: For) {
             let stale = {
                 let mut c = ctl.borrow_mut();
                 c.save.kits.chooser_open = false;
+                c.save.kits.chooser_reminder = false;
                 c.save.kits.generation != generation
             };
             if stale {
+                // The answer is dropped, and so is the line that asks for it.
+                draw(&app, &ctl);
                 return;
             }
             if let Some(path) = path {
                 picked(&app, &ctl, why, &path);
-                draw(&app, &ctl);
+            } else if matches!(why, For::Request(_)) {
+                with_page(&ctl, |p| {
+                    p.message = vec![words::NO_REQUEST_SAVED.to_owned()]
+                });
             }
+            draw(&app, &ctl);
         });
     });
     if file {
@@ -2251,7 +2276,14 @@ fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
                 match model.read_check(&bytes) {
                     Ok(found) => {
                         let name = model.people().get(found.person).map(|x| x.name.clone());
+                        // Only the same holder keeps an unfinished ending.
+                        // The check code and all other fields still reset.
+                        let ending = (name.is_some() && p.person == name)
+                            .then(|| std::mem::take(&mut p.ending));
                         p.show(name);
+                        if let Some(ending) = ending {
+                            p.ending = ending;
+                        }
                         p.found = Some(found);
                     }
                     Err(refusal) => p.message = vec![refusal.text()],

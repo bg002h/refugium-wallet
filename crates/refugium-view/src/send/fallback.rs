@@ -2,8 +2,7 @@
 //! the sentence T-AC-22 to T-AC-24, the tick boxes T-AC-28, T-AC-38 and T-AC-42). Pure.
 
 use crate::dashboard::format::{self, Dating, Tip, epoch_title};
-use crate::wallet::label::{Dates, Floor, Lock, classes, days_to_date, read_label};
-use crate::wallet::texts::block_date;
+use crate::wallet::label::{Dates, Floor, Passed, classes, days_to_date, read_label};
 use crate::wallet::{texts as wallet_texts, wallet_open_height};
 
 /// T-SD-13: the field label.
@@ -96,20 +95,18 @@ pub fn fallback_text(
     let block = format::block;
     let open = kind == FallbackKind::Open;
     // Only a reached date says the epoch opened; its kind alone never does (an anchor-only axis
-    // opens it first). A calendar date is reached when the epoch is open, the date is not after
-    // the tip's own day and every `from height` lock is ahead (the wallet screen's rule).
-    let today = block_date(mediantime);
+    // opens it first). A calendar date is judged by itself, its own day counted as reached: another
+    // heir's block says nothing about it.
     let calendar_reached = open
-        && r.calendar_date.as_ref().is_some_and(|d| *d <= today)
-        && !r.parts.iter().any(|p| {
-            p.locks.iter().any(
-            |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
-        )
-        });
+        && r.calendar_date
+            .as_ref()
+            .is_some_and(|d| Passed::own_day(mediantime).date(d));
     let floor_ahead = matches!(&r.floor, Floor::Calendar(_)) && !calendar_reached;
-    // T-SD-20 and T-SD-21: a floor holds the change; nothing to acknowledge.
+    let dates = classes(&r).dates;
+    // T-SD-20 and T-SD-21: a floor holds the change; nothing to acknowledge, unless another heir's
+    // own date, with no wait, opens it: that date is named and acknowledged below.
     match &r.floor {
-        Floor::Calendar(date) if floor_ahead => {
+        Floor::Calendar(date) if floor_ahead && dates == Dates::None => {
             let wait = r.wait_words.clone().unwrap_or_default();
             lines.push(refugium_words::send::holds_this_payments_change_it_opens(
                 &e_title, &wait, date,
@@ -120,7 +117,8 @@ pub fn fallback_text(
                 ack: Ack::Nothing,
             };
         }
-        Floor::Height(_) if r.ordered => {
+        // Another heir's own block, reached, opens the change at once: nothing holds it.
+        Floor::Height(_) if r.ordered && !r.independent_path_open(blocks, mediantime) => {
             if let Some(h) = wallet_open_height(&r, blocks, None) {
                 let h = i64::try_from(h).unwrap_or(i64::MAX);
                 lines.push(
@@ -138,7 +136,12 @@ pub fn fallback_text(
         }
         _ => {}
     }
-    let dates = classes(&r).dates;
+    // An heir's wait ends before the block or date of the others: that is not the change's first
+    // opening, so every condition is given and the sentence is asked.
+    if !r.independent_path_open(blocks, mediantime) && r.wait_ends_first(blocks, mediantime) {
+        lines.push(r.spending_conditions());
+        return sentence(lines);
+    }
     let height_reached = |h: i64| u64::try_from(h).is_ok_and(|h| h <= blocks);
     // Open by an anchor-only axis, the label's date still ahead: the dated texts and tick below.
     let date_ahead = match &dates {

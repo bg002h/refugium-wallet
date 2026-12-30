@@ -200,6 +200,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: Test recovery evidence and redacted wallet diagnostics
+        run: |
+          bash ci/fresh-recovery/tests/visible-wallet-diag-test.sh
+          bash ci/fresh-recovery/wallet_surface/test-mature-evidence-check.sh
+          bash ci/fresh-recovery/tests/wallet-cases-diag-test.sh
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
       - name: Enter the devShell once (realises it; fails early without Nix)
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
@@ -420,6 +425,10 @@ jobs:
       - run: bash scripts/check-unwrap-deny-plant-target-test.sh
       - name: Test the run decision (ci/run-decision.sh)
         run: bash ci/run-decision-test.sh
+      - name: Test fresh recovery alerts with the local GitHub stub
+        run: bash ci/fresh-recovery/tests/alert-test.sh
+      - name: Test blind discovery routing without a node
+        run: python3 -B ci/fresh-recovery/tests/blind-route-test.py
       - name: No code reads a docs file the run decision skips
         run: bash ci/code-docs-check.sh
       - name: Enter the devShell once (realises it; fails early without Nix)
@@ -429,6 +438,8 @@ jobs:
       - name: Studio zone check, self-test
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/studio-zone-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings
+      - name: Check the GUI regtest argument path
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui --features test-regtest --all-targets -- -D warnings
       - name: No release graph enables test-regtest
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all | grep -c test-regtest)" = 0'
       - name: No Cargo.toml dependency enables test-regtest (dev-dependencies included)

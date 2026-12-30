@@ -162,6 +162,29 @@ mod tests {
     }
 
     #[test]
+    fn bare_readback_requires_a_unique_record() {
+        let mut check = Checklist::new(
+            [
+                ("First", "card digest: 0123456789abcdef"),
+                ("Second", "--seat-check 0123456789abcdef"),
+            ]
+            .into_iter(),
+        );
+        let result = read(&mut check, "0123456789abcdef");
+        assert_eq!(
+            result,
+            Some((
+                false,
+                "This bare value fits multiple records. Scan the labelled record to identify it."
+                    .into()
+            ))
+        );
+        assert_eq!(check.remaining().count(), 2);
+        assert!(read(&mut check, "card digest: 0123456789abcdef").is_some_and(|(ok, _)| ok));
+        assert_eq!(check.remaining().count(), 1);
+    }
+
+    #[test]
     fn saved_records_are_expectations_and_duplicates_do_not_increment() {
         let mut check = Checklist::new(
             [
@@ -273,7 +296,7 @@ mod tests {
     /// cx1205 rwb-4: the same for an mk1 key part (Restore's decode_string refuses mixed case).
     #[test]
     fn cx1205_rwb4_mixed_case_mk1_not_matched() {
-        const MK1: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx";
+        const MK1: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7rpmzutcucy57627";
         let mut check = Checklist::new([("Key", MK1)].into_iter());
         assert_eq!(
             read(&mut check, &alternate(MK1)),

@@ -41,7 +41,7 @@ fi
 rev=${ALERT_REVISIONS:-/nonexistent}
 prev=${ALERT_PREV_REVISIONS:-/nonexistent}
 if [[ $prev == /nonexistent && -n ${ALERT_RUN_ID:-} && $result != success ]]; then
-    prev_id=$(gh run list --workflow fresh-recovery.yml --status success --limit 20 \
+    prev_id=$(gh run list --workflow fresh-recovery.yml --branch main --status success --limit 20 \
         --json databaseId,event --jq '[.[] | select(.event != "pull_request")][0].databaseId // empty' 2>/dev/null || true)
     if [[ -n $prev_id && $prev_id != "$ALERT_RUN_ID" ]]; then
         mkdir "$work/prev"

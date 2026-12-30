@@ -338,6 +338,10 @@ fn send_from_list() {
     assert_eq!(v.from_none, None);
     assert!(s.choose_from(&b, &m, &node, 1));
     assert_eq!(view(&s, &b, &m, &node).chosen, Some(1));
+    assert_eq!(
+        view(&s, &b, &m, &node).everything_label,
+        "Send everything from this member"
+    );
     assert!(
         events_from(&sc, n).is_empty(),
         "opening Send and choosing From make no Core call: {:?}",
@@ -1616,7 +1620,7 @@ fn send_change_address() {
         assert!(r.seeds_empty);
         // SP-10: the guards are min_lead 180 and no accepted deadline (the epoch is d(k) = 0).
         assert_eq!((r.min_lead, r.accept_deadline), (180, false));
-        assert!(!r.accept_stub_mismatch && !r.accept_unconfirmed_seeds);
+        assert!(!r.accept_tie_mismatch && !r.accept_unconfirmed_seeds);
         assert_eq!(
             r.seat_checks,
             vec![
@@ -2139,6 +2143,7 @@ fn review_hides_rate_for_another_coin_script() {
         false,
     );
     let unavailable = rate_fee_line("@0 any time", None, Some(500), "0.00000364", "2");
+    assert_eq!(wrong, "Fee: 0.00000364 sBTC");
     assert_eq!(wrong, unavailable);
 }
 
@@ -3513,6 +3518,34 @@ fn heir_view(
     typed: &str,
     fee: &str,
 ) -> (serde_json::Map<String, Value>, send::SendView) {
+    heir_view_from(lock, later, psbt_lock, typed, fee, false)
+}
+
+/// [`heir_view`]; with `back`, no wallet takes deposits, so the change goes back to member (0, 0)
+/// once the holder has typed the sentence.
+fn heir_view_from(
+    lock: u32,
+    later: Option<u32>,
+    psbt_lock: u32,
+    typed: &str,
+    fee: &str,
+    back: bool,
+) -> (serde_json::Map<String, Value>, send::SendView) {
+    let (params, (s, b, m, node, _), _) = heir_built(lock, later, psbt_lock, typed, fee, back);
+    (params, view(&s, &b, &m, &node))
+}
+
+type Built = (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore);
+
+/// [`heir_view_from`]'s Send itself after the Build, and the coins its wallet holds.
+fn heir_built(
+    lock: u32,
+    later: Option<u32>,
+    psbt_lock: u32,
+    typed: &str,
+    fee: &str,
+    back: bool,
+) -> (serde_json::Map<String, Value>, Built, Vec<String>) {
     use miniscript::{DefiniteDescriptorKey, Descriptor, bitcoin::Psbt};
     let receive = owner_heir(HEIR_OWNER, HEIR_HEIR, lock);
     let change_desc = owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, lock);
@@ -3535,6 +3568,9 @@ fn heir_view(
         descs.push(wd("", &owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, later), true));
         api = api.first(refugium_view::balance::FirstEpoch::Epoch(1));
     }
+    if back {
+        api = api.first(refugium_view::balance::FirstEpoch::None);
+    }
     let script = receive
         .parse::<Descriptor<DefiniteDescriptorKey>>()
         .unwrap()
@@ -3548,6 +3584,14 @@ fn heir_view(
     assert!(!s.edit_pay_to(PAY));
     assert!(!s.edit_amount("0.0015"));
     assert!(!s.edit_fee(typed));
+    if back {
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
+        s.edit_sentence("I know my heir can spend this immediately");
+        assert!(view(&s, &b, &m, &node).build.enabled, "the sentence");
+    }
     script_tip(&sc);
     script_validate(&sc, PAY, true);
     script_addressinfo(&sc, PAY, false);
@@ -3575,7 +3619,78 @@ fn heir_view(
     script_decode_weight(&sc, &outputs, &inputs, fee, Some(500));
     build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
     let (_, params) = funded_call(&sc);
-    (params, view(&s, &b, &m, &node))
+    (params, (s, b, m, node, sc), outs.to_vec())
+}
+
+/// A payment signed at the heir's reached height, and then blocks undone below that height while
+/// the coin stays confirmed: Bitcoin Core refuses the payment until the height is reached again,
+/// so the Review says so above its lines, as it does for a rest choice.
+#[test]
+fn deep_read_a_reached_height_that_lies_ahead_again_is_told() {
+    let (_, (s, mut b, m, mut node, sc), outs) =
+        heir_built(324_700, None, 324_700, "1.5", "0.00000340", false);
+    let above = |s: &SendModel, b: &BalanceModel, node: &Node| {
+        view(s, b, &m, node).review.expect("the Review stays").above
+    };
+    assert_eq!(above(&s, &b, &node), None);
+    let read_at = |b: &mut BalanceModel, node: &mut Node, tip: u64| {
+        sc.clear();
+        script_read(
+            &sc,
+            tip,
+            &unspent(&outs),
+            &balances("0.00000000", "0.00000000"),
+        );
+        read(b, &m, node, &sc).unwrap();
+    };
+    read_at(&mut b, &mut node, TIP_HEIGHT - 1);
+    let said = above(&s, &b, &node).expect("the height lies ahead again");
+    assert!(
+        said.starts_with("Bitcoin Core undid blocks after this PSBT was built: block 324,700 is not reached any more. Bitcoin Core refuses this payment before block 324,700"),
+        "{said}"
+    );
+    assert!(
+        said.ends_with(". After that the same PSBT works."),
+        "{said}"
+    );
+    read_at(&mut b, &mut node, TIP_HEIGHT);
+    assert_eq!(above(&s, &b, &node), None, "reached again");
+}
+
+/// The Review's addresses are written by this program for the chosen network, not copied from the
+/// node's answer: the same script under another network's prefix is not what the person typed.
+#[test]
+fn deep_read_review_addresses_are_the_networks_own() {
+    use miniscript::bitcoin::{Address, Network};
+    let other = |a: &str| {
+        Address::from_script(&script_of(a), Network::Bitcoin)
+            .unwrap()
+            .to_string()
+    };
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 0);
+    script_unspent(&sc, &outputs_confirmed());
+    let (pay, change) = (other(PAY), other(&addr(1, 0)));
+    assert!(pay.starts_with("bc1") && change.starts_with("bc1"));
+    script_built(
+        &sc,
+        "0.00000141",
+        1,
+        &[
+            (pay.as_str(), "0.00150000"),
+            (change.as_str(), "0.00049859"),
+        ],
+        &["0.00150000", "0.00050000"],
+        "0.00000141",
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let r = view(&s, &b, &m, &node).review.expect("the Review");
+    let shown: Vec<&str> = r.outputs.iter().map(|o| o.address.as_str()).collect();
+    assert_eq!(shown, [PAY, addr(1, 0).as_str()]);
+    assert!(r.lines.iter().all(|l| !l.contains("bc1")), "{:?}", r.lines);
 }
 
 fn refugium_view_fmt(h: u32) -> String {
@@ -3623,6 +3738,13 @@ fn send_heir_change_line() {
             "{lines:#?}"
         );
     }
+    // The change goes back to the wallet spent from: a later wallet's block is not its lock.
+    let (_, v) = heir_view_from(324_700, Some(377_260), 324_700, "1.5", "0.00000340", true);
+    let lines = v.review.unwrap().lines;
+    assert!(
+        !lines.iter().any(|l| l.contains("If you are the heir")),
+        "{lines:#?}"
+    );
 }
 
 /// R2d row 1 (R2a, R2b): the lock is reached (h == the tip): `locktime` is h and the Not
@@ -3664,4 +3786,22 @@ fn send_heir_psbt_locktime_must_match() {
     let (params, review) = heir_build(324_700, 0, "1.5", "0.00000340");
     assert_eq!(params["locktime"], json!(324_700), "the locktime argument");
     assert!(review.is_err(), "no Review: {review:?}");
+}
+
+#[test]
+fn send_payto_wrong_chain_stops_even_if_the_node_accepts_it() {
+    let (mut s, b, m, mut node, sc) = amounts_send();
+    fill(&mut s, &b, &m, &node, MAINNET);
+    let n = sc.events().len();
+    script_tip(&sc);
+    script_validate(&sc, MAINNET, true);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    assert_eq!(
+        calls_after(&sc, n),
+        vec![Method::GetBlockchainInfo, Method::ValidateAddress]
+    );
+    assert_eq!(
+        view(&s, &b, &m, &node).pay_to.refusal.as_deref(),
+        Some(PAY_TO_REFUSED)
+    );
 }

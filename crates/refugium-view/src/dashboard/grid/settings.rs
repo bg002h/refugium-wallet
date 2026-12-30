@@ -105,25 +105,25 @@ impl Store {
     /// Keep `record` for `set_id` and write the file; the other Refugia's records stay. The write is
     /// silent when it fails: the choice applies for the session.
     pub fn set(&mut self, set_id: &str, record: Record) {
-        // Another run may have written since this one read: its records stay.
-        if let Some(on_disk) = self
+        // Write only this change over the latest persisted choices. In particular,
+        // do not re-publish stale records this session loaded on opening.
+        let mut latest = self
             .path
             .as_ref()
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|t| parse(&t))
-        {
-            for (k, r) in on_disk {
-                self.records.entry(k).or_insert(r);
-            }
+            .unwrap_or_else(|| self.records.clone());
+        for (k, r) in &latest {
+            self.records.entry(k.clone()).or_insert_with(|| r.clone());
         }
+        latest.insert(key(set_id), record.clone());
         self.records.insert(key(set_id), record);
-        let _ = self.write();
+        let _ = self.write(&latest);
     }
 
-    fn write(&self) -> Option<()> {
+    fn write(&self, records: &BTreeMap<String, Record>) -> Option<()> {
         let path = self.path.as_ref()?;
-        let refugia: serde_json::Map<String, Value> = self
-            .records
+        let refugia: serde_json::Map<String, Value> = records
             .iter()
             .map(|(k, r)| {
                 (

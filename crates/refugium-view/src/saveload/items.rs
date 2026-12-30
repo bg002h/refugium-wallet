@@ -7,6 +7,8 @@ use super::format::{
     KIND_WALLET_STATE, Record,
 };
 use super::texts::KIND_MINTED_UNENGRAVED;
+use crate::create::a10::KitsStatus;
+use crate::create::walk::{WalkInput, WalkRecord};
 use crate::create::{CreateModel, MintReplay};
 use crate::restore::RestoreModel;
 
@@ -24,7 +26,7 @@ pub struct ItemRow {
     pub id: [u8; 16],
     /// Its name.
     pub name: String,
-    /// "Create draft", "Restore draft", "Finished setup" or "Minted Refugium, engraving not recorded".
+    /// "Create draft", "Restore draft", "Finished setup" or "Minted Refugium, can continue".
     pub kind: &'static str,
     /// A draft's `"Step <n>: <title>"`.
     pub step: Option<String>,
@@ -242,6 +244,19 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
     let walk = only_record(item, KIND_WALK_INPUT)
         .zip(only_record(item, KIND_WALK_RECORD))
         .map(|(i, r)| (i.data.clone(), r.data.clone()));
+    // A walk or a kit status that does not read here (a later release wrote it) is not continued
+    // without it: the next save would drop it, and Receive's limits with it. Open in Restore
+    // keeps every record as it is.
+    if let Some((i, r)) = &walk
+        && (WalkInput::from_bytes(i).is_none() || WalkRecord::from_bytes(r).is_none())
+    {
+        return None;
+    }
+    if only_record(item, KIND_BACKUP_STATUS)
+        .is_some_and(|r| KitsStatus::from_bytes(&r.data).is_none())
+    {
+        return None;
+    }
     // Continue opens the Open step, where the walk resumes (R35).
     let step = u8::try_from(model.rail().len()).ok()?;
     let title = model.rail().get(usize::from(step) - 1)?.title;
@@ -340,15 +355,29 @@ pub(super) fn old_setup(body: &Body, id: [u8; 16]) -> bool {
 
 /// The rows of `body`'s items this build opens, in file order.
 pub fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow> {
-    body.items
-        .iter()
-        .filter_map(|item| match item.kind {
+    placed_rows(body, clock).map(|(_, row)| row).collect()
+}
+
+/// Where in `body` the item of row `index` stands. An id does not say it: two items of one id
+/// are two items, and one of them may have no row.
+pub(super) fn place_of_row(body: &Body, clock: &dyn Clock, index: usize) -> Option<usize> {
+    placed_rows(body, clock).nth(index).map(|(at, _)| at)
+}
+
+/// Each row with the place of its item in `body`.
+fn placed_rows<'a>(
+    body: &'a Body,
+    clock: &'a dyn Clock,
+) -> impl Iterator<Item = (usize, ItemRow)> + 'a {
+    body.items.iter().enumerate().filter_map(|(at, item)| {
+        let row = match item.kind {
             ITEM_KIND_CREATE => create_row(item, clock),
             ITEM_KIND_RESTORE => restore_row(item, clock),
             ITEM_KIND_SETUP => setup_row(item, clock),
             _ => None,
-        })
-        .collect()
+        };
+        row.map(|row| (at, row))
+    })
 }
 
 /// A Create draft's name: its entry and the date it was started.

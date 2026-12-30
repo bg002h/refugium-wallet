@@ -649,6 +649,7 @@ impl BalanceModel {
                             confirmations: coin.confirmations,
                             txid,
                             vout: u32::try_from(vout).unwrap_or(u32::MAX),
+                            time: coin.block_time,
                         }
                     })
                     .collect(),
@@ -703,6 +704,7 @@ impl BalanceModel {
                         .max(1);
                 }
             }
+            c.blocks = tip.blocks;
             c.epochs.blocks = tip.blocks;
             c.epochs.mediantime = tip.mediantime;
             if let Some(x) = c.epochs.d.get_mut(k) {
@@ -768,18 +770,9 @@ impl BalanceModel {
             // A date inside the lead can open the coins (a calendar date not reached, or a
             // calendar floor): the wait picture says Move soon, with no arc and no blocks left,
             // as the screen's own T-WS-22 note asks (architect rw169 Q1).
-            let date_soon = ring.is_some()
-                && c.kind == Some(Kind::InsideLead)
-                && matches!(c.tag, Some(Tag::Funded | Tag::RefreshSoon))
-                && c.reading.as_ref().is_some_and(|r| {
-                    r.calendar_date.is_some()
-                        || matches!(r.floor, crate::wallet::Floor::Calendar(_))
-                });
-            let tag = if date_soon {
-                Some(Tag::MoveSoon)
-            } else {
-                c.tag
-            };
+            // The rule is the grid's own (`Cell::soon_date`), so the page and the dashboard agree.
+            let date_soon = c.soon_date.is_some();
+            let tag = c.tag;
             // No arc when a date opens the coins inside the lead, or once the heirs can spend
             // them (GR-6 "no arc once due"; architect rw169 Q1, s2 M-2).
             let drawn = !date_soon && tag != Some(Tag::OpenToHeir);
@@ -995,7 +988,7 @@ impl BalanceModel {
         }
     }
 
-    /// Start a Receive read for wallet (0, 0), as a Recheck balance press does.
+    /// Start a Recheck read for the default wallet (0, 0). For a selected wallet use `begin_receive_wallet`.
     pub fn begin_receive(
         &mut self,
         restore: &RestoreModel,
@@ -1295,9 +1288,20 @@ fn move_target_listed(
     d: &FirstEpoch,
     limit: Option<u64>,
 ) -> bool {
-    crate::action::target_epoch(crate::action::ActionKind::Move, e, d).is_some_and(|t| {
-        limit.is_none_or(|l| t <= l) && crate::wallet::wallet_descriptor(descs, k, t).is_some()
+    listed_move(e, d, limit, |t| {
+        crate::wallet::wallet_descriptor(descs, k, t).is_some()
     })
+}
+
+/// The grid and balance read different representations of the kept export.
+pub(crate) fn listed_move(
+    e: u64,
+    d: &FirstEpoch,
+    limit: Option<u64>,
+    listed: impl FnOnce(u64) -> bool,
+) -> bool {
+    crate::action::target_epoch(crate::action::ActionKind::Move, e, d)
+        .is_some_and(|t| limit.is_none_or(|l| t <= l) && listed(t))
 }
 
 /// mr hands t out (within `limit`) but the kept export does not list wallet (k, t) (W-A2-3).

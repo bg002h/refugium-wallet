@@ -33,6 +33,8 @@ export global SaveLoadBridge {
     in-out property <string> save-to;
     in-out property <string> save-password;
     in-out property <string> save-again;
+    callback save-edited();
+    callback open-edited();
     in property <string> save-message;
     in property <bool> save-busy;
 
@@ -142,6 +144,7 @@ component SecretField inherits VerticalLayout {
     out property <string> message;
     // Enter in the field (the dialog presses its default button, M4f).
     callback accepted();
+    callback edited();
     spacing: Theme.sp-6;
     Text {
         text: root.label;
@@ -172,10 +175,19 @@ component SecretField inherits VerticalLayout {
             color: Theme.text;
             accessible-label: root.label + ", hidden";
             accessible-value: "";
+            // No undo or redo, as GuardedField (rw#305 r1 I-3): Slint 1.18.1 keeps a refused
+            // edit's undo item, and Ctrl+Z on it panics.
+            key-pressed(e) => {
+                if (e.modifiers.control && (e.text == "z" || e.text == "Z" || e.text == "y" || e.text == "Y")) {
+                    return accept;
+                }
+                return reject;
+            }
             edited => {
                 // Rust decides what the field holds after this edit.
                 let r = RoundBridge.guard-secret(self.text);
                 root.message = r.message;
+                root.edited();
                 if (!r.accepted) {
                     self.text = r.text;
                 }
@@ -212,19 +224,23 @@ export component SlSaveDialog inherits Modal {
             label: "Save to";
             in-page: false;
             enabled: !SaveLoadBridge.save-busy;
+            holds-path: true;
             text <=> SaveLoadBridge.save-to;
+            edited => { SaveLoadBridge.save-edited(); }
             accepted => { root.press-default(); }
         }
         SecretField {
             label: "Password";
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-password;
+            edited => { SaveLoadBridge.save-edited(); }
             accepted => { root.press-default(); }
         }
         SecretField {
             label: "Password again";
             enabled: !SaveLoadBridge.save-busy;
             text <=> SaveLoadBridge.save-again;
+            edited => { SaveLoadBridge.save-edited(); }
             accepted => { root.press-default(); }
         }
         Text {
@@ -286,13 +302,16 @@ export component SlOpenDialog inherits Modal {
             label: "Open from";
             in-page: false;
             enabled: !SaveLoadBridge.open-busy;
+            holds-path: true;
             text <=> SaveLoadBridge.open-from;
+            edited => { SaveLoadBridge.open-edited(); }
             accepted => { root.press-default(); }
         }
         SecretField {
             label: "Password";
             enabled: !SaveLoadBridge.open-busy;
             text <=> SaveLoadBridge.open-password;
+            edited => { SaveLoadBridge.open-edited(); }
             accepted => { root.press-default(); }
         }
         HorizontalLayout {

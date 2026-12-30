@@ -153,7 +153,7 @@ pub const CHANGED_TEXT: &str =
 pub const BACK_TO: &str = "Back to ";
 pub const BACK_TO_STEP1: &str = "Back to What changes";
 pub fn variant_2(epoch: impl std::fmt::Display, slot: impl std::fmt::Display) -> String {
-    format!("{epoch} · variant {slot}")
+    format!("{epoch} · Variant {slot}")
 }
 pub fn epoch_in_mr(p1: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
     format!("{} (epoch {n} in mr)", p1)
@@ -194,6 +194,13 @@ pub fn all_of_confirmed_coins_in_this_3(
     )
 }
 pub const YOUR_HEIRS_CAN_SPEND_THESE_COINS_2: &str = " Your heirs can spend these coins now.";
+
+/// A seconds wait cannot be resolved from confirmation counts.
+pub const SECONDS_WAIT_UNCERTAIN: &str = " Your heirs may already be able to spend some of these coins. Their wait is measured in seconds.";
+
+/// An unconfirmed refresh has not reset any relative lock yet.
+pub const REFRESH_UNCONFIRMED: &str =
+    "Until this refresh confirms, your heirs can still spend coins whose wait has ended.";
 pub fn your_heirs_can_already_spend_of(p1: impl std::fmt::Display) -> String {
     format!(" Your heirs can already spend {} of these coins.", p1)
 }
@@ -427,7 +434,7 @@ pub fn holds_no_confirmed_coins_to_move(p1: impl std::fmt::Display) -> String {
 pub const TO_MOVE_THEM_ANYWAY_TYPE_THIS: &str = "To move them anyway, type this sentence:";
 pub const I_HAVE_REVIEWED_WHEN_MY_HEIRS_2: &str =
     "I have reviewed when my heirs could spend the moved coins";
-pub const CANNOT_TELL_BODY: &str = "Refugium cannot determine the exact opening from these locks. Moving the coins could give your heirs access sooner.";
+pub const CANNOT_TELL_BODY: &str = "Refugium cannot determine the exact opening from these locks. Your heirs may be able to spend the coins as soon as the move confirms.";
 pub const CANNOT_TELL_TICK: &str = "I understand this move could give my heirs access sooner.";
 pub const REFUGIUM_CANNOT_TELL_WHEN_THESE_COINS: &str =
     "Refugium cannot tell when these coins open to your heirs.";
@@ -748,7 +755,7 @@ pub fn moved_into_these_coins_open_to(
     )
 }
 
-pub const MR_SITTING_IS_OLDER_THAN_THE_FINALIZER: &str = "The mr-sitting on this computer is older than its mr-finalize-sitting and cannot run this approval. No seed was made. Install the two programs again, both from the same day, and start this sitting again with the same approval.";
+pub const MR_SITTING_IS_OLDER_THAN_THE_FINALIZER: &str = "The mr-sitting on this computer is older than its mr-finalize-sitting and cannot run this approval. No seed was made. Install the current mr-sitting and mr-finalize-sitting together, and start this sitting again with the same approval.";
 // The format string of an `eprintln!` of refugium-view `bin/mr-finalize-sitting.rs` (B-18).
 pub fn finalizer_worker_failed() {
     eprintln!("Finalizer worker failed.");

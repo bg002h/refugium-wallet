@@ -1,5 +1,8 @@
 # Engraving readback drill
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 This test recovers a funded disposable regtest wallet from optically read plates. It uses the default SeedHammer firmware profile. It exercises the standard ms1 cut that carries a QR of the card. Refugium-profile SeedQR and text-only cuts, physical motion accuracy, lighting and camera focus require their own checks.
 
 ## Build

@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+use refugium_node::identity::Identity;
 use refugium_view::create::sitting::{
     CHOOSE_FOLDER, EXPORT_BUTTON, ExportOutcome, Found, LabelOutcome, Plate, Platform, ReadOutcome,
     StartText,
@@ -80,8 +81,9 @@ pub(super) struct SittingUi {
     refusal: String,
     /// What the last check of a plate showed (§W2-10), as `start` for the sitting.
     check: Option<(StartText, bool)>,
-    launch_tx: Sender<(Option<Plate>, Launch)>,
-    launch_rx: Receiver<(Option<Plate>, Launch)>,
+    /// How a sitting's start went, with the wallet it was started for.
+    launch_tx: Sender<(Identity, Launch)>,
+    launch_rx: Receiver<(Identity, Launch)>,
     anchor_tx: Sender<PathDone>,
     pub(super) anchor_rx: Receiver<PathDone>,
     pub(super) anchor_running: bool,
@@ -145,6 +147,21 @@ impl SittingUi {
     /// the work was replaced.
     pub(super) fn drop_chooser_answers(&mut self) {
         self.chooser_gen = self.chooser_gen.wrapping_add(1);
+    }
+
+    /// Another wallet is open: what this section kept of the sitting before goes.
+    pub(super) fn next_wallet(&mut self) {
+        self.offline_preview = None;
+        self.typing_confirmed = None;
+        self.selected_return = None;
+        self.label_confirming = false;
+        self.label_refusal.clear();
+        self.plates.clear();
+        self.start = None;
+        self.refusal.clear();
+        self.check = None;
+        self.watch = None;
+        self.watch_timer.stop();
     }
 
     pub(super) fn set_picker(&mut self, p: Rc<dyn Picker>) {
@@ -386,9 +403,9 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         {
             let mut guard = c.borrow_mut();
             let ctl = &mut *guard;
-            while let Ok((plate, l)) = ctl.sit.launch_rx.try_recv() {
+            while let Ok((wallet, l)) = ctl.sit.launch_rx.try_recv() {
                 let warn = matches!(l, Launch::EndedEarly(_) | Launch::SpawnError(_));
-                if plate.is_none() {
+                if wallet == *ctl.model.wallet() {
                     ctl.sit.start = sitting_spawn::shown_after(&ctl.model, &l).map(|t| (t, warn));
                 }
             }
@@ -527,7 +544,6 @@ fn finish_picks(app: &AppWindow, c: &Shared) {
             }
             (PickFor::Handback, Some(p)) => read_from(app, c, Some(p)),
         }
-        redraw(&app.as_weak(), c);
     }
     redraw(&app.as_weak(), c);
 }
@@ -591,8 +607,11 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         Some(ExportOutcome::Written(_) | ExportOutcome::Unchanged(_))
     ) {
         let mut ctl = c.borrow_mut();
-        ctl.sit.watch_timer.stop();
-        ctl.sit.watch = None;
+        // An unchanged plan can still have a helper running. Pause it under the guide.
+        if matches!(out, Some(ExportOutcome::Written(_))) {
+            ctl.sit.watch_timer.stop();
+            ctl.sit.watch = None;
+        }
         let kits = ctl.model.sitting_public_kits();
         let (paths, image, legend) = ctl
             .model
@@ -762,14 +781,16 @@ fn refresh_a6_typed(app: &AppWindow, c: &Shared) {
     let v = a6_verdict(app, c);
     let bridge = app.global::<CreateBridge>();
     bridge.set_a6_line(v.text.clone().into());
-    bridge.set_a6_line_more(
-        if v.line == Some(a6::A6Line::C1) {
-            a6::C1_MORE
-        } else {
-            ""
-        }
-        .into(),
-    );
+    // Start's note on a far heir date needs a tip: without a node this is the first one there is.
+    let far = v.tip.filter(|_| v.approvable).and_then(|t| {
+        let dating = refugium_view::create::cards::dating_at(t);
+        c.borrow().model.start_date_note(dating)
+    });
+    bridge.set_a6_line_more(match far {
+        Some(note) => note.text.join(" ").into(),
+        None if v.line == Some(a6::A6Line::C1) => a6::C1_MORE.into(),
+        None => "".into(),
+    });
     bridge.set_a6_confirmable(matches!(v.line, Some(a6::A6Line::C1 | a6::A6Line::Doubt)));
     bridge.set_a6_approvable(v.approvable);
     bridge.set_offline_message("".into());
@@ -954,6 +975,21 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
             ctl.sit.watch_timer.stop();
             return;
         }
+        if app.global::<CreateBridge>().get_sitting_guide_open() {
+            return;
+        }
+        // Leave the watch armed, but never import beneath a file decision.
+        let files = app.global::<crate::ui::SaveLoadBridge>();
+        if files.get_save_open()
+            || files.get_open_open()
+            || files.get_list_open()
+            || !files.get_delete_question().is_empty()
+            || !files.get_mint_question().is_empty()
+            || !files.get_open_question().is_empty()
+            || app.global::<CreateBridge>().get_close_asking()
+        {
+            return;
+        }
         // Away from Create the watch waits; it looks again on return.
         if app.global::<ShellBridge>().get_route() != Route::CreateSetup
             || (ctl.model.current_step() != ctl.model.seat_step()
@@ -990,9 +1026,10 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
 
 /// Start the sitting after an export: in a terminal on Linux, else the text and command.
 fn start_sitting(app: &AppWindow, c: &Shared) {
-    let (platform, args, env, tx) = {
+    let (wallet, platform, args, env, tx) = {
         let ctl = c.borrow();
         (
+            ctl.model.wallet().clone(),
             ctl.model.platform(),
             ctl.model.sit_command().map(|s| s.args()),
             ctl.sit.env.clone(),
@@ -1013,7 +1050,7 @@ fn start_sitting(app: &AppWindow, c: &Shared) {
         app,
         move || sitting_spawn::launch_args(&env, &args),
         move |app: &AppWindow, l| {
-            let _ = tx.send((None, l));
+            let _ = tx.send((wallet, l));
             app.global::<CreateBridge>().invoke_sitting_launched();
         },
     );

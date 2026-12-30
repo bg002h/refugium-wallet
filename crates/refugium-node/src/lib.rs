@@ -8,7 +8,7 @@
 //!   the Cookie file default.
 //! - [`checks`]: the Connect, checks 1 to 9.
 //! - [`reply`]: Node not reachable's reasons and "Replies after Connect".
-//! - [`job`]: the jobs table and the one-job lock.
+//! - [`job`]: the jobs table and the one-job lock; [`identity`]: what a job's result is known by.
 //! - [`node`]: the node states, "Which values a job uses", the session tip
 //!   and the signet challenge line.
 //! - [`discover`]: R2's node discovery (candidates from the remembered cookie
@@ -24,6 +24,7 @@ pub mod discover;
 #[cfg(debug_assertions)]
 pub mod fake;
 pub mod http;
+pub mod identity;
 pub mod job;
 pub mod node;
 pub mod procs;

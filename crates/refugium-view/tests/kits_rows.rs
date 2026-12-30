@@ -59,6 +59,9 @@ fn kits_people_rows() {
         order,
         "from the kit notes; no row for a helper"
     );
+    let mut named = m.people()[who(&m, "bob")].clone();
+    named.name = "Éva 2".to_owned();
+    assert_eq!(named.file_name(), "-va-2-2");
     let roles = |m: &KitsModel| -> Vec<Role> { m.people().iter().map(|p| p.role).collect() };
     use Role::{CoSigner as C, Heir as H, Owner as O};
     assert_eq!(roles(&m), [H, H, C, C, C, C, C, O]);

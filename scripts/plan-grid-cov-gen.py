@@ -54,7 +54,7 @@ R = {
  "GR-5.2.s5": "grp_tag_table, grp_cell_faces",
  "GR-5.3": "grp_cell_faces, grid_cell_opens_wallet, grid_hover_card_selected_look_eases_on_pointer",
  "GR-5.4": "grp_tag_table, grid_cell_tags_by_first_coins",
- "GR-5.4.s1": "grp_tag_table, grid_floored_wait_open_epoch_not_open_to_heir", "GR-5.4.s2": "grp_tag_table", "GR-5.4.s3": "grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target",
+ "GR-5.4.s1": "grp_tag_table", "GR-5.4.s2": "grp_tag_table, grid_floored_wait_open_epoch_not_open_to_heir", "GR-5.4.s3": "grp_tag_table, grid_cell_tags_by_first_coins, grid_due_hover_by_target",
  "GR-5.4.s4": "grp_tag_table", "GR-5.4.s5": "grp_tag_table",
  "GR-5.4.s6": "grp_tag_table, grid_calendar_cell_tags_by_kind, grid_no_opening_cell, grid_refused_row, grid_seconds_wait_cell_has_no_state, grid_o_refused_no_open_claim",
  "GR-5.5": "grp_rail_marks, grid_empty_cell_ideal_x",

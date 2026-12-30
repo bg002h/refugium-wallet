@@ -185,9 +185,9 @@ More: today's Load texts. Buttons as today; the "Done" button reads "My device n
 **W2. Fingerprint.** Today's text and buttons, unchanged.	3.3 W2 (line 731)	R-25
 > Instruction: On the device, show its master key fingerprint. Does it show <fp>?	3.3 W2 (line 733)	R-25
 "It does not match" shows, from the walk's `WalkSeed.passphrase` for the seed being loaded (<L> is its letter)	3.3 W2 (line 735)	R-25
-> Instruction: The device holds another seed or passphrase. Wipe it and load seed <L> again.	3.3 W2 (line 737)	R-25
+> Shows: The device holds another seed or passphrase. Load seed <L> on a new or empty device. Do not wipe this one unless its own seed is backed up.	3.3 W2 (line 737)	R-25
 Switch on:	3.3 W2 (line 739)	R-25
-> Instruction: The device holds another seed or passphrase. Type seed <L>'s passphrase on it, or wipe it and l	3.3 W2 (line 741)	R-25
+> Shows: The device holds another seed or passphrase. If seed <L> has a passphrase, type it on the device	3.3 W2 (line 741)	R-25
 **W3. Register.**	3.3 W3 (line 743)	R-19
 > Instruction: Register <refuge> on the device: open its registration file or QR code, and accept it.	3.3 W3 (line 745)	R-19
 W3 has no More (RW-18, E-MOH-11). **W4. Address**, today's text:	3.3 W3 (line 747)	R-19
@@ -320,7 +320,7 @@ A match with a seat (compared case-insensitively with each seat's fingerprint fr
 > Shows: This device spends after block <lock>.	5.3 W2r (line 1220)	R-14
 No match:	5.3 W2r (line 1222)	R-59
 > Shows: No seat of this wallet has fingerprint <typed, upper case>.	5.3 W2r (line 1224)	R-59
-> Instruction: Type the seed's passphrase on the device if it has one; else wipe it and load again.	5.3 W2r (line 1225)	R-14
+> Shows: Look at the 8 characters on the device again and compare them with what you typed.	5.3 W2r (line 1225)	R-14
 The field stays for a new try (a passphrase typed on the device changes the fingerprint); "Back" goes to W1r.	5.3 W2r (line 1227)	R-59
 - **D1 (grown by default, by seed kind).** On every preset card a Creator (owner) seed and an Heir seed start	2 D1 (line 141)	R-1
 - **D7 (word budget).** Binding on every screen of every journey. This spec cuts the screens of section 3 to 5	2 D7 (line 151)	R-6
@@ -382,7 +382,7 @@ command, type a password, check the address on a device).	7 (line 1291)	R-42
 characters 0-9 or A-F (its format line); no other refusal. Warnings added: R3's and H3's never-scan line (befo	7 (line 1293)	R-46
 names the pages not to scan, "ROOT" and "SEED"); R2's no-node line (it names "Try again"); R4's amber NOT_TIED	7 (line 1294)	R-44
 that lacks a seat's check (today's text); the missing-payments line (it names the scan from the floor); R5's n	7 (line 1295)	R-53
-primary button is the next step); W1s's More (wipe the device now); W2r's no-match lines (type the passphrase,	7 (line 1296)	R-55
+primary button is the next step); W1s's More (write down every seed on the device, only then wipe it); W2r's no-match lines (type the passphrase,	7 (line 1296)	R-55
 again). Removed: R4's More, W3's More, R2's own form when a node is found. Heights show with thousands separat	7 (line 1297)	R-50
 screen shows a Unix time.	7 (line 1298)	R-6
 - Removed prompts: listed under "Not shown for this preset" (3.2) and A6's removal of G12's fields.	7 (line 1299)	M-6

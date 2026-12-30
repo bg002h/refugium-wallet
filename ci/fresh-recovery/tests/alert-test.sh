@@ -13,11 +13,19 @@ cat > "$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
+    "label create") [[ " $* " == *" --force "* ]] || exit 1;;
     "issue list") [[ " $* " == *" --label fresh-recovery-red "* && " $* " == *" --state open "* ]] && printf '%s\n' "${OPEN_ISSUE:-}";;
     "issue create") if [[ -n ${2:-} ]]; then
         while (( $# )); do [[ $1 == --body-file ]] && cp "$2" "$GH_BODY"; shift; done; fi;;
     "issue comment") while (( $# )); do [[ $1 == --body-file ]] && cp "$2" "$GH_BODY"; shift; done;;
-    "run list") printf '%s\n' "${PREV_RUN:-}";;
+    "run list")
+        [[ -n ${PREV_RUN:-} ]] || exit 0
+        [[ " $* " == *" --status success "* ]] || exit 1
+        [[ " $* " == *" --branch main "* ]] || exit 1
+        while (( $# )) && [[ $1 != --jq ]]; do shift; done
+        [[ -n ${2:-} ]] || exit 1
+        jq -nr --argjson id "$PREV_RUN" \
+            '[{databaseId:99,event:"pull_request"},{databaseId:$id,event:"schedule"}] | '"$2" || exit 1;;
     "run download") d=; n=; while (( $# )); do [[ $1 == -D ]] && d=$2; [[ $1 == download ]] && n=$2; shift; done
         if [[ $n == "${PREV_RUN:-none}" ]]; then cp "$PREV_FIXTURE" "$d/revs.txt"
         elif [[ -n ${CUR_FIXTURE:-} ]]; then cp "$CUR_FIXTURE" "$d/revs.txt"; fi;;

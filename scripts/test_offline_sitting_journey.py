@@ -9,6 +9,7 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
@@ -25,7 +26,7 @@ gui_spec.loader.exec_module(gui)
 
 PREV = "Alice's kit, key D · part 1 of 2"
 LABEL = "Alice's kit, key D · part 2 of 2"
-VALUE = "mk1qpkkk6pp58fjelawj52lhtwzgauuxnqrfal8vu33"
+VALUE = "mk1ppwh20pp36slxcz3j9hdrd5scw0p9288qcpm9q9axr8972ql9yv225mr4f6af738rhal2ncejetd2"
 PROMPT = [
     "Make and check every backup",
     "✓  RECORD PART MATCHED",
@@ -70,6 +71,18 @@ class ScannedTests(unittest.TestCase):
             if "type or scan" in rx:
                 return fn
         raise AssertionError("no type-or-scan trigger")
+
+    def test_check_timeout_never_retries_a_paste(self):
+        for seed in (False, True):
+            pane = SlowPane(delay=10**6)
+            walk = journey.Walk(pane, tempfile.mkdtemp())
+            walk.items = {LABEL: VALUE}
+            walk.plates = {"seed C": WORDS}
+            walk.shown = LABEL
+            with patch.object(journey.time, "monotonic", side_effect=[0, 21]):
+                with self.assertRaisesRegex(RuntimeError, "not checked within 20"):
+                    walk.answer(SEED_FORM if seed else PROMPT)
+            self.assertEqual(len(pane.pastes), 1)
 
     def test_rw_nightly_scanned_waits_for_the_check(self):
         """One prompt, one answer: the handler returns only once the typed line was checked."""
@@ -124,6 +137,10 @@ class SeedFormTests(unittest.TestCase):
         walk.last_plate = last
         self.assertTrue(walk.answer(lines), "the seed read-back screen has no known prompt")
         return pane
+
+    def test_steel_readback(self):
+        lines = [line.replace("paper or steel", "steel") for line in SEED_FORM]
+        self.assertEqual(self.answer(lines, {"seed C": WORDS}).pastes, [WORDS + "\n"])
 
     def test_rw_nightly_1213_seed_form_is_a_known_prompt(self):
         """Nightly 2026-12-13: mr-sitting's r2 seed form (W6) was 'no known prompt for 30 seconds'."""
@@ -181,6 +198,12 @@ class PaymentLockTests(unittest.TestCase):
 
 
 class KitBackupViewerTests(unittest.TestCase):
+    def test_creator_sheet_is_not_a_kit_viewer(self):
+        pane = KeyPane(["Creator recovery sheet", *VIEWER])
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        walk.answer(pane.lines())
+        self.assertEqual(pane.sent, [])
+
     def test_rw_fresh_1214_kit_backup_viewer_gets_one_esc(self):
         """Fresh-recovery 49226687688: mr#314's KIT BACKUP viewer was 'no known prompt for 30 seconds'."""
         pane = KeyPane(VIEWER)
@@ -211,6 +234,16 @@ class KitBackupViewerTests(unittest.TestCase):
 
 
 class SheetViewerWrapTests(unittest.TestCase):
+    def test_viewer_wrap_and_later_photo_prompt(self):
+        viewer = "Open /example.html in a local offline viewer and print one page."
+        go = "press Enter to go on"
+        with tempfile.TemporaryDirectory() as work:
+            walk = journey.Walk(KeyPane([]), work)
+            wrapped = "\n".join([viewer, "press Enter to remove the RAM copy.", go])
+            self.assertEqual(walk.latest_prompt(wrapped)[1], walk.sheet_open)
+            photo = "\n".join([viewer, "Enter the JPEG or PNG path", go])
+            self.assertNotEqual(walk.latest_prompt(photo)[1], walk.sheet_open)
+
     def test_rw_sheet_photo_1214_wrapped_viewer_line_still_rasterizes_the_sheet(self):
         """mr#317's viewer line wraps on the screen; the page must still be copied and rasterized before Enter."""
         work = Path(tempfile.mkdtemp())
@@ -235,6 +268,47 @@ class SheetViewerWrapTests(unittest.TestCase):
         self.assertEqual(pane.sent, ["Enter"])
 
 
+class AbRuntimeTests(unittest.TestCase):
+    def test_issue_rejects_shared_runtime_before_writing(self):
+        with tempfile.TemporaryDirectory() as base:
+            runtime = Path(base)
+            runtime.chmod(0o750)
+            with patch.dict(os.environ, XDG_RUNTIME_DIR=base), self.assertRaisesRegex(RuntimeError, "issue needs"):
+                journey.run_issue(None, "root", None, None)
+            self.assertFalse(any(runtime.iterdir()))
+
+    def test_status_error_keeps_private_contents_out(self):
+        with tempfile.TemporaryDirectory() as base:
+            (Path(base) / "terminal-status").write_text("private-canary")
+            with self.assertRaisesRegex(AssertionError, "^unexpected terminal status$"):
+                journey.wait_status(Path(base), None, {"0"})
+
+    def test_status_error_names_a_plain_exit_number(self):
+        with tempfile.TemporaryDirectory() as base:
+            (Path(base) / "terminal-status").write_text("64")
+            with self.assertRaisesRegex(AssertionError, "^unexpected terminal status 64$"):
+                journey.wait_status(Path(base), None, {"0"})
+
+    def test_only_private_empty_directory(self):
+        with tempfile.TemporaryDirectory() as base:
+            runtime = Path(base) / "runtime"
+            runtime.mkdir(mode=0o700)
+            alias = Path(base) / "alias"
+            alias.symlink_to(runtime)
+            for value in ("", "relative", str(alias), str(runtime / "absent")):
+                with patch.dict(os.environ, XDG_RUNTIME_DIR=value), self.assertRaises(RuntimeError):
+                    journey.ab_runtime()
+            with patch.dict(os.environ, XDG_RUNTIME_DIR=str(runtime)):
+                self.assertEqual(journey.ab_runtime(), runtime)
+                runtime.chmod(0o750)
+                with self.assertRaises(RuntimeError):
+                    journey.ab_runtime()
+                runtime.chmod(0o700)
+                (runtime / "existing").touch()
+                with self.assertRaises(RuntimeError):
+                    journey.ab_runtime()
+
+
 class PortalPickerTests(unittest.TestCase):
     def desktop(self, script):
         """A Desktop without its GUI session, whose xdotool is the given shell script."""
@@ -251,6 +325,19 @@ class PortalPickerTests(unittest.TestCase):
         """The portal window is not up on the first poll: xdotool search exits 1; wait() must keep polling."""
         desk = self.desktop("exit 1\n")
         self.assertEqual(desk.portal_picker(), [])
+
+    def test_picker_disappears_between_search_and_geometry(self):
+        desk = self.desktop(
+            'case "$1" in search) echo 77; echo 78;; '
+            'getwindowgeometry) if [ "$2" = 77 ]; then exit 1; '
+            'else echo "Geometry: 800x600"; fi;; esac\n'
+        )
+        self.assertEqual(desk.portal_picker(), ["78"])
+
+    def test_picker_search_diagnoses_dead_display(self):
+        desk = self.desktop("echo 'Failed creating new xdo instance' >&2; exit 1\n")
+        with self.assertRaisesRegex(RuntimeError, "Failed creating new xdo instance"):
+            desk.portal_picker()
 
     def test_rw_portal_picker_1214_large_portal_window_is_found(self):
         desk = self.desktop(
@@ -519,12 +606,27 @@ class ResultCheckTests(unittest.TestCase):
             return [n for n in names if t in n.name.lower()]
 
         def scroll(button="5", clicks=12):
-            desk.scrolls += 1
+            if (button, clicks) == ("5", 4):
+                desk.scrolls += 1
 
         desk.find = find
         desk.scroll = scroll
         desk.press = lambda text: [n for n in find(text) if n.do_action(0)]
         return desk
+
+    def test_accept_checks_the_entire_value_before_kits(self):
+        for index in (0, -1):
+            changed = list(self.CHECK)
+            changed[index] = "0" if changed[index] != "0" else "1"
+            desk = self.desktop("".join(changed))
+            with patch.object(desk, "wait", side_effect=AssertionError("premature Kits")):
+                with self.assertRaisesRegex(AssertionError, "differs from"):
+                    desk.accept(self.CHECK)
+            self.assertEqual(desk.pressed, [])
+        desk = self.desktop(self.CHECK)
+        desk.accept(self.CHECK)
+        self.assertEqual(desk.pressed, ["The result check matches"])
+        self.assertEqual(desk.page, "a10")
 
     def test_rw_journey_1215_a8_matching_result_check_is_pressed_then_kits_opens(self):
         desk = self.desktop(self.CHECK)
@@ -540,9 +642,37 @@ class ResultCheckTests(unittest.TestCase):
 
     def test_rw_journey_1215_a8_result_check_below_the_fold_is_scrolled_to(self):
         desk = self.desktop(self.CHECK, scrolls_before_shown=3)
-        desk.confirm_result_check(self.CHECK)
+        with patch.object(gui.time, "sleep"):
+            desk.confirm_result_check(self.CHECK, timeout=1)
         self.assertEqual(desk.pressed, ["The result check matches"])
         self.assertGreaterEqual(desk.scrolls, 3)
+
+
+    def test_result_button_waits_for_a_nonempty_label(self):
+        for early in ([], [self.Node("Result check: ")]):
+            desk = self.desktop(self.CHECK)
+            find = desk.find
+            pending = [early]
+
+            def delayed(text, roles=None):
+                if text == "Result check: " and pending:
+                    return pending.pop()
+                return find(text, roles)
+
+            desk.find = delayed
+            with patch.object(gui.time, "sleep"):
+                desk.confirm_result_check(self.CHECK, timeout=1)
+            self.assertEqual(desk.pressed, ["The result check matches"])
+
+    def test_result_check_conflict_is_never_accepted(self):
+        desk = self.desktop(self.CHECK)
+        find = desk.find
+        desk.find = lambda text, roles=None: find(text, roles) + (
+            [self.Node("Result check: ffff ffff ffff ffff")] if text == "Result check: " else []
+        )
+        with self.assertRaisesRegex(AssertionError, "differs from"):
+            desk.confirm_result_check(self.CHECK)
+        self.assertEqual(desk.pressed, [])
 
 
 class WalletPageLineTests(unittest.TestCase):
@@ -595,6 +725,28 @@ class RepaintPane(journey.Pane):
 
 
 class RepaintTests(unittest.TestCase):
+    def test_paste_echo_is_not_a_second_prompt(self):
+        for prompt in ("Type sealed when the bag is sealed", "To go on, type KEEP APPROVED LOCKS"):
+            pane = KeyPane([prompt])
+            pane.exited = lambda: False
+            pane.lines = lambda: [prompt, *pane.pastes]
+            walk = journey.Walk(pane, tempfile.mkdtemp())
+            with patch.object(journey.time, "monotonic", side_effect=iter(range(500))), patch.object(journey.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "did not advance"):
+                    walk.go(limit=100)
+            self.assertEqual(pane.sent, ["Enter"])
+            self.assertEqual(len(pane.pastes), 1)
+
+    def test_no_second_enter_when_the_first_is_lost(self):
+        pane = RepaintPane(repaints=0)
+        pane.lines = lambda: list(pane.PROMPT)
+        pane.exited = lambda: False
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        with patch.object(journey.time, "monotonic", side_effect=iter(range(500))), patch.object(journey.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "did not advance"):
+                walk.go(limit=100)
+        self.assertEqual(pane.enters, 1)
+
     def test_rw_nightly_1222_a_repaint_is_not_a_new_screen(self):
         """One prompt, one answer: a half-drawn frame of the answered screen is not a new screen."""
         pane = RepaintPane(repaints=8)

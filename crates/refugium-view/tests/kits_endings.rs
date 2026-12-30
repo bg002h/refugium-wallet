@@ -113,7 +113,8 @@ fn kits_endings() {
     }
     assert_eq!(found.len(), 21);
     assert_eq!(m.ending(bob, "qqqqqq"), Ending::None);
-    assert_eq!(m.ending(bob, "o"), Ending::Never('o'));
+    assert_eq!(m.ending(bob, "o"), Ending::Short(1));
+    assert_eq!(m.ending(bob, "oqqqqq"), Ending::Never('o'));
     assert_eq!(m.ending(bob, "qqqqq"), Ending::Short(5));
     let whole = m.cards(bob)[0].strings[0].clone();
     assert_eq!(m.ending(bob, &whole), Ending::Found(0), "a whole code");

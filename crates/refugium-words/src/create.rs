@@ -766,7 +766,8 @@ pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
 pub const T_EN_03: &str = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
 
 /// W2-M-01 (hint).
-pub const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+pub const W2_M_01: &str =
+    "Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.";
 
 /// W2-M-02 (warning).
 pub const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
@@ -879,7 +880,7 @@ pub const REGISTER_REGISTERED: &str = "Registered";
 pub const REGISTER_REFUSED_RADIO: &str = "Refused";
 
 /// T-CE-23: under a refused seat.
-pub const REGISTER_REFUSED: &str = "The signer refused it. If it says \"missing in descriptor\" or \"wrong pubkey\", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase, check the fingerprint on the Coldcard's main screen, then register again. If it says \"wrong chain\", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered.";
+pub const REGISTER_REFUSED: &str = "The signer refused it. If it says \"missing in descriptor\" or \"wrong pubkey\", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase on a new or empty signer, and not on this one unless its own seed is backed up, check the fingerprint on the Coldcard's main screen, then register again. If it says \"wrong chain\", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered.";
 
 /// T-CE-24: under the rows while a seat is not Registered.
 pub const REGISTER_SEATS_LINE: &str =
@@ -1935,7 +1936,7 @@ pub fn is_this_a_typing_mistake_you(
     p2: impl std::fmt::Display,
 ) -> String {
     format!(
-        "Is this a typing mistake? You typed {}. This computer's node, which is synced, says {}. Blocks come about every 10 minutes, so these two do not fit together. Correct the values, or say they are right and approve them as typed.",
+        "Is this a typing mistake? You typed {}. This computer's node says {}. Blocks come about every 10 minutes, so these two do not fit together. Correct the values, or say they are right and approve them as typed.",
         p1, p2
     )
 }
@@ -2252,10 +2253,10 @@ pub fn only_the_first_address_is_shown(name: impl std::fmt::Display) -> String {
 pub const THIS_REFUGE: &str = "this refuge";
 pub const CONNECT_YOUR_NODE: &str = "Connect your node";
 pub const PRESS_CREATE_THE_WALLET_TO_WATCH: &str = "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.";
-pub const TO_SPEND_LOAD_EACH_SEED_INTO: &str = "To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
+pub const TO_SPEND_LOAD_EACH_SEED_INTO: &str = "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
 pub fn backups_were_skipped_in_the_sitting(rest: impl std::fmt::Display) -> String {
     format!(
-        "Backups were skipped in the sitting (test network): load each seed from the words written down there. {rest}"
+        "Backups were skipped in the sitting (test network): the only copy of each seed is the words written down there. {rest}"
     )
 }
 pub fn your_seeds_are_on_the_backups(rest: impl std::fmt::Display) -> String {
@@ -2295,7 +2296,7 @@ pub fn load_seed_into_s_signing_device(
     person: impl std::fmt::Display,
 ) -> String {
     format!(
-        "Load seed {l} into {person}'s signing device from the words written down at the sitting (shown once there, never checked). If seed {l} has a passphrase, set it on the device too. Type the words only on the device."
+        "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed {l} into {person}'s signing device from the words written down at the sitting (shown once there, never checked). If seed {l} has a passphrase, set it on the device too. Type the words only on the device."
     )
 }
 pub fn load_seed_into_s_signing_device_2(
@@ -2304,7 +2305,7 @@ pub fn load_seed_into_s_signing_device_2(
     label: impl std::fmt::Display,
 ) -> String {
     format!(
-        "Load seed {l} into {person}'s signing device from its backup {label}. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed {l} has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+        "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed {l} into {person}'s signing device from its backup {label}. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed {l} has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
     )
 }
 pub fn on_the_device_show_its_master(fp: impl std::fmt::Display) -> String {
@@ -2326,17 +2327,21 @@ pub fn on_the_device_show_the_first(
 }
 pub fn scan_the_compactseedqr_on_seed_s(l: impl std::fmt::Display) -> String {
     format!(
-        "Scan the CompactSeedQR on seed {l}'s backup page with the signing device, or type its 24 words."
+        "Use a new or empty device, and no other unless its own seed is backed up. Scan the CompactSeedQR on seed {l}'s backup page with the signing device, or type its 24 words."
     )
 }
 pub fn type_the_24_words_from_seed(l: impl std::fmt::Display) -> String {
-    format!("Type the 24 words from seed {l}'s backup page into the signing device.")
+    format!(
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed {l}'s backup page into the signing device."
+    )
 }
 pub fn on_the_offline_computer_regrow_seed(
     l: impl std::fmt::Display,
     n: impl std::fmt::Display,
 ) -> String {
-    format!("On the offline computer, regrow seed {l} from root {n}'s backup with this command.")
+    format!(
+        "On the offline computer, regrow seed {l} from root {n}'s backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up."
+    )
 }
 pub fn register_on_the_device_open_its(name: impl std::fmt::Display) -> String {
     format!("Register {name} on the device: open its registration file or QR code, and accept it.")
@@ -2347,21 +2352,23 @@ pub const NO_SIGNING_DEVICE_HAS_CONFIRMED_THIS: &str =
     "No signing device has confirmed this address yet. Check it on one before sending much.";
 pub fn the_device_holds_another_seed_or(letter: impl std::fmt::Display) -> String {
     format!(
-        "The device holds another seed or passphrase. Type seed {letter}'s passphrase on it, or wipe it and load again."
+        "The device holds another seed or passphrase. If seed {letter} has a passphrase, type it on the device and look again. If not, load seed {letter} on a new or empty device. Do not wipe this one unless its own seed is backed up."
     )
 }
 pub fn the_device_holds_another_seed_or_2(letter: impl std::fmt::Display) -> String {
-    format!("The device holds another seed or passphrase. Wipe it and load seed {letter} again.")
+    format!(
+        "The device holds another seed or passphrase. Load seed {letter} on a new or empty device. Do not wipe this one unless its own seed is backed up."
+    )
 }
 pub fn this_devices_address_for_differs_so(
     name: impl std::fmt::Display,
     net: impl std::fmt::Display,
 ) -> String {
     format!(
-        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched. On the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Send nothing to {name} until this device shows the same address."
     )
 }
-pub const IF_THIS_DEVICE_HELD_THIS_SEED: &str = " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the device from the sitting's backup.";
+pub const IF_THIS_DEVICE_HELD_THIS_SEED: &str = " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the sitting's backup on a new or empty device, and not on this one unless its own seed is backed up.";
 pub fn seed_3(p1: impl std::fmt::Display, l: impl std::fmt::Display) -> String {
     format!("seed {l} ({})", p1)
 }
@@ -2411,6 +2418,11 @@ pub fn moved_to_new_addresses_a_new(name: impl std::fmt::Display) -> String {
         "{name} moved to new addresses (a new lock period). Register its new spending rules on your devices and match its new first address; until then only its new first address is shown."
     )
 }
+pub fn moved_press_back_to_register(name: impl std::fmt::Display) -> String {
+    format!(
+        "{name} moved to new addresses (a new lock period). Press Back and register {name} on this device again, with the registration file that page gives now. After that its new first address shows here."
+    )
+}
 pub fn only_the_first_address_is_shown_2(
     p1: impl std::fmt::Display,
     p2: impl std::fmt::Display,
@@ -2440,7 +2452,7 @@ pub fn which_of_these_does_the_app(first: impl std::fmt::Display) -> String {
 }
 pub fn this_devices_fingerprint_matched_so_its(name: impl std::fmt::Display) -> String {
     format!(
-        " This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device."
+        " This device's fingerprint matched. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device."
     )
 }
 pub const TEST_RECEIVE_AND_SPEND: &str = "Test receive and spend";
@@ -2504,6 +2516,38 @@ pub fn nobody_can_move_its_coins(phrase: impl std::fmt::Display) -> String {
     format!(
         "Nobody can move the coins of this refuge for years: every spending path has a Not before, and the first opens {phrase}. That holds even if Bitcoin by then needs a new kind of address. To avoid it, add a spending path without Not before, or choose a nearer one."
     )
+}
+/// Warning F: the refuge's two people are both needed, always.
+pub fn every_way_to_spend_needs_both(
+    a: impl std::fmt::Display,
+    b: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Every way to spend from this refuge needs both {a} and {b}. If one of them dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Decaying multisig avoids this: once the coins have waited, one of the two can spend alone, whichever it is."
+    )
+}
+/// Warning F: one person is needed, always.
+pub fn every_way_to_spend_needs_one(name: impl std::fmt::Display) -> String {
+    format!(
+        "Every way to spend from this refuge needs {name}. If {name} dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Ask for fewer signatures, choose Decaying multisig, or add an heir."
+    )
+}
+/// Warning F in every other case: all of `names` are needed, always.
+pub fn every_way_to_spend_needs(names: impl std::fmt::Display) -> String {
+    format!(
+        "Every way to spend from this refuge needs {names}. If one of them dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Ask for fewer signatures, choose Decaying multisig, or add an heir."
+    )
+}
+/// Warning F's tick.
+pub fn i_understand_these_coins_need(names: impl std::fmt::Display) -> String {
+    format!("I understand that these coins need {names}.")
+}
+/// Why Continue waits for Warning F's tick.
+pub fn read_the_warning_and_tick(
+    refuge: impl std::fmt::Display,
+    tick: impl std::fmt::Display,
+) -> String {
+    format!("Read the warning of {refuge} and tick \"{tick}\"")
 }
 pub fn heir_from(when: impl std::fmt::Display) -> String {
     format!("Heir from {when}")

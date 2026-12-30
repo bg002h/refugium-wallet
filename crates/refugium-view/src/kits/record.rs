@@ -4,6 +4,43 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
+// Value objects retain only the last occurrence of a key. Check location
+// keys on the wire first, including equivalent JSON escapes.
+#[derive(serde::Deserialize)]
+struct Locations {
+    #[serde(rename = "people")]
+    _people: Vec<PersonLocations>,
+}
+
+#[derive(serde::Deserialize)]
+struct PersonLocations {
+    #[serde(rename = "where", deserialize_with = "unique_locations")]
+    _locations: (),
+}
+
+fn unique_locations<'de, D: serde::Deserializer<'de>>(d: D) -> Result<(), D::Error> {
+    struct Keys;
+    impl<'de> serde::de::Visitor<'de> for Keys {
+        type Value = ();
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("one location per seat")
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+            let mut seen = std::collections::BTreeSet::new();
+            while let Some(key) = map.next_key::<String>()? {
+                if !seen.insert(key) {
+                    return Err(serde::de::Error::custom("duplicate seat location"));
+                }
+                map.next_value::<serde::de::IgnoredAny>()?;
+            }
+            Ok(())
+        }
+    }
+    d.deserialize_map(Keys)
+}
+
 /// The most requests a record keeps; the oldest is dropped.
 pub const MAX_REQUESTS: usize = 32;
 
@@ -247,6 +284,7 @@ impl KitsRecord {
     /// Read the bytes; `None` for another `v`, an unknown member or a wrong type (KP-07: the
     /// bytes are then kept as they are).
     pub fn read(bytes: &[u8]) -> Option<KitsRecord> {
+        serde_json::from_slice::<Locations>(bytes).ok()?;
         let v: Value = serde_json::from_slice(bytes).ok()?;
         let m = object(
             &v,
@@ -444,8 +482,14 @@ fn person(v: &Value) -> Option<PersonState> {
     for (k, w) in m.get("where")?.as_object()? {
         // A seat in decimal, without a leading zero.
         let s: u8 = k.parse().ok()?;
-        if s.to_string() != *k || wheres.insert(s, Where::read(w)?).is_some() {
+        let place = Where::read(w)?;
+        if s.to_string() != *k {
             return None;
+        }
+        // Earlier versions of this program left the answer of a seat the person no longer has.
+        // It says nothing now, so it is left out: refusing it would lock the page for good.
+        if seats.contains(&s) {
+            wheres.insert(s, place);
         }
     }
     Some(PersonState {

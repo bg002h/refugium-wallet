@@ -9,6 +9,7 @@
 use std::collections::BTreeSet;
 
 use mr_codec::chain_text::unused_parent_seat;
+use mr_codec::ties::VERDICT_LEAD;
 
 use super::only_filled;
 use crate::mr_panel::WARNING_PREFIX;
@@ -105,7 +106,8 @@ fn only_reports(line: &str, given: &BTreeSet<u8>) -> bool {
         "horizon: ",
         "own wallet: ",
     ];
-    if CARD.iter().any(|p| line.starts_with(p)) {
+    // What the key plates name is said in this wallet's own words (`super::ties`).
+    if line.starts_with(VERDICT_LEAD) || CARD.iter().any(|p| line.starts_with(p)) {
         return true;
     }
     // "shape 1: own wallet: …"
@@ -134,4 +136,11 @@ fn only_reports(line: &str, given: &BTreeSet<u8>) -> bool {
         || rest.starts_with(": confirmed by ")
         || rest == " (keyed by the card)"
         || rest.starts_with(" (keyed by the card): sc:")
+}
+
+#[test]
+fn placed_at_understands_the_record_and_plate_forms() {
+    assert_eq!(placed_at("record 2 → seat @1"), Some(1));
+    assert_eq!(placed_at("plate 2 → seat @1, sc:abcd"), Some(1));
+    assert_eq!(placed_at("key 2 → seat @1"), None);
 }

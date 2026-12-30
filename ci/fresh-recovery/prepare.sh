@@ -9,9 +9,9 @@ build=$(cd "$build" && pwd)
 mode=${1:---pinned}
 case "$mode" in --head|--pinned) ;; *) echo "Usage: $0 [--pinned|--head]" >&2; exit 2;; esac
 repos=(descriptor-mnemonic mnemonic-key mnemonic-secret mnemonic-toolkit mnemonic-refugium refugium-wallet mnemonic-transaction)
-revs=(e78bfdbb50288506172292af3376ddee7e6c244b d8c38089ee0d1557861a99926d1e7fec7e64c5ab
-      4c4f4040ab6f768fdd9867dc1890dd55eb770087 392c8f7dc1ce32df61ab17356392d9041289923c
-      4123588e7fe4e7bc4f22b8cf89516f93ee497113 176e22ddd86037ab767a6bee8f2f455d21de049b
+revs=(cac1b41d7e904607e70e4c236f6bc24d9f83c30c f91f77ecbe674a1fd39ccdc295d49d49d0559682
+      4c4f4040ab6f768fdd9867dc1890dd55eb770087 7ea8fb28df285323432e6b977dfdad01270e3a72
+      ebb553d17469d92b7f900f2aec49eb3456036ae6 dad6b719762e1a3e5088ce147bc4a51def733406
       49686ff38818c4e93dae484d8ec3ac7d8dd71053)
 src=$(mktemp -d "${DRILL_PREP_PARENT:-$build}/five-tool-checkouts.XXXXXXXX")
 manifest=$src/environment.sh
@@ -89,7 +89,7 @@ for i in "${!targets[@]}"; do
             for o in "${outs[@]}"; do echo "built $o ${label:-uncacheable}"; done
             cargo build --offline --locked --target-dir "$target" "${opts[@]}" &&
             for o in "${outs[@]}"; do cp --reflink=auto "$target/debug/$o" "$src/bin/$o"; done &&
-            if [[ -n $key ]]; then bin_cache_store "$build/bin-cache" "$key" "$src/bin" "${outs[@]}"; fi
+            if [[ -n $key ]]; then bin_cache_store "$build/bin-cache" "$key" "$src/bin" "${outs[@]}" || echo "Binary cache write failed. Using the built files." >&2; fi
         fi) 9>"$build/.five-tool-${targets[i]}.lock"
     printf 'export %s=%q\n' "${vars[i]}" "$src/bin/${names[i]}" >> "$manifest"
 done
@@ -97,6 +97,11 @@ for pair in "MR_SITTING:bin/mr-sitting" "MS_SRC:mnemonic-secret" "TOOLKIT_SRC:mn
             "MR_SRC:mnemonic-refugium" "WALLET_DRILL_SRC:refugium-wallet"; do
     printf 'export %s=%q\n' "${pair%%:*}" "$src/${pair#*:}" >> "$manifest"
 done
+# Local head journeys must use the same wallet checkout as the inventory.
+# Keep an explicit override (ci-fresh may have staged an adapted checkout).
+if [[ $mode == --head && -f $src/refugium-wallet/crates/mr-gui/tests/w2_sitting_wiring/fresh.rs ]]; then
+    printf '%s\n' 'export FRESH_WALLET_SRC="${FRESH_WALLET_SRC:-$WALLET_DRILL_SRC}"' >> "$manifest"
+fi
 (cd "$src/bin" && sha256sum md mk ms mnemonic mr mr-sitting mt) > "$src/binaries.sha256"
 printf 'Prepared source and binary inventory in %s\n' "$src"
 printf 'FIVE_TOOL_ENV=%q %q\n' "$manifest" "$root/run.sh"

@@ -1,5 +1,8 @@
 # Five-tool Bitcoin recovery drill
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 Run these tests on Linux with Bitcoin Core 31.1, Python 3.11+, bubblewrap with user/network namespaces, Cargo, the repository Rust toolchains, cargo-nextest and the vendored dependencies. Issuer and holder processes use private regtest nodes. The four-CLI case creates new random practice seeds on each run. The MR case uses the wallet project's repeatable practice sitting.
 
 ## Fresh wallet, GUI and engraving acceptance
@@ -39,7 +42,7 @@ For a recorded build, the prepared environment identifies all binaries and sourc
 FIVE_TOOL_ENV=/scratch/code/codex-tmp/.build/five-tool-checkouts.9F6r4kbh/environment.sh ./run.sh
 ```
 
-For a new review of **current upstream HEAD**, run `./prepare.sh --head` first. It prints the exact invocation of `run.sh` for those builds. `./prepare.sh --pinned` rebuilds the revisions in this report. The preparation step records source commits, wallet test tree, and binary hashes in its new build directory. It reads the coordinator's local clones under `/scratch/code/shibboleth`. Override that root using `COORDINATOR_REPOS`. Until the prior wallet drill lands upstream, supply its local Git checkout with `WALLET_TEST_PATCH_REPO` if it is not next to this directory. Preparation applies its two test commits to a disposable wallet checkout when needed.
+For a new review of **current upstream HEAD**, run `./prepare.sh --head` first. It prints the exact invocation of `run.sh` for those builds. `./prepare.sh --pinned` builds the revisions listed in that script. They can differ from the revisions in this report. The preparation step records source commits, wallet test tree, and binary hashes in its new build directory. It reads the coordinator's local clones under `/scratch/code/shibboleth`. Override that root using `COORDINATOR_REPOS`. Until the prior wallet drill lands upstream, supply its local Git checkout with `WALLET_TEST_PATCH_REPO` if it is not next to this directory. Preparation applies its two test commits to a disposable wallet checkout when needed.
 
 Set `CORE_BIN` to the directory containing the upstream 31.1 `bitcoind` and `bitcoin-cli` if using another machine. Each named group can be run alone, for example `./run.sh privacy`. A periodic job can run the same command and track its exit status. Use the environment file from a specific build for reproducible runs, or refresh with `prepare.sh --head` for new development.
 

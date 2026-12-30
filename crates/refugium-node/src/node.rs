@@ -102,6 +102,18 @@ impl Network {
     pub fn genesis(self) -> &'static str {
         self.genesis
     }
+
+    /// A block that only this network has: its height and hash. Every signet has the same genesis
+    /// block (BIP 325), so signet is told apart by the public signet's block 1.
+    pub(crate) fn known_block(self) -> (u64, &'static str) {
+        match self.chain {
+            "signet" => (
+                1,
+                "00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53",
+            ),
+            _ => (0, self.genesis),
+        }
+    }
 }
 
 /// This computer's wall clock, in seconds since 1970 (check 7, row R14).
@@ -332,6 +344,8 @@ pub struct Node {
     port_text: String,
     cookie_text: String,
     cookie_edited: bool,
+    /// Moves each time Port or Cookie file is edited, and at each Connect but the start-up one.
+    choices: u64,
     state: NodeState,
     latest: Option<Latest>,
     session_tip: Option<Tip>,
@@ -360,6 +374,7 @@ impl Node {
             port_text: network.default_port().to_string(),
             cookie_text: default_cookie.display().to_string(),
             cookie_edited: false,
+            choices: 0,
             state: NodeState::NotConnected,
             latest: None,
             session_tip: None,
@@ -456,12 +471,14 @@ impl Node {
     /// The holder edited Port. Nothing else changes until a Connect runs.
     pub fn edit_port(&mut self, text: &str) {
         self.port_text = text.to_owned();
+        self.choices += 1;
     }
 
     /// The holder edited Cookie file: from now on no Connect re-resolves it.
     pub fn edit_cookie_file(&mut self, text: &str) {
         self.cookie_text = text.to_owned();
         self.cookie_edited = true;
+        self.choices += 1;
     }
 
     /// The Port field's port, when it holds one: the text, spaces removed at
@@ -626,7 +643,15 @@ impl Node {
     /// The Node screen's Connect, or a node state's Retry (row N7): a Connect
     /// with the Node screen's values as they are now.
     pub fn begin_connect(&mut self, resolve: &dyn Fn() -> PathBuf) -> Result<Ticket, Refusal> {
-        self.begin(resolve, false)
+        let ticket = self.begin(resolve, false)?;
+        self.choices += 1;
+        Ok(ticket)
+    }
+
+    /// The count of the node's choices so far: a search that ends compares it with the count at
+    /// its start, so a node typed or connected meanwhile stays.
+    pub fn choices(&self) -> u64 {
+        self.choices
     }
 
     /// The start-up try (row N1): one Connect with the defaults.
@@ -699,9 +724,23 @@ impl Node {
         Ok(ticket)
     }
 
+    /// Stop the Mint that runs, if one does: its wallet was left. The node is free at once and
+    /// nothing of that job counts when its last call returns. Returns whether one ran.
+    pub fn stop_mint(&mut self) -> bool {
+        let runs = self.lock.running() == Some(JobKind::Mint);
+        if runs {
+            self.lock.stop();
+        }
+        runs
+    }
+
     /// A job other than a Connect ended. A reply of row R1 to R4, R12 or R13
     /// makes the state Node not reachable (row N6); no other reply changes it.
+    /// The end of a stopped job changes nothing.
     pub fn finish_job(&mut self, ticket: Ticket, end: JobEnd) {
+        if !self.lock.holds(&ticket.token) {
+            return;
+        }
         if let Some(Reply::NotReachable { reason }) = end.reply {
             self.state = NodeState::NotReachable(reason);
             // Row E18: steps 5 and 6's results are cleared.
@@ -720,8 +759,10 @@ impl Node {
     /// A started job that never ran (its thread could not start): the lock is
     /// given back and nothing else changes.
     pub fn abandon(&mut self, ticket: Ticket) {
-        self.run_waits = false;
-        self.lock.release(ticket.token);
+        if self.lock.holds(&ticket.token) {
+            self.run_waits = false;
+            self.lock.release(ticket.token);
+        }
     }
 
     /// R2's discovery gave this candidate and its Connect: the fields show

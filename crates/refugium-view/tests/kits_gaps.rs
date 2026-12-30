@@ -42,8 +42,7 @@ fn held(print: &str, with: bool) -> Held {
         }
     });
     let decoded = mr_codec::chunked::decode_strings(&card, Network::Signet).unwrap();
-    let stub = mr_codec::plates::card_stub(decoded.descriptor()).unwrap();
-    let (mut plates, mut xs) = (vec![], vec![]);
+    let (mut held, mut xs) = (vec![], vec![]);
     for line in KEYS.lines() {
         // `@0 [fp/path]xpub`
         let (origin, xpub) = line.split_once('[').unwrap().1.split_once(']').unwrap();
@@ -51,10 +50,20 @@ fn held(print: &str, with: bool) -> Held {
         let x: Xpub = xpub.parse().unwrap();
         let path: DerivationPath = path.parse().unwrap();
         let fp: Fingerprint = fp.parse().unwrap();
-        let k = mk_codec::KeyCard::new(vec![stub], with.then_some(fp), path, x);
-        plates.push(mk_codec::encode(&k).unwrap().join(" "));
+        held.push((with.then_some(fp), path));
         xs.push(x);
     }
+    // Each plate names the wallet that all the keys make.
+    let ties =
+        mr_codec::ties::CardTies::of_card_with(&decoded, &|i| xs.get(usize::from(i)).copied())
+            .unwrap();
+    let plates: Vec<String> = (0u8..)
+        .zip(held.into_iter().zip(&xs))
+        .map(|(i, ((fp, path), x))| {
+            let k = mk_codec::KeyCard::new(ties.for_seat(i), fp, path, *x);
+            mk_codec::encode(&k).unwrap().join(" ")
+        })
+        .collect();
     let id = decoded.set_id();
     let checks = (0..xs.len())
         .map(|i| {
@@ -329,7 +338,13 @@ fn kits_check_file_after_the_kit_is_closed() {
     );
     assert_eq!(says(&m), want("given"));
     do_move(&mut m, Move::Moved);
-    assert_eq!(says(&m), want("an old kit"));
+    // No kit is made here any more, so the plate is of no use for one (KP-98).
+    let destroy = |w: &str| {
+        format!(
+            "This check file is for SEED F, and bob's kit is {w}. Nothing was marked. An extra seed plate is a full secret. Destroy it."
+        )
+    };
+    assert_eq!(says(&m), destroy("an old kit"));
     let mut m = family_model();
     let request = save_request(
         &mut m,
@@ -345,6 +360,9 @@ fn kits_check_file_after_the_kit_is_closed() {
     );
     let got = m.read_check(file.as_bytes()).unwrap_err().text();
     assert_eq!(got, want("gone"));
+    do_move(&mut m, Move::Moved);
+    let got = m.read_check(file.as_bytes()).unwrap_err().text();
+    assert_eq!(got, destroy("gone"));
 }
 
 #[test]

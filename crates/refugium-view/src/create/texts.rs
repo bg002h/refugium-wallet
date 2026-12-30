@@ -593,7 +593,7 @@ pub fn w2_pc_01(n: &str, parts: &str) -> String {
 /// W2-SI-01 (body).
 pub const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
 /// W2-SI-02 (body).
-pub const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
+pub const W2_SI_02: &str = "The sitting opened in a terminal. When it finishes, return here. Follow any comparison prompt before accepting the wallet.";
 /// W2-SI-04 (body).
 pub const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";

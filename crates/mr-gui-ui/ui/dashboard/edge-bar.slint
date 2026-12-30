@@ -60,8 +60,8 @@ component EdgeButton inherits Rectangle {
 
 export component EdgeBar inherits Rectangle {
     in property <GridEdgeInfo> info;
-    // The presentation hides epochs now and some epoch is warned: the row is kept whether or
-    // not a button shows, so the page does not jump as it moves.
+    // The parent includes this row only when the presentation hides epochs
+    // and an epoch needs a warning.
     in property <bool> active;
     callback go-left();
     callback go-right();

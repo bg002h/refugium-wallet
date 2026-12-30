@@ -120,6 +120,10 @@ fn kits_check_code_needed() {
         "0000-0000"
     };
     assert!(m.code_typed(&found, wrong).is_none());
+    let mut wrong_tail = code.clone();
+    let end = wrong_tail.pop().unwrap();
+    wrong_tail.push(if end == '0' { '1' } else { '0' });
+    assert!(m.code_typed(&found, &wrong_tail).is_none());
     assert!(m.code_typed(&found, "").is_none());
     let bob = who(&m, "bob");
     assert!(m.person_state(bob).unwrap().seeds.is_empty(), "no entry");
@@ -154,4 +158,19 @@ fn kits_check_file_seed_and_order() {
     };
     let got = refusal(&m, &f);
     assert!(matches!(got, CheckRefusal::Used { .. }), "{got:?}");
+}
+
+#[test]
+fn check_names_the_recorded_copy() {
+    use mr_codec::sitting::kit_files::CopyKind;
+    let (m, _request, mut file) = asked("check_names_the_recorded_copy");
+    for (copy, expected) in [
+        (CopyKind::Paper, "paper"),
+        (CopyKind::Steel, "steel"),
+        (CopyKind::Have, "your own copy"),
+    ] {
+        file.copy = copy;
+        let found = m.read_check(file.to_text().as_bytes()).unwrap();
+        assert!(found.says("bob").contains(expected));
+    }
 }

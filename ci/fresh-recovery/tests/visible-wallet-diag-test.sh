@@ -23,10 +23,16 @@ passed=0; fails=0
 runbranch() {
     local body=$1; shift
     printf '%s\n' "$body" > "$work/wallet/scripts/offline-sitting-journey.py"
-    rm -f "$work/ran"
+    rm -f "$work/ran" "$work/scratch/built"
     OUT=$(env MS="$work/ok-tool" MR="$work/ok-tool" MNEMONIC="$work/ok-tool" "$@" \
-        bash -c 'set -euo pipefail; install_gui() { :; }; wallet=$1; bin=$2; scratch=$3; source "$4"' _ \
-        "$work/wallet" "$work/bin" "$work/scratch" "$work/branch.sh" 2>&1); RC=$?
+        bash -c 'set -euo pipefail; install_gui() { touch "$scratch/built"; }; wallet=$1; bin=$2; scratch=$3; source "$4"' _ \
+        "$work/wallet" "$work/bin" "$work/scratch" "$work/branch.sh" >"$work/stdout" 2>"$work/stderr"); RC=$?
+    OUT=$(cat "$work/stdout" "$work/stderr")
+    if [[ $RC == 2 && -e $work/scratch/built ]]; then
+        echo 'FAIL signing-tool check ran after the build' >&2
+        fails=$((fails+1))
+    fi
+    rm -f "$work/scratch/built"
 }
 has() { grep -qxF -- "$1" <<<"$OUT"; }   # has LINE: OUT holds exactly that line
 # check NAME CONDITION...: passes when the condition command succeeds
@@ -42,6 +48,12 @@ marker_stub='open("'"$work"'/ran", "w").close()'
 runbranch "$canary_stub"
 t1() { [[ $RC == 1 ]] && has 'stage offline-sitting-journey.py line 3' && has 'stage offline-sitting-journey.py line 2' && has "$fail_line" && [[ $OUT != *CANARY* && $OUT != *abandon* ]]; }
 check visible_wallet_diag_prints_stage t1
+diagnostic_streams() {
+    ! grep -Eq '^(FAIL |stage )' "$work/stdout" &&
+        grep -qxF "$fail_line" "$work/stderr" &&
+        grep -qxF 'stage offline-sitting-journey.py line 3' "$work/stderr"
+}
+check visible_wallet_diag_streams diagnostic_streams
 t1b() { local s f; s=$(grep -nxF 'stage offline-sitting-journey.py line 3' <<<"$OUT" | cut -d: -f1); f=$(grep -nxF "$fail_line" <<<"$OUT" | cut -d: -f1); [[ -n $s && -n $f && $s -lt $f ]]; }
 check visible_wallet_diag_stage_before_fail t1b
 
@@ -76,6 +88,23 @@ check visible_wallet_diag_pass_through t7
 runbranch 'import sys; sys.exit(3)'
 t8() { [[ $RC == 3 ]] && has "$fail_line" && ! grep -q '^stage ' <<<"$OUT"; }
 check visible_wallet_diag_fail_without_frame t8
+
+# Run the actual mature branch, including the exit decision on the raw log.
+{
+    sed -n '/^visible_wallet_journey() {$/,/^}$/p' "$runsh"
+    sed -n '/^    --visible-wallet-mature-only)$/,/^        exit "\$rc" ;;$/p' "$runsh" | sed '1d; s/ ;;$//'
+} > "$work/branch.sh"
+printf 'pass\n' > "$work/wallet/scripts/test_mature_climb.py"
+mature='import sys
+assert sys.argv[-1] == "--visible-wallet-mature"
+for role, items in [("spending", 2), ("heir", 4)]:
+    print(f"EVIDENCE visible-wallet-mature {role} txid={chr(97)*64} locktime=1260000 witness-items={items} testmempoolaccept-allowed=true broadcast=none")'
+runbranch "$mature" "here=$here/../wallet_surface"
+t9() { [[ $RC == 0 ]] && [[ $OUT == *"EVIDENCE visible-wallet-mature spending txid="* && $OUT == *"EVIDENCE visible-wallet-mature heir txid="* ]] && [[ -s $work/scratch/visible-mature.log ]]; }
+check mature_prints_both_roles t9
+runbranch 'print("PASS visible-wallet creation made-up-stage")' "here=$here/../wallet_surface"
+t10() { [[ $RC == 1 ]] && has "FAIL visible wallet mature evidence"; }
+check mature_needs_evidence t10
 
 echo "visible-wallet-diag-test: $passed passed, $fails failed"
 (( fails == 0 ))

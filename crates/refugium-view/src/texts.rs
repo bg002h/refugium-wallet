@@ -156,8 +156,8 @@ pub fn first_defined_word(text: &str) -> Option<std::ops::Range<usize>> {
 pub const EXPLAINER_CLOSE: &str = NV_CLOSE;
 /// The Settings page's kicker and title (C9-10 item 5).
 pub const SETTINGS_KICKER: &str = "SETTINGS";
-/// The Settings rows that open the Recovery manual and the glossary pages (the chevron is drawn).
-pub const ROW_MANUAL: &str = "Recovery manual";
+/// The Settings row that opens the recovery manual (the chevron is drawn).
+pub const ROW_MANUAL: &str = RECOVERY_MANUAL;
 
 /// T-SD-01: Send's crumb part and title.
 pub const SEND_TITLE: &str = "Send";

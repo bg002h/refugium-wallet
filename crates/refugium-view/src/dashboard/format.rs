@@ -49,6 +49,16 @@ pub fn int(n: i64) -> String {
     tip::fmt_int(i128::from(n))
 }
 
+/// The UTC date of a time in Unix seconds: `2030-04-01`.
+pub fn unix_date(time: u64) -> String {
+    tip::format_date(i64::try_from(time).unwrap_or(i64::MAX))
+}
+
+/// What is left of a wait that counts time, in seconds: `90 days`.
+pub fn days_left(seconds: i64) -> String {
+    mr_codec::hot::days_text(i128::from(seconds))
+}
+
 /// A height as the app shows it: `block 1,260,000`.
 pub fn block(height: i64) -> String {
     format!("block {}", tip::fmt_int(i128::from(height)))

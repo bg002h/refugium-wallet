@@ -1213,6 +1213,136 @@ fn hot_cold_tick_on_screen_mints() {
     );
 }
 
+/// Warning F on the page: two people who must both sign are told so, and Continue waits for the
+/// tick, which the holder sets on the screen.
+#[test]
+fn the_tick_of_people_who_are_always_needed_on_screen() {
+    use slint::Model;
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let alice = b.get_people().row_data(0).unwrap().id;
+    b.invoke_set_person_name(alice, "Alice".into());
+    let bob = b.invoke_add_person();
+    b.invoke_set_person_name(bob, "Bob".into());
+    b.invoke_tick_role(bob, 1, true);
+    assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
+    b.invoke_add_refuge(2);
+    let refuge = || {
+        let all: Vec<_> = b
+            .get_bands()
+            .iter()
+            .flat_map(|x| x.refuges.iter().collect::<Vec<_>>())
+            .collect();
+        assert_eq!(all.len(), 1, "one refuge");
+        all[0].clone()
+    };
+    let add = |kind: PathKind| {
+        b.invoke_open_picker(refuge().id);
+        for who in [alice, bob] {
+            b.invoke_picker_tick(who, true);
+        }
+        let k = PathKind::ALL.iter().position(|x| *x == kind).unwrap();
+        b.invoke_picker_choose(k as i32);
+        b.invoke_picker_add();
+        b.invoke_close_editor();
+        settle(&app);
+    };
+    add(PathKind::Multisig);
+    let label = "I understand that these coins need Alice and Bob.";
+    let warning = "Every way to spend from this refuge needs both Alice and Bob. If one of them dies, disappears or refuses, and nobody has a plate of that person's seed, its coins can never be moved. Decaying multisig avoids this: once the coins have waited, one of the two can spend alone, whichever it is.";
+    all_shown(&app, &[warning.to_owned(), label.to_owned()]);
+    let tick = || {
+        let t = by_role(&app, label, AccessibleRole::Checkbox);
+        assert_eq!(t.len(), 1, "one tick");
+        t[0].clone()
+    };
+    assert_eq!(tick().accessible_checked(), Some(false));
+    assert!(!b.invoke_open_step(4), "Continue waits for the tick");
+    settle(&app);
+    tick().invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(tick().accessible_checked(), Some(true));
+    assert!(b.invoke_open_step(4), "the tick opens the next step");
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    // Decaying in place of it: nothing to say, nothing to tick.
+    b.invoke_remove_path(refuge().paths.row_data(0).unwrap().id);
+    add(PathKind::Decaying);
+    assert!(by_role(&app, label, AccessibleRole::Checkbox).is_empty());
+    assert!(!has_label(&app, warning));
+}
+
+/// Warning F's tick with three long names in the narrowest window: its label takes three lines or
+/// more, and the tick is as high as its label.
+#[test]
+fn the_tick_of_people_with_long_names_is_not_cut() {
+    use slint::Model;
+    let sc = script();
+    let app = open_bmo(&sc);
+    app.window()
+        .set_size(slint::LogicalSize::new(960.0, 40000.0));
+    let b = app.global::<CreateBridge>();
+    let mut ids = vec![b.get_people().row_data(0).unwrap().id];
+    ids.push(b.invoke_add_person());
+    ids.push(b.invoke_add_person());
+    let names = [
+        "Alexandra Katharina Wilhelmina von Hohenstein-Sigmaringen",
+        "Bartholomew Montgomery Featherstone-Harrington of Westmorland",
+        "Christina Magdalena Theresia Oberhauser-Lindenbrandt",
+    ];
+    for (id, name) in ids.iter().zip(names) {
+        b.invoke_set_person_name(*id, name.into());
+    }
+    for id in &ids[1..] {
+        b.invoke_tick_role(*id, 1, true);
+    }
+    assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
+    b.invoke_add_refuge(2);
+    let refuge = b
+        .get_bands()
+        .iter()
+        .flat_map(|x| x.refuges.iter().map(|r| r.id).collect::<Vec<_>>())
+        .next()
+        .unwrap();
+    b.invoke_open_picker(refuge);
+    for id in &ids {
+        b.invoke_picker_tick(*id, true);
+    }
+    let k = PathKind::ALL
+        .iter()
+        .position(|x| *x == PathKind::Multisig)
+        .unwrap();
+    b.invoke_picker_choose(k as i32);
+    b.invoke_picker_add();
+    let path = b
+        .get_bands()
+        .iter()
+        .flat_map(|x| x.refuges.iter().collect::<Vec<_>>())
+        .flat_map(|r| r.paths.iter().map(|p| p.id).collect::<Vec<_>>())
+        .next()
+        .unwrap();
+    b.invoke_set_path_keys(path, 0, 3);
+    b.invoke_close_editor();
+    settle(&app);
+    let label = "I understand that these coins need Alexandra Katharina Wilhelmina von Hohenstein-Sigmaringen, Bartholomew Montgomery Featherstone-Harrington of Westmorland and Christina Magdalena Theresia Oberhauser-Lindenbrandt.";
+    let tick = by_role(&app, label, AccessibleRole::Checkbox);
+    assert_eq!(tick.len(), 1, "one tick");
+    let (top, high) = (tick[0].absolute_position().y, tick[0].size().height);
+    assert!(high > 44.0, "the tick is {high} high");
+    let text = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == label && t.within("TickBox"))
+        .expect("the label");
+    let (_, y, _, h) = text.rect;
+    assert!(
+        y >= top - 0.5 && y + h <= top + high + 0.5,
+        "the label stands at {y}, {h} high, in a tick at {top}, {high} high"
+    );
+}
+
 /// The text the bridge (so the model) gives the open editor's part of `kind`
 /// (4: Wait, 5: Not before, 3: DecayWait), in the first refuge's first path.
 fn bridge_part_text(app: &AppWindow, kind: i32) -> String {

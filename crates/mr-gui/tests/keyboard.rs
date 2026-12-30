@@ -60,6 +60,7 @@ fn traverse(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<String> {
     loop {
         tab(app.window());
         let label = focused(app, window).label;
+        // Only the first stop can end the loop. Any other repeat fails below.
         if order.first() == Some(&label) {
             break;
         }

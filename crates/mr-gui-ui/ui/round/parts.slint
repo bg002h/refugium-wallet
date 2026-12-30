@@ -417,6 +417,9 @@ export component GuardedField inherits VerticalLayout {
     in property <string> suffix;
     // A one-line field that holds a name (the length rule's Name class).
     in property <bool> holds-name: false;
+    // A one-line field that asks for a file: words of neighbouring folder names are no phrase
+    // there (the seed rule's Path class), and only there.
+    in property <bool> holds-path: false;
     in property <bool> enabled: true;
     // A field that takes public records (Restore's scan field and its steps
     // 2 to 4 entry fields): it also refuses a seed backup in a SeedQR form (a
@@ -437,8 +440,8 @@ export component GuardedField inherits VerticalLayout {
     // After a latched Enter, Enter on the empty field submits nothing until
     // the next accepted edit (a scanner's CR+LF suffix is two Enters).
     property <bool> enter-spent: false;
-    // The length rule's class: 0 a one-line value, 1 a name, 2 multi-line.
-    property <int> class: root.multi-line ? 2 : root.holds-name ? 1 : 0;
+    // The rules' class: 0 a one-line value, 1 a name, 2 multi-line, 3 a file's path.
+    property <int> class: root.multi-line ? 2 : root.holds-name ? 1 : root.holds-path ? 3 : 0;
     // After every edit, with the text the field then holds (empty after a
     // refusal).
     callback edited(string);

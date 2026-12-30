@@ -3,16 +3,19 @@
 # The key is the git tree of the built checkout, `rustc -vV`, `cargo -V` (probed inside the checkout), the output-affecting
 # CARGO_PROFILE_*/CARGO_TARGET_*/RUSTFLAGS environment and the cargo arguments the caller gives.
 # It never contains a path or a timestamp. A checkout with any uncommitted or untracked
-# change has no key (so is never a hit and never stored).
+# change (including ignored build inputs) has no key (so is never a hit and never stored).
+# Use a single trusted runner configuration. Cargo home settings, compiler wrappers,
+# RUSTC_BOOTSTRAP and arbitrary build-script environment reads are outside the key.
 # Not covered: dependencies outside the checkout (the offline registry, other path or git
 # sources) are trusted through Cargo.lock; only the toolchain and the tree are keyed.
 
 # bin_cache_key <checkout> <cargo args...>: print the key; return 1 when uncacheable.
 bin_cache_key() {
-    local dir=$1 tree
+    local dir=$1 tree state
     shift
     tree=$(git -C "$dir" rev-parse --verify 'HEAD^{tree}' 2>/dev/null) || return 1
-    [[ -z $(git -C "$dir" status --porcelain 2>/dev/null) ]] || return 1
+    state=$(git -C "$dir" status --porcelain --untracked-files=normal --ignored 2>/dev/null) || return 1
+    [[ -z $state ]] || return 1
     {
         printf 'tree %s\n' "$tree"
         (cd "$dir" && rustc -vV && cargo -V)

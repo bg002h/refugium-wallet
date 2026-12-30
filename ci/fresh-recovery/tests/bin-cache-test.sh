@@ -104,4 +104,12 @@ t_toolchain_in_build_dir() {
 }
 check toolchain_probed_in_build_dir t_toolchain_in_build_dir
 
+t_ignored_input() {
+    mkrepo "$work/ignored" &&
+        echo local-config >> "$work/ignored/.git/info/exclude" &&
+        touch "$work/ignored/local-config" &&
+        ! bin_cache_key "$work/ignored" build --offline --locked -p md-cli
+}
+check ignored_input_disables_cache t_ignored_input
+
 exit $((fails != 0))

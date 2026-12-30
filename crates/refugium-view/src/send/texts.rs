@@ -42,8 +42,8 @@ pub fn not_signed(parts: &[String]) -> String {
     refugium_words::send::not_signed_this_psbt_can_be(parts.join(" or "))
 }
 
-/// Review's last line when the PSBT's `locktime` is the reached lock height `h` of an owner-heir
-/// From member (H1): the any-time parts as in [`not_signed`], then the heir's path.
+/// Review's last line when the PSBT's `locktime` is the reached lock height `h` of a
+/// From member with an heir path: the any-time parts as in [`not_signed`], then the heir's path.
 pub fn not_signed_at(parts: &[String], h: u32) -> String {
     refugium_words::send::not_signed_this_psbt_can_be_2(
         parts.join(" or "),
@@ -54,11 +54,12 @@ pub fn not_signed_at(parts: &[String], h: u32) -> String {
 /// Review: a payment the heir can sign whose change she cannot spend alone yet; `h` is the reached
 /// lock height it is signed at (it says which heir, where a wallet has two), `block` the height ahead
 /// with its dates. Send cannot tell who will sign, so the line says "if".
-pub fn heir_change_line(h: u32, change: u64, block: &str) -> String {
+pub fn heir_change_line(h: u32, change: u64, block: &str, everything: &str) -> String {
     refugium_words::send::if_you_are_the_heir_whose_lock(
         crate::dashboard::format::block(i64::from(h)),
         sbtc(change),
         block,
+        everything,
     )
 }
 
@@ -91,13 +92,13 @@ pub fn fee_line(sats: u64, rate: Option<FeeRateShown>) -> String {
 /// in thousandths of a sat/vB.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FeeRateShown {
-    /// One value: the rate the transaction pays when signed by its cheapest any-time path.
+    /// One value: the rate the transaction pays when signed by its cheapest eligible path.
     One(u64),
-    /// The typed rate to the cheapest path's, when the label has several any-time paths.
+    /// The typed rate to the cheapest path's, when more than one path can sign.
     Range {
         /// The typed Fee rate.
         typed: u64,
-        /// The rate paid when signed by the cheapest any-time path.
+        /// The rate paid when signed by the cheapest eligible path.
         paid: u64,
     },
 }

@@ -247,7 +247,7 @@ fn receive_api_address_request() {
     assert!(!r.accept_tip);
     assert!(!r.change);
     assert_eq!((r.min_lead, r.accept_deadline), (180, false), "SP-9 guards");
-    assert!(!r.accept_stub_mismatch);
+    assert!(!r.accept_tie_mismatch);
     assert!(!r.accept_unconfirmed_seeds);
     assert_eq!(
         r.seat_checks,
@@ -584,6 +584,42 @@ fn receive_names_the_seats_no_plate_was_compared_for() {
             "Not checked: the key plate of seat @1 (SEED P). No plate or key record of this seat was compared, so its plate can be wrong, unreadable or missing. Add it at step 3 of Restore and check again.",
         ]
     );
+}
+
+/// A key plate that was made for another wallet is named again beside the address, before mr's
+/// lines.
+#[test]
+fn receive_names_the_plate_of_another_wallet() {
+    let parts: Vec<&str> = PLATE1.split(' ').collect();
+    let mut key = mk_codec::decode(&parts).unwrap();
+    key.wallet_ties = vec![[0x5a, 1, 2, 3]];
+    let other = format!("@1={}", mk_codec::encode(&key).unwrap().join(" "));
+    let line = "Key plate 2 was made for another wallet. Its key may be in both wallets, or the plate may have been put in by mistake. Compare the first two addresses with ones you know.";
+    for checks in [&[SC0, SC1][..], &[]] {
+        let (mut node, sc) = connected();
+        let mut m = model(CARD, &[&format!("@0={PLATE0}"), &other], checks);
+        check_at(&mut m, &mut node, &sc, &RealApi, TIP_HEIGHT);
+        let s5 = m.step5(&node);
+        assert!(s5.state.amber(), "{:?}", s5.state);
+        assert_eq!(s5.strays, [line]);
+        script_import_run(&sc);
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        let mut b = BalanceModel::new();
+        script_read_a(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        script_receive_at(&sc, 0);
+        let address = Constructed::address(&addr(0, 0));
+        receive_read(&mut b, &m, &mut node, &sc, &address).unwrap();
+        let r = view(&b, &m, &node);
+        assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+        let lines: Vec<&str> = s5.lines.iter().map(String::as_str).collect();
+        assert_eq!(
+            r.amber_block,
+            [&[TRAILER, NO_SIGNER, line], &lines[..]].concat()
+        );
+    }
 }
 
 /// The policy card says it too: it repeats what the Check said in amber, the seats' line first.
@@ -1442,7 +1478,7 @@ fn receive_limit_fails_closed_on_an_unreadable_walk() {
 }
 
 /// Review (a): the limit is checked against (k, e). A walk lifted at epoch 0 does not lift
-/// Receive of the wallet at another epoch: index 0 only, OP-RCV-NONE.
+/// Receive of the wallet at another epoch: index 0 only, OP-RCV-EPOCH.
 #[test]
 fn receive_limit_checks_the_wallet_epoch() {
     use refugium_view::balance::receive_limit;
@@ -1465,8 +1501,8 @@ fn receive_limit_checks_the_wallet_epoch() {
         receive_limit(&body, &card, 0, 0).is_none(),
         "lifted at its own epoch"
     );
-    let n = receive_limit(&body, &card, 0, 1).expect("another epoch fails closed");
-    assert_eq!(n.condition, RcvCondition::None);
+    let n = receive_limit(&body, &card, 0, 1).expect("another epoch is registered on its own");
+    assert_eq!(n.condition, RcvCondition::Epoch);
 }
 
 /// Review (b): an item that holds walk records but whose card or draft record is missing or

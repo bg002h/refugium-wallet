@@ -13,6 +13,13 @@
 >
 > The source is public so that it can be read, not so that it can be used. If you are looking for a wallet, please choose another one.
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Timelocked cold storage. A desktop wallet (`mr-gui`) for the `mr1` wallet-set format
 from [mnemonic-refugium](https://github.com/bg002h/mnemonic-refugium): one engraved
 bundle backs up every epoch of a wallet set, and the app shows where your coins rest
@@ -45,7 +52,7 @@ The default RPC port is 48332. The default cookie is in Core's
 
 ### Check custody (test wallets)
 
-The creation summary shows how many signatures each spending path requires and which seats derive from root 1. Someone holding the root words and applicable passphrases can regenerate those children's keys. An independently held child passphrase changes who can sign. Rehearse both loss and recovery using the backups that each holder will actually keep.
+The creation summary shows how many signatures each spending path requires and whose keys derive from root 1. Someone holding the root words and applicable passphrases can regenerate those children's keys. An independently held child passphrase changes who can sign. Rehearse both loss and recovery using the backups that each holder will actually keep.
 
 Compare the full registered policy and the receive address at a recorded index on an independent signer. Keep the plan and hand-back private: their public keys, paths and labels link people to wallets. Enter test root words, test child words and test passphrases only in the offline sitting helper.
 
@@ -53,7 +60,7 @@ Compare the full registered policy and the receive address at a recorded index o
 
 The workspace pins Rust 1.92.0 (`rust-toolchain.toml`) and Slint 1.18.1. It
 depends on `mr-codec` from the mnemonic-refugium repo by git rev, fetched
-through the git CLI (`.cargo/config.toml`), so your git credentials must reach it.
+through the git CLI (`.cargo/config.toml`). The public checkout needs no credentials.
 On Linux the build links libfontconfig (Debian: `libfontconfig1-dev`).
 
 ```sh
@@ -121,7 +128,7 @@ nix develop .#xvfb -c scripts/xvfb-tests.sh    # real windows under Xvfb: crash,
 scripts/g13-repro.sh [target ...]              # G-13: two clean stores per target (needs Nix,
                                                # user namespaces, /var/lib/refugium-g13-build)
 scripts/g8-portable-check.sh BINARY            # G-8: glibc <= 2.28, DT_NEEDED allow-list
-scripts/ci-fetch.sh [--nix]                    # CI: the one online, credentialed step
+scripts/ci-fetch.sh [--nix]                    # CI: the one online step
 scripts/regtest.sh <core-bin-dir>              # the ignored regtest rows on Bitcoin Core
                                                # 31.1.0 or 26.0.0 (CI: the nightly regtest job)
 ```
@@ -130,9 +137,9 @@ This block lists the scripts a contributor runs to check a change; `scripts/` al
 
 Windows: `crates/mr-gui/tests/launcher_windows.rs` drives the real `MessageBoxW` (read back
 through a debug-only hook) and G-5a's three console cases. CI runs it natively on
-the `x86_64-pc-windows-gnu` host toolchain. Locally it cross-builds in the devShell
+the `x86_64-pc-windows-gnu` host toolchain. Locally the entire gui_tests target cross-builds in the devShell
 (`cargo test --target x86_64-pc-windows-gnu -p mr-gui --test gui_tests
---no-run`) and runs under Wine with an X server (an approximation of Windows).
+--no-run`). The launcher cases run under Wine with an X server (an approximation of Windows).
 
 Reproducible release builds come from the flake: `nix build .#linux-portable`
 (the shipped Linux binary: zig, glibc 2.28 baseline) and `nix build .#windows`

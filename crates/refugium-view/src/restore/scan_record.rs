@@ -167,6 +167,27 @@ pub trait ScanRecords: Send + Sync {
         self.pending_waiting(key, &mut NoWait)
     }
 
+    /// Every line held, in the order they were written (each write puts its line last).
+    fn lines(&self) -> Vec<(RecordKey, Mark)>;
+
+    /// Whether a scan of `key`'s wallet was started and did not end, at whatever port and cookie
+    /// file the node had then (MOH 5.3: a scan cut off counts for nothing). A pending line written
+    /// before `key`'s own end is answered by that end.
+    fn cut_off(&self, key: &RecordKey) -> bool {
+        let lines: Vec<_> = self
+            .lines()
+            .into_iter()
+            .filter(|(k, _)| k.wallet == key.wallet)
+            .collect();
+        let ended = lines
+            .iter()
+            .rposition(|(k, m)| k == key && matches!(m, Mark::Ended(_)));
+        lines
+            .iter()
+            .skip(ended.map_or(0, |i| i + 1))
+            .any(|(_, m)| *m == Mark::Pending)
+    }
+
     /// The time `key`'s last scan ended, when its line is an end.
     fn last(&self, key: &RecordKey) -> Option<u64> {
         match self.mark(key) {
@@ -208,6 +229,10 @@ impl ScanRecords for MemoryRecords {
     fn pending_waiting(&self, key: &RecordKey, _: &mut dyn LockWait) -> Result<(), Unwritable> {
         self.set(key, Mark::Pending);
         Ok(())
+    }
+
+    fn lines(&self) -> Vec<(RecordKey, Mark)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
 
@@ -348,6 +373,10 @@ fn parse_record(line: &str) -> Option<(RecordKey, Mark)> {
 }
 
 impl ScanRecords for FileRecords {
+    fn lines(&self) -> Vec<(RecordKey, Mark)> {
+        self.read_all()
+    }
+
     fn mark(&self, key: &RecordKey) -> Option<Mark> {
         self.read_all()
             .into_iter()
@@ -655,8 +684,12 @@ pub fn is_recent(end: u64, now: u64) -> bool {
 
 /// Whether an earlier scan of `key` ended recently, at `now`: only the scan
 /// record decides. A pending line (Refugium's own scan has no RPC evidence
-/// of its end) or no line: no. An end: whether it is recent.
+/// of its end), at whatever address of the node, or no line: no. An end:
+/// whether it is recent.
 pub fn recent_scan_end(records: &dyn ScanRecords, key: &RecordKey, now: u64) -> bool {
+    if records.cut_off(key) {
+        return false;
+    }
     match records.mark(key) {
         Some(Mark::Ended(t)) => is_recent(t, now),
         Some(Mark::Pending) | None => false,

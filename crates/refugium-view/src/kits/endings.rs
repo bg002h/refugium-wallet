@@ -34,6 +34,10 @@ pub fn find(kits: &[Vec<KitCard>], person: usize, ticks: &[bool], typed: &str) -
         .filter(|c| !c.is_whitespace())
         .flat_map(char::to_lowercase)
         .collect();
+    let n = ending.chars().count();
+    if n < 6 {
+        return Ending::Short(n);
+    }
     // The `1` of a whole code's `mk1` or `mr1` start is the only one a code holds.
     let body = ending
         .strip_prefix("mk1")
@@ -44,10 +48,6 @@ pub fn find(kits: &[Vec<KitCard>], person: usize, ticks: &[bool], typed: &str) -
         .find(|c| !c.is_ascii_alphanumeric() || matches!(c, '1' | 'b' | 'i' | 'o'))
     {
         return Ending::Never(c);
-    }
-    let n = ending.chars().count();
-    if n < 6 {
-        return Ending::Short(n);
     }
     let own = kits.get(person).map(|k| codes(k)).unwrap_or_default();
     let hits: Vec<usize> = (0..own.len())
@@ -83,14 +83,23 @@ impl Ending {
             Ending::Ticked(_) => words::KP_42.to_owned(),
             Ending::OwnKey => words::KP_43.replace("<name>", name),
             Ending::None => words::KP_44.to_owned(),
-            Ending::Two { whole } => words::KP_45.replace(
-                "<10 characters, or the whole code>",
-                if *whole {
-                    words::THE_WHOLE_CODE
-                } else {
-                    words::CHARACTERS_10
-                },
-            ),
+            Ending::Two { whole: true } => words::KP_45_WHOLE.to_owned(),
+            Ending::Two { whole: false } => {
+                words::KP_45.replace("<10 characters, or the whole code>", words::CHARACTERS_10)
+            }
         })
+    }
+}
+
+#[test]
+fn ambiguous_endings_ask_for_ten_or_for_the_whole_code() {
+    for (whole, expected) in [
+        (
+            false,
+            "Two plates end like this. Type the last 10 characters.",
+        ),
+        (true, "Two plates end like this. Type the whole code."),
+    ] {
+        assert_eq!(Ending::Two { whole }.text("").as_deref(), Some(expected));
     }
 }

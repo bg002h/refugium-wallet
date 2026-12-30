@@ -40,6 +40,7 @@ fn multi_read(
                         confirmations: 10,
                         txid: format!("{:064x}", k * 10 + e as usize),
                         vout: 0,
+                        time: None,
                     })
                     .collect(),
             });

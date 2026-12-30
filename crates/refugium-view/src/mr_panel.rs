@@ -114,6 +114,12 @@ impl Panel {
         Panel::new(&outcome.stdout(), io.stderr(), &outcome.stderr())
     }
 
+    /// The panel without the lines that begin with `lead`.
+    pub(crate) fn without(mut self, lead: &str) -> Panel {
+        self.lines.retain(|l| !l.text.starts_with(lead));
+        self
+    }
+
     /// Every line, in order.
     pub fn lines(&self) -> &[PanelLine] {
         &self.lines

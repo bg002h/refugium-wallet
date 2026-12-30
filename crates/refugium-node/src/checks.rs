@@ -175,10 +175,20 @@ fn other_failure(f: Failure, port: u16) -> NodeState {
     }
 }
 
+/// Whether the node has the block that only the session's network has
+/// ([`Network::known_block`]): a custom signet has not.
+pub(crate) fn has_known_block(core: &mut dyn Core, network: Network) -> bool {
+    let (height, hash) = network.known_block();
+    core.getblockhash(vec![serde_json::json!(height)])
+        .ok()
+        .and_then(|raw| serde_json::from_str::<String>(raw.get()).ok())
+        .as_deref()
+        == Some(hash)
+}
+
 /// The start-up try (R2, spec 5.1): one Connect with the defaults, and a node that is
-/// Synced counts only when `getblockhash 0` is the session network's genesis block (a custom
-/// signet keeps chain "signet" with another genesis). A node that fails that check gives
-/// `NotConnected`, as if it had not answered.
+/// Synced counts only when it has the session network's known block (a custom signet has
+/// not). A node that fails that check gives `NotConnected`, as if it had not answered.
 pub fn connect_start_up(
     core: &mut dyn Core,
     values: &NodeValues,
@@ -186,14 +196,8 @@ pub fn connect_start_up(
     clock: &dyn Clock,
 ) -> ConnectOutcome {
     let mut out = connect(core, values, network, clock);
-    if out.state == NodeState::Synced {
-        let genesis = core
-            .getblockhash(vec![serde_json::json!(0)])
-            .ok()
-            .and_then(|raw| serde_json::from_str::<String>(raw.get()).ok());
-        if genesis.as_deref() != Some(network.genesis()) {
-            out.state = NodeState::NotConnected;
-        }
+    if out.state == NodeState::Synced && !has_known_block(core, network) {
+        out.state = NodeState::NotConnected;
     }
     out
 }

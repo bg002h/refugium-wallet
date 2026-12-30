@@ -2114,7 +2114,8 @@ fn s4_creator_never_spends_warning() {
         m.refuge_parts(e),
         [Part::Name, Part::Paths, Part::AddPath, Part::Remove]
     );
-    // Continue stays enabled.
+    // Continue stays enabled (the refuge of Carol and Dan needs both: Warning F's tick).
+    m.set_needs_tick(x, true);
     assert_eq!(
         m.refuges_gate().reason,
         None,
@@ -4477,6 +4478,12 @@ fn s5_role_values_keep_emergency_seed() {
             ("Dave (Heir)".to_owned(), vec![1, 2]),
         ]
     );
+    // A helper's kit holds none of a person's own seeds, so it needs every key plate.
+    m.tick_role(d, Role::Helper, true);
+    assert!(
+        m.sitting_public_kits()
+            .contains(&("Dave (Executor)".to_owned(), vec![0, 1, 2, 3]))
+    );
 }
 
 #[test]
@@ -5993,6 +6000,7 @@ fn s4_override_hot_cold_offered_through_mint() {
         add_path(&mut m, e, &[a], PathKind::Multisig);
         let q = m.add_refuge(B::Middle).unwrap();
         add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
+        m.set_needs_tick(q, true);
         hc_letters(&mut m, a, d, None);
         let words = hc_words(a, d, None);
         support::records_everywhere(&mut m);
@@ -6052,6 +6060,24 @@ fn u10_export_reconstructs_each_recipient_from_saved_mint_notes() {
     let notes = model.save_text().unwrap();
     let saved = PublicKit::from_saved(&notes, &held);
     assert_eq!(saved.len(), cards.len());
+    // F-M01: the heir copy has no card or key plates. The executor has both.
+    for (i, has_card) in [(2, false), (3, true)] {
+        for prefix in ["mr1", "mk1", "card digest: "] {
+            assert_eq!(
+                saved[i].records.iter().any(|r| r.value.starts_with(prefix)),
+                has_card,
+                "recipient {i}, {prefix}"
+            );
+        }
+    }
+    let header = "kit creator (creator):";
+    assert!(notes.contains(header));
+    let duplicate = notes.replacen(header, &format!("{header}\n{header}"), 1);
+    assert!(PublicKit::from_saved(&duplicate, &held).is_empty());
+    let keys = "  mk1 plates: seats @0, @1, @2, @3";
+    assert!(notes.contains(keys));
+    let plain = notes.replacen(keys, "  mk1 plates: unreadable", 1);
+    assert!(PublicKit::from_saved(&plain, &held).is_empty());
     let dir = s6_scratch("public-kits");
     for (i, kit) in saved.iter().enumerate() {
         let live = model.public_kit(i).unwrap();
@@ -6170,7 +6196,12 @@ fn s2_i1_key_plate_of_another_wallet_policy_refused_at_intake() {
     let e = m
         .scan_public_records(&n, &format!("@0={plate}"))
         .unwrap_err();
-    assert!(e.contains("different wallet policy"), "{e}");
+    // Its key is refused by the fingerprint that this card declares. One plate alone is not
+    // compared with the wallet: that waits for every key (`plate_ties.rs`).
+    assert!(
+        e.contains("This key plate fits no seat on the current card."),
+        "{e}"
+    );
     assert!(m.plates().is_empty());
 }
 
@@ -6212,6 +6243,7 @@ fn s5_seed_file_owner_only() {
     use refugium_view::create::menu::seedpage::{Piece, seed_pieces};
     use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::process::CommandExt;
     let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("s5-seed-file-owner-only");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -6238,6 +6270,61 @@ fn s5_seed_file_owner_only() {
         .mode()
         & 0o777;
     assert_eq!(mode, 0o600, "`{make}` made seed-B.txt {mode:o}");
+    let path = dir.join("seed-B.txt");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let status = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("umask 022; {make} </dev/null && : > after"))
+        .current_dir(&dir)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        std::fs::metadata(dir.join("after"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o644
+    );
+    // Ctrl-C while typing: the good older file stays and no part holding words is left.
+    // No GNU-only option: Apple's mv has no -T.
+    assert!(!make.contains("-fT"), "{make}");
+    let mut typing = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(&make)
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let parts = || {
+        std::fs::read_dir(&dir)
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+                name != "seed-B.txt" && name.to_string_lossy().starts_with("seed-B.")
+            })
+            .count()
+    };
+    let mut keys = typing.stdin.take().unwrap();
+    keys.write_all(b"bacon flag").unwrap();
+    while parts() == 0 {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let group = std::process::Command::new("kill")
+        .args(["-INT", "--", &format!("-{}", typing.id())])
+        .status()
+        .unwrap();
+    assert!(group.success());
+    assert!(!typing.wait().unwrap().success());
+    drop(keys);
+    assert_eq!(parts(), 0, "a part with words is left");
 }
 
 // ---- RW-0 (backup workflow, SH-1a, SH-3, RF-S3) -----------------------------------------------
@@ -6285,6 +6372,12 @@ fn rv_refuges_gate_refuses_17_paths() {
         !m.refuges_gate().enabled,
         "Next waits while the item is listed"
     );
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        m.export_plan(&node, &RealApi),
+        refugium_view::create::sitting::ExportOutcome::Refused(lines)
+            if lines.contains(&rf_s3("Vault", 17))
+    ));
     // The count follows the paths: 18 says 18; back to 16 the item goes.
     add_path(&mut m, v, &[alice], PathKind::Multisig);
     assert!(texts(&m).contains(&rf_s3("Vault", 18)), "{:?}", texts(&m));
@@ -6338,6 +6431,12 @@ fn rv_add_preset_after_own_refuge() {
         .add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
         .expect("the preset's refuge is added");
     assert_eq!(m.refuge_name(id), "Family");
+    let unchanged = m.to_draft();
+    assert!(
+        m.add_refuge_as("Another", StartFrom::Preset("2of3-heir"), Band::Vault)
+            .is_err()
+    );
+    assert_eq!(m.to_draft(), unchanged);
     assert!(m.refuge_is_preset(id));
     assert_eq!(m.refuge_band(id), Some(Band::Middle));
     let paths = m.paths(id);
@@ -8411,6 +8510,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     assert!(m.minted().is_some());
     assert_eq!(status(&m, 5), RailStatus::Done);
     assert!(m.step_open(6));
+    assert_eq!(status(&m, 6), RailStatus::None);
     let bar = m.action_bar(&node);
     let p = bar.primary.unwrap();
     assert_eq!((p.label.as_str(), p.opens), ("Continue to Open", Some(6)));
@@ -8460,8 +8560,13 @@ fn named_preset_set_round_trips_and_mints_both_policies() {
         "the loaded set mints the saved shapes"
     );
     assert!(shapes.contains("thresh(2,pk(@2),s:pk(@3),s:pk(@4)),and_v(v:pkh(@1),after(1260000))"));
-    // A loaded draft holds no key fields until the next change (a finding, filed): rename a person
-    // to make the model size them.
+    // A fresh load must accept all five test records before any other edit.
+    let mut pristine = CreateModel::new();
+    assert!(pristine.from_draft(&m.to_draft()));
+    assert_eq!(pristine.seat_count(), 5);
+    fill_keys(&mut pristine);
+    assert_eq!(pristine.keys_values().len(), 5);
+    // Keep the rename-before-Mint path as a separate control.
     let first = loaded.people()[0];
     loaded.set_person_name(first, "Loaded");
     ready(&mut loaded);
@@ -8538,6 +8643,14 @@ fn deadline(m: &CreateModel, r: RefugeId) -> u32 {
 #[test]
 fn pqp_w1_far_note_texts() {
     let m = preset_model("owner-heir");
+    let refuge = m.refuges()[0];
+    assert!(m.refuge_is_preset(refuge));
+    let heir = *m.paths(refuge).last().unwrap();
+    assert_eq!(
+        m.path_date_note(heir),
+        None,
+        "no second question on a preset"
+    );
     let n = m.start_date_note(live(324_700)).unwrap();
     assert_eq!(
         n.text,
@@ -8979,4 +9092,93 @@ fn s5_order_explanation() {
             "Everyday: one key, so there is no key order.",
         ]
     );
+}
+
+#[test]
+fn build_my_own_excessive_decaying_paths_are_refused() {
+    // Same resource-limit check as mr's m13a_create_core.
+    fn menu_create(m: &CreateModel) -> (u8, String) {
+        use bitcoin::bip32::{ChildNumber, DerivationPath, Xpriv, Xpub};
+        let mut req = m.mint_request(G4_TIP);
+        let letters: Vec<_> = m
+            .seat_map_text()
+            .chars()
+            .filter(char::is_ascii_uppercase)
+            .collect();
+        assert_eq!(letters.len(), m.seat_count());
+        let secp = bitcoin::secp256k1::Secp256k1::new();
+        req.keys.keys = letters
+            .iter()
+            .enumerate()
+            .map(|(j, l)| {
+                let seed = [u8::try_from(*l).unwrap(); 32];
+                let m = Xpriv::new_master(bitcoin::Network::Signet, &seed).unwrap();
+                let child = |n: u32| ChildNumber::from_hardened_idx(n).unwrap();
+                let j32 = u32::try_from(j).unwrap();
+                let path = DerivationPath::from(vec![child(270_028), child(1), child(j32)]);
+                let x = Xpub::from_priv(&secp, &m.derive_priv(&secp, &path).unwrap());
+                format!("@{j}=[{}/270028'/1'/{j}']{x}", m.fingerprint(&secp))
+            })
+            .collect();
+        let mut io = ScriptedIo::new("");
+        let result = mr_api::create(req, mr_api::Network::Signet, &mut io);
+        (result.code(), result.stderr().to_string())
+    }
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "P1", &[Role::Cosigner]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    for i in 0..16 {
+        let p = add_path(&mut m, v, &[a, b], PathKind::Decaying);
+        m.set_path_keys(p, 2);
+        m.set_path_keys_after(p, 1);
+        m.set_field(p, Field::DecayWait, "1000");
+        set_wait(&mut m, p, &(100 + i).to_string());
+        m.set_nb_on(p, true);
+        m.set_field(p, Field::NotBefore, &(105120 - i).to_string());
+        if i == 0 {
+            let (code, message) = menu_create(&m);
+            assert_eq!(code, 0, "{message}");
+        }
+    }
+    let (code, message) = menu_create(&m);
+    assert_eq!(code, 2, "{message}");
+    assert!(message.contains("exceeds the resource limits"), "{message}");
+}
+
+#[test]
+fn public_kit_file_title_disambiguates_roles_without_private_names() {
+    let (original, ..) = m15d();
+    let (_, cards) = minted_cards(original);
+    let mut card = cards.into_iter().find(|c| !c.plain).unwrap();
+    card.token = "seat B".into();
+    card.role = "heir".into();
+    card.multi = true;
+    assert_eq!(card.file_title(), "seat B's kit (Heir)");
+    card.multi = false;
+    assert_eq!(card.file_title(), "seat B's kit");
+}
+
+/// Create lets one heir wait in days and the other in blocks, and mints it with the real mr: the
+/// wallet of `grid_cell_with_a_wait_counted_in_time_claims_no_later_opening` can exist.
+#[test]
+fn create_mints_a_day_wait_beside_a_block_wait() {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[a], PathKind::Multisig);
+    let days = add_path(&mut m, vault, &[b], PathKind::PrimaryHeir);
+    m.set_path_unit(days, Unit::Days);
+    m.set_field(days, Field::Wait, "90");
+    assert_eq!(m.field_refusal(days, Field::Wait), None);
+    let blocks = add_path(&mut m, vault, &[c], PathKind::PrimaryHeir);
+    m.set_field(blocks, Field::Wait, "52560");
+    assert_eq!(m.field_refusal(blocks, Field::Wait), None);
+    assert_eq!(
+        m.template_text(vault, G4_TIP),
+        "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(4209492)),and_v(v:pkh(@2),older(52560)))))"
+    );
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
 }

@@ -11,6 +11,8 @@ pub const CV_02_ALL: &str = "Spend from <w> together with <names>.";
 pub const CV_03: &str = "Spend from <w> together with <sets>.";
 /// CV-04 and, with "together with" for "alone", CV-06.
 pub const CV_04: &str = "Spend from <w> alone <lock>.";
+/// CV-04 to CV-06 once more, for the newest money that can be there, when that waits longer.
+pub const NEWER_MONEY: &str = "Newer money: <line>";
 /// CV-05 and, with "together with" for "alone", CV-06.
 pub const CV_05: &str = "Spend from <w>, alone, <lock>.";
 /// What CV-06 puts in place of "alone".
@@ -91,8 +93,11 @@ pub const CV_11: &str = "<owner> arranged to give it to you separately.";
 pub const THE_CARDS: &str = "THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES. Keep them as private as a bank statement.";
 /// What "plate 1" reads with several.
 pub const ANY_PLATE: &str = "any of your seed plates";
+/// A copy of the card now accompanies the original executor instructions.
+pub const EXECUTOR_CARD: &str =
+    "This page includes the card even if the original notes say it is with an executor.";
 /// Looking.
-pub const TO_LOOK: &str = "TO LOOK. Install Refugium Wallet, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+pub const TO_LOOK: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Install Refugium Wallet, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
 /// The first sentence of TO SPEND with one seed.
 pub const PUT_SEED: &str = "Put plate 1's seed into a signing device.";
 /// The first sentence of TO SPEND with several.
@@ -106,9 +111,9 @@ pub const ENOUGH_OF: &str = "enough of";
 /// Added when the lines differ.
 pub const AS_ITS_LINES_SAY: &str = ", as its lines say";
 /// The rest of TO SPEND.
-pub const TO_SPEND: &str = "TO SPEND. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow \"to put a seed on a signer\" in the notes behind this page. Never type the ms1 line into the device.";
+pub const TO_SPEND: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow \"to put a seed on a signer\" in the notes behind this page. Never type the ms1 line into the device.";
 /// The rest of TO SPEND on a page without notes (CV-20).
-pub const TO_SPEND_BARE: &str = "TO SPEND. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words. Get them with the program ms on a computer that never goes online: type ms decode - and press Enter, type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words it shows into the device. Never type the ms1 line into the device.";
+pub const TO_SPEND_BARE: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words. Get them with the program ms on a computer that never goes online: type ms decode - and press Enter, type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words it shows into the device. Never type the ms1 line into the device.";
 /// Losing the page.
 pub const IF_YOU_LOSE: &str = "IF YOU LOSE THIS PAGE. You can still look and spend, but you need your signing device first: it gives your own public key.";
 /// A lost plate.
@@ -121,12 +126,12 @@ pub const ASK_ONE: &str = "Ask <owner> before you treat plate 1 as the only plat
 pub const ASK_MANY: &str =
     "Ask <owner> before you treat plates <list> as the only plates of their seeds.";
 /// The one seed was brought.
-pub const ONLY_PLATE: &str = "This is the only plate <owner> knows of. She cannot replace it.";
+pub const ONLY_PLATE: &str = "This is the only plate <owner> knows of. <owner> cannot replace it.";
 /// Every plate was brought.
-pub const ALL_BROUGHT: &str = "Plates <list> are the only plates of their seeds that <owner> knows of. She cannot replace them.";
+pub const ALL_BROUGHT: &str = "Plates <list> are the only plates of their seeds that <owner> knows of. <owner> cannot replace them.";
 /// One plate of several was brought.
 pub const ONE_BROUGHT: &str =
-    "Plate <n> is the only plate of its seed that <owner> knows of. She cannot replace it.";
+    "Plate <n> is the only plate of its seed that <owner> knows of. <owner> cannot replace it.";
 /// An heir before the date.
 pub const BEFORE_THEN: &str = "BEFORE THEN you can see the money, but your kit cannot move it. If you opened this bag early, the money has not moved. Hide <plate> <where>, and ask <owner> for a new bag.";
 /// The same for money that must rest.
@@ -138,7 +143,7 @@ pub const WHERE_IT: &str = "where only you can reach it";
 /// Where several are hidden.
 pub const WHERE_THEM: &str = "where only you can reach them";
 /// The owner has died.
-pub const DIED: &str = "IF <OWNER> HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG HER THINGS. THROW NOTHING AWAY.";
+pub const DIED: &str = "IF <OWNER> HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG <OWNER>'S THINGS. THROW NOTHING AWAY.";
 /// Who can still use a wallet.
 pub const STILL_USE: &str = "<names> can still use <w>.";
 /// After [`STILL_USE`].

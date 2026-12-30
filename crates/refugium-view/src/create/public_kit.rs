@@ -45,7 +45,7 @@ impl PublicKit {
         let mut out = String::from("# Refugium public kit v1\n");
         // Every metadata line stays a comment even if a display name contains a newline.
         let comment = |text: &str, out: &mut String| {
-            for line in text.lines() {
+            for line in text.replace("\r\n", "\n").replace('\r', "\n").lines() {
                 out.push_str("# ");
                 out.push_str(line);
                 out.push('\n');
@@ -164,4 +164,21 @@ fn append_seat_records(
         }
     }
     Some(())
+}
+
+#[test]
+fn kit_metadata_keeps_each_line_commented() {
+    let kit = PublicKit {
+        title: "Example".to_owned(),
+        file_title: "Role\rsecond\r\nthird".to_owned(),
+        records: vec![PublicKitRecord {
+            label: "Label\rfourth\nfifth".to_owned(),
+            seat: Some(2),
+            value: "record".to_owned(),
+        }],
+    };
+    assert_eq!(
+        kit.text(),
+        "# Refugium public kit v1\n# Role\n# second\n# third\n# Label\n# fourth\n# fifth\n@2=record\n"
+    );
 }

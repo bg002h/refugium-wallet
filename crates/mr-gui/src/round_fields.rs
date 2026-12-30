@@ -44,12 +44,30 @@ where
 }
 
 /// `GuardedField`'s class number (`ui/round/parts.slint`): 1 a name, 2 a
-/// multi-line field, anything else a one-line value.
-fn class_of(n: i32) -> FieldClass {
+/// multi-line field, 3 a file's path, anything else a one-line value.
+pub fn class_of(n: i32) -> FieldClass {
     match n {
         1 => FieldClass::Name,
         2 => FieldClass::Block,
+        3 => FieldClass::Path,
         _ => FieldClass::Line,
+    }
+}
+
+fn accepted_or_long(text: &str, class: FieldClass) -> FieldEdit {
+    match field_guard::check_length(text, class) {
+        Ok(()) => FieldEdit {
+            accepted: true,
+            text: text.into(),
+            message: SharedString::new(),
+            latch: false,
+        },
+        Err(long) => FieldEdit {
+            accepted: false,
+            text: SharedString::new(),
+            message: long.text().into(),
+            latch: false,
+        },
     }
 }
 
@@ -57,21 +75,12 @@ fn class_of(n: i32) -> FieldClass {
 /// cleared; after the seed rule or RS-04 refused it, when the clipboard holds text the
 /// edit put into the field (a paste), the clipboard is left empty.
 pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldEdit {
-    match field_guard::check(text) {
-        Ok(()) => match field_guard::check_length(text, class) {
-            Ok(()) => FieldEdit {
-                accepted: true,
-                text: text.into(),
-                message: SharedString::new(),
-                latch: false,
-            },
-            Err(long) => FieldEdit {
-                accepted: false,
-                text: SharedString::new(),
-                message: long.text().into(),
-                latch: false,
-            },
-        },
+    let checked = match class {
+        FieldClass::Path => field_guard::check_path(text),
+        _ => field_guard::check(text),
+    };
+    match checked {
+        Ok(()) => accepted_or_long(text, class),
         Err(r) => {
             if pasted_from(text, clipboard) {
                 clipboard.clear();
@@ -97,8 +106,21 @@ pub fn guard_public_record(
     at_enter: bool,
     clipboard: &dyn Clipboard,
 ) -> FieldEdit {
+    // Beyond the entire scan budget, do not run the private-key search on
+    // the UI thread. Treat an uninspected paste as potentially private.
+    if text.len() > refugium_view::restore::MAX_SCAN_BYTES {
+        if pasted_from(text, clipboard) {
+            clipboard.clear();
+        }
+        return FieldEdit {
+            accepted: false,
+            text: SharedString::new(),
+            message: field_guard::too_long_text(class.max_chars()).into(),
+            latch: true,
+        };
+    }
     match field_guard::check_public_record(text, at_enter) {
-        Ok(()) => guard(text, class, clipboard),
+        Ok(()) => accepted_or_long(text, class),
         Err(r) => {
             if pasted_from(text, clipboard) {
                 clipboard.clear();

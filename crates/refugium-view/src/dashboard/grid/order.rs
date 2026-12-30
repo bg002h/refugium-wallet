@@ -61,9 +61,16 @@ fn soonest_key(row: &Row, tip: i64) -> (u8, i64) {
         funded = true;
         let place = c
             .first
-            .as_ref()
-            .map(|f| i64::try_from(f.f).unwrap_or(i64::MAX))
+            .map(|f| f.f)
+            .or(c.at_latest)
+            .map(|f| i64::try_from(f).unwrap_or(i64::MAX))
             .or_else(|| c.calendar.as_ref().map(|k| k.hp));
+        // A date ahead of a wait cell's own opening places the row (`Cell::soon_date`).
+        let soon = c.soon_date.as_ref().map(|d| d.hp);
+        let place = match (place, soon) {
+            (Some(p), Some(s)) => Some(p.min(s)),
+            (p, s) => p.or(s),
+        };
         if let Some(p) = place {
             let p = p.max(tip);
             best = Some(best.map_or(p, |b| b.min(p)));

@@ -698,6 +698,7 @@ mod tests {
             confirmations: 3,
             txid: String::new(),
             vout: 0,
+            time: None,
         };
         let wallet = |k, e, coins| GridWallet {
             k,

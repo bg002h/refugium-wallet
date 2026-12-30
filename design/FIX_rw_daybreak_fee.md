@@ -187,7 +187,7 @@ re-pin and no drill or fresh-recovery run is owed by this PR.
 |---|---|
 | S-FEE "an input's `desc` ... does not produce that input's script" (RW-04) | `review_hides_rate_for_another_coin_script`; `regtest_send_change_stays_in_its_refuge` (honest Core keeps the rate) |
 | S-FEE "an input's `desc` is not a native `wsh(` descriptor" (RW-05) | `paid_rate_needs_native_wsh_on_every_input` |
-| S-FEE "the From member's label has no part that ends ` any time`" (RW-06) | `paid_rate_needs_path_information` (count 0) |
+| Action Step 2 only, no path ending in ` any time` (RW-06). Send cannot select this source. | `paid_rate_needs_path_information` (count 0) |
 | S-FEE "has no `desc`" and "no such path can be planned" (unchanged) | `review_fee_line_omits_rate_when_not_computable` (existing) |
 | one value and range forms unchanged | `review_fee_line_paid_rate_above_typed`, `review_fee_line_range_two_any_time_parts`, `paid_rate_needs_path_information` (counts 1, 2), `scpp_action_step2_fee_rate` |
 | RW-07 fail-closed reads | `send_build_requires_readable_fee_and_witness_amount` + plants P1, P2 |

@@ -1169,11 +1169,11 @@ impl OpenFile {
         })
     }
 
-    /// Remove `item` and every record it holds, with `save`'s checks and
-    /// write; an `item` not in the body is `Changed`.
-    pub fn delete_item(&mut self, item: [u8; 16]) -> Result<(), SaveError> {
+    /// Remove the item at place `at` of the body and every record it holds, with `save`'s
+    /// checks and write; a place with no item of id `item` is `Changed`.
+    pub fn delete_item(&mut self, at: usize, item: [u8; 16]) -> Result<(), SaveError> {
         self.commit(|body, _| {
-            let at = body.items.iter().position(|i| i.id == item)?;
+            body.items.get(at).filter(|i| i.id == item)?;
             body.items.remove(at);
             Some(())
         })
@@ -1372,6 +1372,139 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_WALLET_STATE,
     super::format::KIND_KITS,
 ];
+
+/// A device registration file: the wallet it is for, and what it holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Registration {
+    /// The wallet's name, as somebody typed it.
+    pub name: String,
+    /// What tells this wallet from another of its name: the first digits of its set id.
+    pub set: String,
+    /// The file: `mr`'s policy in the Coldcard form.
+    pub bytes: Vec<u8>,
+}
+
+/// Where a registration file was written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Registered {
+    /// The file.
+    pub path: PathBuf,
+    /// Its first choice of a name, while something that is not this wallet's has it.
+    pub taken: Option<String>,
+}
+
+impl Registered {
+    /// The line that says so.
+    pub fn line(&self) -> String {
+        match &self.taken {
+            None => refugium_words::restore::registration_saved(self.path.display()),
+            Some(name) => {
+                refugium_words::restore::registration_saved_beside(self.path.display(), name)
+            }
+        }
+    }
+}
+
+/// The most bytes of a wallet's name in a file name: every file system takes 255 for the whole.
+const NAME_BYTES: usize = 120;
+
+/// `name` as one plain file name: no folder, no drive, nothing a file system of any computer
+/// refuses, and never empty.
+pub(crate) fn plain_file_name(name: &str) -> String {
+    let mut plain = String::new();
+    for c in name
+        .trim_start_matches(|c: char| c == '.' || c.is_whitespace())
+        .chars()
+    {
+        let c = if c.is_control()
+            || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+        {
+            '-'
+        } else {
+            c
+        };
+        if plain.len() + c.len_utf8() > NAME_BYTES {
+            break;
+        }
+        plain.push(c);
+    }
+    let plain = plain.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    // Windows keeps these for devices, whatever follows a dot.
+    let first = plain.split('.').next().unwrap_or_default().trim_end();
+    let port = |p: &str| {
+        first.len() == 4
+            && first.get(..3).is_some_and(|f| f.eq_ignore_ascii_case(p))
+            && first.ends_with(|c: char| c.is_ascii_digit())
+    };
+    let device = ["con", "prn", "aux", "nul"]
+        .iter()
+        .any(|d| first.eq_ignore_ascii_case(d))
+        || port("com")
+        || port("lpt");
+    if plain.is_empty() || device {
+        // not words: the beginning of a file name.
+        return format!("wallet-{plain}").trim_end_matches('-').to_owned();
+    }
+    plain.to_owned()
+}
+
+/// The keys of a registration file, in one order; `None` for any other file.
+fn registered_keys(file: &[u8]) -> Option<Vec<String>> {
+    let v: serde_json::Value = serde_json::from_slice(file).ok()?;
+    v.get("desc_template")?.as_str()?;
+    let mut keys = v
+        .get("keys_info")?
+        .as_array()?
+        .iter()
+        .map(|k| k.as_str().map(str::to_owned))
+        .collect::<Option<Vec<_>>>()?;
+    keys.sort();
+    (!keys.is_empty()).then_some(keys)
+}
+
+/// Write a device registration file in `dir`, whole and private, under the wallet's name as one
+/// plain file name ([`plain_file_name`]). The wallet's own file is replaced: a second device takes
+/// the same file, and later dates, with the same keys, need a new one. Anything else of that name
+/// stays, the file of another wallet and a link among them; this one then goes beside it under a
+/// name with the set id's first digits.
+pub fn write_registration(dir: &Path, file: &Registration) -> io::Result<Registered> {
+    let ours = registered_keys(&file.bytes).ok_or(io::ErrorKind::InvalidInput)?;
+    let name = plain_file_name(&file.name);
+    let set = plain_file_name(&file.set);
+    let first = format!("{name}.json");
+    let names: Vec<String> = [first.clone(), format!("{name}-{set}.json")]
+        .into_iter()
+        .chain((2..100).map(|n| format!("{name}-{set}-{n}.json")))
+        .collect();
+    let is_file = |path: &Path| fs::symlink_metadata(path).is_ok_and(|m| m.is_file());
+    let old = names.iter().find(|n| {
+        let path = dir.join(n);
+        is_file(&path) && fs::read(&path).is_ok_and(|f| registered_keys(&f).as_ref() == Some(&ours))
+    });
+    let free = || {
+        names.iter().find(|n| {
+            fs::symlink_metadata(dir.join(n)).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+        })
+    };
+    let to = old.or_else(free).ok_or(io::ErrorKind::AlreadyExists)?;
+    let path = dir.join(to);
+    // Whatever a name holds, the file stands in `dir` itself.
+    if path.parent() != Some(dir) || path.file_name() != Some(std::ffi::OsStr::new(to)) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+    temp.write_all(&file.bytes)?;
+    sync_export(temp.as_file())?;
+    if old.is_some() {
+        temp.persist(&path).map_err(|e| e.error)?;
+    } else {
+        temp.persist_noclobber(&path).map_err(|e| e.error)?;
+    }
+    Ok(Registered {
+        path,
+        taken: (*to != first && fs::symlink_metadata(dir.join(&first)).is_ok()).then_some(first),
+    })
+}
 
 #[cfg(test)]
 mod tests {

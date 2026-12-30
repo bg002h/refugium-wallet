@@ -327,6 +327,7 @@ export component NodeForm inherits Rectangle {
             spacing: Theme.sp-6;
             GuardedField {
                 label: "Cookie file";
+                holds-path: true;
                 text <=> NodeBridge.cookie-file;
                 enabled: !NodeBridge.job-running;
                 edited(t) => { NodeBridge.edit-cookie(t); }

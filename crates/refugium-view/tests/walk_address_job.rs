@@ -16,7 +16,6 @@ use mr_codec::api::{AddressRequest, Io, Network as MrNetwork, Outcome, Report};
 use refugium_node::core::Method;
 use refugium_view::balance::{AddressApi, FirstEpoch, disagree_for};
 use refugium_view::create::CreateModel;
-use refugium_view::create::texts::FIRST_ADDRESS_TOO_CLOSE;
 use refugium_view::create::walk::{SeedScreen, Walk, WalkInput, WalkPath, WalkRefuge, WalkSeed};
 use refugium_view::create::walk_address::run_walk_address;
 use refugium_view::restore::check::RealApi as RestoreRealApi;
@@ -158,18 +157,150 @@ fn walk_address_result_belongs_to_its_requested_epoch() {
     }
 }
 
+/// Another wallet is opened while its first address is read: the address shows in that wallet's
+/// walk only, and the node is free.
+#[test]
+fn left_wallet_walk_address() {
+    for left in [false, true] {
+        let mut m = model(true);
+        let (mut node, sc) = connected(324_700);
+        sc.reply(
+            Method::GetBlockchainInfo,
+            tip_reply(324_700, u64::from(support::TIP_TIME)),
+        );
+        sc.reply(Method::DeriveAddresses, serde_json::json!([MR_ADDRESS]));
+        let call = m.begin_walk_address(&mut node, 0).unwrap();
+        if left {
+            // The next wallet's model has been through the same steps.
+            m = model(true);
+        }
+        let mut core = sc.clone();
+        let done =
+            big(|| run_walk_address(call, &mut core, &CLOCK, &Api { first: 0 }, &RestoreRealApi));
+        m.finish_walk_address(&mut node, done);
+        let shown = m.walk().unwrap().seed_text(SeedScreen::Addr('A', 0));
+        assert_eq!(shown.ends_with(MR_ADDRESS), !left, "{shown}");
+        assert_eq!(m.walk_address_due(0, &node), left);
+        assert_eq!(node.running(), None);
+    }
+}
+
 /// Gap 2a: the wallet's first deadline is too close (mr's first receivable epoch is later than
-/// the walk's): the page shows `FIRST_ADDRESS_TOO_CLOSE` with the tip, never an address (the old
-/// `c69_register_epoch_refused_at_mint_tip`).
+/// the walk's): the page says that the wallet moved on, never an address of the old epoch (the
+/// old `c69_register_epoch_refused_at_mint_tip`).
 #[test]
 fn rw2_gap2a_job_refuses_a_too_close_epoch() {
     let api = Api { first: 1 };
-    let want = FIRST_ADDRESS_TOO_CLOSE.replace("<H>", "324700").replace(
-        "<date>",
-        &refugium_view::create::approve::human_date(u64::from(support::TIP_TIME)),
-    );
     // Core agrees with mr: only the epoch can be what stops the address.
-    assert_eq!(op_addr_after_job(&api, MR_ADDRESS), want);
+    assert_eq!(
+        op_addr_after_job(&api, MR_ADDRESS),
+        "Savings moved to new addresses (a new lock period). Press Back and register Savings on this device again, with the registration file that page gives now. After that its new first address shows here."
+    );
+}
+
+/// mr's own answer for the epoch, `MR_ADDRESS` for the address.
+struct RealEpoch;
+
+impl AddressApi for RealEpoch {
+    fn address(
+        &self,
+        req: AddressRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<String>> {
+        Api { first: 0 }.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> FirstEpoch {
+        refugium_view::balance::RealAddressApi.first_receivable_epoch(req, network, io)
+    }
+}
+
+/// 25,000 blocks before the preset's first deadline (block 1,260,000), which is within the 180
+/// days of 25,920 blocks: mr's first receivable epoch is then 1.
+const LATE: u64 = 1_235_000;
+
+/// Run the address job for refuge 0 of `m` at `tip`.
+fn run_job_at(m: &mut CreateModel, tip: u64) {
+    let time = u64::from(support::TIP_TIME) + (tip - 324_700) * 600;
+    let (mut node, sc) = connected(tip);
+    sc.reply(Method::GetBlockchainInfo, tip_reply(tip, time));
+    sc.reply(Method::DeriveAddresses, serde_json::json!([MR_ADDRESS]));
+    let call = m
+        .begin_walk_address(&mut node, 0)
+        .expect("the address of the page is read");
+    let mut core = sc.clone();
+    let done = big(|| run_walk_address(call, &mut core, &CLOCK, &RealEpoch, &RestoreRealApi));
+    m.finish_walk_address(&mut node, done);
+}
+
+/// Pre-release review of 8979d649: half a year before the first deadline Receive moves to the next
+/// epoch. The devices are registered again there, on the page the wallet has for it: the page says
+/// what happened, its registration file is the new epoch's, and once the new first address matches,
+/// Receive's limit lifts. If not, the wallet hands out one single address for ever. A wallet whose
+/// devices were all registered before holds the old first address: that is read again.
+#[test]
+fn a_wallet_that_moved_to_its_next_epoch_is_registered_there() {
+    use refugium_view::create::walk_ui::WalkUi;
+    let press = |ui: &mut WalkUi, m: &mut CreateModel, row: Option<usize>, label: &str| {
+        let v = ui.view(m.walk().unwrap(), &[]);
+        let all = row.map_or(&v.buttons, |r| &v.rows[r].buttons);
+        let i = all
+            .iter()
+            .position(|b| b == label)
+            .unwrap_or_else(|| panic!("no {label}: {all:?} under {:?}", v.text));
+        ui.press(m.walk_mut().unwrap(), &[], row, i);
+    };
+    let mut m = model(true);
+    let mut ui = WalkUi::new();
+    press(&mut ui, &mut m, Some(0), "Load and register");
+    press(&mut ui, &mut m, None, "My device now holds my seed");
+    press(&mut ui, &mut m, None, "It matches");
+    press(&mut ui, &mut m, None, "Done");
+    assert_eq!(ui.address_wanted(m.walk().unwrap()), Some(0));
+    run_job_at(&mut m, 324_700);
+    press(&mut ui, &mut m, None, "Yes, it matches");
+    press(&mut ui, &mut m, None, "Skip");
+    assert_eq!(
+        m.walk().unwrap().limit_note(0, 0),
+        None,
+        "all is registered"
+    );
+    press(&mut ui, &mut m, None, "Done");
+    press(&mut ui, &mut m, None, "Done");
+    assert!(
+        m.walk().unwrap().limit_note(0, 1).is_some(),
+        "not for epoch 1"
+    );
+    press(&mut ui, &mut m, None, "Signing devices");
+    press(&mut ui, &mut m, Some(0), "Register another refuge");
+    press(&mut ui, &mut m, None, "It matches");
+    press(&mut ui, &mut m, None, "Done");
+    run_job_at(&mut m, LATE);
+    let v = ui.view(m.walk().unwrap(), &[]);
+    assert!(
+        v.text.starts_with("Savings moved to new addresses"),
+        "the page says: {}",
+        v.text
+    );
+    assert_eq!(v.buttons, ["Skip", "Back"], "nothing to compare yet");
+    press(&mut ui, &mut m, None, "Back");
+    let file = m.walk_registration_file(0).unwrap().file_name;
+    assert!(
+        file.ends_with("-r0e1s0.json"),
+        "the new epoch's file: {file}"
+    );
+    press(&mut ui, &mut m, None, "Done");
+    run_job_at(&mut m, LATE);
+    press(&mut ui, &mut m, None, "Yes, it matches");
+    let w = m.walk().unwrap();
+    assert!(w.is_counted('A', 0));
+    assert_eq!(w.limit_note(0, 1), None, "Receive's limit lifts");
 }
 
 /// Gap 2a: with the walk not connected to a node, no job starts, even on a Synced node (the

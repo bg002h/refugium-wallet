@@ -24,7 +24,7 @@ tempfile = "3"
 # mr-codec mr-gui already links, so no new crate in the graph.
 mr-codec = { workspace = true }
 # Read each scanned mk1 header before all parts of the key are available.
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "a4e28217c30c43dc0c2f51e91256820b138732d6" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "f91f77ecbe674a1fd39ccdc295d49d49d0559682" }
 # Plan lane D23: the node client the round's models run their sequences over.
 refugium-node = { workspace = true }
 # Studio P0 (SP-2.2): the words moved out of the ten `texts.rs` files and `variants.rs`, re-exported by them.
@@ -38,6 +38,7 @@ miniscript = "13.0.0"
 # D23-5: step 6 reads Core's results as JSON text (`raw_value`, as
 # refugium-node: `scanning.progress` is read from its decimal text, never
 # through f64). Already in the graph, the same version.
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["raw_value"] }
 # D23-7 (plan lane D23, "D23 crates and seams"): the PSBT's base64 is
 # decoded with the base64 crate at the version already in Cargo.lock.
@@ -134,4 +135,12 @@ required-features = ["test-regtest"]
 
 [[test]]
 name = "regtest_recovery"
+required-features = ["test-regtest"]
+
+[[test]]
+name = "regtest_prerelease_random"
+required-features = ["test-regtest"]
+
+[[test]]
+name = "regtest_heir_dates"
 required-features = ["test-regtest"]

@@ -498,7 +498,13 @@ fn slp1_gui_save_flow() {
     assert!(has_label(&app, texts::T3));
     let path = dir.join("home").join("work.dat");
     field(&app, "Save to").set_accessible_value(path.display().to_string());
+    pw.set_accessible_value("different");
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    assert!(has_label(&app, texts::T5));
     pw.set_accessible_value("hunter2 hunter2");
+    settle(&app);
+    assert!(!has_label(&app, texts::T5));
     again.set_accessible_value("hunter2 hunter2");
     assert_eq!(pw.accessible_value().unwrap_or_default(), "");
     assert_eq!(again.accessible_value().unwrap_or_default(), "");
@@ -538,6 +544,8 @@ fn slp1_gui_open_flow() {
     assert_eq!(app.global::<SaveLoadBridge>().get_open_password(), "");
     // The right one: Create, on its saved step.
     field(&app, "Password, hidden").set_accessible_value(PW);
+    settle(&app);
+    assert!(!has_label(&app, texts::T13));
     press_id(&app, "SlOpenDialog::open-button");
     settle(&app);
     assert!(!has_field(&app, "Open from"));
@@ -737,6 +745,49 @@ fn slp1_gui_reopen_runs_calls() {
         "after reopen the path line is: {:?}",
         b.get_path_text()
     );
+}
+
+/// A saved draft whose seeds the sitting still has to make reopens as it was: step 4 offers the
+/// sitting, step 5 stays closed and Mint is off.
+#[test]
+fn sl_gui_reopened_draft_still_offers_the_sitting() {
+    let dir = root("reopen_planned_sitting");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    // A new Create opens with the owner-heir preset picked, every seed made in the sitting.
+    common::kept_create().with_model(&app, |m| assert!(m.owner_heir_picked()));
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    let seen = |app: &AppWindow| {
+        let b = app.global::<CreateBridge>();
+        (
+            b.get_step(),
+            b.get_wallet_sitting(),
+            by_role(
+                app,
+                AccessibleRole::Button,
+                "Export the plan and start the sitting",
+            )
+            .is_some(),
+            b.get_mint_enabled(),
+        )
+    };
+    assert_eq!(seen(&app), (4, true, true, false), "before the save");
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    request_close(&app);
+    settle(&app);
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open saved work");
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert_eq!(seen(&app), (4, true, true, false), "after the reopen");
+    assert!(!app.global::<CreateBridge>().invoke_open_step(5));
 }
 
 // SL-8: the Open dialog's field starts with the last file this computer
@@ -1900,8 +1951,8 @@ fn mut_p5_gui_t24_buttons_and_go_back() {
 // ---- SL-10 Finishing through the window (whole-diff P4+P5 s2 I-2) ------------------
 
 const RCARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
-const RPLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
-const RPLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const RPLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7rpmzutcucy57627 mk1pppf4dppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5s56ks9yxxaz0jljm740axm";
+const RPLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 const RN: &str = "watch-52f7710e";
@@ -2567,6 +2618,336 @@ fn sl1_close_and_open() {
     press_id(&app, OQS_CLOSE);
     assert!(has_field(&app, "Open from"), "no Open dialog");
     assert!(!lock_held(&dir, &path), "the file stayed locked");
+}
+
+/// The Open walk's own buttons: every answer is in the wallet's file at the next autosave, with
+/// no word of a new Refugium, and the save line stays the saved one.
+#[test]
+fn walk_answers_reach_the_file() {
+    use refugium_view::saveload::format::{KIND_CARD_TEXT, KIND_WALK_INPUT, KIND_WALK_RECORD};
+    use slint::Model;
+    let dir = root("walk_answers");
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    let create = common::kept_create();
+    // The finish run would take the scripted replies; this row is about the walk's answers.
+    create.hold_finish(&app, true);
+    minted(&app);
+    let (input, record) = common::walk_bytes(&refugium_view::create::walk::Walk::new(
+        common::walk_test_input(),
+    ));
+    create.with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+
+    let in_file = || -> Vec<Vec<u8>> {
+        let svc = services(&dir, &Arc::new(Knobs::default()), false);
+        let file = OpenFile::open(&svc, &path, Password::new(PW)).expect("the file opens");
+        assert_eq!(file.body().items.len(), 1, "one Refugium in the file");
+        [KIND_CARD_TEXT, KIND_WALK_INPUT, KIND_WALK_RECORD]
+            .iter()
+            .map(|k| {
+                let r = file.body().items[0].records.iter().find(|r| r.kind == *k);
+                r.expect("the record is in the file").data.clone()
+            })
+            .collect()
+    };
+    let held = || -> Vec<Vec<u8>> {
+        create.with_model(&app, |m| {
+            let (_, records) = refugium_view::saveload::items::setup_records(m).unwrap();
+            [KIND_CARD_TEXT, KIND_WALK_INPUT, KIND_WALK_RECORD]
+                .iter()
+                .map(|k| {
+                    let r = records.iter().find(|r| r.kind == *k);
+                    r.expect("the model has the record").data.clone()
+                })
+                .collect()
+        })
+    };
+    let b = app.global::<CreateBridge>();
+    let press_walk = |label: &str| {
+        let row = Model::iter(&b.get_walk_buttons()).position(|l| l == label);
+        if let Some(i) = row {
+            b.invoke_walk_press(-1, i32::try_from(i).unwrap());
+        } else {
+            let first = Model::iter(&b.get_walk_rows()).next().expect("a row");
+            let i = Model::iter(&first.buttons).position(|l| l == label);
+            let i = i.unwrap_or_else(|| panic!("no {label} in the walk"));
+            b.invoke_walk_press(0, i32::try_from(i).unwrap());
+        }
+    };
+    let mut last = in_file();
+    let mut changed = 0;
+    for label in ["Load and register", "Skip", "Skip", "Skip"] {
+        press_walk(label);
+        mock_elapsed_time(Duration::from_millis(2000));
+        settle(&app);
+        let line = app.global::<SaveLoadBridge>().get_save_line();
+        assert_eq!(line.as_str(), t2("work.dat"), "after {label}");
+        let now = in_file();
+        assert_eq!(now, held(), "{label}: the walk in the file");
+        changed += usize::from(now != last);
+        last = now;
+    }
+    assert!(changed > 0, "no button of the walk changed its record");
+}
+
+/// A Mint runs while another file is opened: the question says that this stops it; Go back lets
+/// it run; "Close and open" frees the node at once, and the card the stopped Mint gives later is
+/// nowhere, not in the window and not in either file.
+#[test]
+fn left_wallet_mint_question_and_stop() {
+    let dir = root("mint_question");
+    let knobs = Arc::new(Knobs::default());
+    let sc = ScriptedCore::new().synced(now());
+    let release = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc, services(&dir, &knobs, true));
+    let second = dir.join("home").join("other.dat");
+    fill_steps_1_and_2(&app);
+    rename(&app, "Dan");
+    first_save(&app, &second);
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    press_id(&app, OQS_CLOSE);
+    press(&app, "Go back");
+    press(&app, "Create a Refugium");
+
+    fill_steps_1_and_2(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    // A save that is due is written first, then it asks.
+    let asked = |a: &AppWindow| !a.global::<SaveLoadBridge>().get_open_question().is_empty();
+    pump_until(&app, "the question", asked);
+    let question = app.global::<SaveLoadBridge>().get_open_question();
+    let says = "A Mint is running for work.dat. Opening another wallet stops it. ";
+    assert!(question.starts_with(says), "{question}");
+    assert!(has_label(&app, &question), "the question is not shown");
+    let saved = app.global::<SaveLoadBridge>().get_open_question_saved();
+    press_id(&app, if saved { OQS_BACK } else { OQ_BACK });
+    assert!(app.global::<NodeBridge>().get_job_running(), "Go back");
+
+    press(&app, "Open saved work");
+    pump_until(&app, "the question", asked);
+    press_id(&app, if saved { OQS_CLOSE } else { OQ_CLOSE });
+    assert!(
+        !app.global::<NodeBridge>().get_job_running(),
+        "the node is still held by the stopped Mint"
+    );
+    field(&app, "Open from").set_accessible_value(second.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    let before = file_draft(&dir, &second);
+    release.send(()).unwrap();
+    // The stopped Mint's own thread ends within this; its end is taken from the queue.
+    let until = Instant::now() + Duration::from_secs(5);
+    pump_until(&app, "the stopped Mint's end", |_| Instant::now() > until);
+    assert_eq!(sc.calls().last(), Some(&Method::GetBlockchainInfo));
+    assert!(!b.get_minted(), "a card of the wallet that was left");
+    assert_eq!(b.get_job_text(), "");
+    assert_eq!(file_draft(&dir, &second), before);
+    common::kept_create().with_model(&app, |m| {
+        let a = m.people()[0];
+        assert_eq!(m.person_name(a), "Dan");
+    });
+}
+
+/// A window with saved work in `work.dat` and a Mint of it that waits for its node.
+fn window_with_a_running_mint(
+    name: &str,
+) -> (
+    AppWindow,
+    PathBuf,
+    PathBuf,
+    ScriptedCore,
+    std::sync::mpsc::Sender<()>,
+) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let sc = ScriptedCore::new().synced(now());
+    let release = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc, services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert!(app.global::<CreateBridge>().invoke_open_step(5));
+    press(&app, "Mint");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    (app, dir, path, sc, release)
+}
+
+/// The header Close of work a Mint runs for says that it stops the Mint; "Go back" ends nothing,
+/// "Close" writes the work and frees the node.
+#[test]
+fn deep_read_header_close_names_the_running_mint() {
+    let (app, dir, path, _sc, _release) = window_with_a_running_mint("mint_header_close");
+    let b = app.global::<CreateBridge>();
+    app.global::<SaveLoadBridge>().invoke_header_close();
+    pump_until(&app, "the question", |a| {
+        a.global::<CreateBridge>().get_close_asking()
+    });
+    let asks = "A Mint is running for work.dat. Closing it stops it. Close work.dat? Your work is saved in it first.";
+    assert_eq!(b.get_close_question(), asks);
+    assert!(has_label(&app, asks), "the question is not shown");
+    assert!(handles(&app, CQ_NOW).is_empty(), "nothing is lost");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    press_id(&app, "CloseQuestion::close-back");
+    assert!(!b.get_close_asking());
+    assert!(app.global::<NodeBridge>().get_job_running(), "Go back");
+    assert!(lock_held(&dir, &path));
+
+    app.global::<SaveLoadBridge>().invoke_header_close();
+    pump_until(&app, "the question", |a| {
+        a.global::<CreateBridge>().get_close_asking()
+    });
+    press_id(&app, "CloseQuestion::close-save");
+    pump_until(&app, "the close", |a| {
+        !a.global::<NodeBridge>().get_job_running()
+    });
+    settle(&app);
+    assert!(!b.get_close_asking(), "asked once");
+    assert!(!lock_held(&dir, &path), "the file is closed");
+    file_draft(&dir, &path);
+}
+
+/// "Create a Refugium" beside a running Mint says that a new one stops it.
+#[test]
+fn deep_read_new_question_names_the_running_mint() {
+    let (app, _dir, _path, _sc, _release) = window_with_a_running_mint("mint_new_question");
+    press(&app, "Back to start");
+    press(&app, "Create a Refugium");
+    let q = |a: &AppWindow| a.global::<SaveLoadBridge>().get_open_question();
+    pump_until(&app, "the question", |a| !q(a).is_empty());
+    let says = "A Mint is running for work.dat. Starting a new one stops it. ";
+    assert!(q(&app).starts_with(says), "{}", q(&app));
+    let saved = app.global::<SaveLoadBridge>().get_open_question_saved();
+    press_id(&app, if saved { OQS_BACK } else { OQ_BACK });
+    assert!(app.global::<NodeBridge>().get_job_running(), "Go back");
+}
+
+/// Save as while a Mint runs: the work is the same wallet under another name, so the card lands in
+/// it and in the new file, and the first file keeps what it held.
+#[test]
+fn deep_read_save_as_during_a_mint_keeps_its_card() {
+    let (app, dir, path, _sc, release) = window_with_a_running_mint("mint_save_as");
+    let second = dir.join("home").join("second.dat");
+    let before = file_draft(&dir, &path);
+    press_id(&app, "StartFlowHeader::header-save-as");
+    field(&app, "Save to").set_accessible_value(second.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    pump_until(&app, "the second file", |a| {
+        second.exists() && !a.global::<SaveLoadBridge>().get_save_open()
+    });
+    release.send(()).unwrap();
+    pump_until(&app, "the card", |a| {
+        a.global::<CreateBridge>().get_minted()
+    });
+    mock_elapsed_time(Duration::from_millis(2500));
+    settle(&app);
+    pump_until(&app, "the card in the second file", |_| {
+        file_draft(&dir, &second) != before
+    });
+    assert_eq!(file_draft(&dir, &path), before, "the first file");
+    assert!(lock_held(&dir, &second) && !lock_held(&dir, &path));
+}
+
+/// Work that no file holds: the Mint ends under the question, which spoke of the draft alone. The
+/// first press tells of the card and ends nothing; the second is the person's word.
+#[test]
+fn deep_read_a_card_minted_under_a_question_is_told_before_close_without_saving() {
+    let dir = root("mint_under_question_no_file");
+    let knobs = Arc::new(Knobs::default());
+    let sc = ScriptedCore::new().synced(now());
+    let release = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc, services(&dir, &knobs, true));
+    fill_steps_1_and_2(&app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(5));
+    press(&app, "Mint");
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    let q = |a: &AppWindow| a.global::<SaveLoadBridge>().get_open_question();
+    pump_until(&app, "the question", |a| !q(a).is_empty());
+    assert!(!q(&app).contains("the Refugium you minted"), "{}", q(&app));
+    release.send(()).unwrap();
+    pump_until(&app, "the card", |a| {
+        a.global::<CreateBridge>().get_minted()
+    });
+    settle(&app);
+    press_id(&app, OQ_CLOSE);
+    assert!(
+        app.global::<CreateBridge>().get_minted(),
+        "the card is lost"
+    );
+    assert!(
+        q(&app).contains("the Refugium you minted is not saved anywhere"),
+        "{}",
+        q(&app)
+    );
+    press_id(&app, OQ_CLOSE);
+    assert!(!app.global::<CreateBridge>().get_minted());
+}
+
+/// The Mint ends while a question stands: a button that spoke of no loss does not lose its card.
+#[test]
+fn deep_read_a_mint_that_ends_under_a_question_is_told_before_it_is_lost() {
+    let (app, dir, path, _sc, release) = window_with_a_running_mint("mint_ends_under_question");
+    let b = app.global::<CreateBridge>();
+    press(&app, "Back to start");
+    press(&app, "Open saved work");
+    let q = |a: &AppWindow| a.global::<SaveLoadBridge>().get_open_question();
+    pump_until(&app, "the question", |a| !q(a).is_empty());
+    assert!(app.global::<SaveLoadBridge>().get_open_question_saved());
+    let on_disk = file_draft(&dir, &path);
+    release.send(()).unwrap();
+    pump_until(&app, "the card", |a| {
+        a.global::<CreateBridge>().get_minted()
+    });
+    assert!(!q(&app).contains("A Mint is running"), "{}", q(&app));
+    // While the file still takes the card the press ends nothing; then either the question tells
+    // of the card, or the card is in the file and the press closes it.
+    for _ in 0..200 {
+        if !b.get_minted() || q(&app).contains("not saved") {
+            break;
+        }
+        press_id(&app, OQS_CLOSE);
+        settle(&app);
+    }
+    if b.get_minted() {
+        assert!(q(&app).contains("not saved"), "{}", q(&app));
+        assert!(lock_held(&dir, &path));
+    } else {
+        assert_ne!(file_draft(&dir, &path), on_disk, "the card is in no file");
+    }
 }
 
 #[test]
@@ -3386,6 +3767,33 @@ fn sl3_save_as_button() {
         app.global::<SaveLoadBridge>().get_window_title().as_str(),
         "second.dat - Refugium Wallet"
     );
+}
+
+/// While Save as makes its new file, a change nobody typed waits: it goes into the new file at the
+/// next autosave, and the old file stays as it was.
+#[test]
+fn sl3_save_as_holds_the_autosave_back() {
+    let (app, dir, path, knobs) = saved_window("fw_saveas_race", true);
+    let old = std::fs::read(&path).unwrap();
+    let new = dir.join("home").join("second.dat");
+    press_id(&app, "StartFlowHeader::header-save-as");
+    field(&app, "Save to").set_accessible_value(new.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    knobs.hold.store(true, Ordering::SeqCst);
+    press_id(&app, "SlSaveDialog::save-button");
+    assert!(app.global::<SaveLoadBridge>().get_save_busy());
+    rename(&app, "Later");
+    mock_elapsed_time(Duration::from_millis(2500));
+    knobs.hold.store(false, Ordering::SeqCst);
+    settle(&app);
+    assert_eq!(std::fs::read(&path).unwrap(), old, "the old file");
+    assert!(!lock_held(&dir, &path), "the old file is still locked");
+    mock_elapsed_time(Duration::from_millis(2500));
+    settle(&app);
+    assert!(file_draft(&dir, &new).contains("Later"), "the new file");
+    assert_eq!(std::fs::read(&path).unwrap(), old, "the old file");
+    assert!(has_label(&app, &t2("second.dat")));
 }
 
 /// D11: the file line shows on a screen with no save line (the Node screen).
@@ -4419,8 +4827,8 @@ fn c3e_g5_7_open_saved_work_row_layout() {
 const OLDER_CARD: &str =
     "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
 const OLDER_DIGEST: &str = "0af3092ecc3e776c";
-const OLDER_PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
-const OLDER_PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const OLDER_PLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7rpmzutcucy57627 mk1pppf4dppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5s56ks9yxxaz0jljm740axm";
+const OLDER_PLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const OLDER_SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const OLDER_SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 
