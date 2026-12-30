@@ -427,8 +427,14 @@ fn a_backup_receipt_of_a_later_form_refuses_the_draft() {
     };
     let now = json!(["id", "paper", [[true, false]], true, [false]]);
     assert_eq!(with(now.clone()), Some(now.clone()));
-    assert_eq!(with(json!(["id", "paper", [[true, false]], true])), Some(now));
-    assert_eq!(with(json!(["id", "paper", [[true, false]], true, [false], 1])), None);
+    assert_eq!(
+        with(json!(["id", "paper", [[true, false]], true])),
+        Some(now)
+    );
+    assert_eq!(
+        with(json!(["id", "paper", [[true, false]], true, [false], 1])),
+        None
+    );
 }
 
 /// Every member that a writer of the wallet state's seat entries has ever written.
