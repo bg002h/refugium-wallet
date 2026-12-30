@@ -2624,3 +2624,25 @@ fn stop_2_save_waits_on_screen() {
     );
     assert!(!has_label(&app, WAITS));
 }
+
+#[test]
+fn pqp_leaving_seeds_keeps_the_date_when_start_had_no_tip() {
+    let app = open_create(&script());
+    // Set the model directly as if the preset was chosen before the node supplied a tip.
+    // No Start page callback has answered the question.
+    common::kept_create().with_model(&app, |m| {
+        assert!(m.start_toggle_preset("2of3-heir").is_ok());
+        assert!(m.open_step(m.seat_step()));
+    });
+    settle(&app);
+    assert_eq!(
+        date_buttons(&app),
+        ["Use block 471,600", "Keep block 1,260,000"]
+    );
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert!(date_buttons(&app).is_empty());
+}

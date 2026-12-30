@@ -194,6 +194,7 @@ fn keyboard_only_reaches_every_dashboard_control() {
         loop {
             tab(app.window());
             let label = focused(&app, &window, shot.size).label;
+            // Only the first stop can end the loop. Any other repeat fails below.
             if order.first() == Some(&label) {
                 break;
             }

@@ -567,7 +567,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             c.borrow_mut().save.session.reopen_go_back();
             refresh(&app, &c);
         } else {
-            close_item(&app, &c);
+            close_item(&app, &c, false);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());

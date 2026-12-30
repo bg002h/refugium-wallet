@@ -619,7 +619,10 @@ fn abandon_list() -> Vec<AbandonItem> {
             ),
         ),
         item("ms1 plate B", "destroy it"),
-        item("Seed B on Coldcard 1", "wipe it: no other setup uses it"),
+        item(
+            "Seed B on Coldcard 1",
+            "no other setup uses it: first make sure that its own seed is backed up, only then wipe it",
+        ),
         item(
             "Plan sticks and the sitting drive's files for this draft",
             "wipe them in a sitting on the offline computer",

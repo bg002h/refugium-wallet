@@ -657,7 +657,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_75,
-        "Every kit you already gave out stops working when the coins have moved. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]",
+        "After the move, old kits can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]",
     ),
     (care::KP_76, "Someone may have copied this seed."),
     (
@@ -690,7 +690,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_82_NO_NODE,
-        "No node is connected, so this program cannot see whether that block has come.",
+        "No synced node is available, so this program cannot see whether that block has come.",
     ),
     (
         care::KP_84,
@@ -698,7 +698,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_81_NO_NODE,
-        "not known, because no node is connected. Treat it as everything in <w>.",
+        "not known, because no synced node is available. Treat it as everything in <w>.",
     ),
     (
         care::KP_81_DAYS,
@@ -715,7 +715,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_85_UNCONFIRMED,
-        "A payment out of these wallets is not confirmed yet, so nothing was saved. When it is confirmed, press The coins are in new wallets again.",
+        "A payment out of these wallets is not confirmed yet, so nothing was saved. If it stays unconfirmed, check its status in the sending wallet before taking further action. When it is confirmed, press The coins are in new wallets again.",
     ),
     (
         care::KP_85_NO_ANSWER,
@@ -736,7 +736,7 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_83,
-        "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.",
+        "<name> holds an old kit. It can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. Make the new kit on the new Refugium's Kits page.",
     ),
 ];
 
@@ -974,6 +974,10 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
         r##"No plate ends like this. Look again. If the steel is wrong, cut this card again: choose the same card on the SeedHammer, then go back, or the cards after it are cut again too. Bend the bad plate so it cannot end up in a bag."##,
     ),
     (
+        words::KP_45_WHOLE,
+        "Two plates end like this. Type the whole code.",
+    ),
+    (
         words::KP_45,
         r##"Two plates end like this. Type the last <10 characters, or the whole code>."##,
     ),
@@ -1037,6 +1041,15 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
         words::KP_93,
         r##"An extra seed plate is a full secret. Destroy it, or use it for that person's kit."##,
     ),
+    (
+        words::EXTRA_PLATE_OLD_KIT,
+        "An extra seed plate is a full secret. Destroy it.",
+    ),
+    (
+        words::FINISH_CHOOSING,
+        "Finish choosing a file or folder in the open window first.",
+    ),
+    (words::NO_REQUEST_SAVED, "No kit request was saved."),
     // Spec 5.1.
     (words::TITLE_REQUEST, "Choose where to save the kit request"),
     (words::TITLE_PLANS, "Choose where to save the kit files"),
@@ -1634,6 +1647,7 @@ fn kits_print_instead() {
     assert_eq!(file_bytes(&w), before);
     assert!(shows(&w, cut_head));
     std::fs::remove_file(w.dir.join(file)).unwrap();
+    assert!(shows(&w, words::KP_21));
     // The file, then paper.
     choose_folder(&w);
     press_row(&w, "print");
@@ -1642,6 +1656,7 @@ fn kits_print_instead() {
     assert_eq!(written(&w), [file]);
     assert!(!shows(&w, cut_head), "step 3 with paper\n{}", page(&w));
     assert!(has_row(&w, "steel"));
+    assert!(!shows(&w, words::KP_21));
     // Pressed again with a tick: the tick stays.
     let end = field_label(&w, "end");
     let code = support::family_model();
@@ -1787,6 +1802,47 @@ fn junk_file(name: &str) -> PathBuf {
 }
 
 #[test]
+fn kits_cancel_request_reports_no_write() {
+    for answer in ["req-no", "req-clear"] {
+        let w = kits_page(&format!("cancel-{answer}"), fay_answered());
+        open_person(&w, "fay");
+        let before = file_bytes(&w);
+        w.picks.next.borrow_mut().push(None);
+        press_row(&w, "request");
+        press_row(&w, answer);
+        assert!(shows(&w, "No kit request was saved."), "{}", page(&w));
+        assert!(!shows(&w, words::KP_18B));
+        assert_eq!(file_bytes(&w), before);
+    }
+    // Of the other windows only silence: they save no request.
+    for which in CHOOSERS.into_iter().filter(|w| *w != "request") {
+        let w = kits_page(&format!("cancel-{which}"), fay_answered());
+        open_person(&w, "fay");
+        let before = page(&w);
+        w.picks.next.borrow_mut().push(None);
+        press_row(&w, which);
+        assert_eq!(w.picks.titles.borrow().len(), 1, "{which}");
+        assert_eq!(page(&w), before, "{which}");
+    }
+}
+
+#[test]
+fn kits_newer_record_warns_once() {
+    let mut records = fay_answered();
+    let r = records
+        .iter_mut()
+        .find(|r| r.kind == support::KITS)
+        .unwrap();
+    r.data = String::from_utf8(r.data.clone())
+        .unwrap()
+        .replace(r#""v":1"#, r#""v":2"#)
+        .into_bytes();
+    let w = kits_page("newer-record", records);
+    open_person(&w, "fay");
+    assert_eq!(page(&w).matches(words::KP_07).count(), 1, "{}", page(&w));
+}
+
+#[test]
 fn kits_chooser_answer_of_another_item_dropped() {
     let junk = junk_file("dropped-junk");
     for which in CHOOSERS {
@@ -1797,8 +1853,18 @@ fn kits_chooser_answer_of_another_item_dropped() {
         open_chooser_of(&w, which, &junk);
         // While one is open no second opens.
         if which == "plans" {
-            press_row(&w, "print");
+            let view = || w.app.global::<KitsBridge>().get_view();
+            for _ in 0..2 {
+                let before = view();
+                press_row(&w, "print");
+                // The line is at the top and the button far below it: the page goes there.
+                assert_ne!(view(), before, "the page stays where the line is not seen");
+            }
             assert_eq!(w.picks.titles.borrow().len(), 1, "a second chooser");
+            assert!(shows(
+                &w,
+                "Finish choosing a file or folder in the open window first."
+            ));
         }
         release(&w);
         if which == "read" {
@@ -1843,6 +1909,24 @@ fn kits_chooser_answer_of_another_item_dropped() {
             assert_eq!(page(&w), shown, "{which}, {way}: text shown");
         }
     }
+}
+
+/// The line that asks for the open chooser goes with the chooser, also when its answer is
+/// dropped: after it there is no window to finish in.
+#[test]
+fn kits_chooser_reminder_goes_with_a_dropped_answer() {
+    let w = kits_page("dropped-reminder", fay_answered());
+    open_person(&w, "fay");
+    open_chooser_of(&w, "plans", &junk_file("dropped-reminder-junk"));
+    press(&w, "Close");
+    plates_page(&w);
+    press(&w, "Kits");
+    open_person(&w, "fay");
+    press_row(&w, "print");
+    let line = "Finish choosing a file or folder in the open window first.";
+    assert!(shows(&w, line), "{}", page(&w));
+    release(&w);
+    assert!(!shows(&w, line), "{}", page(&w));
 }
 
 #[test]
@@ -2582,12 +2666,18 @@ use refugium_view::kits::NodeView;
 use refugium_view::kits::record::{GivenWord, Pack, SeedEntry};
 use refugium_view::kits::states::State;
 
-/// `getblockchaininfo` of a synced signet node at `blocks`.
+/// A block's median time never changes, however often and however late Core is asked: the first
+/// use sets it for the whole test.
+fn median() -> u64 {
+    static MEDIAN: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MEDIAN.get_or_init(|| now() - 600)
+}
+
+/// `getblockchaininfo` of a synced signet node at `blocks`: the same each time.
 fn chain(blocks: u64) -> serde_json::Value {
-    let now = now();
     json!({
-        "chain": "signet", "blocks": blocks, "headers": blocks, "time": now,
-        "mediantime": now - 600, "initialblockdownload": false, "pruned": false,
+        "chain": "signet", "blocks": blocks, "headers": blocks, "time": median() + 600,
+        "mediantime": median(), "initialblockdownload": false, "pruned": false,
         "bestblockhash": format!("{blocks:064x}"),
     })
 }
@@ -3364,6 +3454,20 @@ fn kits_pack_drops_on_a_move() {
     assert!(has_row(&w, "pack"), "{}", page(&w));
     assert!(!has_row(&w, "title"), "{}", page(&w));
     assert_eq!(state_on_disk(&w, "fay"), Some(State::ReadyToPack));
+}
+
+#[test]
+fn kits_pack_confirmed_loss_clears_the_open_title() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-loss", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED X");
+    press_row(&w, "cannot-find");
+    pause();
+    press_row(&w, "gone-lost");
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::Gone));
+    assert!(!has_row(&w, "title"), "{}", page(&w));
 }
 
 #[test]
@@ -4235,7 +4339,7 @@ fn kits_page_of_an_incomplete_read_has_every_epoch() {
 /// takes every epoch up to the one in use and the coin's.
 #[test]
 fn kits_page_of_an_incomplete_read_keeps_a_seen_later_epoch() {
-    let watched = family_descriptors(1_000_000, u32::try_from(now() - 600).unwrap());
+    let watched = family_descriptors(1_000_000, u32::try_from(median()).unwrap());
     let parent = watched
         .iter()
         .find(|d| {
@@ -4288,7 +4392,7 @@ fn kits_pack_without_an_owner_says_why() {
 /// P-B177: the watched read with a coin: the page takes the policy of the epoch that holds it.
 #[test]
 fn kits_page_of_a_watched_read_with_a_coin() {
-    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let watched = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = watched[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
@@ -4394,7 +4498,7 @@ fn watched_page_from(
     sc.reply(
         Method::ListDescriptors,
         json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(opened, u32::try_from(now() - 600).unwrap()) }),
+            "descriptors": family_descriptors(opened, u32::try_from(median()).unwrap()) }),
     );
     // The Balance read of the opening.
     balance_reply(&sc, &usable, u64::from(opened), "[]", "0.00000000");
@@ -4767,6 +4871,17 @@ fn kits_moved_waits_for_a_read() {
     }
 }
 
+#[test]
+fn kits_moved_lost_node_at_first_press() {
+    let (w, sc, _, _) = watched_on("lost-first", "[]", "0.00000000", "0.00000000");
+    let before = file_bytes(&w);
+    sc.clear();
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert_eq!(file_bytes(&w), before);
+    assert!(warns(&w, care::KP_85_NO_ANSWER), "{}", page(&w));
+}
+
 /// Core leaves out a coin that a payment with 0 confirmations spends, so an empty read is no proof
 /// that the payment arrived: KP-85 asks for that.
 #[test]
@@ -4828,7 +4943,7 @@ fn watched_on(
     let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": 0,
         "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
-    let sc = ScriptedCore::new().synced(now());
+    let sc = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, chain(324_700));
     sc.reply(Method::GetBlockchainInfo, chain(324_700));
     sc.reply(Method::ListWallets, json!([wallet]));
     sc.reply(Method::GetWalletInfo, usable.clone());
@@ -4836,7 +4951,7 @@ fn watched_on(
     sc.reply(
         Method::ListDescriptors,
         json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
+            "descriptors": family_descriptors(324_700, u32::try_from(median()).unwrap()) }),
     );
     let balances = format!(
         "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": {immature}}}}}"
@@ -5000,7 +5115,7 @@ fn kits_moved_sees_mined_coins() {
 /// stored, and the danger lines say what is at risk.
 #[test]
 fn kits_moved_sees_a_coin() {
-    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let watched = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = watched[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
@@ -5143,7 +5258,7 @@ fn kits_switch_is_on() {
 /// block.
 #[test]
 fn kits_gone_page_drops_old_amounts() {
-    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let listed = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = listed[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
@@ -5190,7 +5305,7 @@ fn kits_gone_page_drops_old_amounts() {
 /// and only a complete one.
 #[test]
 fn kits_gone_page_says_the_amount() {
-    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let listed = family_descriptors(324_700, u32::try_from(median()).unwrap());
     let parent = listed[0]["desc"].as_str().unwrap();
     let unspent = format!(
         "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
@@ -5220,3 +5335,44 @@ fn kits_gone_page_says_the_amount() {
 
 #[path = "heir_send_screen.rs"]
 mod heir_send_screen;
+
+#[test]
+fn kits_rail_wipes_name() {
+    let w = kits_page("rail-name", support::setup());
+    type_in(&w, &name_label('F'), TYPED);
+    assert!(rows_hold(&w, TYPED) > 0);
+    plates_page(&w);
+    assert_eq!(rows_hold(&w, TYPED), 0);
+}
+
+#[test]
+fn kits_same_person_keeps_ending() {
+    let w = kits_page("same-ending", fay_answered());
+    let request = to_request_again(&w);
+    let label = field_label(&w, "end");
+    type_in(&w, &label, "abcd");
+    assert_eq!(value(&w, &label), "abcd");
+    assert_eq!(row(&w, "end").value.as_str(), "abcd");
+    let _ = read_check(&w, &request);
+    assert!(has_row(&w, "code"), "{}", page(&w));
+    assert_eq!(row(&w, "end").value.as_str(), "abcd");
+    assert_eq!(value(&w, &label), "abcd");
+}
+
+/// The check file of another person than the one shown: what was typed for the first one is gone.
+#[test]
+fn kits_other_person_drops_ending() {
+    let records = records_after(fay_answered(), |m| {
+        let person = support::who(m, "bob");
+        support::do_move(m, Move::InBox { person, seat: 2 });
+    });
+    let w = kits_page("other-ending", records);
+    let request = to_request_again(&w);
+    open_person(&w, "bob");
+    let label = field_label(&w, "end");
+    type_in(&w, &label, "abcd");
+    assert_eq!(row(&w, "end").value.as_str(), "abcd");
+    let _ = read_check(&w, &request);
+    assert!(has_row(&w, "code"), "{}", page(&w));
+    assert_eq!(rows_hold(&w, "abcd"), 0);
+}

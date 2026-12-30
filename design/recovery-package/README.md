@@ -7,7 +7,7 @@ The [five-sheet signet practice kit](practice-kit.html) uses an existing desktop
 
 ## What the current software and manual say
 
-The text of both journal procedures matched across the installed `mr`, the wallet’s pinned codec and the toolkit manual. They describe a handwritten journal. The first pages cover a loss or theft, which signer holds each seat, and what retired material survives. Dated entries record actions, evidence and outstanding work. The journal excludes secrets, passphrase hints and the root plate’s location. [Codec procedures](https://github.com/bg002h/mnemonic-refugium/blob/d61c48416cb0b8778c83398e17b7cc074b520a47/crates/mr-codec/src/fold_j_pages.in) · [Toolkit manual](https://github.com/bg002h/mnemonic-toolkit/blob/b0b99a160f119fac20a0b398d275ef787d0e2140/docs/manual/src/40-cli-reference/45-mr.md#the-journal)
+The text of both journal procedures matched across the installed `mr`, the wallet’s pinned codec and the toolkit manual. They describe a handwritten journal. The first pages cover a loss or theft, which signer holds each seat, and what retired material survives. Dated entries record actions, evidence and outstanding work. The journal excludes secrets, passphrase hints and the root plate’s location. [Codec procedures](https://github.com/bg002h/mnemonic-refugium/blob/540dbf5d08689db228d33a1a7dc100afe2b5495a/crates/mr-codec/src/fold_j_pages.in) · [Toolkit manual](https://github.com/bg002h/mnemonic-toolkit/blob/b0b99a160f119fac20a0b398d275ef787d0e2140/docs/manual/src/40-cli-reference/45-mr.md#the-journal)
 
 | Moment | What we found | Proposed change to the screen and paper |
 |---|---|---|

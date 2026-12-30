@@ -58,8 +58,6 @@ const N: &str = "watch-52f7710e";
 const DESCRIPTORS: usize = 34;
 /// BIP 173's testnet example (a signet address).
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-/// BIP 174's magic and two more bytes, as `walletcreatefundedpsbt` gives
-/// them in base64.
 /// mr's change address at index 0 of the restore set (member (0, 0)'s change chain): the PSBT
 /// bytes pay it, so the scripted Build asserts the export gives it.
 const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
@@ -4384,8 +4382,9 @@ fn round_no_call_on_mock_time() {
             found_wide.push((name, nw));
         }
     }
-    // `sitting_spawn.rs` 1 (W2 A4): the 20 ms poll of the `mr sit` child's `try_wait`
-    // in its start watch; a real process deadline the mock clock cannot drive.
+    // `sitting_spawn.rs` 3: the 10 s limit of the format probe (its output, then its exit), and
+    // (W2 A4) the 20 ms poll of the `mr sit` child's `try_wait`
+    // in its start watch; real process deadlines the mock clock cannot drive.
     // `picker.rs` 3: `#[cfg(test)]` rows only (rw#160 review I1 off-thread bound, M1
     // panic row); production picker code has no timer.
     // `create_round/sitting.rs` 1 (four patterns) and 4 (wider patterns) (rw#152 H-12): the
@@ -4400,7 +4399,7 @@ fn round_no_call_on_mock_time() {
                 .filter(|(f, n)| {
                     !((f == "child.rs" && *n == child)
                         || (f == "launcher.rs" && *n == launcher)
-                        || (f == "sitting_spawn.rs" && *n == 1)
+                        || (f == "sitting_spawn.rs" && *n == 3)
                         || (f == "create_round/sitting.rs" && *n == sitting)
                         || (f == "picker.rs" && *n == 3))
                 })

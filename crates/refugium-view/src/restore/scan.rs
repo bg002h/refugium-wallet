@@ -63,6 +63,8 @@ struct Kit {
     checks: BTreeMap<u32, seatcheck::SeatCheckArg>,
     /// MOH code 1 as scanned, kept whole (the session's chain is `chain`).
     birth: Option<String>,
+    /// This scan read a code 1, the one held before or another.
+    read_birth: bool,
     chain: &'static str,
 }
 
@@ -77,6 +79,7 @@ fn unread_key(e: &mk_codec::Error, other: &'static str) -> Said {
 
 #[derive(Default)]
 struct KeyParts {
+    typed_complete: bool,
     seat: Option<u8>,
     parts: Parts,
 }
@@ -86,6 +89,18 @@ fn compatible_ids(a: &str, b: &str) -> bool {
 }
 
 impl Kit {
+    fn record_count(&self) -> usize {
+        self.card.rows.len()
+            + self.lines.len()
+            + self.records.len()
+            + self.checks.len()
+            + self
+                .keys
+                .values()
+                .map(|g| g.parts.rows.len())
+                .sum::<usize>()
+    }
+
     /// Keeps the codec's sentence of a version refusal: the only text made at
     /// run time that `add_card` and `add_key` return.
     fn note_unread(&mut self, said: &Said) {
@@ -173,10 +188,12 @@ impl Kit {
                     self.chain, &other,
                 ));
             }
-            // Not a code 1 the parser reads: the generic refusal of an unknown line.
-            Err(BirthError::Unreadable) => return self.add_record(line).map_err(Cow::into_owned),
+            Err(BirthError::Unreadable) => {
+                return Err(refugium_words::restore::UNREADABLE_BIRTH_LINE.into());
+            }
         }
         self.last_label = refugium_words::restore::WALLET_BIRTH_2.into();
+        self.read_birth = true;
         // A later code 1 replaces the earlier one, silently (Brian 2026-12-14).
         if self.birth.as_deref() == Some(line) {
             return Ok(false);
@@ -207,6 +224,28 @@ impl Kit {
         if seat.is_none() {
             self.unnamed = Some(key.xpub);
         }
+        // A corrected origin can carry an explicit zero fingerprint. Keep
+        // any previous seat mark and recheck the replacement against the
+        // card in verify_and_describe before committing the scan. With no card
+        // yet to ask, a zero fingerprint takes no known one's place.
+        let known = key.fingerprint.is_some_and(|f| f.as_bytes() != &[0; 4]);
+        let may_correct = known || self.card.complete();
+        for (marked, text) in &mut self.records {
+            if may_correct
+                && let Some(old) = record(text)
+                && old.xpub == key.xpub
+                && old.path == key.path
+                && old.fingerprint != key.fingerprint
+                && !matches!((*marked, seat), (Some(a), Some(b)) if a != b)
+            {
+                *marked = marked.or(seat);
+                *text = match *marked {
+                    Some(i) => format!("@{i}={}", joined_record(body)),
+                    None => joined_record(body),
+                };
+                return Ok(true);
+            }
+        }
         // One key, one entry: already there as a record, a `seat key:` line or
         // a whole `mk1` plate.
         let is_record = self
@@ -223,6 +262,10 @@ impl Kit {
             plates::read_key(1, &rows).is_ok_and(|plate| same_key(&plate.xpub, &key.xpub))
         });
         if is_record || is_line || is_plate {
+            // The new mark proves nothing about an already-entered key. Use
+            // the ordinary unmarked lookup against the retained records.
+            self.last_label = refugium_words::restore::PUBLIC_KEY.to_owned();
+            self.unnamed = Some(key.xpub);
             return Ok(false);
         }
         self.records.push((seat, joined_record(line)));
@@ -308,10 +351,19 @@ impl Kit {
             return Ok(true);
         }
         if line.starts_with(seatkey::PREFIX) {
-            let seat = seatkey::parse(line)
-                .ok()
-                .and_then(|v| v.first().map(|v| v.seat))
+            let parsed = seatkey::parse(line)
+                .map_err(|_| refugium_words::restore::UNREADABLE_PUBLIC_SEAT_KEY_LINE)?;
+            let first = parsed
+                .first()
                 .ok_or(refugium_words::restore::UNREADABLE_PUBLIC_SEAT_KEY_LINE)?;
+            let network = miniscript::bitcoin::NetworkKind::from(session_network().to_bitcoin());
+            if first.xpub.network != network {
+                return Err(refugium_words::restore::unreadable_seat_key_line(
+                    refugium_words::restore::DEVICE_KEY_MAIN_NETWORK,
+                )
+                .into());
+            }
+            let seat = first.seat;
             self.last_label = refugium_words::restore::public_key_seat(seat);
             if let Some(old) = self.lines.get(&seat) {
                 return if old == line {
@@ -320,9 +372,7 @@ impl Kit {
                     Err(refugium_words::restore::CONFLICTING_PUBLIC_KEY_LINES_FOR_THE.into())
                 };
             }
-            if let Ok(parsed) = seatkey::parse(line) {
-                self.drop_record(&parsed[0].xpub);
-            }
+            self.drop_record(&first.xpub);
             self.lines.insert(seat, line.to_owned());
             return Ok(true);
         }
@@ -383,6 +433,9 @@ impl Kit {
             }
         }
         kit.typed_card = kit.card.complete();
+        for key in kit.keys.values_mut() {
+            key.typed_complete = key.parts.complete();
+        }
         Ok(kit)
     }
 
@@ -454,32 +507,30 @@ impl Kit {
                             && seat_fits(c, i, &key.path, key.fingerprint, &key.xpub)
                     })
                     .collect();
-                if seats.is_empty() {
-                    return Err(marked.map_or_else(
-                        || refugium_words::restore::DEVICE_KEY_FITS_NO_SEAT.to_owned(),
-                        refugium_words::restore::device_key_does_not_fit_seat,
-                    ));
-                }
-                // Two or more (an old card's shared path): no seat is taken.
-                if let [one] = seats.as_slice() {
-                    *seat = Some(*one);
-                }
+                *seat = matching_seat(marked, &seats)?;
             }
             if let Some(i) = *seat {
                 cover(i, &key.xpub)?;
             }
         }
         let mut plated = Vec::new();
-        // Each complete plate, as it was read, and its group.
+        // Each complete plate that Check will be given, as it was read, and its group.
         let mut read = Vec::new();
         let mut groups = Vec::new();
+        // The plates of another network that are set aside.
+        let mut aliases = Vec::new();
+        let network = miniscript::bitcoin::NetworkKind::from(net.to_bitcoin());
         for (id, k) in &mut self.keys {
             if !k.parts.complete() {
                 continue;
             }
             let rows: Vec<_> = k.parts.rows.values().map(String::as_str).collect();
             let key = plates::read_key(read.len() + 1, &rows).map_err(|e| match e {
-                // The codec's sentence alone: the position is this reader's own.
+                mr_codec::Error::KeyUnread { text, .. } if k.typed_complete => {
+                    refugium_words::restore::an_existing_manual_entry_is_not_read(&text)
+                }
+                // The codec's sentence alone for keys completed by this scan: the position is
+                // this reader's own.
                 mr_codec::Error::KeyUnread { text, .. } => text,
                 _ => refugium_words::restore::THESE_PARTS_DO_NOT_FORM_A.to_owned(),
             })?;
@@ -497,6 +548,32 @@ impl Kit {
                 }
                 if let [seat] = seats.as_slice() {
                     cover(*seat, &key.xpub)?;
+                    // Check sets aside a plate of another network. Keep
+                    // the device record or the `seat key:` line only when it
+                    // independently fits this seat and names the same key and
+                    // chain code.
+                    let same = |xpub: &Xpub| {
+                        xpub.network == network
+                            && mr_codec::render::seat_key(xpub)
+                                == mr_codec::render::seat_key(&key.xpub)
+                    };
+                    if key.xpub.network != network
+                        && (self.records.iter().any(|(i, text)| {
+                            *i == Some(*seat)
+                                && record(text).is_some_and(|r| {
+                                    r.fingerprint == key.fingerprint && same(&r.xpub)
+                                })
+                        }) || self
+                            .lines
+                            .get(seat)
+                            .and_then(|l| seatkey::parse(l).ok())
+                            .is_some_and(|l| same(&l[0].xpub)))
+                    {
+                        aliases.push(id.clone());
+                        // Not in `read`: Check never sees a plate that is set aside, so what it
+                        // names must not decide here either.
+                        continue;
+                    }
                     // The physical plate and the holder's printed seat line may
                     // describe the same key. Send one bound key through Check.
                     if self.lines.remove(seat).is_some() {
@@ -539,6 +616,9 @@ impl Kit {
                     }
                 }
             }
+        }
+        for id in aliases {
+            self.keys.remove(&id);
         }
         for xpub in &plated {
             self.drop_record(xpub);
@@ -599,6 +679,10 @@ impl Kit {
             }
             m.digest.edit(&self.digest.unwrap_or_default());
             m.birth_line = self.birth;
+            // A code 1 held from before does not come along to another card.
+            m.keep_code_1_with_its_card();
+            m.bring_back(m.birth_line.clone());
+            m.keep_code_1_with_its_card();
             m.plates = entries(keys);
             m.seat_checks = entries(self.checks.values().map(check_text).collect());
             false
@@ -658,6 +742,28 @@ fn check_text(arg: &seatcheck::SeatCheckArg) -> String {
     format!("{id}@{}={}", arg.seat, arg.check)
 }
 
+// The candidate list is already restricted to the marked seat, if any.
+fn matching_seat(marked: Option<u8>, seats: &[u8]) -> Result<Option<u8>, String> {
+    if seats.is_empty() {
+        return Err(marked.map_or_else(
+            || refugium_words::restore::DEVICE_KEY_FITS_NO_SEAT.to_owned(),
+            refugium_words::restore::device_key_does_not_fit_seat,
+        ));
+    }
+    Ok(match seats {
+        [one] => Some(*one),
+        // Old cards can share paths. Such a key claims no particular seat.
+        _ => None,
+    })
+}
+
+fn fingerprint_fits(actual: Option<Fingerprint>, expected: Option<Fingerprint>) -> bool {
+    match (actual, expected) {
+        (Some(a), Some(e)) => e.as_bytes() == &[0; 4] || e == a,
+        _ => true,
+    }
+}
+
 fn seat_fits(
     c: &card::Card,
     i: u8,
@@ -673,10 +779,7 @@ fn seat_fits(
     if card::path_text(origin) != plates::show_path(path) {
         return false;
     }
-    if let (Some(actual), Some(want)) = (fp, seats.fingerprints[n])
-        && want.as_bytes() != &[0; 4]
-        && want != actual
-    {
+    if !fingerprint_fits(fp, seats.fingerprints[n]) {
         return false;
     }
     seats.xpubs[n]
@@ -728,12 +831,7 @@ impl RestoreModel {
         if accepted + repeats == 0 {
             return Err(refugium_words::restore::NO_PUBLIC_RECORDS_FOUND.into());
         }
-        let records = kit.card.rows.len()
-            + kit.lines.len()
-            + kit.records.len()
-            + kit.checks.len()
-            + kit.keys.values().map(|g| g.parts.rows.len()).sum::<usize>();
-        if records > MAX_RECORDS {
+        if kit.record_count() > MAX_RECORDS {
             return Err(refugium_words::restore::TOO_MANY_RECORDS_IN_THIS_RESTORE.into());
         }
         // The public card decoder needs mr's larger stack on all platforms.
@@ -753,8 +851,14 @@ impl RestoreModel {
         } else {
             String::new()
         };
+        // A code 1 read by this scan is new, also when it is the one held: no card is its yet.
+        if kit.read_birth {
+            self.birth_card = None;
+        }
         if accepted > 0 {
             kit.commit(self);
+        } else {
+            self.keep_code_1_with_its_card();
         }
         Ok(refugium_words::restore::added_already_entered(
             &label, accepted, repeats, &summary,
@@ -844,6 +948,30 @@ mod tests {
     use super::*;
     use std::str::FromStr;
 
+    #[test]
+    fn a_shared_path_does_not_choose_the_first_seat() {
+        assert_eq!(matching_seat(None, &[1, 3]), Ok(None));
+        assert_eq!(matching_seat(None, &[3]), Ok(Some(3)));
+        assert!(matching_seat(Some(1), &[]).is_err());
+    }
+
+    #[test]
+    fn card_zero_fingerprint_is_unspecified() {
+        let fp = Some(Fingerprint::from([1; 4]));
+        assert!(fingerprint_fits(fp, Some(Fingerprint::from([0; 4]))));
+        assert!(fingerprint_fits(fp, fp));
+        assert!(!fingerprint_fits(fp, Some(Fingerprint::from([2; 4]))));
+    }
+
+    #[test]
+    fn joined_records_count_toward_the_cumulative_limit() {
+        let mut kit = Kit::default();
+        kit.records.resize(MAX_RECORDS, (None, String::new()));
+        assert_eq!(kit.record_count(), MAX_RECORDS);
+        kit.records.push((Some(1), String::new()));
+        assert!(kit.record_count() > MAX_RECORDS);
+    }
+
     /// The same public key and chain code on two networks is two keys.
     #[test]
     fn restore_device_key_same_key_network() {
@@ -855,5 +983,20 @@ mod tests {
         };
         assert!(same_key(&main, &main));
         assert!(!same_key(&main, &test));
+    }
+}
+
+#[test]
+fn only_a_change_of_card_discards_kit_names() {
+    let mut model = RestoreModel::new();
+    model.card.edit("first");
+    model.kit_notes = Some("first kit".to_owned());
+    model.roles_known = true;
+    for (card, keep) in [("first", true), ("second", false)] {
+        let mut kit = Kit::default();
+        kit.card.rows.insert(1, card.to_owned());
+        kit.commit(&mut model);
+        assert_eq!(model.kit_notes.as_deref(), keep.then_some("first kit"));
+        assert_eq!(model.roles_known, keep);
     }
 }

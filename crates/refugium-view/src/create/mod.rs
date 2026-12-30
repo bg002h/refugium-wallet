@@ -40,6 +40,7 @@ pub mod kits;
 pub mod late;
 pub mod menu;
 pub mod minted;
+pub mod needs;
 mod overview;
 pub mod phone;
 mod preset_set;
@@ -63,6 +64,7 @@ use std::path::{Path, PathBuf};
 
 use mr_codec::api::MintedCard;
 use mr_codec::app::create::TEMPLATE_PRESETS;
+use refugium_node::identity::Identity;
 use refugium_node::node::{Node, NodeState, Tip};
 
 use crate::dashboard::format::Dating;
@@ -710,6 +712,8 @@ pub struct CreateModel {
     heir_date: heir_date::DateAnswer,
     /// The own paths whose far-date note was answered.
     dates_answered: Vec<menu::path::PathId>,
+    /// The ticks set under Warning F.
+    needs_ticked: Vec<needs::Ticked>,
     cleared: Option<ClearedNotice>,
     /// Test seam, never saved: the key fields take typed records, as the sitting's hand-back
     /// fills them (steps 6 to 10 of this interim build; RW-2 removes both).
@@ -725,11 +729,13 @@ pub struct CreateModel {
     path_text: Option<String>,
     /// W2: the sitting's folder, exported plan and anchor call (§W2-5, §W2-6).
     sitting: sitting::State,
-    /// Moves on every change to steps 1 to 3 and on a dropped consent; a
-    /// call made before a change gives no result (STOP 8's defence for a
-    /// Mint).
-    generation: u64,
-    path_generation: u64,
+    /// The wallet open here: another one for every new model and every draft that is loaded.
+    wallet: Identity,
+    /// New on every change to steps 1 to 3 and on a dropped consent, and in every model; a
+    /// call made before a change, or for another wallet, gives no result (STOP 8's defence for
+    /// a Mint).
+    generation: Identity,
+    path_generation: Identity,
     consents: [bool; 5],
     named: [bool; 5],
     latest_names_consent: bool,
@@ -846,6 +852,7 @@ impl CreateModel {
             approved_owner_heir: false,
             heir_date: heir_date::DateAnswer::default(),
             dates_answered: Vec::new(),
+            needs_ticked: Vec::new(),
             cleared: None,
             key_ids: Vec::new(),
             keys_by_hand: false,
@@ -854,8 +861,9 @@ impl CreateModel {
             path: None,
             path_text: None,
             sitting: sitting::State::default(),
-            generation: 0,
-            path_generation: 0,
+            wallet: Identity::new(),
+            generation: Identity::new(),
+            path_generation: Identity::new(),
             consents: [false; 5],
             named: [false; 5],
             latest_names_consent: false,
@@ -888,6 +896,7 @@ impl CreateModel {
                     self.plane.set_classic(r, false);
                 }
             }
+            self.drop_old_needs_ticks();
             self.sync_seeds();
             self.sync_menu_seats();
             // A change at steps 1 to 3 also clears a refused Mint's result;
@@ -896,9 +905,9 @@ impl CreateModel {
                 self.shown = None;
             }
         }
-        self.generation += 1;
+        self.generation = Identity::new();
         if paths {
-            self.path_generation += 1;
+            self.path_generation = Identity::new();
             self.sitting.anchor = None;
             self.path = None;
             self.path_text = None;
@@ -1632,8 +1641,8 @@ impl CreateModel {
         !self.plane.refuges.is_empty() && self.plane.refuges.iter().all(|r| r.catalog.is_some())
     }
 
-    /// Whether this Refugium runs the owner-heir journey (SPEC section 1: only an approval whose
-    /// policy is `preset owner-heir`; every other preset keeps today's steps 4 and 5).
+    /// One owner-heir catalog refuge uses this journey
+    /// when every enabled wait comes from a catalog deadline.
     pub fn moh_route(&self) -> bool {
         self.plane.refuges.len() == 1
             && self.owner_heir_picked()
@@ -2082,7 +2091,7 @@ impl CreateModel {
         v
     }
 
-    /// A refuge's warnings (S4-6 A, B and D), in amber on its card.
+    /// A refuge's warnings (S4-6 A, B, D, E and F), in amber on its card.
     pub fn refuge_warnings(&self, id: menu::RefugeId) -> Vec<String> {
         self.plane
             .ordered()
@@ -2103,6 +2112,7 @@ impl CreateModel {
             self.level == Level::Advanced,
             self.now,
         );
+        items.extend(self.needs_items());
         if self.minted.is_none()
             && let Some((id, why)) = self
                 .plane
@@ -3459,6 +3469,11 @@ impl CreateModel {
         if self.seat_is_sitting(seat) {
             return false;
         }
+        // A draft omits untouched fields. Materialize them on the first editable
+        // input, not while deciding which step and refusal to show on reopen.
+        if self.keys.is_empty() && self.key_ids.is_empty() && seat < self.seat_count() {
+            self.sync_menu_seats();
+        }
         let Some(k) = self.keys.get_mut(seat) else {
             return false;
         };
@@ -3508,8 +3523,12 @@ impl CreateModel {
         self.keys.iter().filter_map(KeyField::record).collect()
     }
 
+    /// Whether every seat's key field holds a record. A reopened draft written before any record
+    /// was in has no key field at all: that is a record for no seat, never for all of them.
     fn all_records(&self) -> bool {
-        self.seat_count() > 0 && self.keys.iter().all(|k| k.record().is_some())
+        self.seat_count() > 0
+            && self.keys.len() == self.seat_count()
+            && self.keys.iter().all(|k| k.record().is_some())
     }
 
     // ---- the request -----------------------------------------------------------
@@ -3681,6 +3700,7 @@ impl CreateModel {
             }
             5 if self.step_open(5) && self.minted.is_some() => RailStatus::Done,
             5 if self.step_open(5) && self.mint_cleared => RailStatus::Attention,
+            // Open is the final destination. A minted card alone does not mean it was opened.
             _ => RailStatus::None,
         }
     }
@@ -3913,7 +3933,7 @@ impl CreateModel {
         Some(PathCall {
             inputs: self.inputs(),
             tip: node.session_tip()?,
-            generation: self.path_generation,
+            generation: self.path_generation.clone(),
         })
     }
 
@@ -4116,8 +4136,8 @@ impl CreateModel {
     /// a node not Synced ("Mint waits for …").
     pub fn mint_gate(&self, node: &Node) -> Gate {
         // W2-9: a sitting seed with no hand-back read (or a stale one) waits, before
-        // today's reasons.
-        if self.waits_for_handback() {
+        // today's reasons; but no hand-back helps a card this version does not make.
+        if self.waits_for_handback() && self.preset_in_shape_refusal().is_none() {
             return Gate::off(W2_M_01);
         }
         // Step 4 shows no wallet-file buttons: the node's own line, which names Restore's step 6.
@@ -4152,6 +4172,12 @@ impl CreateModel {
         (!g.enabled).then_some(g)
     }
 
+    /// Which wallet is open here: a new one with every new model and every draft that is loaded.
+    /// A job's result belongs to the wallet the job was started for.
+    pub fn wallet(&self) -> &Identity {
+        &self.wallet
+    }
+
     /// Start a Mint job: it holds the job lock until [`Self::finish_mint`].
     pub fn begin_mint(&mut self, node: &mut Node) -> Result<MintCall, Gate> {
         let gate = self.mint_gate(node);
@@ -4166,7 +4192,8 @@ impl CreateModel {
         Ok(MintCall {
             ticket,
             inputs: self.inputs(),
-            generation: self.generation,
+            wallet: self.wallet.clone(),
+            generation: self.generation.clone(),
             now: self.now,
         })
     }
@@ -4174,25 +4201,36 @@ impl CreateModel {
     /// A Mint job ended: the node takes its end (row N6 and the session
     /// tip), and step 4 its result.
     pub fn finish_mint(&mut self, node: &mut Node, done: MintDone) {
+        self.apply_mint(node, done);
+    }
+
+    /// Finish the job and report whether this reply supplied a new card.
+    /// A stale or refused reply leaves Restore's current finish alone.
+    pub fn apply_mint(&mut self, node: &mut Node, done: MintDone) -> bool {
         let reply = done.end.reply.clone();
         node.finish_job(done.ticket, done.end);
+        if done.wallet != self.wallet {
+            // Another wallet was opened meanwhile: this card is none of it, and it says nothing.
+            return false;
+        }
         if done.generation != self.generation {
             // STOP 8, provisional: the inputs changed while it ran.
             self.job_text = None;
-            return;
+            return false;
         }
         if let (None, Some(text)) = (&reply, done.refusal) {
             // Build my own, S4-9: refused before the call; a Minted card
             // stays, as for a reply that ends the job.
             self.job_text = Some(text);
             self.shown = None;
-            return;
+            return false;
         }
         match (reply, done.result) {
             (Some(r), _) => {
                 // In place of that job's result; a Minted card stays (MR-2).
                 self.job_text = r.text();
                 self.shown = None;
+                false
             }
             (None, Some(result)) => {
                 self.job_text = None;
@@ -4201,8 +4239,12 @@ impl CreateModel {
                 if has_card && self.entry == Entry::BuildMyOwn {
                     self.publish_prepared_closing();
                 }
+                has_card
             }
-            (None, None) => self.job_text = None,
+            (None, None) => {
+                self.job_text = None;
+                false
+            }
         }
     }
 

@@ -236,7 +236,7 @@ mr-sitting is Linux only):
 - **Linux, `x-terminal-emulator` and `mr-sitting` both found on the search path:** the search path is mr-gui's own
   `PATH` with every empty or relative entry removed (none left: neither program is found). mr-gui resolves each name
   on it once (the first executable regular file, as `execvp` finds it) and spawns, with no shell of its own, argv
-  `<terminal path> -e /bin/sh -c 'p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-3 ]; }; then printf "%s" "mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s"' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan path> --hand-back <hand-back path>`,
+  `<terminal path> -e /bin/sh -c 'p=$1 l=$2 x=$3 f=$4; shift 4; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && [ "$f" != refugium-offline-sitting-3 ]; then printf "%s" "The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s"' sh <search path> <LANG> <XDG_RUNTIME_DIR> <format> sit --plan <plan path> --hand-back <hand-back path>`,
   followed, for every plan, by `--closing-in <closing-in path> --closing-out <closing-out path>`
   (W1T §T19.3 item 2: the pair is given for every plan, not only one with a `hot` block; the same holds for every
   `sit` command form below and in W2-SI-02, W2-SI-03, W2-SI-04 and W2-SI-05; `verify` takes neither, §W2-10), where `<LANG>` and `<XDG_RUNTIME_DIR>` are mr-gui's own values (an unset one is passed as the empty argument, and
@@ -250,8 +250,11 @@ mr-sitting is Linux only):
   A terminal that hands its window to an already running server gives the shell that server's environment, which
   mr-gui cannot empty. `env` finds `mr-sitting` on the search path mr-gui searched, so the program that runs is the
   one mr-gui found. `env` gets the name, not a path, because it reads any argument holding `=` before the command
-  as an assignment. The shell does not `exec`. For `sit` only, the script first runs the same `mr-sitting` with the one argument `--sitting-format` (stdin and stderr
-  `/dev/null`); unless that run exits 0 and prints exactly `refugium-offline-sitting-3` (trailing line ends ignored), it does not run `sit`, prints W2-SI-09
+  as an assignment. The shell does not `exec`. For `sit` only, mr-gui itself first runs the `mr-sitting` it found with the one argument `--sitting-format` (the
+  environment `mr-sitting` gets, without `TERM`; stdin and stderr `/dev/null`), before it opens the terminal. It waits at most ten seconds
+  for the end of that run and then kills it with everything it started; no outside program keeps the time. `<format>` is what a run
+  that exits 0 printed (trailing LF characters ignored, a CR is not stripped), else the empty argument, as for `verify`. Unless it is
+  exactly `refugium-offline-sitting-3`, the script does not run `sit`, prints W2-SI-09
   and then W2-SI-06, waits for Enter and exits 64 (FIX_daybreak_rw01_sitting_format). After `mr-sitting` exits, the window prints W2-SI-06,
   `Press Enter to close this window.`, and waits for Enter, unless the subcommand was `sit` and it exited 0. So a
   refusal, and `verify`'s result and code, stay readable. The shell exits with `mr-sitting`'s status.
@@ -285,6 +288,17 @@ A later export after a change (§W2-9) writes a new plan with a new plan-id; the
 plan and hand-back files are left where they are (they are public, note I2).
 
 ## W2-7 Reading the hand-back (I2)
+**Offline result comparison.** After checking the receipt, require a one-press
+comparison of the result check unless that exact result has already been
+matched in this session. Owner and Heir always requires this comparison on
+first import, even after local delivery. For other routes only, waive it when
+the file came from the return path and mr-sitting's local delivery mark for
+this approval contains the digest of this exact result. On Unix the mark is
+`$XDG_RUNTIME_DIR/refugium-result-<approval>.sha256`. The runtime directory
+must be absolute, owned by this user and unwritable by group and others.
+The mark must be a regular file owned by this user, at most 80 bytes.
+On other platforms there is no local-delivery exception.
+
 
 After an export, "The sitting" shows **"Read the hand-back"** (primary) and **"Read a
 hand-back from another file…"** (file picker, for a hand-back the holder brought from
@@ -661,14 +675,14 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-X-04 | warning | `Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.` (`<os error>`, or `<file name> holds another file` when a file of that name has other bytes) |
 | W2-X-05 | warning | `Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.` |
 | W2-SI-01 | body | `Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.` |
-| W2-SI-02 | body | `The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.` |
+| W2-SI-02 | body | `The sitting opened in a terminal. When it finishes, return here. Follow any comparison prompt before accepting the wallet.` |
 | W2-SI-03 | warning | `The terminal could not be started (<os error>). Run this command in a terminal:` |
 | W2-SI-04 | body | `Run this command in a terminal on this computer (x-terminal-emulator was not found):` |
 | W2-SI-05 | body | `mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:` |
 | W2-SI-06 | body | `Press Enter to close this window.` |
 | W2-SI-07 | body | `The check started in a terminal window. Type its verify code here when it shows one.` |
 | W2-SI-08 | body | `mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:` |
-| W2-SI-09 | body | `mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again.` |
+| W2-SI-09 | body | `The selected mr-sitting did not confirm the required approval format. Check the copy beside Refugium Wallet and the first copy on PATH. Use the mr-sitting from this Refugium Wallet release and try again.` |
 | W2-HB-01 | warning | `The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.` |
 | W2-HB-02 | warning | `The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.` |
 | W2-HB-03 | warning | `The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.` |
@@ -679,7 +693,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-HB-07 | warning | `<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.` |
 | W2-K-01 | hint | `Filled in from the sitting's hand-back.` |
 | W2-K-02 | hint | `Filled in when the sitting's hand-back is read.` |
-| W2-M-01 | hint | `Mint waits for the sitting's hand-back (step 4).` |
+| W2-M-01 | hint | `Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.` |
 | W2-M-02 | warning | `Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.` |
 | W2-V-01 | warning | `Plate <TITLE> was not checked in the sitting (<the keys it covers>). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit.` |
 | W2-V-02 | body | `Plate <TITLE>: checked (verify code).` |
@@ -821,7 +835,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_plan_person_tokens | §W2-5 | Example with an emergency key path for Alice | I1 persons `creator`, `cosigner1`, `heir1`, `creator-emergency`; no step-2 name in the bytes |
 | w2_export_refusals | §W2-5 | Example defaults, path line fixture, clock 1790985704: (1) a node never Synced (no session tip), a folder chosen; then the node Synced; (2) the path line call giving code 2, no folder chosen; (3) folder read-only; (4) no folder chosen | (1) W2-X-05 with `(Node: <state>)` under W2-SI-01, nothing asked; the plan file's bytes equal fixture `plan-example.txt`; the one `api::create` call has height 0 and time 1598918400; step 3's path line still waits (S4's wait line); once Synced, no W2-X-05; (2) W2-X-01 then S4's usage-error text, the picker not opened, no file; (3) W2-X-03 with the folder and the OS error, no file; (4) the folder picker opens; cancelled: no file |
 | w2_export_twice | §W2-6 | Export, then Export again with no change; then a change and Export | the second Export writes no file and keeps the plan-id; the second spawn's argv names the same plan and hand-back paths; after the change a new plan file with a new plan-id |
-| w2_spawn_argv | §W2-6, mr-gui | Linux; mr-gui's `PATH` = `<dir with a space and a = >:/usr/bin:/bin` plus one relative entry `bin`, with stub `x-terminal-emulator` and `mr-sitting` in the first dir; mr-gui run with `LD_PRELOAD`, `DBUS_SESSION_BUS_ADDRESS`, `HOME`, `DISPLAY` and `XMODIFIERS` set; the stub terminal sets `TERM=stub`, replaces `PATH`, `LANG` and `XDG_RUNTIME_DIR` in its own environment with other values, adds `LD_PRELOAD`, and runs its `-e` arguments with stdin one newline; each stub records its argv and its exec-time environment (read from `/proc/<pid>/environ`, not from a shell's `env`) | stub terminal argv = `-e /bin/sh -c '<script of §W2-6>' sh <search path> <LANG> <XDG_RUNTIME_DIR> sit --plan <plan> --hand-back <hand-back>`, the search path without `bin`; its environment keys ⊆ {PATH, HOME, LANG, XDG_RUNTIME_DIR, DISPLAY, WAYLAND_DISPLAY, XAUTHORITY}; the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back>` and environment exactly `PATH` = the search path, `LANG`, `XDG_RUNTIME_DIR` with mr-gui's values and `TERM=stub`; with `LANG` unset in mr-gui, no `LANG` key; W2-SI-02 with the command shown; a plan with a `hot` block: the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back> --closing-in <exported_to>/refugium-closing-in-<id>.txt --closing-out <exported_to>/refugium-closing-out-<id>.txt`, and with no `hot` block neither flag |
+| w2_spawn_argv | §W2-6, mr-gui | Linux; mr-gui's `PATH` = `<dir with a space and a = >:/usr/bin:/bin` plus one relative entry `bin`, with stub `x-terminal-emulator` and `mr-sitting` in the first dir; mr-gui run with `LD_PRELOAD`, `DBUS_SESSION_BUS_ADDRESS`, `HOME`, `DISPLAY` and `XMODIFIERS` set; the stub terminal sets `TERM=stub`, replaces `PATH`, `LANG` and `XDG_RUNTIME_DIR` in its own environment with other values, adds `LD_PRELOAD`, and runs its `-e` arguments with stdin one newline; each stub records its argv and its exec-time environment (read from `/proc/<pid>/environ`, not from a shell's `env`) | stub terminal argv = `-e /bin/sh -c '<script of §W2-6>' sh <search path> <LANG> <XDG_RUNTIME_DIR> <format> sit --plan <plan> --hand-back <hand-back>`, the search path without `bin`; its environment keys ⊆ {PATH, HOME, LANG, XDG_RUNTIME_DIR, DISPLAY, WAYLAND_DISPLAY, XAUTHORITY}; the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back>` and environment exactly `PATH` = the search path, `LANG`, `XDG_RUNTIME_DIR` with mr-gui's values and `TERM=stub`; with `LANG` unset in mr-gui, no `LANG` key; W2-SI-02 with the command shown; a plan with a `hot` block: the stub `mr-sitting`'s argv `sit --plan <plan> --hand-back <hand-back> --closing-in <exported_to>/refugium-closing-in-<id>.txt --closing-out <exported_to>/refugium-closing-out-<id>.txt`, and with no `hot` block neither flag |
 | w2_spawn_holds | §W2-6, mr-gui | stubs as w2_spawn_argv; the stub `mr-sitting` exits 2 for `sit`, then 0 for `sit`, then 0 for `verify ... --hot` | the terminal's output ends `Press Enter to close this window.` and the stub terminal exits 2; then no prompt and exit 0; then the prompt and exit 0, with argv ending `--hot` |
 | w2_spawn_early_exit | §W2-6, mr-gui | stub `x-terminal-emulator` that exits 1 at once | W2-SI-03 `(exit status 1)` and the command of W2-SI-04; W2-SI-02 not shown |
 | w2_spawn_fallback | §W2-6, mr-gui | `PATH` without `x-terminal-emulator`; then `PATH` without `mr-sitting`; then `PATH` with neither | W2-SI-04 `(x-terminal-emulator was not found)` and the command `mr-sitting sit --plan '<plan>' --hand-back '<hand-back>'`, no W2-SI-05; nothing spawned; then, in each of the other two cases, W2-SI-08 with `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt` and its copy button, no W2-SI-04 or W2-SI-05, nothing spawned |
@@ -1201,6 +1215,10 @@ W2-S-16), §W2-7, §W2-9, §W2-15; W1 unchanged (`key ?` stays; ST-BR-07 is the 
 
 ## W2-28 The offline approval: chain reference, retained approval, creator photo, edits (Brian 2026-12-06; rw#257 review s1 C1, I1-I4)
 
+The desktop Mint warns about catalog deadlines less than 144 blocks ahead.
+On the offline route the sitting gives the deadline warning. The approval screen
+does not promise that the deadline is far enough away.
+
 This section covers the offline-sitting approval (`refugium-offline-sitting-1`), which no earlier
 section of this spec describes. Where it differs from W2-10 or W2-9, this section rules.
 
@@ -1229,7 +1247,7 @@ section of this spec describes. Where it differs from W2-10 or W2-9, this sectio
    approval cannot be imported into the new wallet. "Keep the earlier approval" takes the action
    back while no new approval is accepted and the plan was not exported again. Nothing prompts
    the creator to take the action.
-4. **Edits at steps 1 to 3 keep a launched approval that is not imported.** `changed` no
+4. **Edits at steps 1 to 4 keep a launched approval that is not imported.** `changed` no
    longer deletes it. The import refuses with "The local wallet settings changed after approval."
    until the edit is undone; a preview or approval refuses with "The wallet settings changed
    after the approval was made. Undo the change to use that approval again, or set the approval

@@ -74,11 +74,36 @@ impl Ctl {
     pub(crate) fn drop_chooser_answers(&mut self) {
         self.sit.drop_chooser_answers();
         self.save.kits.drop_chooser_answers();
+        self.follow_wallet();
+    }
+
+    /// Another wallet is open than the pages showed: what they kept of the one before goes (its
+    /// registration code, its restore page, the place in its seeds' screens, its sitting), and a
+    /// Mint that still runs for it stops.
+    fn follow_wallet(&mut self) {
+        if *self.model.wallet() == self.wallet {
+            return;
+        }
+        self.wallet = self.model.wallet().clone();
+        self.walk_ui = create::walk_ui::WalkUi::new();
+        self.walk_qr = None;
+        self.k1_view = None;
+        self.k1_note.clear();
+        self.kit_notes_saved = false;
+        self.sit.next_wallet();
+        self.mint_stopped |= self.node.with(|n, _| n.stop_mint());
     }
 }
 
 pub(crate) struct Ctl {
     pub(crate) model: CreateModel,
+    /// The wallet the pages show ([`Ctl::follow_wallet`]).
+    wallet: refugium_node::identity::Identity,
+    /// A Mint was stopped: the node's listeners are told at the next [`refresh`], and its working
+    /// line goes.
+    mint_stopped: bool,
+    /// The latest Mint's working line.
+    mint_line: worker::Hidden,
     pub(crate) node: NodeHandle,
     pub(crate) api: Arc<dyn CreateApi>,
     clock: Arc<dyn Clock>,
@@ -100,6 +125,8 @@ pub(crate) struct Ctl {
     finish_held: bool,
     save_message: String,
     pub(crate) close_asking: bool,
+    /// The close question in its saved form (T28S): "Close" and "Go back".
+    pub(crate) close_saved: bool,
     /// The save and load state (the open file, the dialogs, the autosave).
     pub(crate) save: SaveState,
     /// Path line calls started and not yet ended.
@@ -230,14 +257,27 @@ impl CreateHandle {
     /// What holds Receive of `card` off (flag true, E18) or only shows E17's line (flag false):
     /// the card this window holds, else a saved item of the open file with the same card.
     pub fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
+        self.kit_gate(card)
+            .map(crate::balance_round::KitGate::requirement)
+    }
+
+    pub(crate) fn kit_gate(&self, card: &[String]) -> Option<crate::balance_round::KitGate> {
+        use crate::balance_round::KitGate;
         let Ok(c) = self.ctl.try_borrow() else {
-            // Busy: fail closed.
-            return Some((true, refugium_view::create::k2::E18_LINE.to_owned()));
+            return Some(KitGate::Blocked {
+                line: refugium_view::create::k2::E18_LINE.to_owned(),
+                offers_kits: false,
+            });
         };
         if c.model.holds_card(card) {
-            return c.model.receive_gate_for(card);
+            return c
+                .model
+                .receive_gate_for(card)
+                .map(|g| KitGate::from_requirement(g, true));
         }
-        c.save.receive_gate(card)
+        c.save
+            .receive_gate(card)
+            .map(|g| KitGate::from_requirement(g, false))
     }
 
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
@@ -292,8 +332,12 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let bands = Rc::new(VecModel::default());
     let seats = Rc::new(VecModel::default());
     let seed_blocks = Rc::new(VecModel::default());
+    let model = CreateModel::new();
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
-        model: CreateModel::new(),
+        wallet: model.wallet().clone(),
+        mint_stopped: false,
+        mint_line: worker::Hidden::default(),
+        model,
         node: node.clone(),
         api: Arc::new(RealApi),
         clock: Arc::new(SystemClock),
@@ -309,6 +353,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         asked: None,
         save_message: String::new(),
         close_asking: false,
+        close_saved: false,
         save: SaveState::new(),
         paths_running: 0,
         mint_tx,
@@ -594,12 +639,14 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             return false;
         };
         let n = u8::try_from(n).unwrap_or(0);
-        c.borrow_mut().sit.drop_chooser_answers();
         let ok = {
             let mut ctl = c.borrow_mut();
             let ctl = &mut *ctl;
             let from = ctl.model.current_step();
             let ok = ctl.model.open_step(n);
+            if ok && n != from {
+                ctl.sit.drop_chooser_answers();
+            }
             // Leaving a page that shows the note is its answer "keep".
             if ok && n != from && (from == 1 || from == ctl.model.seat_step()) {
                 let d = ctl.node.with_ref(create::cards::dating);
@@ -1145,8 +1192,11 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
     // still here and gives the lock back.
     let slot = Arc::new(Mutex::new(Some(call)));
     let theirs = slot.clone();
-    let started = worker::mr_call(
+    let line = worker::Hidden::default();
+    c.borrow_mut().mint_line = line.clone();
+    let started = worker::mr_call_shown(
         app,
+        line,
         move || {
             let call = theirs.lock().ok()?.take()?;
             Some(create::run_mint(
@@ -1181,17 +1231,17 @@ fn mint_ended(app: &AppWindow, c: &Shared) {
         let model = &mut ctl.model;
         let mut landed = false;
         while let Ok(done) = ctl.mint_rx.try_recv() {
-            ctl.node.with(|n, _| model.finish_mint(n, done));
-            landed = true;
+            landed |= ctl.node.with(|n, _| model.apply_mint(n, done));
         }
         (ctl.node.clone(), ctl.save.restore_handle(), landed)
     };
-    node.changed();
-    refresh(app, c);
-    // A new Mint replaces what Create's finish gave Restore (SP-4 item 3).
+    // A new Mint replaces what Create's finish gave Restore (SP-4 item 3). First: the calls
+    // below may start this Mint's own finish, which must stay.
     if let (true, Some(r)) = (landed, restore) {
         r.release_finish(app);
     }
+    node.changed();
+    refresh(app, c);
 }
 
 /// T-EN-01 (C9-8 item 4), enabled exactly while the ready note shows: the dashboard opens and
@@ -1747,6 +1797,7 @@ fn bands(
                             )),
                         })
                         .collect();
+                    let needs = model.needs_tick(r);
                     CrRefuge {
                         catalog_policy: model.refuge_is_preset(r),
                         id: id_i32(r.0),
@@ -1758,6 +1809,8 @@ fn bands(
                         name_refusal: model.refuge_name_refusal(r).unwrap_or_default().into(),
                         paths: ModelRc::new(VecModel::from(paths)),
                         warnings: strings_of(model.refuge_warnings(r)),
+                        needs_ticked: needs.as_ref().is_some_and(|t| t.ticked),
+                        needs_label: needs.map(|t| t.label).unwrap_or_default().into(),
                         add_path_label: model.add_path_label(r).into(),
                         remove_spoken: model.remove_refuge_spoken(r).into(),
                         picker: picker_of(model, r),
@@ -1945,6 +1998,10 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         act(&w, &c, |m| {
             m.answer_path_date(PathId(u32::try_from(p).unwrap_or(u32::MAX)), take)
         });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_needs_tick(move |r, on| {
+        act(&w, &c, |m| m.set_needs_tick(refuge_id(r), on));
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_refuge(move |r| {
@@ -2436,6 +2493,15 @@ fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
 
 /// Push the model's state into `CreateBridge`.
 pub(crate) fn refresh(app: &AppWindow, c: &Shared) {
+    let stopped = {
+        let mut ctl = c.borrow_mut();
+        ctl.follow_wallet();
+        std::mem::take(&mut ctl.mint_stopped).then(|| (ctl.node.clone(), ctl.mint_line.clone()))
+    };
+    if let Some((node, line)) = stopped {
+        worker::hide_call(app, &line);
+        node.changed();
+    }
     draw(app, c);
     save_load::after_refresh(app, c);
     maybe_start_finish(app, c);
@@ -3003,5 +3069,6 @@ fn draw(app: &AppWindow, c: &Shared) {
     b.set_save_message(ctl.save_message.as_str().into());
     // The question is out of the way while its Save runs (its dialog, its jobs).
     b.set_close_asking(ctl.close_asking && !ctl.save.question_hidden());
+    b.set_close_saved(ctl.close_saved);
     b.set_close_message(ctl.save.question_message().into());
 }

@@ -70,6 +70,13 @@ fn date(s: &str) -> Option<(u16, u8, u8)> {
     (1..=days).contains(&d).then_some((y, m, d))
 }
 
+#[test]
+fn leap_century_dates() {
+    assert_eq!(date("2000-02-29"), Some((2000, 2, 29)));
+    assert_eq!(date("2100-02-29"), None);
+    assert_eq!(date("2100-02-28"), Some((2100, 2, 28)));
+}
+
 impl BirthCode {
     /// The line.
     pub fn write(&self) -> String {

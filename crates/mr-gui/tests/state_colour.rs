@@ -89,6 +89,7 @@ fn read(cases: &[Case]) -> GridRead {
                         confirmations,
                         txid: format!("{k:064x}"),
                         vout: 0,
+                        time: None,
                     })
                     .into_iter()
                     .collect(),

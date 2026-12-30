@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Drive a fresh signet sitting on a real pty (approval route -2, SI-1 to SI-10) and a desktop import.
+"""Drive a fresh signet sitting on a real pty (approval route -3, SI-1 to SI-10) and a desktop import.
 
 Usage: offline-sitting-journey.py /path/to/paired/linux/bin [brian-liz|ab] [--gui] [--spend-kits]
        [--visible-wallet | --visible-wallet-mature] [--drill-dir DIR]
        offline-sitting-journey.py /path/to/bin issue --layout root|independent|example [--drill-dir DIR]
-(`issue` needs an existing, empty $XDG_RUNTIME_DIR; --drill-dir is required for root and independent.
+(`issue` and `ab` need an existing, empty private $XDG_RUNTIME_DIR; --drill-dir is required for root and independent.
 It starts the W3 issue case or the example case, walks one sitting, and writes <Owner>-kit.txt and
 the holder seed files after the desktop shows the wallet.)
 Requires cargo-nextest, tmux, Xvfb, xauth, xdotool, ImageMagick and pexpect.
@@ -326,10 +326,13 @@ class Walk:
             # One prompt, one answer: the typed words keep the prompt on screen until the check
             # answers, and a second paste would land in the passphrase prompt.
             end = time.monotonic() + 20
-            while time.monotonic() < end and not re.search(
-                r"MATCHED|its passphrase, as|DID NOT|COULD NOT", "\n".join(p.lines())
-            ):
+            while time.monotonic() < end:
+                if re.search(
+                    r"MATCHED|its passphrase, as|DID NOT|COULD NOT", "\n".join(p.lines())
+                ):
+                    return
                 time.sleep(0.1)
+            self.fail(f"{named} was not checked within 20 s")
 
         def scanned(t):
             # The prompt names the item: type that one, not the last one an Enter screen showed.
@@ -340,11 +343,14 @@ class Walk:
             # One prompt, one answer: the typed line keeps the prompt on screen until the check
             # answers, and a second answer would skip the next backup's screen (rw nightly 12-11).
             end = time.monotonic() + 20
-            while time.monotonic() < end and not re.search(
-                re.escape(f"{label} is checked: it matches") + r"|DID NOT|COULD NOT",
-                "\n".join(p.lines()),
-            ):
+            while time.monotonic() < end:
+                if re.search(
+                    re.escape(f"{label} is checked: it matches") + r"|DID NOT|COULD NOT",
+                    "\n".join(p.lines()),
+                ):
+                    return
                 time.sleep(0.1)
+            self.fail(f"{label} was not checked within 20 s")
 
         def sealed(_t):
             p.paste("sealed")
@@ -386,13 +392,13 @@ class Walk:
             (r"Paper or steel\? Press Enter for paper", enter),
             (r"Press Enter when the backup is done", shown),
             (r"written correctly\? y = yes", yes),
-            (r"type (?:it|its \d+ words)\s+from\s+the\s+paper(?:\s+or\s+steel)?,\s+not\s+from\s+memory", typed),
+            (r"type (?:it|its \d+ words)\s+from\s+the\s+(?:paper(?:\s+or\s+steel)?|steel),\s+not\s+from\s+memory", typed),
             (r"its passphrase, as .{0,40} types it to sign", enter),
             (r"Type seed [A-Z]'s passphrase again", enter),
             (r"type or scan the strings of", scanned),
             (r"Type sealed when the bag is sealed", sealed),
             (r"Type sheet to make it, or press Enter for no", self.sheet_ask),
-            (r"Open \S+\.html in a local offline viewer[^\n]*(?:(?:\n(?!press Enter)[^\n]+)*\npress Enter to go on)?", self.sheet_open),
+            (r"Open \S+\.html in a local offline viewer[^\n]*(?:(?:\n(?!press Enter to go on|Enter the JPEG or PNG path)[^\n]+)*\npress Enter to go on)?", self.sheet_open),
             (r"Enter the JPEG or PNG path", self.sheet_photo),
             (r"Type the passphrase for (?:root \d+|key [A-Z]) \(empty for none; hidden\)", enter),
             (r"The sheet did not read back", self.sheet_failed),
@@ -403,6 +409,14 @@ class Walk:
             (r"[Pp]ress Enter to go on|Press Enter to (check the wallet|continue)", enter),
         ]
 
+    def latest_prompt(self, text):
+        best = None
+        for rx, fn in self.triggers():
+            ends = [(m.end(), m.group()) for m in re.finditer(rx, text)]
+            if ends and (best is None or ends[-1][0] > best[0]):
+                best = (ends[-1][0], fn, ends[-1][1])
+        return best
+
     def answer(self, lines):
         """Answer the newest prompt on screen; False when none is shown."""
         text = "\n".join(lines)
@@ -411,7 +425,7 @@ class Walk:
         # footer line of the record viewer or, when only the QR shows, its finder pattern.
         # B8's backup page and B10's and B11's QR screens draw QR codes on purpose: never that viewer.
         on_page = any(PAGE_TITLE.match(l) for l in lines) or bool(re.search(r"^Seed [A-Z] fingerprint: ", text, re.M))
-        if not on_page and (
+        if not on_page and "creator recovery sheet" not in text.lower() and (
             re.search(r"^\[ previous record\s+\] next\s+Up/Down scroll", text, re.M) or "█▀▀▀▀▀█" in text
         ):
             if not self.viewer_esc_sent:
@@ -424,11 +438,7 @@ class Walk:
         # newest prompt: read it whenever it is shown.
         if not self.kits and any(l.startswith("This wallet needs") for l in lines):
             self.read_inventory(lines)
-        best = None
-        for rx, fn in self.triggers():
-            ends = [m.end() for m in re.finditer(rx, text)]
-            if ends and (best is None or ends[-1] > best[0]):
-                best = (ends[-1], fn)
+        best = self.latest_prompt(text)
         if best is None:
             return False
         if os.environ.get("REFUGIUM_JOURNEY_TRACE"):
@@ -589,9 +599,23 @@ class Walk:
                 idle = time.monotonic()
                 # Wait for the screen to move on before the next decision (one prompt, one answer).
                 previous = key
-                gone = time.monotonic() + 6
-                while time.monotonic() < gone and "\n".join(self.pane.lines()) == key:
+                prompt = self.latest_prompt(key)
+                # A pasted answer echoed under a live prompt is not a transition.
+                pasted = prompt and prompt[1].__name__ in ("keep", "sealed", "sheet_add_missing")
+                gone = time.monotonic() + (20 if pasted else 6)
+                while time.monotonic() < gone:
+                    current = "\n".join(self.pane.lines())
+                    if current != key:
+                        if not pasted:
+                            break
+                        following = self.latest_prompt(current)
+                        if following and following[2] != prompt[2]:
+                            break
+                        if any(bad in current for bad in ("DID NOT MATCH", "COULD NOT READ", "could not be prepared")):
+                            self.fail("a backup did not read back")
                     time.sleep(0.12)
+                else:
+                    self.fail("the screen did not advance after one answer")
                 previous = None
             else:
                 if time.monotonic() - idle > 30:
@@ -752,7 +776,9 @@ def wait_status(runtime, pane, want):
         status = runtime / "terminal-status"
         if status.exists():
             got = status.read_text()
-            assert got in want, f"terminal status {got!r}"
+            # An exit number says where to look (64: a refusal, 1: a fault) and holds nothing private.
+            number = f" {got}" if re.fullmatch(r"-?\d{1,3}", got) else ""
+            assert got in want, f"unexpected terminal status{number}"
             return got
         dead = sp.run(["tmux", "-S", str(runtime / "tmux"), "list-panes", "-t", "walk", "-F",
                        "#{pane_dead}"], capture_output=True, text=True).stdout.split()
@@ -765,11 +791,7 @@ def wait_status(runtime, pane, want):
         except sp.CalledProcessError:
             pass
         time.sleep(0.25)
-    try:
-        shown = "\n".join(pane.lines())
-    except Exception as e:
-        shown = f"(no pane: {e})"
-    raise RuntimeError(f"the helper did not end; runtime {sorted(x.name for x in runtime.iterdir())}\n{shown}")
+    raise RuntimeError("the helper did not end within the expected time")
 
 
 def write_holder_files(walk, out):
@@ -806,9 +828,19 @@ def write_holder_files(walk, out):
         raise RuntimeError(f"the holder files written are not the drill's set: {written}")
 
 
+def ab_runtime(case="ab"):
+    """Require a dedicated empty runtime before writing the launcher marker."""
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+    if runtime.is_absolute() and not runtime.is_symlink() and runtime.is_dir():
+        info = runtime.stat()
+        if info.st_uid == os.geteuid() and info.st_mode & 0o777 == 0o700 and not any(runtime.iterdir()):
+            return runtime
+    raise RuntimeError(f"{case} needs an empty, private XDG_RUNTIME_DIR owned by this user (mode 0700)")
+
+
 def run_ab(drill, cleanup):
     """The A/B same-window case (PD-3): the Rust test owns the window; this drives its terminals."""
-    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    runtime = ab_runtime()
     env = dict(os.environ, REFUGIUM_TERMINAL="pty", RW_DRILL_DIR=str(drill))
     case = ["cargo", "nextest", "run", "--locked", "--offline", "-p", "mr-gui", "--test", "gui_tests",
             "--run-ignored", "only", "--no-tests=fail", "-E",
@@ -816,7 +848,12 @@ def run_ab(drill, cleanup):
     (runtime / "terminal-pty").write_text("pty\n")  # the launcher drops REFUGIUM_TERMINAL
     proc = sp.Popen(case, cwd=REPO, env=env)
     cleanup.callback(lambda: proc.poll() is None and proc.kill())
-    pane = Pane(runtime / "tmux")
+    socket = runtime / "tmux"
+    cleanup.callback(
+        lambda: sp.run(["tmux", "-S", str(socket), "kill-server"], check=False,
+                       stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+    )
+    pane = Pane(socket)
 
     note_best_effort()
     # First sitting: interrupted at the first secret show; it leaves no hand-back.
@@ -849,9 +886,7 @@ def run_ab(drill, cleanup):
 def run_issue(binaries, layout, drill, cleanup):
     """One approved sitting for the recovery drill (W3) or the example shape: the Rust case approves
     on the model and starts terminal.py itself; this walks the pane, then writes the kit files."""
-    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
-    if not runtime.is_dir() or any(runtime.iterdir()):
-        raise RuntimeError("issue needs XDG_RUNTIME_DIR to be an existing, empty directory")
+    runtime = ab_runtime("issue")
     (runtime / "terminal-pty").write_text("pty\n")
     socket = runtime / "tmux"
     cleanup.callback(

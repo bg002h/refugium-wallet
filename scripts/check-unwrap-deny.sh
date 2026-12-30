@@ -6,13 +6,13 @@
 #   1. Static: each hand-written mr-gui module (and build.rs, main.rs) starts with
 #      the deny; lib.rs holds module declarations only; ui.rs holds only the
 #      deny and the re-export of crates/mr-gui-ui (B1), whose lib.rs holds only
-#      the include and whose build.rs carries the deny; each other crate's Cargo.toml denies both lints; the root has no
-#      [workspace.lints].
+#      the include and whose build.rs carries the deny; each other crate's Cargo.toml denies
+#      both lints. The root has no [workspace.lints].
 #   2. Planted: in a scratch copy of the tree, an `unwrap()` added to a
 #      hand-written mr-gui module, one added to refugium-view and one added to
 #      refugium-node (plan lane D23), each fail clippy naming unwrap_used. There
 #      is no unplanted control run: the CI clippy job covers the unplanted tree
-#      (generated module included).
+#      (mr-gui-ui has its own lib check and allows lint groups on generated code).
 # usage: scripts/check-unwrap-deny.sh [--static-only | --self-test]
 set -euo pipefail
 
@@ -184,11 +184,13 @@ plant() { # crate-relative file, crate name
   echo "unwrap-deny: a planted unwrap() in $1 fails clippy"
 }
 plant crates/mr-gui/src/shell.rs mr-gui
+plant crates/mr-gui-ui/build.rs mr-gui-ui
 plant crates/refugium-view/src/app.rs refugium-view
 plant crates/refugium-node/src/node.rs refugium-node
 rm -rf "$scratch" "$scratch.log"
 # No unplanted control run here (CI speed-up B4, Brian 2026-11-24): the CI
-# clippy job already runs `cargo clippy --workspace --all-targets -- -D warnings`
-# on the unplanted tree, and each plant above must fail naming unwrap_used, so a
+# clippy job checks the unplanted tree with --workspace --exclude mr-gui-ui
+# --all-targets, then -p mr-gui-ui --lib, both with -- -D warnings.
+# Each plant above must fail naming unwrap_used, so a
 # plant that failed for another reason is still caught.
 echo "unwrap-deny: every planted unwrap() fails clippy"

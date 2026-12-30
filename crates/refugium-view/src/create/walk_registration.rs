@@ -75,6 +75,9 @@ impl CreateModel {
                 },
                 guards: GuardRequest {
                     min_lead: 180,
+                    // The tip is the Mint's. A refuge that has moved on since stands in the first
+                    // epoch of the node's own tip; seen from the Mint that may be years away.
+                    beyond_horizon: e > 0,
                     ..GuardRequest::default()
                 },
                 seat_checks: SeatCheckRequest { seat_check },

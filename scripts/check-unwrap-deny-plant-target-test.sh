@@ -29,10 +29,10 @@ export STUB_LOG="$tmp/calls.log"
   || { tail -n 20 "$tmp/out.log" >&2; echo "plant-target-test: the script failed under the stub" >&2; exit 1; }
 fail=0
 planted=$(grep -c '/unwrap-plant|' "$STUB_LOG" || true)
-[ "$planted" -eq 3 ] || { echo "plant-target-test: expected 3 planted calls, saw $planted" >&2; fail=1; }
+[ "$planted" -eq 4 ] || { echo "plant-target-test: expected 4 planted calls, saw $planted" >&2; fail=1; }
 bad=$(grep '/unwrap-plant|' "$STUB_LOG" | grep -vc "|$tmp/shared/unwrap-plant-target\$" || true)
 [ "$bad" -eq 0 ] || { echo "plant-target-test: $bad planted call(s) not in <shared>/unwrap-plant-target:" >&2; grep '/unwrap-plant|' "$STUB_LOG" >&2; fail=1; }
 total=$(wc -l < "$STUB_LOG")
-[ "$total" -eq 3 ] || { echo "plant-target-test: expected only the 3 planted calls, saw $total cargo calls (an unplanted control run?)" >&2; fail=1; }
+[ "$total" -eq 4 ] || { echo "plant-target-test: expected only the 4 planted calls, saw $total cargo calls (an unplanted control run?)" >&2; fail=1; }
 [ "$fail" -eq 0 ] && echo "plant-target-test: passed"
 exit "$fail"

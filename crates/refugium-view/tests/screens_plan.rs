@@ -3523,6 +3523,59 @@ fn scpp_fallback_next_build_cases() {
     assert!(v.review.is_some());
 }
 
+/// What was acknowledged is asked again when the tip has moved on within one kind of block: a tick
+/// under a date ahead, or nothing under a floor ahead, is not the typed sentence an epoch asks for
+/// whose date has come since.
+#[test]
+fn deep_read_an_acknowledgement_holds_only_for_what_it_said() {
+    // The epoch stands open by its kind (o = 1 above e = 0) while its own date is ten blocks ahead.
+    let near = format!("@0 any time; @1 from height 324,710 {BAND}");
+    // A floor's wait holds the change after the date too, so there nothing is asked again.
+    let floor = "@0 any time; @1 from 2026-10-04 and each UTXO's confirmation + 52,560 blocks";
+    let day = 86_400;
+    for (paths, blocks, seconds, again) in
+        [(near.as_str(), 10, 6_000, true), (floor, 144, day, false)]
+    {
+        let mut f = fb_session(
+            &[(0, 0, paths)],
+            (0, 0),
+            FirstEpoch::None,
+            FirstEpoch::Epoch(1),
+            false,
+        );
+        f.build_stops();
+        let block = f.view().fallback.expect("the block");
+        assert!(block.sentence.is_none(), "{paths}: no sentence yet");
+        assert_eq!(block.tick.is_some(), again, "{paths}");
+        if again {
+            f.s.set_tick(true);
+        }
+        assert!(f.view().build.enabled, "{paths}");
+        // The date comes, then Build is pressed.
+        f.sc.reply(
+            Method::GetBlockchainInfo,
+            tip_reply(
+                u64::from(support::TIP_HEIGHT) + blocks,
+                u64::from(support::TIP_TIME) + seconds,
+            ),
+        );
+        send_support::script_validate(&f.sc, send_support::PAY, true);
+        send_support::script_addressinfo(&f.sc, send_support::PAY, false);
+        if !again {
+            script_d2_rest(&f.sc, (0, 0), true);
+        }
+        send_support::build(&mut f.s, &f.b, &f.m, &mut f.node, &f.sc, &f.fake).unwrap();
+        let v = f.view();
+        assert_eq!(f.fake.sent().is_empty(), again, "{paths}: a change request");
+        assert_eq!(v.review.is_none(), again, "{paths}: a Review");
+        if again {
+            let block = v.fallback.expect("the block, drawn again");
+            assert!(block.sentence.is_some(), "{paths}: the sentence now");
+            assert!(!v.build.enabled, "{paths}");
+        }
+    }
+}
+
 // ---- Phase E: Refresh the wait and Move forward --------------------------------------------
 
 use refugium_view::action::{ActionKind, ActionModel, ActionView, target_epoch};
@@ -3990,8 +4043,9 @@ fn scp_label_parts_both_dates() {
     let past = format!(
         "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 300,000 {BAND}; @1 from 2033-05-18"
     );
+    // Both come before a wait that starts now ends.
     let ahead = format!(
-        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,020,000 {BAND}; @1 from 2027-03-18"
     );
     let e0 = fmt::epoch_title(0);
     let e1 = fmt::epoch_title(1);
@@ -4037,26 +4091,26 @@ fn scp_label_parts_both_dates() {
         ActionKind::Refresh,
     );
     let block = f.view().block.expect("the inside-the-lead block");
-    let when = at(1_260_000);
+    let when = at(1_020_000);
     let wait = wallet::read_label(&fb_label(&ahead))
         .unwrap()
         .wait_words
         .unwrap();
     assert_eq!(
         block.heading.as_deref(),
-        Some(format!("{e1} opens to your heirs at {when} or on 2033-05-18, whichever comes first, before this new wait ends").as_str()),
+        Some(format!("{e1} opens to your heirs at {when} or on 2027-03-18, whichever comes first, before this new wait ends").as_str()),
         "T-AC-40"
     );
     assert_eq!(
         block.lines[0],
         format!(
-            "{e1} opens to your heirs at {when} or on 2033-05-18, whichever comes first, whatever the wait. A refresh starts each coin's wait of {wait} again, but from then your heirs can spend these coins, before that wait ends."
+            "{e1} opens to your heirs at {when} or on 2027-03-18, whichever comes first, whatever the wait. A refresh starts each coin's wait of {wait} again, but from then your heirs can spend these coins, before that wait ends."
         ),
         "T-AC-41"
     );
     assert_eq!(
         block.tick.unwrap().label,
-        "I know my heir can spend this from block 1,260,000 or 2033-05-18, whichever comes first.",
+        "I know my heir can spend this from block 1,020,000 or 2027-03-18, whichever comes first.",
         "T-AC-42"
     );
     let t = fb(&ahead, 1, FallbackKind::InsideLead);
@@ -4094,7 +4148,7 @@ fn scpp_ack_texts_calendar() {
         "no height with a calendar date"
     );
     assert_eq!(block.sentence.unwrap().sentence, T_AC_22);
-    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18";
+    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2027-03-18";
     let f = act(
         &[(0, 1, cal)],
         (0, 1),
@@ -4110,19 +4164,19 @@ fn scpp_ack_texts_calendar() {
         .unwrap();
     assert_eq!(
         block.heading.as_deref(),
-        Some(format!("{e1} opens to your heirs on 2033-05-18, before this new wait ends").as_str()),
+        Some(format!("{e1} opens to your heirs on 2027-03-18, before this new wait ends").as_str()),
         "T-AC-36"
     );
     assert_eq!(
         block.lines[0],
         format!(
-            "{e1} opens to your heirs on 2033-05-18, whatever the wait. A refresh starts each coin's wait of {wait} again, but from that date your heirs can spend these coins, before that wait ends."
+            "{e1} opens to your heirs on 2027-03-18, whatever the wait. A refresh starts each coin's wait of {wait} again, but from that date your heirs can spend these coins, before that wait ends."
         ),
         "T-AC-37"
     );
     assert_eq!(
         block.tick.unwrap().label,
-        "I know my heir can spend this from 2033-05-18.",
+        "I know my heir can spend this from 2027-03-18.",
         "T-AC-38"
     );
 }
@@ -4519,8 +4573,8 @@ fn tip_reply_syncing() -> serde_json::Value {
 /// SP-11: on a card of two refuges (d(0) = 2, d(1) = 3), Move forward from (0, 0) hands out for
 /// epoch 2, from (0, 2) for epoch 3, from (1, 2) for epoch 3 and from (1, 3) for epoch 4; a
 /// refresh of the deposit epoch (0, 2) or (1, 3) for its own epoch (a refresh below d is inside the
-/// lead and asks the tick, SP-11: the legs here ask no acknowledgement); every request has slot 0, shape k (`None` for 0, `Some(1)` for
-/// refuge 1), `change` false at `min_lead` 180 and no deadline accepted.
+/// lead and asks the tick, SP-11: the legs here ask no acknowledgement); every request has slot 0,
+/// shape k (`None` for 0, `Some(1)` for refuge 1), `change` false at `min_lead` 180 and no deadline accepted.
 #[test]
 fn scpp_continue_target_hand_out() {
     let paths = wait_dated();
@@ -5254,6 +5308,43 @@ fn scpp_continue_result_after_reopen() {
         Some(T_AC_22),
         "a late result cleared the new step 1's sentence"
     );
+}
+
+/// Another wallet is opened while a Continue runs: its end shows no PSBT and closes nothing there,
+/// and the node is free. The same end counts while the wallet stays open.
+#[test]
+fn left_wallet_continue() {
+    for left in [false, true] {
+        let wallets = e2_wallets(OPEN_WAIT);
+        let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+        let fake = e2_fake(&ask);
+        let outs = [
+            send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]),
+            send_support::out(2, 0, "0.00070000", 3, &["wsh(k0e2)#aaaaaaaa"]),
+        ];
+        let mut f = act_outs(
+            &wallets,
+            Vec::new(),
+            &outs,
+            (0, 0),
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        );
+        assert!(!f.a.edit_fee("1.5"));
+        f.a.edit_sentence(T_AC_22);
+        f.script_continue(Some((&outs[..1], &["0.00150000"], "0.00149859")));
+        let call = f.a.begin_continue(&f.b, &f.m, &mut f.node).unwrap();
+        if left {
+            assert!(f.m.from_draft(&watch_support::restore_set_untied().to_draft()));
+        }
+        let mut core = f.sc.clone();
+        let done = big(|| refugium_view::action::run_continue(call, &mut core, &CLOCK, &fake));
+        f.a.finish_continue(&mut f.b, &f.m, &mut f.node, done);
+        assert_eq!(f.a.at_step2(), !left, "a PSBT of the wallet that was left");
+        assert!(!f.a.left(), "it closed the open wallet's action");
+        assert_eq!(f.node.running(), None);
+    }
 }
 
 /// rw#143 review s1 I2: a Send Build from wallet (0, 0) whose result arrives
@@ -6381,6 +6472,7 @@ fn canvas_c3a_date_opened_wait_names_no_future_block() {
     let by_height = Wal::new(WAIT_BOTH)
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead()
         .coins(&coins);
     assert_eq!(
         by_height.screen().rows,
@@ -6722,9 +6814,10 @@ fn arc218_rows(v: &[(&str, &str)]) -> Vec<(String, String)> {
 #[test]
 fn arc218_m3_both_calendar_tile_lead_rows() {
     let c = [(150_000u64, 48_181u64)];
-    // Both, height reached.
+    // Both, height reached, the date ahead.
     let w = Wal::new(BOTH_DATES)
         .at(1_300_000)
+        .date_ahead()
         .coins(&c)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
     let s = w.screen();
@@ -7488,5 +7581,190 @@ fn wait_picture_is_not_plenty_of_time_for_a_path_mr_does_not_list() {
         let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap();
         assert_eq!(s.visual.unwrap().state(), "Funded", "{open}");
         assert_eq!(s.who.len(), 2, "{open}: {:?}", s.who);
+    }
+}
+
+#[test]
+fn open_date_note_counts_unconfirmed_coins_but_does_not_recommend_moving_them() {
+    for inputs in [&[][..], &[(100_000, 0)]] {
+        let note = Wal::new(DATE_H)
+            .coins(inputs)
+            .target()
+            .at(1_300_000)
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+            .screen()
+            .note
+            .unwrap();
+        assert_eq!(note.solid, !inputs.is_empty());
+        assert!(note.heading.is_none(), "no claim of immediate spendability");
+        assert!(note.body.contains("opened to your heirs"));
+        assert!(!note.body.contains("Move them forward"));
+    }
+}
+
+#[test]
+fn move_warns_about_seconds_without_claiming_an_exact_height() {
+    let f = act(
+        &[(
+            0,
+            0,
+            "@0 any time; @1 each UTXO's confirmation + 172,800 seconds",
+        )],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    let lead = f.view().lead;
+    assert!(lead.contains("Your heirs may already"), "{lead}");
+    assert!(!lead.contains("can spend these coins now"));
+}
+
+#[test]
+fn refresh_wait_only_explains_the_confirmation_window() {
+    let f = act(
+        &[(0, 0, "@0 any time; @1 each UTXO's confirmation + 10 blocks")],
+        (0, 0),
+        &[("0.00150000", 30)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let lines = f.view().block.unwrap().lines;
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("Until this refresh confirms")),
+        "{lines:?}"
+    );
+}
+
+/// deep-read rw-action I-1: the epoch reads Open by its height anchor while its calendar date is
+/// 46 days ahead. The wallet page says Move soon, as it did a block before the anchor passed; it
+/// never says Plenty of time.
+#[test]
+fn wv_state_word_move_soon_when_the_epoch_is_open_and_its_date_is_ahead() {
+    use refugium_view::dashboard::grid::Tag;
+    let anchor = support::TIP_TIME + 4_000_000;
+    let minted = cards::mint(
+        &format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),after({anchor}))))"),
+        2,
+        324_700,
+        support::TIP_TIME,
+        cards::Delta::Seconds(31_536_000),
+    );
+    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2026-11-18";
+    let f = act_in_at(
+        restore_set_in(&minted.card),
+        &[(0usize, 0, paths)],
+        Vec::new(),
+        &[send_support::out(
+            1,
+            0,
+            "0.00050000",
+            10,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
+        (0, 0),
+        Arc::new(|_, _| FirstEpoch::Epoch(2)),
+        ActionKind::Refresh,
+        TIP_HEIGHT,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    let v = s.visual.expect("a picture");
+    assert_eq!(
+        (v.state(), v.tag, v.left, v.arc),
+        ("Move soon", Some(Tag::MoveSoon), String::new(), None)
+    );
+}
+
+/// deep-read rw-action C-1, on a real card: Heir 1 waits 90 days counted in time, Heir 2 a year in
+/// blocks (both forms Create offers, one per path). The coin is 20,000 blocks old, about 139 days:
+/// Heir 1 can spend it. The page must not say Plenty of time.
+#[test]
+fn wv_state_word_never_plenty_of_time_beside_a_wait_counted_in_time() {
+    use refugium_view::dashboard::grid::Tag;
+    let minted = cards::mint(
+        "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(4209492)),and_v(v:pkh(@2),older(52560)))))",
+        3,
+        324_700,
+        support::TIP_TIME,
+        cards::Delta::None,
+    );
+    let (card, plates) = (minted.card.clone(), minted.plates.clone());
+    let descs = support::on_stack_bytes_worker(move || {
+        let req = mr_codec::api::ExportRequest {
+            card: vec![card],
+            keys: mr_codec::api::KeyRequest {
+                keys: plates,
+                ..Default::default()
+            },
+            height: Some(324_700),
+            time: Some(support::TIP_TIME),
+            ..Default::default()
+        };
+        let o = mr_codec::api::export(
+            req,
+            Network::Signet,
+            &mut mr_codec::api::ScriptedIo::new(""),
+        );
+        let err = o.stderr().as_str().to_owned();
+        o.result.unwrap_or_else(|e| panic!("export: {e:?} {err}")).1
+    });
+    let label = &descs[0].label;
+    let paths = label
+        .split_once("; ")
+        .and_then(|(_, r)| r.rsplit_once("; shape"))
+        .map(|(p, _)| p.to_owned())
+        .expect("paths");
+    assert_eq!(
+        paths,
+        "@0 any time; @1 each UTXO's confirmation + 7,776,256 seconds; @2 each UTXO's confirmation + 52,560 blocks (328 to 402 days)"
+    );
+    let f = act_in_at(
+        restore_set_in(&minted.card),
+        &[(0usize, 0, paths.as_str())],
+        Vec::new(),
+        &[send_support::out(
+            1,
+            0,
+            "0.00150000",
+            20_000,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
+        (0, 0),
+        Arc::new(|_, _| FirstEpoch::Epoch(0)),
+        ActionKind::Refresh,
+        TIP_HEIGHT,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    let v = s.visual.expect("a picture");
+    assert_ne!(v.state(), "Plenty of time", "{:?}", s.deposits);
+    assert_ne!(v.state(), "Funded", "{:?}", s.deposits);
+
+    // With the time of the coin's block from Core the wait in days is counted.
+    let mut f = f;
+    for (age, tag) in [(139, Tag::OpenToHeir), (20, Tag::MoveSoon)] {
+        let out = send_support::out(1, 0, "0.00150000", 20_000, &["wsh(k0e0)#aaaaaaaa"]);
+        script_read(
+            &f.sc,
+            TIP_HEIGHT,
+            &unspent(&[out]),
+            &balances("0.00000000", "0.00000000"),
+        );
+        f.sc.reply(
+            Method::GetTransaction,
+            json!({ "blocktime": support::TIP_TIME - age * 86_400 }),
+        );
+        let ask = FakeEpochs::new(|_, _| FirstEpoch::Epoch(0));
+        f.b.read(&f.m, &mut f.node, &mut f.sc.clone(), &CLOCK, AT, &ask)
+            .unwrap();
+        f.sc.clear();
+        let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+        let v = s.visual.expect("a picture");
+        assert_eq!(v.tag, Some(tag), "{age} days: {}", v.state());
+        assert!(v.amber && v.arc.is_none(), "{age} days");
+        assert_ne!(v.state(), "Plenty of time", "{age} days");
     }
 }

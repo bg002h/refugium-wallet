@@ -295,8 +295,8 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    close button at the top right (an × icon, accessible name "Close", T-NV-02). Below them comes the three-panel intro
    (walk intro, Brian 2026-11-22, replacing the one T-NV-01 of STOP-11): three equal panels side by side, all shown at
    once (canvas C3d ruling 1, 2026-11-25; the one-panel-at-a-time stepper is gone), each a rounded card with a short
-   title, one sentence and a drawing (`ui/intro.slint` `IntroPanels`, `IntroPanel`). There is no step mark, no Skip,
-   Back, Next or Done, and no arrow-key navigation. The dialog is 980 px wide (`ui/help.slint:419`). Then come three buttons in a row, "Finding your way", "Recovery manual" and "Glossary" `[STOP-12]`, a 1 px
+   title, one sentence and a drawing (`crates/mr-gui-ui/ui/intro.slint` `IntroPanels`, `IntroPanel`). There is no step mark, no Skip,
+   Back, Next or Done, and no arrow-key navigation. The dialog is 980 px wide (`crates/mr-gui-ui/ui/help.slint:419`). Then come three buttons in a row, "Finding your way", "Recovery manual" and "Glossary" `[STOP-12]`, a 1 px
    `line` separator, then the sliders icon and the line B-14, shown always, whether definitions are on or off.
 2. **Shown by itself** once, on the Start screen, the first time the app launches on this computer (`intro_seen` in
    `app-settings`, C9-11; never in a `.refugium` file); it is recorded as shown when it opens. The dashboard
@@ -304,10 +304,10 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    time.
 3. **From the header.** The dashboard's "How Refugium works" button opens it at any time. Route::Tour's page (SP-13's
    T-NV-01 page) is replaced by this modal.
-4. **Keyboard and focus.** Focus moves to Close (the × button) when it opens (`ui/help.slint:420`), and Tab cycles
+4. **Keyboard and focus.** Focus moves to Close (the × button) when it opens (`crates/mr-gui-ui/ui/help.slint:420`), and Tab cycles
    inside the modal: Close, Finding your way, Recovery manual, Glossary. Close or Esc closes it. Focus then returns to the
    button it opened from (the dashboard's or Start's "How Refugium works"); after the automatic showing it goes to
-   Start's first action, "Create a Refugium". Each panel has the accessible name of its title, "<title>" (a group; `ui/intro.slint`
+   Start's first action, "Create a Refugium". Each panel has the accessible name of its title, "<title>" (a group; `crates/mr-gui-ui/ui/intro.slint`
    `IntroPanel`), and each drawing an accessible name of its own.
 5. **Its buttons.** "Finding your way" closes the modal and opens the built page. That page's Close and Esc return to
    the dashboard with the modal open again (SP-13: "return to where it was opened from"). "Recovery manual" and
@@ -381,7 +381,7 @@ tests call it to open a dashboard with no explainer.
 | T-CE-20 | step 8 after a save | Saved to <path>. From this computer, copy it to each signer's microSD card and import it on the signer. | author |
 | T-CE-21 | step 8 seat radio | Registered | author |
 | T-CE-22 | step 8 seat radio | Refused | author |
-| T-CE-23 | step 8 refused | The signer refused it. If it says "missing in descriptor" or "wrong pubkey", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase, check the fingerprint on the Coldcard's main screen, then register again. If it says "wrong chain", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered. | author, from mr ST-END-14 and Coldcard's messages (C9-15 item 7) |
+| T-CE-23 | step 8 refused | The signer refused it. If it says "missing in descriptor" or "wrong pubkey", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase on a new or empty signer, and not on this one unless its own seed is backed up, check the fingerprint on the Coldcard's main screen, then register again. If it says "wrong chain", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered. | author, from mr ST-END-14 and Coldcard's messages (C9-15 item 7) |
 | T-CE-24 | step 8 seats line | No address is offered until every seat is registered: each signer checks its own key only. | author, from UI §8 step 8 |
 | T-CE-25 | steps 1 to 5 once live | This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it. | author, from UI §8.2 |
 | T-CE-26 | step 9 button | Show the first address | author |
@@ -760,7 +760,7 @@ D7 frame 4 draws outlined buttons. HoverDefsRuledV2 draws underlined text links.
 
 ### STOP-13 The board's short forms against the built ones
 The board's kicker reads "Create a Refugium · step 9 of 9" and its bar's left button "Back". The built forms are
-"STEP 9 OF 9" and "Back to Register signers".
+"STEP 9 OF 9" and "Back to Register signers". C3d item 5 below supersedes the kicker with "CREATE A REFUGIUM · STEP 9 OF 9".
 - (a) Keep the built forms (this spec). (b) Change every Create and Restore step to the board's forms (a
   wizard-wide change, its own spec).
 - Recommendation (a).

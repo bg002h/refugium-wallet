@@ -668,9 +668,37 @@ fn kits_still_use_needs_the_keys() {
     );
     assert_eq!(
         para(&fay, DIED),
-        "IF ALICE HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG HER THINGS. \
+        "IF ALICE HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG ALICE'S THINGS. \
          THROW NOTHING AWAY. Bob and Cara can still use Two of three. Talk to them."
     );
+}
+
+/// The owner is not always a woman: a page read after a man's death must not say "HER THINGS".
+#[test]
+fn kits_pages_call_nobody_she_or_he() {
+    let records = variant!("three");
+    let mut model = model_of(&records);
+    let bob = who(&model, "Bob");
+    let pending = model
+        .propose(&Move::Brought {
+            person: bob,
+            seat: 3,
+        })
+        .expect("brought");
+    model.commit(pending, Ok(())).expect("saved");
+    let family = real_family();
+    let pages = [
+        text(&page(&records, &model, "Bob", 331_300)),
+        text(&page(&family, &model_of(&family), "Fay", 331_300)),
+    ];
+    for page in pages {
+        for word in page.split(|c: char| !c.is_alphanumeric()) {
+            assert!(
+                !["she", "her", "hers", "he", "his", "him"].contains(&&*word.to_lowercase()),
+                "{word:?} in: {page}"
+            );
+        }
+    }
 }
 
 /// CV-08a: once the block or date has come, another's path is said as open now.
@@ -729,7 +757,7 @@ fn kits_no_notes_steps() {
         );
         assert_eq!(
             para(&p, "TO SPEND."),
-            "TO SPEND. Put plate 1's seed into a signing device. If it can scan a seed code, \
+            "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Put plate 1's seed into a signing device. If it can scan a seed code, \
              scan the square code on the plate. If not, it needs words. Get them with the \
              program ms on a computer that never goes online: type ms decode - and press Enter, \
              type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words \
@@ -1251,4 +1279,25 @@ fn kits_box_one_plate() {
         "{}",
         can(&a)
     );
+}
+
+#[test]
+fn cover_distinguishes_original_executor_notes_from_the_current_card() {
+    let notes = CREATE.replace(
+        "kit Hal (heir):",
+        "kit Hal (heir):\n    without the card and the mk1 plates, which are with executor Pat",
+    );
+    let records = with_notes(setup(), &notes);
+    let model = model_of(&records);
+    let hal = page(&records, &model, "Hal", 331_300);
+    assert!(text(&hal).contains("This page includes the card"));
+    assert!(!text(&page(&records, &model, "Fay", 331_300)).contains("This page includes the card"));
+}
+
+#[test]
+fn cover_names_the_node_needed_to_restore() {
+    let records = real_family();
+    let model = model_of(&records);
+    let p = page(&records, &model, "Hal", 331_300);
+    assert!(para(&p, "TO LOOK.").contains("unpruned Bitcoin Core"));
 }

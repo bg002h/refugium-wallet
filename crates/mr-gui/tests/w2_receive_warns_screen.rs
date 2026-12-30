@@ -389,6 +389,9 @@ pub fn receive_with_status(
         Box::new(sc.factory()),
         Rc::new(TestClock::default()),
     );
+    // Exercise a saved non-Map preference before opening an owner-heir wallet.
+    app.global::<mr_gui::ui::Theme>()
+        .set_dashboard_view("Register".into());
     installed.create.set_services(svc);
     std::mem::forget(installed);
     app.show().unwrap();
@@ -434,4 +437,17 @@ fn to_receive_waiting(app: &AppWindow) {
             && a.global::<ShellBridge>().get_route() == Route::Dashboard
             && has_label(a, "Confirmed")
     });
+}
+
+#[test]
+fn receive_shows_a_distinct_refresh_reason() {
+    let (app, a0) = receive_with_file(CARD);
+    to_receive(&app, &a0);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    let reason = "Wait until the next balance read.";
+    b.set_recv_refresh_reason(reason.into());
+    b.set_recv_refresh_reason_shown(true);
+    assert!(common::shows_line(&app, reason));
+    b.set_recv_refresh_reason_shown(false);
+    assert!(!common::shows_line(&app, reason));
 }

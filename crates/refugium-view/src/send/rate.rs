@@ -1,6 +1,6 @@
 //! The fee rate a built PSBT really pays (architect send-actual-fee-rate, Brian 2026-11-20:
 //! "show actual fee rate too", show only): the fee divided by the virtual size of the
-//! transaction signed by its cheapest path that spends at any time. Core sizes a fund for the
+//! transaction signed by its cheapest eligible path, including an heir path when unlocked. Core sizes a fund for the
 //! largest satisfaction, so the paid rate can differ from the typed one. `analyzepsbt` is not
 //! used: it also sizes timelocked paths.
 
@@ -24,7 +24,7 @@ fn varint(n: usize) -> u64 {
 /// and at age `rest` in blocks (0 and `None`: an any-time path): the plan's stack
 /// (72-byte signatures, the stack's item count included) plus the witness script's length prefix
 /// and bytes. This counts only native WSH. Other forms can have a scriptSig
-/// or a different witness layout.
+/// or a different witness layout. Return `None` for a non-WSH descriptor.
 pub(crate) fn input_weight(desc: &str, lock_height: u32, rest: Option<u32>) -> Option<u64> {
     let d = Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?;
     if !matches!(d, Descriptor::Wsh(_)) {
@@ -62,7 +62,8 @@ fn input_weight_of(
 
 /// The virtual size of the signed transaction: `tx_weight` (the unsigned weight) + 2 (marker and
 /// flag) + every input's witness, divided by 4 and rounded up. `None` when an input has no
-/// readable `desc` or no any-time path.
+/// readable native WSH `desc` or no eligible path. The builder also withholds the rate when
+/// the descriptor does not produce the input coin’s script.
 pub(crate) fn vsize(
     tx_weight: u64,
     descs: &[Option<&str>],
@@ -87,7 +88,7 @@ pub(crate) fn rate_milli(fee_sats: u64, vsize: u64) -> Option<u64> {
 /// sign too), and the
 /// rate is above the typed one (which part signs decides the paid rate; no path pays less than
 /// typed), one value for a known single path or equal rates. Without a readable
-/// any-time path the fee remains visible, but the rate could require a range.
+/// any-time path (`any_time_parts == 0`) the fee remains visible and this returns `None`.
 pub(crate) fn shown(
     fee_sats: u64,
     vsize: Option<u64>,
@@ -157,6 +158,7 @@ mod tests {
     fn paid_rate_needs_native_wsh_on_every_input() {
         let wsh = desc();
         assert!(vsize(500, &[Some(&wsh)], 0, None).is_some());
+        assert!(vsize(500, &[Some(&wsh), Some(&wsh)], 0, None).is_some());
         for other in [
             format!("sh({wsh})"),
             format!("sh(pk({G}))"),
@@ -179,6 +181,20 @@ mod tests {
         let any_time = vsize(500, &[Some(&d)], 0, None).unwrap();
         assert_eq!(vsize(500, &[Some(&d)], 100, None), Some(any_time));
         assert!(vsize(500, &[Some(&d)], 101, None).unwrap() < any_time);
+    }
+
+    #[test]
+    fn paid_rate_counts_distinct_inputs_in_either_order() {
+        let locked = format!("wsh(or_d(multi(2,{G},{G2}),and_v(v:pkh({G3}),after(101))))");
+        let simple = format!("wsh(pk({G}))");
+        let both = [Some(locked.as_str()), Some(simple.as_str())];
+        let reversed = [both[1], both[0]];
+        // The witness sum is commutative. Only the first descriptor gains a path at 101.
+        let before = vsize(800, &both, 100, None).expect("before");
+        let after = vsize(800, &both, 101, None).expect("after");
+        assert!(after < before);
+        assert_eq!(vsize(800, &reversed, 100, None), Some(before));
+        assert_eq!(vsize(800, &reversed, 101, None), Some(after));
     }
 
     /// Once the money has rested, the waiting heir's one signature can be the cheapest path.

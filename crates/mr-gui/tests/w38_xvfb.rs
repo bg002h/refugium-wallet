@@ -37,6 +37,17 @@ use slint::winit_030::{EventResult, WinitWindowAccessor};
 
 const TIP_TIME: u64 = 1_790_985_704;
 
+// The event loop must return before join can report a driver panic.
+struct QuitOnDriverPanic;
+
+impl Drop for QuitOnDriverPanic {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let _ = slint::quit_event_loop();
+        }
+    }
+}
+
 fn now() -> u64 {
     SystemClock.now()
 }
@@ -254,6 +265,7 @@ fn w38_real_x11_shift_tab_on_minted() {
     let done = Arc::new(Mutex::new(false));
     let d = done.clone();
     let driver = std::thread::spawn(move || {
+        let _quit_on_panic = QuitOnDriverPanic;
         std::thread::sleep(Duration::from_millis(800));
         for (name, args) in steps {
             let stuck = if name == "focus" {
@@ -400,6 +412,7 @@ fn wired(renderer: &str, screen: &str, want: &[&str]) {
     let (r, rec) = (reads.clone(), record.clone());
     let names: Vec<&'static str> = keys.iter().map(|k| k.1).collect();
     let driver = std::thread::spawn(move || {
+        let _quit_on_panic = QuitOnDriverPanic;
         std::thread::sleep(Duration::from_millis(800));
         let focus = [
             "search",
@@ -523,6 +536,7 @@ fn w38_real_x11_filter_wired_message_window_ui_child() {
     let record: Arc<Mutex<Vec<ModifiersState>>> = Arc::default();
     let rec = record.clone();
     let driver = std::thread::spawn(move || {
+        let _quit_on_panic = QuitOnDriverPanic;
         std::thread::sleep(Duration::from_millis(800));
         for args in [
             vec![

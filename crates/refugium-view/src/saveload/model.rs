@@ -19,9 +19,10 @@ use super::last;
 use super::texts::{
     FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
     T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
-    T24, T25, T26, T27, T28, T30, T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36,
-    T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44,
-    T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
+    T24, T25, T26, T27, T28, T28M, T28S, T30, T31, T32, T32M, T33, T33_RESTORE, T34, T34_RESTORE,
+    T35, T36, T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T41H, T42, T42M, T43,
+    T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F,
+    T48G, T51, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -155,6 +156,8 @@ fn is_reserved(svc: &SaveServices, path: &Path) -> bool {
     }
     let own = name == "last-save-path"
         || name == "cookie-paths"
+        || name == "app-settings"
+        || name == "grid-settings"
         || name == "scan-records"
         || name.starts_with("scan-records.");
     if !own {
@@ -378,6 +381,15 @@ impl SaveDialog {
     /// The message line.
     pub fn message(&self) -> Option<&str> {
         self.message.as_deref()
+    }
+
+    /// Retire feedback about an earlier entry, keeping file safety notices.
+    pub fn edited(&mut self) -> bool {
+        if matches!(self.message(), Some(T5 | T6 | T6B)) {
+            self.message = None;
+            return true;
+        }
+        false
     }
 
     /// T25 filled with the synced component of "Save to", or `None` (SL-12). It blocks nothing.
@@ -668,6 +680,15 @@ impl OpenDialog {
         self.message.as_deref()
     }
 
+    /// Retire feedback about an earlier entry, keeping file safety notices.
+    pub fn edited(&mut self) -> bool {
+        if matches!(self.message(), Some(T13)) {
+            self.message = None;
+            return true;
+        }
+        false
+    }
+
     /// Whether an open job runs (T12).
     pub fn busy(&self) -> bool {
         self.busy
@@ -775,6 +796,8 @@ impl OpenDialog {
         let text = match done {
             Ok(file) => {
                 let rows = items::rows(file.body(), file.clock());
+                // An item with no row is one this version cannot read; it is still an item.
+                let hidden = file.body().items.len() > rows.len();
                 match rows.as_slice() {
                     // T14: the file is dropped, so its lock is released.
                     [] => items::foreign_network(file.body()).map_or_else(
@@ -788,7 +811,7 @@ impl OpenDialog {
                         refugium_words::saveload::this_file_contains_work_open_a,
                     ),
                     // An old finished setup is not continued: RF-G9b, and Open in Restore (DS-23).
-                    [row] if !forced && items::old_setup(file.body(), row.id) => {
+                    [row] if !hidden && !forced && items::old_setup(file.body(), row.id) => {
                         // R57 first: a card this release does not read does not open in Restore either.
                         file.body()
                             .items
@@ -797,8 +820,8 @@ impl OpenDialog {
                             .and_then(|i| RestoreModel::unread_card(&i.records))
                             .unwrap_or_else(|| super::texts::RF_G9B.to_owned())
                     }
-                    // One item opens directly (SL-9).
-                    [row] => match load_item(&file, row.id, create, restore) {
+                    // One item, alone in the file, opens directly (SL-9).
+                    [row] if !hidden => match load_item(&file, row.id, create, restore) {
                         Some(Loaded::Item(shape, bytes)) => {
                             session.install(file, Some(row.id), bytes, shape);
                             session.land_on_overview();
@@ -822,7 +845,7 @@ impl OpenDialog {
                         Some(Loaded::Unread(text)) => text,
                         None => T14.to_owned(),
                     },
-                    // Two or more: the list, Create untouched.
+                    // Two or more items, listed or not: the list, Create untouched.
                     _ => {
                         session.install(
                             file,
@@ -833,6 +856,7 @@ impl OpenDialog {
                         session.list = Some(rows);
                         // D8: a file that holds several items is read only in this window.
                         session.several = true;
+                        session.hidden = hidden;
                         self.message = None;
                         return true;
                     }
@@ -1004,6 +1028,8 @@ pub struct SaveSession {
     question: Option<Reopen>,
     /// The open file holds several items: it is read only in this window (D8).
     several: bool,
+    /// One of them has no row: this version cannot read it, and the line above the list says so.
+    hidden: bool,
     /// What the holder is editing (session state, never saved): `Overview` writes nothing.
     focus: Focus,
     /// An overview action changed the draft and its write has not landed: the change is due.
@@ -1050,6 +1076,7 @@ impl SaveSession {
             mint_offer: false,
             question: None,
             several: false,
+            hidden: false,
             focus: Focus::All,
             overview_dirty: false,
             overview_more: false,
@@ -1076,6 +1103,7 @@ impl SaveSession {
             old.close();
         }
         self.several = false;
+        self.hidden = false;
         self.item = item;
         self.shape = shape;
         self.file_name = file_name_of(file.path());
@@ -1289,7 +1317,7 @@ impl SaveSession {
             }
             (Some(id), Shape::SetupCreate) => {
                 if let Some((set_id, bytes, records)) = setup {
-                    // The same card with another step record: only that record is written.
+                    // The same card with another step, walk or kit record: only those are written.
                     let held = self.last_written.as_deref().map(Vec::as_slice);
                     if held.is_some_and(|h| stamp_card(h) == stamp_card(&bytes)) {
                         let record: Vec<Record> = records
@@ -1297,6 +1325,8 @@ impl SaveSession {
                             .filter(|r| {
                                 [
                                     KIND_STEP_RECORD,
+                                    super::format::KIND_WALK_INPUT,
+                                    super::format::KIND_WALK_RECORD,
                                     super::format::KIND_BACKUP_STATUS,
                                     super::format::KIND_WALLET_STATE,
                                 ]
@@ -1372,7 +1402,7 @@ impl SaveSession {
             let item = match plan(&action, file, &draft, records) {
                 Write::Rewrite(item, kind, records) => file.preview_save(item, kind, &records)?,
                 Write::Inputs(item, records) => file.preview_inputs(item, &records)?,
-                Write::Add(..) | Write::Delete(_) | Write::Kits(..) => return None,
+                Write::Add(..) | Write::Delete(..) | Write::Kits(..) => return None,
             };
             return Some((item.kind, item.records, action.shape(self.shape), draft));
         }
@@ -1483,6 +1513,10 @@ impl SaveSession {
     ) -> Option<SaveJob> {
         if self.running {
             return None;
+        }
+        // Done was pressed while the Mint ran: the overview shows, and the card is written still.
+        if self.overview_shown() && self.question.is_none() && create.minted().is_some() {
+            self.overview_dirty = true;
         }
         let (action, bytes, records) = self.writable(create, restore)?;
         let setup = matches!(action, Action::FinishCreate(..) | Action::AddSetup(_));
@@ -1616,7 +1650,7 @@ impl SaveSession {
         self.close_failed = false;
         let path = file.path().to_path_buf();
         let shape = action.shape(self.shape);
-        let deleting = matches!(action, Action::Delete(_));
+        let deleting = matches!(action, Action::Delete(..));
         let failure = match result {
             Ok(id) => {
                 if deleting {
@@ -1695,6 +1729,7 @@ impl SaveSession {
         self.question = None;
         self.open_q = None;
         self.several = false;
+        self.hidden = false;
         self.reset_focus();
     }
 
@@ -1797,6 +1832,70 @@ impl SaveSession {
         self.open_q.as_ref().map(|q| q.text.as_str())
     }
 
+    /// The line under Restore's card field when another card was typed over the open file's
+    /// Refugium: that one's birth, name and devices are off the screen, and the file still has
+    /// them. `None` where the file holds a draft, which each save replaces.
+    pub fn another_card_line(&self, restore: &RestoreModel) -> Option<String> {
+        if !self.is_open() || self.item.is_none() || self.shape != Shape::SetupRestore {
+            return None;
+        }
+        let name = restore.left_name().filter(|_| !restore.held())?;
+        let name = if name.is_empty() {
+            &self.file_name
+        } else {
+            name
+        };
+        Some(refugium_words::restore::another_card_open_the_file_again(
+            name,
+        ))
+    }
+
+    /// [`Self::open_question`] while a Mint runs for Create's work: T32M says that opening another
+    /// wallet stops the Mint, T42M that starting a new one does. The question stands without it
+    /// once the Mint has ended.
+    pub fn open_question_minting(&self, create: &CreateModel) -> Option<String> {
+        let q = self.open_q.as_ref()?;
+        let says = match q.then {
+            Then::Open => T32M,
+            Then::New(_) => T42M,
+        };
+        Some(format!("{} {}", self.minting(says, create), q.text))
+    }
+
+    /// `says` with the name of the work Create's Mint runs for: the open file's, or the name the
+    /// work would have in one when no file holds it.
+    fn minting(&self, says: &str, create: &CreateModel) -> String {
+        let name = if self.is_open() && !self.item_on_restore() {
+            self.file_name.clone()
+        } else {
+            items::create_entry(&create.to_draft())
+        };
+        fill(says, &[("name", &name)])
+    }
+
+    /// Whether the question that shows no longer tells what its buttons lose, because a job ended
+    /// under it (a Mint gave a card, say): it is asked again, with what is lost now, and nothing
+    /// may end on the press.
+    pub fn open_question_asked_again(
+        &mut self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> bool {
+        let Some(q) = self.open_q.take() else {
+            return false;
+        };
+        self.ask(create, restore, q.then);
+        if self
+            .open_q
+            .as_ref()
+            .is_some_and(|now| !now.saved && now.text != q.text)
+        {
+            return true;
+        }
+        self.open_q = Some(q);
+        false
+    }
+
     /// Whether the question is the saved form, T32 or T42 (buttons "Close and open" or "Close
     /// and start", and "Go back").
     pub fn open_question_saved(&self) -> bool {
@@ -1852,11 +1951,12 @@ impl SaveSession {
         Some(what)
     }
 
-    /// T41 above the list of a file that holds several items (FIX D8), while the list shows.
+    /// T41 above the list of a file that holds several items (FIX D8), while the list shows; T41H
+    /// in its place when one of them is saved work that this version cannot read.
     pub fn list_intro(&self) -> Option<String> {
         (self.several && self.list.is_some()).then(|| {
             fill(
-                T41,
+                if self.hidden { T41H } else { T41 },
                 &[(refugium_words::saveload::FILE_NAME_7, &self.file_name)],
             )
         })
@@ -2122,7 +2222,9 @@ impl SaveSession {
             return None;
         }
         let id = row.id;
-        self.start(Action::Delete(id), Zeroizing::default(), Vec::new())
+        let file = self.file.as_ref()?;
+        let at = items::place_of_row(file.body(), file.clock(), index)?;
+        self.start(Action::Delete(at, id), Zeroizing::default(), Vec::new())
     }
 
     /// The list's Go back: as [`SaveSession::close`].
@@ -2292,6 +2394,8 @@ fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<R
                 KIND_CREATE_DRAFT,
                 KIND_MINT_REPLAY,
                 KIND_STEP_RECORD,
+                super::format::KIND_WALK_INPUT,
+                super::format::KIND_WALK_RECORD,
                 super::format::KIND_BACKUP_STATUS,
                 super::format::KIND_WALLET_STATE,
             ]
@@ -2314,9 +2418,16 @@ fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<R
     stamp.extend_from_slice(&card);
     stamp.extend_from_slice(&minted);
     stamp.extend_from_slice(record);
-    // MOH A8/A10: the status records change with the holder's kit edits and are saved with them.
+    // MOH A8/A10: the status records change with the holder's kit edits and are saved with them;
+    // so do the Open walk's records with its answers.
     for r in &records {
-        if r.kind == super::format::KIND_BACKUP_STATUS || r.kind == super::format::KIND_WALLET_STATE
+        if [
+            super::format::KIND_WALK_INPUT,
+            super::format::KIND_WALK_RECORD,
+            super::format::KIND_BACKUP_STATUS,
+            super::format::KIND_WALLET_STATE,
+        ]
+        .contains(&r.kind)
         {
             stamp.extend_from_slice(&r.data);
         }
@@ -2493,8 +2604,8 @@ enum Action {
     Save([u8; 16]),
     /// Append a new item holding the draft and its name.
     Add,
-    /// Remove an item and every record it holds.
-    Delete([u8; 16]),
+    /// Remove the item at this place of the body, and every record it holds.
+    Delete(usize, [u8; 16]),
     /// Rewrite the open Restore draft's records and name.
     SaveRestore([u8; 16]),
     /// Append a new Restore draft.
@@ -2525,7 +2636,7 @@ impl Action {
             Action::FinishCreate(..) | Action::AddSetup(_) | Action::SaveStepRecord(_) => {
                 Shape::SetupCreate
             }
-            Action::Delete(_) | Action::SaveKits(_) => current,
+            Action::Delete(..) | Action::SaveKits(_) => current,
         }
     }
 }
@@ -2542,7 +2653,7 @@ enum Write {
     /// `add_item`.
     Add(u8, Vec<Record>),
     /// `delete_item`.
-    Delete([u8; 16]),
+    Delete(usize, [u8; 16]),
 }
 
 /// What `action` writes into `file`, with the draft bytes and records it was started with.
@@ -2558,7 +2669,7 @@ fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) ->
             let name = items::name_to_write(None, draft, file.clock(), now);
             Write::Add(ITEM_KIND_CREATE, draft_records(draft.to_vec(), name))
         }
-        Action::Delete(item) => Write::Delete(*item),
+        Action::Delete(at, item) => Write::Delete(*at, *item),
         Action::SaveRestore(item) => {
             let name = items::restore_name_to_write(held(item), file.clock(), now);
             Write::Rewrite(*item, None, with_name(records, name))
@@ -2575,7 +2686,20 @@ fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) ->
             let name = items::setup_name(set_id).into_bytes();
             Write::Add(ITEM_KIND_SETUP, with_name(records, name))
         }
-        Action::SaveInputs(item) | Action::SaveStepRecord(item) => Write::Inputs(*item, records),
+        Action::SaveInputs(item) => Write::Inputs(*item, records),
+        Action::SaveStepRecord(item) => {
+            // `set_inputs` takes the item's plates and seat checks out: Create holds none, so
+            // the item's own go back in.
+            let mut records = records;
+            records.extend(
+                held(item)
+                    .iter()
+                    .flat_map(|i| &i.records)
+                    .filter(|r| r.kind == KIND_PLATE || r.kind == KIND_SEAT_CHECK)
+                    .cloned(),
+            );
+            Write::Inputs(*item, records)
+        }
         Action::SaveKits(item) => Write::Kits(*item, records),
     }
 }
@@ -2605,7 +2729,7 @@ impl SaveJob {
             }
             Write::Inputs(item, records) => file.set_inputs(item, &records).map(|()| item),
             Write::Add(kind, records) => file.add_item(kind, &records),
-            Write::Delete(item) => file.delete_item(item).map(|()| item),
+            Write::Delete(at, item) => file.delete_item(at, item).map(|()| item),
             Write::Kits(item, records) => records
                 .into_iter()
                 .try_for_each(|r| file.set_kits(item, r))
@@ -2732,6 +2856,27 @@ pub fn header_close_question_with(
     })
 }
 
+/// The question header Close asks while a Mint runs for Create's work (SL-9): T28M, then
+/// [`header_close_question_with`]'s text, or T28S when nothing else would ask. `None` where the
+/// open item is Restore's: its end leaves the Mint running.
+pub fn header_close_question_minting(
+    create: &CreateModel,
+    restore: &RestoreModel,
+    session: &SaveSession,
+) -> Option<String> {
+    if session.item_on_restore() {
+        return None;
+    }
+    let asks = match header_close_question_with(create, restore, session) {
+        Some(text) => text.to_owned(),
+        None => fill(
+            T28S,
+            &[(refugium_words::saveload::FILE_NAME_6, &session.file_name)],
+        ),
+    };
+    Some(format!("{} {asks}", session.minting(T28M, create)))
+}
+
 /// The close question: none, [`CLOSE_QUESTION`], T15 or T16 (SL-6, D-9). The
 /// caller first writes any due save.
 pub fn close_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str> {
@@ -2769,6 +2914,18 @@ pub fn close_question_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_known_path_only_exposes_a_pending_path_while_running() {
+        let mut session = SaveSession::new();
+        let path = PathBuf::from("work.dat");
+        session.running_path = Some(path.clone());
+        assert_eq!(session.last_known_path(), None);
+        session.running = true;
+        assert_eq!(session.last_known_path(), Some(path));
+        session.running = false;
+        assert_eq!(session.last_known_path(), None);
+    }
 
     // SL-3: the folder a typed path is in, the current folder for a bare name.
     #[test]

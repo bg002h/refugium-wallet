@@ -127,8 +127,33 @@ pub type Warns = Rc<dyn Fn(&[String]) -> Vec<String>>;
 pub type Limits =
     Rc<dyn Fn(&[String], usize, u64) -> Option<refugium_view::create::walk::ReceiveNote>>;
 
-/// The kit page hook (E18, E17): a card's strings to (Receive off, the line beside Receive).
-pub type Gate = Rc<dyn Fn(&[String]) -> Option<(bool, String)>>;
+/// How a kit requirement affects Receive, independently of its translated text.
+pub enum KitGate {
+    /// E17 reminder. Receive is available.
+    Reminder(String),
+    /// E18. Only the active Create session has a Kits destination.
+    Blocked { line: String, offers_kits: bool },
+}
+
+impl KitGate {
+    pub(crate) fn from_requirement((blocked, line): (bool, String), offers_kits: bool) -> Self {
+        if blocked {
+            Self::Blocked { line, offers_kits }
+        } else {
+            Self::Reminder(line)
+        }
+    }
+
+    pub(crate) fn requirement(self) -> (bool, String) {
+        match self {
+            Self::Blocked { line, .. } => (true, line),
+            Self::Reminder(line) => (false, line),
+        }
+    }
+}
+
+/// The kit page hook (E18, E17).
+pub type Gate = Rc<dyn Fn(&[String]) -> Option<KitGate>>;
 
 type Shared = Rc<RefCell<Ctl>>;
 
@@ -260,7 +285,7 @@ pub fn install(
                 let ctl = c.borrow();
                 ctl.restore.with_model(|r| {
                     // E18: no address while the kit gate holds, whatever the wallet card says.
-                    if matches!((ctl.gate)(&r.card_values()), Some((true, _))) {
+                    if matches!((ctl.gate)(&r.card_values()), Some(KitGate::Blocked { .. })) {
                         return false;
                     }
                     ctl.node.with_ref(|n| {
@@ -349,7 +374,7 @@ fn receive_entry(c: &Shared) -> ReceiveEntry {
     let ctl = c.borrow();
     ctl.restore.with_model(|r| {
         // E18: off until one kit page is made and checked, whatever the read says.
-        if let Some((true, line)) = (ctl.gate)(&r.card_values()) {
+        if let Some(KitGate::Blocked { line, .. }) = (ctl.gate)(&r.card_values()) {
             return ReceiveEntry::Off(line);
         }
         ctl.node.with_ref(|n| ctl.model.receive_entry(r, n))
@@ -395,16 +420,14 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<BalanceBridge>()
         .on_variant_move_in(move |slot| {
+            // Slot 0 is no variant: step 1 opens empty, never the action opened before.
+            let slot = u64::try_from(slot).unwrap_or(0);
             if let Some(app) = w.upgrade()
                 && let Some((k, e)) = shown_wallet(&app)
             {
-                c.borrow_mut().action.open(
-                    ActionKind::MoveIn {
-                        slot: u64::try_from(slot).unwrap_or(1),
-                    },
-                    k,
-                    e,
-                );
+                c.borrow_mut()
+                    .action
+                    .open(ActionKind::MoveIn { slot }, k, e);
             }
             redraw(&w, &c);
         });
@@ -1407,9 +1430,16 @@ fn read_ended(app: &AppWindow, c: &Shared) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         while let Ok(done) = ctl.read_rx.try_recv() {
-            let model = &mut ctl.model;
-            ctl.node
-                .with(|n, _| model.finish_read(n, done, local_time()));
+            let (model, action) = (&mut ctl.model, &mut ctl.action);
+            ctl.restore.with_model(|r| {
+                ctl.node.with(|n, _| {
+                    // A read can land under an open step 1: what he confirmed there is asked
+                    // for again when it changed.
+                    let before = action.consent_basis(model, r, n);
+                    model.finish_read(n, done, local_time());
+                    action.read_landed(&before, model, r, n);
+                });
+            });
         }
         let follow = ctl
             .restore
@@ -1542,15 +1572,22 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
             let card = r.card_values();
-            app.global::<crate::ui::Theme>()
-                .set_owner_heir(r.is_owner_heir());
+            let theme = app.global::<crate::ui::Theme>();
+            let owner_heir = r.is_owner_heir();
+            if owner_heir && !theme.get_owner_heir() {
+                // No view switcher on this route. Keep the saved choice for other wallets.
+                theme.set_dashboard_view("Map".into());
+            } else if !owner_heir && theme.get_owner_heir() {
+                theme.set_dashboard_view(crate::app_settings::appearance().0.into());
+            }
+            theme.set_owner_heir(owner_heir);
             // The grid (design/SPEC_grid.md): drawn only with a read with amounts (GR-3.1).
             crate::grid_round::show(app, model.grid_read(r, n).as_ref());
             wallet_body(app, model, r, n);
             // E18 (review rw#326 s1 C1): the wallet page's Receive is off too, and nothing
             // presses it, until one kit page is made and checked.
             let e18 = match (gate)(&card) {
-                Some((true, line)) => Some(line),
+                Some(KitGate::Blocked { line, .. }) => Some(line),
                 _ => None,
             };
             if let Some(line) = &e18 {
@@ -1570,29 +1607,20 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 press = on;
             }
             let gated = (gate)(&card);
-            b.set_kit_line(
-                gated
-                    .as_ref()
-                    .filter(|(off, _)| !off)
-                    .map(|(_, l)| l.as_str())
-                    .unwrap_or_default()
-                    .into(),
-            );
-            // Only a wallet this window's Create holds gets the "Kits" button (review walkfix1 s1 I2).
-            b.set_receive_needs_kits(
-                matches!(&gated, Some((true, line)) if refugium_view::create::k2::line_offers_kits(line)),
-            );
-            b.set_header_receive_needs(
-                gated
-                    .as_ref()
-                    .filter(|(off, _)| *off)
-                    .map_or(balance::RECEIVE_NEEDS_TEXT, |(_, l)| l.as_str())
-                    .into(),
-            );
+            let (reminder, needs, offers) = match &gated {
+                Some(KitGate::Reminder(line)) => {
+                    (line.as_str(), balance::RECEIVE_NEEDS_TEXT, false)
+                }
+                Some(KitGate::Blocked { line, offers_kits }) => ("", line.as_str(), *offers_kits),
+                None => ("", balance::RECEIVE_NEEDS_TEXT, false),
+            };
+            b.set_kit_line(reminder.into());
+            b.set_receive_needs_kits(offers);
+            b.set_header_receive_needs(needs.into());
             header_receive(
                 &b,
                 match gated {
-                    Some((true, line)) => ReceiveEntry::Off(line),
+                    Some(KitGate::Blocked { line, .. }) => ReceiveEntry::Off(line),
                     _ => model.receive_entry(r, n),
                 },
             );

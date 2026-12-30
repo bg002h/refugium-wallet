@@ -35,7 +35,7 @@ pub(crate) const EXPORT_T: u64 = 1_790_985_704;
 pub(crate) const HANDBACK_FIXTURE: &str =
     include_str!("../../refugium-view/tests/fixtures/w2/handback-example.txt");
 const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
-const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
+const W2_SI_02: &str = "The sitting opened in a terminal. When it finishes, return here. Follow any comparison prompt before accepting the wallet.";
 const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const W2_HB_05: &str = "Public keys received from the sitting.";
 
@@ -702,8 +702,9 @@ fn w2_wire_guide_keeps_plan_bytes_and_launch() {
         "RW-2: export writes no plan file"
     );
     // Back leaves the held plan untouched, and launches nothing.
-    b.set_sitting_guide_open(false);
+    common::by_label(&r.app, "Back to seeds").invoke_accessible_default_action();
     settle(&r.app);
+    assert!(!b.get_sitting_guide_open());
     assert_eq!(model_plan(), at_guide);
     assert!(!stubs.0.join("sit.argv").exists());
     // An unchanged re-export passes through the guide with the same bytes.
@@ -1594,7 +1595,8 @@ pub(crate) fn run_until(
     // One quit only: the testing backend's loop updates its timers once more after it pops
     // a queued quit, so under CPU starvation (a 20 ms tick overdue) the callback can fire
     // again and queue a second quit. It stays in the queue and ends the NEXT event loop
-    // (`settle`) at once, with its job still running: "a job or an mr call did not end".
+    // at once, for example in `settle`, leaving its job running. Every repeating timer
+    // that calls quit_event_loop needs this one-shot guard.
     let mut quit = false;
     t.start(TimerMode::Repeated, Duration::from_millis(20), move || {
         if quit {
@@ -1679,6 +1681,68 @@ fn w2_wire_autoread_reads_when_appears() {
 }
 
 #[test]
+fn w2_wire_autoread_waits_for_save_dialog() {
+    let (r, _d) = exported();
+    on_create(&r);
+    let sl = r.app.global::<SaveLoadBridge>();
+    sl.set_save_open(true);
+    put_hb(&r, HANDBACK_FIXTURE);
+    assert!(!run_until(&r.app, 3, read_shown), "read behind Save");
+    assert!(sl.get_save_open());
+    sl.set_save_open(false);
+    assert!(run_until(&r.app, 8, read_shown), "still armed after Save");
+}
+
+/// Each file decision holds the read back, and none of them ends the watch: the result is read
+/// once, after the last one is answered.
+#[test]
+fn w2_wire_autoread_waits_for_every_file_decision() {
+    type Set = fn(&AppWindow, bool);
+    fn text(on: bool) -> slint::SharedString {
+        if on { "asked" } else { "" }.into()
+    }
+    let decisions: [(&str, Set); 7] = [
+        ("Save", |a, on| {
+            a.global::<SaveLoadBridge>().set_save_open(on);
+        }),
+        ("Open", |a, on| {
+            a.global::<SaveLoadBridge>().set_open_open(on);
+        }),
+        ("the list", |a, on| {
+            a.global::<SaveLoadBridge>().set_list_open(on);
+        }),
+        ("Delete", |a, on| {
+            a.global::<SaveLoadBridge>().set_delete_question(text(on));
+        }),
+        ("Mint", |a, on| {
+            a.global::<SaveLoadBridge>().set_mint_question(text(on));
+        }),
+        ("the open question", |a, on| {
+            a.global::<SaveLoadBridge>().set_open_question(text(on));
+        }),
+        ("Close", |a, on| {
+            a.global::<CreateBridge>().set_close_asking(on);
+        }),
+    ];
+    let (r, _d) = exported();
+    on_create(&r);
+    decisions[0].1(&r.app, true);
+    put_hb(&r, HANDBACK_FIXTURE);
+    for (i, (name, set)) in decisions.iter().enumerate() {
+        set(&r.app, true);
+        if i > 0 {
+            decisions[i - 1].1(&r.app, false);
+        }
+        assert!(!run_until(&r.app, 3, read_shown), "read behind {name}");
+    }
+    decisions[6].1(&r.app, false);
+    assert!(
+        run_until(&r.app, 8, read_shown),
+        "the watch ended behind a decision"
+    );
+}
+
+#[test]
 fn w2_wire_autoread_waits_while_guide_open() {
     // An export armed the watch (Continue), then an unchanged re-export opens the guide
     // again: no hand-back may be read before the helper is launched.
@@ -1704,6 +1768,21 @@ fn w2_wire_autoread_waits_while_guide_open() {
     assert_eq!(
         texts(b.get_handback_notice()),
         [(W2_HB_05.to_owned(), false)]
+    );
+}
+
+#[test]
+fn w2_wire_autoread_waits_then_resumes_on_back() {
+    let (r, _d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    put_hb(&r, HANDBACK_FIXTURE);
+    b.set_sitting_guide_open(false);
+    assert!(
+        run_until(&r.app, 8, read_shown),
+        "resume the original watch"
     );
 }
 
@@ -1923,7 +2002,9 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
                 let _ = tx.send(a);
             }
         }
-        if n >= 60 || started.elapsed() > Duration::from_secs(30) {
+        // Wait for the chooser result to reach the UI, not a fixed number of
+        // turns. Retain the independent wall-clock bound for a stuck picker.
+        if (n >= 6 && !b.get_chooser_open()) || started.elapsed() > Duration::from_secs(35) {
             quit = true;
             slint::quit_event_loop().unwrap();
         }
@@ -2054,6 +2135,7 @@ impl Picker for HeldPicker {
         self.open(reply);
     }
 }
+
 fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
     use std::sync::atomic::{AtomicUsize, Ordering};
     // The route and the step, as a holder opens them.
@@ -2080,7 +2162,7 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
     }
     let enabled = Rc::new(RefCell::new(None));
     let weak = r.app.as_weak();
-    let (t2, en2) = (ticks.clone(), enabled.clone());
+    let t2 = ticks.clone();
     let started = Instant::now();
     let timer = Timer::default();
     let mut quit = false;
@@ -2101,12 +2183,6 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
         } else if n == 1 {
             let _ = b.invoke_open_step(1);
         } else if n == 3 {
-            let label = match button {
-                "folder" => "Choose the sitting folder…",
-                "export" => "Export the plan and start the sitting",
-                _ => "Read the sitting's result from a file…",
-            };
-            let _ = (label, &en2);
             press(&b);
         }
         if started.elapsed() > Duration::from_millis(1200) {
@@ -2465,8 +2541,16 @@ fn save_job_not_started_drops_the_waiting_approval() {
         !sl.get_save_open(),
         "the dialog closes when its job cannot start"
     );
+    assert_eq!(
+        sl.get_save_line().as_str(),
+        "Save could not start. Save again."
+    );
     let shown = b.get_offline_message().to_string();
     let _dir = save_to_file(&r);
+    assert_ne!(
+        sl.get_save_line().as_str(),
+        "Save could not start. Save again."
+    );
     assert!(
         b.get_sitting_guide_open(),
         "an unrelated Save resumed the approval: {}",
@@ -2885,6 +2969,12 @@ pub(crate) fn imported_preset() -> (
     assert!(
         run_until(&app, 60, |a| !a.global::<SaveLoadBridge>().get_running()),
         "the Mint's save job ends"
+    );
+    use refugium_view::saveload::texts;
+    assert_eq!(
+        app.global::<SaveLoadBridge>().get_save_line().as_str(),
+        texts::fill(texts::T2, &[("file name", "w2-test.refugium")]),
+        "the Mint must be saved successfully"
     );
     (app, create, path, guards)
 }
@@ -3388,6 +3478,10 @@ fn brought_after_approval_closes_step_5_until_undone() {
     assert!(b.invoke_open_step(4));
     settle(&r.app);
     assert!(
+        !f13_tick_on(&r.app),
+        "a ticked held approval hides the other-cards question"
+    );
+    assert!(
         !b.invoke_open_step(5),
         "step 5 opened on an approval the import refuses"
     );
@@ -3488,6 +3582,7 @@ fn moh_w_rcv_1_saved_work_path_reaches_kits() {
         Route::CreateSetup,
         "Continue shows Create"
     );
+    assert!(b.get_minted(), "Continue restored the minted wallet");
     assert!(!b.get_kits_open(), "Continue itself does not open Kits");
     common::by_label(&r.app, "Kits").invoke_accessible_default_action();
     settle(&r.app);
@@ -3538,4 +3633,40 @@ fn w2_result_check_note_is_compare_note() {
         .filter(|t| t.starts_with("If they differ, do not press it"))
         .collect();
     assert_eq!(notes, vec![want]);
+}
+
+#[test]
+fn desktop_watch_reports_a_new_unreadable_closing_result() {
+    use slint::Model;
+    let (r, _dir, _p) = phone_exported(true);
+    read_it(&r);
+    mint_lines(&r, hot_lines());
+    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(5));
+    let output = r
+        .create
+        .with_model(&r.app, |m| m.sit_command().unwrap().closing.unwrap().1);
+    let refused = |a: &AppWindow| {
+        a.global::<CreateBridge>()
+            .get_closing_lines()
+            .iter()
+            .any(|s| s.contains("could not be read"))
+    };
+    assert!(!refused(&r.app));
+    std::fs::write(output, b"not a closing result").unwrap();
+    assert!(run_until(&r.app, 8, refused));
+    assert!(!r.app.global::<CreateBridge>().get_closing_pass());
+}
+
+#[test]
+fn handback_picker_uses_the_default_folder_on_first_pick() {
+    let r = rig_with_example(Platform::Other);
+    let home = TempDir::new();
+    std::fs::create_dir_all(home.0.join("sitting")).unwrap();
+    r.create.set_home(home.0.clone());
+    r.app.global::<CreateBridge>().invoke_read_handback_other();
+    assert_eq!(
+        *r.picker.file_starts.borrow(),
+        [Some(home.0.join("sitting"))]
+    );
 }

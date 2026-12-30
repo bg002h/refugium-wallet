@@ -4,7 +4,7 @@
 
 use super::settings::dismissed_entry;
 use super::texts::{fill, t};
-use super::{GridRead, GridWallet, Lock, PartKind, openings, reading_of};
+use super::{GridRead, GridWallet, Lock, Now, PartKind, openings, passed_of, reading_of};
 use crate::balance::{FirstEpoch, sbtc};
 use crate::dashboard::format::{block, epoch_title};
 use crate::epoch::Kind;
@@ -84,6 +84,10 @@ fn arrival_height(w: &GridWallet) -> Option<u64> {
 /// Every arrived coin of the read (GR-12.1), whatever the dismissed set holds.
 pub fn arrived(read: &GridRead) -> Vec<Arrived> {
     let blocks = read.epochs.blocks;
+    let now = Now {
+        blocks,
+        mediantime: read.epochs.mediantime,
+    };
     let mut out = vec![];
     for w in &read.wallets {
         if matches!(read.epochs.o.get(w.k), Some(FirstEpoch::Refused(_)))
@@ -94,21 +98,18 @@ pub fn arrived(read: &GridRead) -> Vec<Arrived> {
         let Some(r) = reading_of(w) else { continue };
         let arrival = arrival_height(w);
         // A date part counts only once its date is reached, not by the epoch's kind alone.
-        let reached = read.epochs.date_passed(w.k, w.e);
+        let passed = passed_of(w, &r, now, read.epochs.date_passed(w.k, w.e), true);
         for c in &w.coins {
             let hit = if c.confirmations == 0 {
                 // An unconfirmed coin arrives when a date part of the label has all its locks reached.
-                openings(&r, None, blocks, reached)
-                    .0
-                    .is_some_and(|d| d <= blocks)
+                openings(&r, None, now, passed)
+                    .date
+                    .is_some_and(|d| d.f <= blocks)
             } else {
                 let h = blocks.saturating_sub(c.confirmations).saturating_add(1);
-                let (date, wait) = openings(&r, Some(h), blocks, reached);
-                let own = match (date, wait) {
-                    (Some(a), Some(b)) => Some(a.min(b)),
-                    (a, b) => a.or(b),
-                };
-                arrival.is_some_and(|a| h >= a) && own.is_some_and(|o| o <= blocks)
+                let own = openings(&r, Some((h, c.time)), now, passed);
+                let open = [own.date, own.wait].iter().flatten().any(|o| o.f <= blocks);
+                arrival.is_some_and(|a| h >= a) && open
             };
             if hit {
                 out.push(Arrived {
@@ -174,7 +175,10 @@ fn banner(read: &GridRead, coins: &[&Arrived], variant: bool) -> Option<Banner> 
 pub fn banners(read: &GridRead, dismissed: &[String]) -> Banners {
     let shown: Vec<Arrived> = arrived(read)
         .into_iter()
-        .filter(|c| !dismissed.contains(&dismissed_entry(&read.set_id, &c.txid, c.vout)))
+        .filter(|c| {
+            c.txid.is_empty()
+                || !dismissed.contains(&dismissed_entry(&read.set_id, &c.txid, c.vout))
+        })
         .collect();
     let main: Vec<&Arrived> = shown.iter().filter(|c| c.s == 0).collect();
     let variant: Vec<&Arrived> = shown.iter().filter(|c| c.s > 0).collect();
@@ -187,18 +191,12 @@ pub fn banners(read: &GridRead, dismissed: &[String]) -> Banners {
 /// The dismissed set after `Dismiss` on `banner` of `read`: the old entries still listed by the read, plus the
 /// banner's coins (a spent coin leaves the set at the next read that does not list it, GR-12.3).
 pub fn dismiss(read: &GridRead, dismissed: &[String], banner: &Banner) -> Vec<String> {
-    let listed: Vec<String> = read
-        .wallets
-        .iter()
-        .flat_map(|w| w.coins.iter())
-        .map(|c| dismissed_entry(&read.set_id, &c.txid, c.vout))
-        .collect();
-    let mut out: Vec<String> = dismissed
-        .iter()
-        .filter(|d| listed.contains(d))
-        .cloned()
-        .collect();
+    let mut out = prune(read, dismissed);
     for (txid, vout) in &banner.coins {
+        // An absent outpoint cannot identify a coin on the next read.
+        if txid.is_empty() {
+            continue;
+        }
         let e = dismissed_entry(&read.set_id, txid, *vout);
         if !out.contains(&e) {
             out.push(e);
@@ -213,6 +211,7 @@ pub fn prune(read: &GridRead, dismissed: &[String]) -> Vec<String> {
         .wallets
         .iter()
         .flat_map(|w| w.coins.iter())
+        .filter(|c| !c.txid.is_empty())
         .map(|c| dismissed_entry(&read.set_id, &c.txid, c.vout))
         .collect();
     dismissed

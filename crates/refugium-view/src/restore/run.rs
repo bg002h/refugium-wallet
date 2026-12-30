@@ -93,6 +93,8 @@ pub struct RunCall {
     /// Set by Cancel while a scan record write waits for the lock (erratum
     /// D24-E10).
     pub(crate) cancel: Arc<AtomicBool>,
+    /// The inputs the run was started with: its end counts for no others.
+    pub(crate) generation: u64,
 }
 
 /// Walk-create F10 (Brian 2026-12-11): the margin before the approval's node median time,
@@ -136,6 +138,12 @@ pub(crate) struct ObservePlan {
     pub rescan_from: Option<u64>,
     /// "Nothing is missing": the run is the check alone, no other call.
     pub only: bool,
+    /// Where the wallet's first scan started, as its state says (a created wallet's: its birth):
+    /// the missing-payments line speaks for a late start then. `None`: item 5 compares Core's own
+    /// import time with the plan's start.
+    pub start: Option<u64>,
+    /// The session tip's height (0 without one): a start above it is no block of this node yet.
+    pub tip: u64,
 }
 
 /// MOH 5.3: the birth an observation sets.
@@ -232,6 +240,9 @@ pub struct RunDone {
     pub(crate) started: Option<u64>,
     /// MOH 5.3: the birth this run's observation sets.
     pub(crate) observed: Option<Observed>,
+    /// Core holds every descriptor, but its scan started later (at this time) than this restore's
+    /// own start: no recorded or remembered end covers this restore.
+    pub(crate) held_late: Option<u64>,
 }
 
 impl RunDone {
@@ -329,6 +340,10 @@ struct Steps<'a, 'r> {
     started: Option<u64>,
     /// MOH 5.3: the birth the observation sets.
     observed: Option<Observed>,
+    /// The latest `timestamp` of the wanted descriptors Core holds, when Core gives one.
+    held_since: Option<u64>,
+    /// As [`RunDone::held_late`].
+    held_late: Option<u64>,
 }
 
 /// A scan record write's wait for the lock, told to the model as
@@ -484,12 +499,22 @@ impl Steps<'_, '_> {
             return Err(Stop::Outcome(Outcome::Scanning(p)));
         }
         let raw = self.call(true, Method::ListDescriptors, vec![])?;
-        let held: Vec<String> = value(&raw)
+        let listed = value(&raw)
             .and_then(|v| v.get("descriptors").and_then(Value::as_array).cloned())
-            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListDescriptors)))?
+            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListDescriptors)))?;
+        let held: Vec<String> = listed
             .iter()
             .filter_map(|d| d.get("desc").and_then(Value::as_str).map(str::to_owned))
             .collect();
+        let wanted = &self.call.descriptors;
+        self.held_since = listed
+            .iter()
+            .filter(|d| {
+                let desc = d.get("desc").and_then(Value::as_str);
+                wanted.iter().any(|w| Some(w.descriptor.as_str()) == desc)
+            })
+            .filter_map(|d| d.get("timestamp").and_then(Value::as_u64))
+            .max();
         Ok(self
             .call
             .descriptors
@@ -752,6 +777,39 @@ impl Steps<'_, '_> {
         Ok(outcome)
     }
 
+    /// When the scan Core made when it took the descriptors started, if that is later than this
+    /// restore's own start (code 1's date, the month's first day, the floor): payments before it
+    /// were never looked for. `None` when the wallet's state knows its start, or Core gives no
+    /// time.
+    fn started_late(&mut self) -> Step<Option<u64>> {
+        let Some(since) = self
+            .held_since
+            .filter(|_| self.call.observe.start.is_none())
+        else {
+            return Ok(None);
+        };
+        let late = match self.call.plan {
+            StartPlan::Whole => false,
+            StartPlan::Birth { date, .. } => since > date,
+            StartPlan::Month { first } => since > first,
+            StartPlan::Floor(floor) => since > self.block_median(floor)?,
+        };
+        Ok(late.then_some(since))
+    }
+
+    /// Whether the scan Core made when it took the descriptors started later than the start the
+    /// wallet's state knows: the state speaks of a scan on another computer, or of a rescan here.
+    /// Nothing tells the two apart, so an empty list then says nothing of the birth, and a scan
+    /// that ended here lately does not take the offer away.
+    fn started_elsewhere(&mut self) -> Step<bool> {
+        match (self.held_since, self.call.observe.start) {
+            // The node is behind that block: nothing here says that its payments were looked for.
+            (Some(_), Some(start)) if start > self.call.observe.tip => Ok(true),
+            (Some(since), Some(start)) => Ok(since > self.block_median(start)?),
+            _ => Ok(false),
+        }
+    }
+
     fn all(&mut self) -> Step<Outcome> {
         if self.call.observe.only {
             self.observe(true)?;
@@ -769,8 +827,13 @@ impl Steps<'_, '_> {
                 // 5a or 5b (rows E11, E12): no rescan by itself (rescan
                 // ruling 2026-10-21); an earlier session's recent end gives
                 // 5b (STOP 1 ruled); the model decides the offer.
-                let recent = !self.call.scanned && self.recent_end();
-                if self.call.observe.catch_up && self.call.observe.held.is_some() {
+                self.held_late = self.started_late()?;
+                let late = self.held_late.is_some() || self.started_elsewhere()?;
+                let recent = !late && !self.call.scanned && self.recent_end();
+                // A scan cut off before its end counts for nothing (MOH 5.3): Core holds the
+                // descriptors, but an empty wallet then says nothing of the birth.
+                let cut = self.call.records.cut_off(&self.call.record_key());
+                if self.call.observe.catch_up && self.call.observe.held.is_some() && !cut && !late {
                     self.observe(false)?;
                 }
                 return Ok(Outcome::Watching {
@@ -810,7 +873,7 @@ pub fn run_watch(
     clock: &dyn Clock,
     report: &mut dyn FnMut(Progress),
 ) -> RunDone {
-    let (outcome, end, started, observed) = {
+    let (outcome, end, started, observed, held_late) = {
         let mut steps = Steps {
             job: JobRun::new(&call.ticket, core, clock),
             call: &call,
@@ -820,12 +883,15 @@ pub fn run_watch(
             scan_from: call.scan_from,
             started: None,
             observed: None,
+            held_since: None,
+            held_late: None,
         };
         let outcome = match steps.all() {
             Ok(o) | Err(Stop::Outcome(o)) => o,
             Err(Stop::Reply) => Outcome::Ended,
         };
-        (outcome, steps.job.end(), steps.started, steps.observed)
+        let (started, observed, held_late) = (steps.started, steps.observed, steps.held_late);
+        (outcome, steps.job.end(), started, observed, held_late)
     };
     RunDone {
         call,
@@ -833,5 +899,6 @@ pub fn run_watch(
         outcome,
         started,
         observed,
+        held_late,
     }
 }

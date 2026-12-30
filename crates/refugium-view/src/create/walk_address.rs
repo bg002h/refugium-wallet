@@ -6,6 +6,7 @@
 
 use mr_codec::api::ScriptedIo;
 use refugium_node::core::{Core, Method};
+use refugium_node::identity::Identity;
 use refugium_node::job::{JobEnd, JobKind, JobRun};
 use refugium_node::node::{Clock, Node, NodeState, Ticket};
 use serde_json::{Value, json};
@@ -28,6 +29,8 @@ pub const OP_ADDR_WAITING: &str = refugium_words::create::READING_THIS_ADDRESS_F
 enum Halt {
     /// An outcome of its own.
     Line(String),
+    /// The first epoch that still hands out an address is this later one, and the line that says so.
+    Later(u64, String),
     /// A reply ended it.
     Reply,
 }
@@ -40,8 +43,17 @@ pub struct WalkAddressCall {
     k: usize,
     e: u64,
     name: String,
-    generation: u64,
+    stamp: Stamp,
     digest: String,
+}
+
+/// Whose first address a job reads: nothing else takes its result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Stamp {
+    /// Create's wallet, in one state of its inputs.
+    Create(Identity),
+    /// Restore's inputs, by the model's count of their changes: a window has one Restore model.
+    Restore(u64),
 }
 
 impl WalkAddressCall {
@@ -59,7 +71,7 @@ impl WalkAddressCall {
             k: 0,
             e: epoch,
             name,
-            generation,
+            stamp: Stamp::Restore(generation),
             digest: String::new(),
         }
     }
@@ -82,17 +94,19 @@ pub struct WalkAddressDone {
     end: JobEnd,
     /// The address, or the line to show in its place; `None` when a reply ended the job.
     result: Option<Result<String, String>>,
+    /// The later epoch the wallet has moved to, when that is why there is no address.
+    later: Option<u64>,
     k: usize,
     e: u64,
-    generation: u64,
+    stamp: Stamp,
     digest: String,
 }
 
 impl WalkAddressDone {
-    /// The node takes the job's end; the generation and the address or line come back.
-    pub(crate) fn settle(self, node: &mut Node) -> (u64, Option<Result<String, String>>) {
+    /// The node takes the job's end; whose it is and the address or line come back.
+    pub(crate) fn settle(self, node: &mut Node) -> (Stamp, Option<Result<String, String>>) {
         node.finish_job(self.ticket, self.end);
-        (self.generation, self.result)
+        (self.stamp, self.result)
     }
 }
 
@@ -110,26 +124,28 @@ pub fn run_walk_address(
         k,
         e,
         name,
-        generation,
+        stamp,
         digest,
     } = call;
     let mut job = JobRun::new(&ticket, core, clock);
     let ready = crate::restore::check::prepared(inputs, crate::restore::session_network())
         .map_err(Halt::Line);
-    let result = match ready.and_then(|inputs| steps(&inputs, (k, e), &name, &mut job, api, export))
-    {
-        Ok(a) => Some(Ok(a)),
-        Err(Halt::Line(l)) => Some(Err(l)),
-        Err(Halt::Reply) => None,
-    };
+    let (result, later) =
+        match ready.and_then(|inputs| steps(&inputs, (k, e), &name, &mut job, api, export)) {
+            Ok(a) => (Some(Ok(a)), None),
+            Err(Halt::Line(l)) => (Some(Err(l)), None),
+            Err(Halt::Later(first, l)) => (Some(Err(l)), Some(first)),
+            Err(Halt::Reply) => (None, None),
+        };
     let end = job.end();
     WalkAddressDone {
         ticket,
         end,
         result,
+        later,
         k,
         e,
-        generation,
+        stamp,
         digest,
     }
 }
@@ -162,13 +178,14 @@ fn steps(
         api,
     ) {
         FirstEpoch::Epoch(first) if first > e => {
-            return Err(Halt::Line(fill(
+            let line = fill(
                 FIRST_ADDRESS_TOO_CLOSE,
                 &[
                     ("<H>", &tip.blocks.to_string()),
                     ("<date>", &super::approve::human_date(tip.mediantime)),
                 ],
-            )));
+            );
+            return Err(Halt::Later(first, line));
         }
         FirstEpoch::Epoch(_) => {}
         FirstEpoch::None => {
@@ -270,7 +287,7 @@ impl CreateModel {
             k: refuge,
             e,
             name,
-            generation: self.generation,
+            stamp: Stamp::Create(self.generation.clone()),
             digest,
         })
     }
@@ -281,13 +298,14 @@ impl CreateModel {
             ticket,
             end,
             result,
+            later,
             k,
             e,
-            generation,
+            stamp,
             digest,
         } = done;
         node.finish_job(ticket, end);
-        if generation != self.generation {
+        if stamp != Stamp::Create(self.generation.clone()) {
             return;
         }
         if self.minted.as_ref().is_none_or(|m| m.view.digest != digest) {
@@ -295,6 +313,10 @@ impl CreateModel {
         }
         let Some(w) = self.walk_mut() else { return };
         if w.input().refuges.get(k).is_none_or(|r| r.epoch != e) {
+            return;
+        }
+        if let Some(first) = later {
+            w.move_to_epoch(k, first);
             return;
         }
         match result {

@@ -20,7 +20,7 @@ use support::{CARD, PLATE0, PLATE1, SC0, SC1};
 mod support;
 
 const NOW: u64 = 1_790_986_000;
-const SIGNET_GENESIS: &str = "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6";
+const SIGNET_BLOCK_1: &str = "00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53";
 
 struct FixedClock;
 impl Clock for FixedClock {
@@ -41,10 +41,10 @@ fn cand(folder: &str, port: u16) -> Candidate {
     }
 }
 
-/// A fake node: its chain, its genesis block, and whether it is synced.
+/// A fake node: its chain, its block 1, and whether it is synced.
 struct Fake {
     chain: &'static str,
-    genesis: &'static str,
+    block_1: &'static str,
     synced: bool,
 }
 
@@ -65,8 +65,8 @@ fn script(f: &Fake) -> ScriptedCore {
     if f.synced && f.chain == "signet" {
         sc.reply(Method::ListWallets, serde_json::json!([]));
     }
-    // Every chain answers getblockhash 0, so a drop by chain is not hidden by the genesis drop.
-    sc.reply(Method::GetBlockHash, serde_json::json!(f.genesis));
+    // Every chain answers getblockhash 1, so a drop by chain is not hidden by the block 1 drop.
+    sc.reply(Method::GetBlockHash, serde_json::json!(f.block_1));
     sc
 }
 
@@ -87,7 +87,7 @@ fn fleet(nodes: &[(&Candidate, Fake)]) -> Box<CoreFactory> {
 fn good() -> Fake {
     Fake {
         chain: "signet",
-        genesis: SIGNET_GENESIS,
+        block_1: SIGNET_BLOCK_1,
         synced: true,
     }
 }
@@ -112,19 +112,35 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
     assert_eq!(node.state(), &NodeState::Synced);
     assert_eq!(m.current_step(), 2);
     assert_eq!(m.rail_status(&node, 1), RailStatus::Done);
+    m.open_step(3);
+    assert_eq!(m.current_step(), 3);
+    let late = discover::discover(
+        net,
+        std::slice::from_ref(&a),
+        &*fleet(&[(&a, good())]),
+        &FixedClock,
+    );
+    assert!(matches!(late, Discovery::One(_)));
+    m.apply_discovery(&mut node, net, late);
+    assert_eq!(
+        m.current_step(),
+        3,
+        "late discovery must not rewind Restore"
+    );
+    m.open_step(2);
     // Back reaches R2, showing it connected.
     assert!(m.back());
     assert_eq!(m.current_step(), 1);
     assert_eq!(m.r2_page(&node), R2Page::Connected);
 
-    // A testnet4 node, a custom signet (chain signet, another genesis) and a
+    // A testnet4 node, a custom signet (chain signet, another block 1) and a
     // node that does not answer are dropped: the one good node is connected alone.
     let make = fleet(&[
         (
             &a,
             Fake {
                 chain: "testnet4",
-                genesis: SIGNET_GENESIS,
+                block_1: SIGNET_BLOCK_1,
                 synced: true,
             },
         ),
@@ -132,7 +148,7 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
             &b,
             Fake {
                 chain: "signet",
-                genesis: "00000000000000000000000000000000000000000000000000000000000000aa",
+                block_1: "00000000000000000000000000000000000000000000000000000000000000aa",
                 synced: true,
             },
         ),
@@ -258,6 +274,10 @@ fn moh_restore_page_named_and_headlined() {
             !text.to_ascii_lowercase().contains("public page"),
             "{name} still holds \"public page\""
         );
+    }
+    let kits = include_str!("../../mr-gui-ui/ui/round/create.slint");
+    for label in ["Show wallet restore page", "Print wallet restore page"] {
+        assert!(kits.contains(&format!("label: \"{label}\"")));
     }
     // R3's instruction names the page.
     assert_eq!(
@@ -540,6 +560,28 @@ fn script_block(sc: &ScriptedCore, h: u64) {
 
 /// The restore set read by scanning, with `code1` when given, checked on the real mr.
 fn read_and_check(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> RestoreModel {
+    let mut m = read_codes(code1, node);
+    ws::check(&mut m, node, sc);
+    m
+}
+
+/// [`read_and_check`] with the Check's tip at the fake chain's own time, 2027-05-27: a month up to
+/// May 2027 has come.
+fn read_and_check_in_may(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> RestoreModel {
+    let mut m = read_codes(code1, node);
+    ws::check_at_time(
+        &mut m,
+        node,
+        sc,
+        &refugium_view::restore::RealApi,
+        TIP,
+        mt(TIP),
+    );
+    assert!(m.step5(node).state.watchable());
+    m
+}
+
+fn read_codes(code1: Option<&str>, node: &mut Node) -> RestoreModel {
     let mut m = RestoreModel::new();
     let all = [
         code1.unwrap_or(""),
@@ -554,7 +596,6 @@ fn read_and_check(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> Re
     for s in all.into_iter().filter(|s| !s.is_empty()) {
         m.scan_public_records(node, s).unwrap();
     }
-    ws::check(&mut m, node, sc);
     m
 }
 
@@ -608,6 +649,29 @@ fn run_first_obs(
     sc.reply(Method::GetWalletInfo, ws::walletinfo(1));
     after();
     ws::watch(m, node, sc);
+}
+
+/// A record of an earlier build can hold a name as it was typed. Restore's code 1 is then the
+/// line the wallet restore page printed: one line that code 1's reader takes, with that name.
+#[test]
+fn moh_state_code1_is_the_pages_line_for_a_name_as_typed() {
+    let approval = json!({
+        "network": "signet", "height": 301_234, "tip_source": "node",
+        "median_time": utc(2026, 12, 14) + 3_600,
+    });
+    for name in [
+        " Owner and Heir ",
+        "Owner\nand Heir",
+        "\tOwner and Heir\r\n",
+    ] {
+        let record =
+            refugium_view::create::a8::wallet_state_record(&approval, name, ws::NOW).unwrap();
+        let state = WalletState::from_record(&record).unwrap();
+        assert_eq!(state.code1().as_deref(), Some(BIRTH), "{name:?}");
+    }
+    let record = refugium_view::create::a8::wallet_state_record(&approval, " \n ", ws::NOW);
+    let state = WalletState::from_record(&record.unwrap()).unwrap();
+    assert_eq!(state.code1(), None, "a name with no letter makes no code 1");
 }
 
 #[test]
@@ -743,6 +807,51 @@ fn moh_r4_month_year_and_floors() {
     assert_eq!(u.month_input(), None);
     u.set_month(5, "26");
     assert_eq!(u.month_input(), None);
+}
+
+/// A birth month after the current one is a slip of the keys: Watch refuses it in one line, and no
+/// scan starts so late that it would miss the payments before it.
+#[test]
+fn a_birth_month_that_has_not_come_is_refused() {
+    const NOT_YET: &str = "That month has not come yet. Type the month in which the wallet was made, or leave it empty.";
+    // "Current" is the node's median time, here in May 2027, whatever the computer's clock says.
+    let (mut node, sc) = node_at(TIP);
+    assert!((utc(2027, 5, 1)..utc(2027, 6, 1)).contains(&mt(TIP)));
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
+    let refused = |m: &RestoreModel, node: &Node| {
+        for clock in [0, utc(2080, 1, 1)] {
+            assert_eq!(m.month_refusal(node, clock), Some(NOT_YET));
+        }
+        let g = m.watch_gate(node);
+        assert_eq!((g.enabled, g.reason.as_deref()), (false, Some(NOT_YET)));
+    };
+    let accepted = |m: &RestoreModel, node: &Node| {
+        assert_eq!(m.month_refusal(node, 0), None);
+        assert!(m.watch_gate(node).enabled);
+    };
+    // 2072 typed for 2027.
+    m.set_month(5, "2072");
+    refused(&m, &node);
+    let asked = sc.calls().len();
+    let g = m.begin_watch(&mut node).expect_err("no watch begins");
+    assert_eq!(g.reason.as_deref(), Some(NOT_YET));
+    assert_eq!(sc.calls().len(), asked, "nothing was asked of Core");
+    // The next month is too late, the current one is not; an empty or half-typed one is none.
+    m.set_month(6, "2027");
+    refused(&m, &node);
+    for (month, year) in [(5, "2027"), (12, "2026"), (0, "2072"), (5, "207"), (5, "")] {
+        m.set_month(month, year);
+        accepted(&m, &node);
+    }
+    // With code 1 read the month is not asked, so it stops nothing.
+    let mut known = read_and_check_in_may(Some(BIRTH), &mut node, &sc);
+    known.set_month(5, "2072");
+    accepted(&known, &node);
+    // No synced node: the computer's clock says which month it is, a day of leeway before it.
+    let off = Node::new(Network::signet(), resolve());
+    m.set_month(3, "2027");
+    assert_eq!(m.month_refusal(&off, utc(2027, 2, 27)), Some(NOT_YET));
+    assert_eq!(m.month_refusal(&off, utc(2027, 3, 1)), None);
 }
 
 #[test]
@@ -980,15 +1089,15 @@ fn press_nothing(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
 use std::time::Duration;
 
 /// A month well after the floor: S is above it.
-const LATE_MONTH: (u8, &str) = (6, "2027");
+const LATE_MONTH: (u8, &str) = (5, "2027");
 
 fn late_first_scan() -> (Node, ScriptedCore, RestoreModel) {
     let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(None, &mut node, &sc);
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
     sc.clear();
     m.set_month(LATE_MONTH.0, LATE_MONTH.1);
     run_first(&mut m, &mut node, &sc, || {
-        let h = script_h(&sc, TIP, utc(2027, 5, 1));
+        let h = script_h(&sc, TIP, utc(2027, 4, 1));
         assert!(h - 144 > 300_000);
         script_block(&sc, h - 144);
     });
@@ -1394,7 +1503,7 @@ fn moh_p_r2_one_unsynced_node_shows_syncing() {
         &a,
         Fake {
             chain: "signet",
-            genesis: SIGNET_GENESIS,
+            block_1: SIGNET_BLOCK_1,
             synced: false,
         },
     )]);
@@ -1426,10 +1535,15 @@ fn moh_p_r3_incomplete_plate_holds_the_check_and_birth_repeat_and_conflict() {
     m.scan_public_records(&n, p1[1]).unwrap();
     assert!(m.auto_check_due());
 
-    // The same code 1 twice: the repeat is not counted as added; a different one is refused.
+    // The same code 1 twice: the repeat is not counted as added. A later one replaces it.
     let mut m = RestoreModel::new();
     let first = m.scan_public_records(&n, BIRTH).unwrap();
     assert!(first.contains("1 added · 0 already entered."), "{first}");
+    assert_eq!(
+        m.scan_public_records(&n, "wallet birth: signet bad date Owner"),
+        Err("The wallet birth line cannot be read. Scan or copy the complete Wallet birth code again.".into())
+    );
+    assert_eq!(m.birth_code(), Some(BIRTH));
     let again = m.scan_public_records(&n, BIRTH).unwrap();
     assert!(again.contains("0 added · 1 already entered."), "{again}");
     // A different one replaces it, with no refusal (Brian 2026-12-14, "Later replaces").
@@ -1557,10 +1671,10 @@ fn moh_r5_count_follows_the_deposit_epoch() {
     let (node, _sc) = node_at(1_300_000);
     let mut m = ws::restore_set();
     m.device_epoch_refresh(&node);
-    let (_, file) = m
+    let file = m
         .device_registration_file(&node)
         .expect("d(0)'s policy registers");
-    let file: Value = serde_json::from_slice(&file).unwrap();
+    let file: Value = serde_json::from_slice(&file.bytes).unwrap();
     assert!(
         file["desc_template"]
             .as_str()
@@ -1594,7 +1708,7 @@ fn moh_restore_device_key_registers() {
         let mut m = ws::model(CARD, &[&format!("@0={PLATE0}")], &[SC0, SC1]);
         m.scan_public_records(&node, own).unwrap();
         m.device_epoch_refresh(&node);
-        let (name, file) = m
+        let file = m
             .device_registration_file(&node)
             .unwrap_or_else(|e| panic!("{own}: {e}"));
         m.device_open();
@@ -1621,10 +1735,1127 @@ fn moh_restore_device_key_registers() {
             )
         });
         m.finish_device_address(&mut node, done);
-        (name, file, format!("{:?}", m.device_view(&node)))
+        (file, format!("{:?}", m.device_view(&node)))
     };
     let want = run(&format!("@1={PLATE1}"));
     for own in [record, marked, line.as_str()] {
         assert_eq!(run(own), want, "{own}");
     }
+}
+
+#[test]
+fn pre_unix_wallet_birth_scans_from_genesis() {
+    for date in ["0000-01-01", "1969-12-31", "1970-01-01"] {
+        let (mut node, sc) = node_at(TIP);
+        let code = format!("wallet birth: signet 301234 {date} Owner and Heir");
+        let mut m = read_and_check(Some(&code), &mut node, &sc);
+        assert_eq!(m.birth_code(), Some(code.as_str()));
+        sc.clear();
+        run_first(&mut m, &mut node, &sc, || {
+            assert_eq!(script_h(&sc, TIP, 0), 0);
+        });
+        // Core starts at genesis when rescanblockchain has no parameters.
+        let mut imports = 0;
+        let mut scans = 0;
+        for e in sc.events() {
+            if let Event::Call { method, params, .. } = e {
+                match method {
+                    Method::ImportDescriptors => {
+                        for entry in params[0].as_array().unwrap() {
+                            assert_eq!(entry["timestamp"], json!(0), "{date}");
+                            imports += 1;
+                        }
+                    }
+                    Method::RescanBlockchain => {
+                        assert!(params.is_empty(), "{date}");
+                        scans += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(imports > 0);
+        assert_eq!(scans, 1);
+    }
+}
+
+/// A search that ends after the holder connected a node by hand keeps the holder's node, whatever
+/// it found: at any step the node would change with no word, and a node still syncing would take
+/// the place of a synced one.
+#[test]
+fn moh_r2_late_search_keeps_the_holders_own_node() {
+    let net = Network::signet();
+    let (own, a, b) = (cand("/own", 38400), cand("/a", 38332), cand("/b", 38333));
+    let syncing = || Fake {
+        synced: false,
+        ..good()
+    };
+    let make = |x: Fake, y: Fake| fleet(&[(&own, good()), (&a, x), (&b, y)]);
+    let find =
+        |cs: &[Candidate], x: Fake| discover::discover(net, cs, &*make(x, good()), &FixedClock);
+    for (what, late) in [
+        ("one", find(std::slice::from_ref(&a), good())),
+        (
+            "one still syncing",
+            find(std::slice::from_ref(&a), syncing()),
+        ),
+        ("two", find(&[a.clone(), b.clone()], good())),
+        ("none", find(&[], good())),
+    ] {
+        for step in [1, 2, 3, 5] {
+            let mut node = Node::new(net, resolve());
+            let mut m = RestoreModel::new();
+            node.edit_port("38400");
+            node.edit_cookie_file("/own/signet/.cookie");
+            node.connect_with(&*make(good(), good()), &FixedClock, &resolve)
+                .unwrap();
+            assert_eq!(node.state(), &NodeState::Synced);
+            assert!(m.open_step(step));
+            let epoch = node.results_epoch();
+            m.apply_discovery(&mut node, net, late.clone());
+            assert_eq!(node.state(), &NodeState::Synced, "{what} at step {step}");
+            assert_eq!(
+                node.connected_to().unwrap().0,
+                38400,
+                "{what} at step {step}"
+            );
+            assert_eq!(node.results_epoch(), epoch, "{what} at step {step}");
+            assert_eq!(m.current_step(), step, "{what} at step {step}");
+            assert_eq!(m.r2_page(&node), R2Page::Connected, "{what} at step {step}");
+        }
+    }
+}
+
+/// The same for a node typed or connected while the search runs and not (yet) synced: neither the
+/// node nor its fields change. A search that starts after the typing is the holder's own.
+#[test]
+fn moh_r2_late_search_keeps_a_node_typed_meanwhile() {
+    let net = Network::signet();
+    let (own, a) = (cand("/own", 38400), cand("/a", 38332));
+    let found = discover::discover(
+        net,
+        std::slice::from_ref(&a),
+        &*fleet(&[(&a, good())]),
+        &FixedClock,
+    );
+    let syncing = Fake {
+        synced: false,
+        ..good()
+    };
+    for (what, answers) in [
+        ("not connected yet", None),
+        ("connecting", Some(None)),
+        ("still syncing", Some(Some(syncing))),
+        ("no answer", Some(Some(Fake { ..good() }))),
+    ] {
+        let mut node = Node::new(net, resolve());
+        let mut m = RestoreModel::new();
+        m.begin_search(&node);
+        node.edit_port("38400");
+        node.edit_cookie_file("/own/signet/.cookie");
+        let mut running = None;
+        match answers {
+            None => {}
+            Some(None) => running = Some(node.begin_connect(&resolve).unwrap()),
+            Some(Some(f)) => {
+                let nodes = [(&own, f)];
+                let nodes = if what == "no answer" {
+                    &[][..]
+                } else {
+                    &nodes[..]
+                };
+                node.connect_with(&*fleet(nodes), &FixedClock, &resolve)
+                    .unwrap();
+            }
+        }
+        let before = (node.state().clone(), node.connected_to().map(|c| c.0));
+        m.apply_discovery(&mut node, net, found.clone());
+        assert_eq!(node.port_field(), "38400", "{what}");
+        assert_eq!(node.cookie_field(), "/own/signet/.cookie", "{what}");
+        assert_eq!(
+            (node.state().clone(), node.connected_to().map(|c| c.0)),
+            before,
+            "{what}"
+        );
+        assert_eq!(m.current_step(), 1, "{what}");
+        assert_eq!(node.running().is_some(), running.is_some(), "{what}");
+    }
+    let mut node = Node::new(net, resolve());
+    let mut m = RestoreModel::new();
+    node.edit_port("38400");
+    m.begin_search(&node);
+    m.apply_discovery(&mut node, net, found);
+    assert_eq!(node.connected_to().map(|c| c.0), Some(38332));
+}
+
+/// Create's finish watches its own wallet with the holder's wallet set aside: neither the birth
+/// nor the scan start it finds may enter the holder's saved work. That wallet, restored on
+/// another Core, would start its scan after its first payments.
+#[test]
+fn moh_5_3_create_finish_leaves_the_holders_wallet_state() {
+    use refugium_view::restore::HeldInputs;
+    use refugium_view::saveload::format::Record;
+    let mut birth = birth_json(301_234, false);
+    birth["name"] = json!("Wallet A");
+    let mine = json!({"schema": 1, "birth": birth, "scan_from": 301_090, "missing": null,
+        "seats": []});
+    let state_of = |m: &RestoreModel| -> Option<Value> {
+        m.to_draft()
+            .iter()
+            .find(|r| r.kind == KIND_WALLET_STATE)
+            .map(|r| serde_json::from_slice(&r.data).unwrap())
+    };
+    let restored_scan = |saved: &[Record]| {
+        let (mut node, sc) = node_at(TIP);
+        let mut m = RestoreModel::new();
+        assert!(m.from_draft(saved));
+        let b = state_of(&m).unwrap()["birth"].clone();
+        let d = chrono::NaiveDate::parse_from_str(b["date"].as_str().unwrap(), "%Y-%m-%d");
+        let date = d.unwrap().and_hms_opt(0, 0, 0).unwrap().and_utc();
+        ws::check(&mut m, &mut node, &sc);
+        sc.clear();
+        run_first(&mut m, &mut node, &sc, || {
+            let h = script_h(&sc, TIP, date.timestamp() as u64);
+            script_block(&sc, h.min(b["height"].as_u64().unwrap()) - 144);
+        });
+        import_stamps_and_passes(&sc).1
+    };
+    for (saved, first_import) in [(true, true), (true, false), (false, true), (false, false)] {
+        let what = format!("saved {saved}, first import {first_import}");
+        let (mut node, sc) = node_at(TIP);
+        let base = read_and_check(None, &mut node, &sc);
+        let texts = |v: Vec<&refugium_view::field_guard::GuardedText>| -> Vec<String> {
+            v.iter().map(|t| t.text().to_owned()).collect()
+        };
+        let given = HeldInputs {
+            card: base.card_values(),
+            digest: base.digest_value().unwrap_or_default(),
+            plates: texts(base.plates()),
+            seat_checks: texts(base.seat_checks()),
+            born: None,
+        };
+        let mut draft = base.to_draft();
+        if saved {
+            draft.push(Record {
+                kind: KIND_WALLET_STATE,
+                tier: 2,
+                data: serde_json::to_vec(&mine).unwrap(),
+            });
+        }
+        let mut m = RestoreModel::new();
+        assert!(m.from_draft(&draft), "{what}");
+        let before = state_of(&m);
+        assert_eq!(before.is_some(), saved, "{what}");
+        m.hold(given);
+        ws::check(&mut m, &mut node, &sc);
+        sc.clear();
+        let after = || observe(&sc, 311_000, Some(&[]), Some(310_856));
+        if first_import {
+            run_first_obs(&mut m, &mut node, &sc, || script_block(&sc, 300_000), after);
+        } else if saved {
+            watch_reopened(&mut m, &mut node, &sc, after);
+        } else {
+            watch_reopened(&mut m, &mut node, &sc, || {});
+        }
+        let during = m.to_draft();
+        if saved {
+            assert_eq!(restored_scan(&during), [json!(300_955)], "{what}");
+        }
+        assert_eq!(state_of(&m), before, "{what}: saved during the finish");
+        m.release_held();
+        assert_eq!(state_of(&m), before, "{what}: after it");
+    }
+}
+
+// ---- deep-read rw-restore 2026-12-25 ------------------------------------------------------
+
+/// `listdescriptors` as Core gives it: each descriptor with the `timestamp` it was imported at.
+fn held_since(time: u64) -> Value {
+    let mut v = ws::listdescriptors(&ws::desc_texts(&ws::descriptors()));
+    for d in v["descriptors"].as_array_mut().unwrap() {
+        d["timestamp"] = json!(time);
+    }
+    v
+}
+
+/// The first import, cut: Core has the descriptors, its scan never ended.
+fn cut_first_import(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+    sc.clear();
+    ws::listed(sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
+    script_h(sc, TIP, utc(2026, 12, 14));
+    script_block(sc, 301_099 - 144);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.fail(Method::ImportDescriptors, Failure::NoReply);
+    ws::watch(m, node, sc);
+}
+
+/// A scan cut off counts for nothing (spec 5.3): the next opening finds every descriptor in Core
+/// (`importdescriptors` adds them before it scans) and an empty wallet, and the birth stays.
+#[test]
+fn deep_read_cut_first_scan_never_rolls_the_birth() {
+    use refugium_view::restore::scan_record::MemoryRecords;
+    let records = std::sync::Arc::new(MemoryRecords::default());
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    m.set_scan_records(records.clone());
+    cut_first_import(&mut m, &mut node, &sc);
+
+    // The next session: the same page is scanned again.
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    m.set_scan_records(records);
+    sc.clear();
+    watch_reopened(&mut m, &mut node, &sc, || {
+        observe(&sc, TIP, Some(&[]), Some(TIP - 144))
+    });
+    assert!(!m.scanned(&node), "the offer stands");
+    let page = m.restored_page(&node).unwrap();
+    assert_eq!(page.codes[0].string, BIRTH, "the page's code 1");
+}
+
+/// The first restore was scanned from a month that is too late; the next one, an hour later, reads
+/// code 1. Nothing older was ever scanned, so the birth stays and the rescan is offered.
+#[test]
+fn deep_read_earlier_start_than_the_held_scan_is_offered() {
+    use refugium_view::restore::scan_record::MemoryRecords;
+    let records = std::sync::Arc::new(MemoryRecords::default());
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
+    m.set_scan_records(records.clone());
+    sc.clear();
+    m.set_month(LATE_MONTH.0, LATE_MONTH.1);
+    let mut s = 0;
+    run_first(&mut m, &mut node, &sc, || {
+        s = script_h(&sc, TIP, utc(2027, 4, 1)) - 144;
+        script_block(&sc, s);
+    });
+    assert!(m.missing_line(&node).is_some());
+
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    m.set_scan_records(records);
+    sc.clear();
+    ws::listed(&sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, held_since(mt(s)));
+    observe(&sc, TIP, Some(&[]), Some(TIP - 144));
+    ws::watch(&mut m, &mut node, &sc);
+    let page = m.restored_page(&node).unwrap();
+    let told = m.missing_line(&node).is_some() || m.offer_note(&node).is_some();
+    assert!(
+        told,
+        "blocks 301,099 to {s} were never scanned, and nothing says so"
+    );
+    assert_eq!(page.codes[0].string, BIRTH, "the page's code 1");
+    let offer = m.step6(&node, Duration::ZERO);
+    assert_eq!(
+        offer.lines,
+        [format!(
+            "Bitcoin Core may have looked only from {} on. If money seems to be missing, scan again from 2026-12-14. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.",
+            &date_of(s)[..7]
+        )]
+    );
+    assert_eq!(offer.actions.len(), 1, "{:?}", offer.actions);
+    // Balance, Receive and Send name the same cause.
+    assert_eq!(
+        m.offer_note(&node).as_deref(),
+        Some(&*format!(
+            "Bitcoin Core may have looked only from {} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan.",
+            &date_of(s)[..7]
+        ))
+    );
+}
+
+/// The scan is known by the wallet, not by the node's address: a scan cut off while the node had
+/// another port or cookie file counts for nothing either. An end recorded here after it does.
+#[test]
+fn deep_read_cut_scan_at_another_port_never_rolls_the_birth() {
+    use refugium_view::restore::scan_record::{MemoryRecords, RecordKey, ScanRecords};
+    let own = |port: u16, cookie: &str| RecordKey {
+        port,
+        cookie_file: cookie.into(),
+        wallet: ws::N.to_owned(),
+    };
+    let here = own(38332, resolve().to_str().unwrap());
+    for (what, there) in [
+        ("another port", own(38399, resolve().to_str().unwrap())),
+        ("another cookie file", own(38332, "/elsewhere/.cookie")),
+    ] {
+        for ended_here in [None, Some(false), Some(true)] {
+            let records = std::sync::Arc::new(MemoryRecords::default());
+            // An end here before the cut scan does not answer it; one after it does.
+            if ended_here == Some(false) {
+                records.record(&here, ws::NOW);
+            }
+            records.pending(&there).unwrap();
+            if ended_here == Some(true) {
+                records.record(&here, ws::NOW);
+            }
+            let (mut node, sc) = node_at(TIP);
+            let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+            m.set_scan_records(records);
+            sc.clear();
+            watch_reopened(&mut m, &mut node, &sc, || {
+                observe(&sc, TIP, Some(&[]), Some(TIP - 144))
+            });
+            let counts = ended_here == Some(true);
+            assert_eq!(m.scanned(&node), counts, "{what}, {ended_here:?}");
+            let page = m.restored_page(&node).unwrap();
+            assert_eq!(
+                page.codes[0].string == BIRTH,
+                !counts,
+                "{what}, {ended_here:?}: {}",
+                page.codes[0].string
+            );
+        }
+    }
+}
+
+/// A registered device counts for the seat and the key it was registered for: an entry with
+/// another fingerprint is another card's.
+#[test]
+fn deep_read_device_of_another_key_never_counts() {
+    for (fp, counts) in [("5d388376", true), ("9a6a2580", false)] {
+        let seat = json!({ "letter": "P", "fp": fp, "fp_at": "2026-12-15", "epoch": 0,
+            "registered_at": "2026-12-15", "address_at": "2026-12-15" });
+        let record = json!({ "schema": 1, "birth": null, "scan_from": 300_000,
+            "missing": null, "seats": [seat] });
+        let mut draft = ws::restore_set().to_draft();
+        draft.retain(|r| r.kind != KIND_WALLET_STATE);
+        draft.push(refugium_view::saveload::format::Record {
+            kind: KIND_WALLET_STATE,
+            tier: 2,
+            data: serde_json::to_vec(&record).unwrap(),
+        });
+        let (node, _sc) = node_at(TIP);
+        let mut m = RestoreModel::new();
+        assert!(m.from_draft(&draft));
+        m.device_epoch_refresh(&node);
+        assert_eq!(m.device_counted('P'), counts, "{fp}");
+        assert_eq!(m.device_offer().unwrap().primary, !counts, "{fp}");
+        assert_eq!(m.device_dates('P')[2].is_some(), counts, "{fp}");
+    }
+}
+
+/// W4's address is one of the deposit epoch it was read at: when the epoch changes while the
+/// panel is open, or while the address is being read, it is read again.
+#[test]
+fn deep_read_w4_reads_the_address_again_at_another_epoch() {
+    for late in [false, true] {
+        let (mut node, sc) = node_at(TIP);
+        let mut m = ws::restore_set();
+        m.device_epoch_refresh(&node);
+        assert_eq!(m.device_epoch(), Some(0));
+        m.device_open();
+        m.device_press(&node, 1, ws::NOW);
+        m.device_edit("5d388376");
+        for label in ["Check", "Done"] {
+            let v = m.device_view(&node).unwrap();
+            let i = v.buttons.iter().position(|b| b == label).unwrap();
+            m.device_press(&node, i, ws::NOW);
+        }
+        let call = m.begin_device_address(&mut node).expect("an address job");
+        let (next, _) = node_at(1_300_000);
+        if late {
+            m.device_epoch_refresh(&next);
+        }
+        sc.reply(Method::GetBlockchainInfo, ws::tip_reply(TIP, mt(TIP)));
+        sc.reply(Method::DeriveAddresses, json!(["tb1qcore"]));
+        let done = ws::big(|| {
+            refugium_view::create::walk_address::run_walk_address(
+                call,
+                &mut sc.clone(),
+                &ws::CLOCK,
+                &refugium_view::balance::RealAddressApi,
+                &refugium_view::restore::RealApi,
+            )
+        });
+        m.finish_device_address(&mut node, done);
+        if !late {
+            assert!(!m.device_address_due(&node), "W4 shows what was read");
+            m.device_epoch_refresh(&next);
+        }
+        assert_eq!(m.device_epoch(), Some(2));
+        assert!(m.device_address_due(&next), "late: {late}");
+    }
+}
+
+/// A device that showed the address once and shows another one today counts no longer, and the
+/// page never asks for coins at an address a device has just contradicted.
+#[test]
+fn a_device_that_differs_today_counts_no_longer() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = ws::restore_set();
+    m.device_epoch_refresh(&node);
+    for (answer, counts) in [("Yes, it matches", true), ("No, it is different", false)] {
+        m.device_open();
+        m.device_press(&node, 1, ws::NOW);
+        m.device_edit("5d388376");
+        for label in ["Check", "Done"] {
+            let v = m.device_view(&node).unwrap();
+            let i = v.buttons.iter().position(|b| b == label).unwrap();
+            m.device_press(&node, i, ws::NOW);
+        }
+        let call = m.begin_device_address(&mut node).expect("an address job");
+        sc.reply(Method::GetBlockchainInfo, ws::tip_reply(TIP, mt(TIP)));
+        let core = ws::big(|| {
+            mr_codec::api::address(
+                support::address_restore_set_index0(),
+                mr_codec::api::Network::Signet,
+                &mut mr_codec::api::ScriptedIo::new(""),
+            )
+            .result
+            .unwrap()
+            .1
+            .expect("the first address")
+        });
+        sc.reply(Method::DeriveAddresses, json!([core]));
+        let done = ws::big(|| {
+            refugium_view::create::walk_address::run_walk_address(
+                call,
+                &mut sc.clone(),
+                &ws::CLOCK,
+                &refugium_view::balance::RealAddressApi,
+                &refugium_view::restore::RealApi,
+            )
+        });
+        m.finish_device_address(&mut node, done);
+        let v = m.device_view(&node).unwrap();
+        let i = v
+            .buttons
+            .iter()
+            .position(|b| b == answer)
+            .unwrap_or_else(|| panic!("{:?} {:?}", v.text, v.buttons));
+        m.device_press(&node, i, ws::NOW);
+        if !counts {
+            let v = m.device_view(&node).unwrap();
+            let line = v.lines.first().expect("the line on the difference");
+            assert!(line.contains("differs"), "{line}");
+            assert!(!line.contains("send only to"), "{line}");
+        }
+        assert_eq!(m.device_counted('P'), counts, "{answer}");
+        assert_eq!(m.device_offer().unwrap().line.is_some(), !counts);
+        m.device_close();
+    }
+}
+
+/// Another card typed over an opened wallet's: that wallet's birth, name and devices go with it.
+#[test]
+fn deep_read_another_card_drops_the_opened_wallets_state() {
+    // Another wallet's card over the same two keys (scan_public_kit.rs, `OTHER_CARD`).
+    const OTHER: &str =
+        "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+    let (_node, _sc, a) = rolled();
+    let (mut node, sc, mut m) = reopen(&a);
+    let old = a.wallet_state().unwrap().code1().unwrap();
+    let set_a = m.step5(&node).set_id;
+    assert!(!m.edit_card(OTHER));
+    m.edit_digest("");
+    for i in 0..m.plates().len() {
+        m.edit_plate(i, "");
+    }
+    for i in 0..m.seat_checks().len() {
+        m.edit_seat_check(i, "");
+    }
+    for record in [support::REC0, support::REC1] {
+        let i = m.add_plate();
+        assert!(!m.edit_plate(i, record));
+    }
+    ws::check(&mut m, &mut node, &sc);
+    let set_b = m.step5(&node).set_id;
+    assert_ne!(set_a, set_b);
+    assert_ne!(m.birth_code(), Some(old.as_str()), "wallet A's code 1");
+    assert_eq!(m.wallet_state(), None, "wallet A's state");
+    // The name stands for "open the file again", until another wallet is opened.
+    assert_eq!(m.left_name(), Some(ws::N));
+    assert!(m.from_setup(&a.to_draft()));
+    assert_eq!(m.left_name(), None);
+    // The same card typed again is no other card.
+    let card = m.card_field().text().to_owned();
+    assert!(!m.edit_card(&format!("{card} ")));
+    assert!(m.wallet_state().is_some() && m.left_name().is_none());
+}
+
+/// A slip in the card field of an opened wallet, and the card typed back: the wallet's state
+/// (birth, name, devices) is there again, and a first Watch on another computer keeps the birth.
+#[test]
+fn deep_read_card_typed_back_brings_its_state_back() {
+    let scan = |m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore| {
+        sc.clear();
+        run_first_obs(
+            m,
+            node,
+            sc,
+            || {
+                script_h(sc, TIP, utc(2026, 12, 14));
+                script_block(sc, 301_099 - 144);
+            },
+            || observe(sc, 301_300, Some(&[]), None),
+        );
+    };
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    scan(&mut m, &mut node, &sc);
+    let before = state(&m);
+    assert_eq!(before["birth"]["name"], "Owner and Heir");
+
+    let (mut node, sc, mut r) = reopen(&m);
+    let card = r.card_field().text().to_owned();
+    r.edit_card(&format!("{card}q"));
+    assert!(
+        r.wallet_state_record().is_none(),
+        "another card has no state"
+    );
+    assert_eq!(r.left_name(), Some("Owner and Heir"));
+    // A second slip still names the wallet of the file.
+    r.edit_card(&format!("{card}qq"));
+    assert_eq!(r.left_name(), Some("Owner and Heir"));
+    r.edit_card(&card);
+    let back = (r.left_name().map(str::to_owned), r.wallet_state_record());
+    ws::check(&mut r, &mut node, &sc);
+    scan(&mut r, &mut node, &sc);
+    assert_eq!(state(&r)["birth"], before["birth"], "after the next Watch");
+    assert_eq!(back, (None, m.wallet_state_record()), "before it");
+}
+
+/// The card field was cleared, or holds the same card in capitals: the card scanned again is the
+/// opened wallet's own, and its state comes back as it does when the card is typed.
+#[test]
+fn card_scanned_back_brings_its_state_back() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    sc.clear();
+    run_first_obs(
+        &mut m,
+        &mut node,
+        &sc,
+        || {
+            script_h(&sc, TIP, utc(2026, 12, 14));
+            script_block(&sc, 301_099 - 144);
+        },
+        || observe(&sc, 301_300, Some(&[]), None),
+    );
+    let (node, _sc, mut r) = reopen(&m);
+    r.edit_card("");
+    assert_eq!(r.left_name(), Some("Owner and Heir"));
+    r.scan_public_records(&node, CARD).unwrap();
+    assert_eq!(r.left_name(), None, "it is the same card");
+    assert_eq!(r.wallet_state_record(), m.wallet_state_record());
+    // Letters of another size are the same card: nothing goes.
+    let card = r.card_field().text().to_owned();
+    r.edit_card(&card.to_uppercase());
+    assert_eq!(r.left_name(), None, "capitals");
+    assert_eq!(r.wallet_state_record(), m.wallet_state_record());
+}
+
+/// A wallet's file from one computer, opened on another whose Bitcoin Core holds the same wallet
+/// from a later time only: the start the file knows is the first computer's. An empty list there
+/// says nothing of the blocks before, so the birth stays, and the offer tells from when it looked.
+#[test]
+fn deep_read_state_of_another_computer_never_rolls_the_birth() {
+    let (_, _, m) = rolled();
+    let born = state(&m)["birth"].clone();
+    let started = state(&m)["scan_from"].clone();
+    assert!(started.is_u64(), "{started}");
+    let (mut node, sc, mut r) = reopen(&m);
+    ws::listed(&sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, held_since(mt(320_000)));
+    script_block(&sc, 300_000);
+    observe(&sc, TIP, Some(&[]), Some(TIP - 144));
+    ws::watch(&mut r, &mut node, &sc);
+    assert_eq!(state(&r)["birth"], born, "started {started}");
+    assert!(r.offer_note(&node).is_some());
+}
+
+/// A created wallet's file names no scan start, only its birth: on the computer whose scan began at
+/// that birth the offer is not raised and an empty list rolls the birth; on a computer whose Bitcoin
+/// Core took the wallet later, neither.
+#[test]
+fn deep_read_created_wallet_is_late_only_where_core_took_it_late() {
+    let approval = json!({
+        "network": "signet", "height": 301_234, "tip_source": "node",
+        "median_time": mt(301_234),
+    });
+    let record =
+        refugium_view::create::a8::wallet_state_record(&approval, "Owner and Heir", ws::NOW)
+            .unwrap();
+    for (since, own) in [(mt(301_234) - 86_400, true), (mt(320_000), false)] {
+        let (mut node, sc) = node_at(TIP);
+        let mut draft = read_and_check(None, &mut node, &sc).to_draft();
+        draft.retain(|r| r.kind != KIND_WALLET_STATE);
+        draft.push(refugium_view::saveload::format::Record {
+            kind: KIND_WALLET_STATE,
+            tier: 2,
+            data: record.clone(),
+        });
+        let mut m = RestoreModel::new();
+        assert!(m.from_setup(&draft));
+        ws::check(&mut m, &mut node, &sc);
+        sc.clear();
+        ws::listed(&sc);
+        sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+        sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+        sc.reply(Method::ListDescriptors, held_since(since));
+        script_block(&sc, 301_234);
+        if own {
+            observe(&sc, 311_000, Some(&[]), Some(310_856));
+        }
+        ws::watch(&mut m, &mut node, &sc);
+        let birth = state(&m)["birth"]["height"].clone();
+        assert_eq!(birth, json!(if own { 310_856 } else { 301_234 }), "{since}");
+    }
+}
+
+/// A node still behind the block the wallet's first scan started at: the run asks it for no block
+/// it does not have, and it still watches.
+#[test]
+fn deep_read_a_start_above_the_nodes_tip_asks_for_no_block() {
+    let (_, _, m) = rolled();
+    let born = state(&m)["birth"].clone();
+    let (mut node, sc) = node_at(200_000);
+    let mut r = RestoreModel::new();
+    assert!(r.from_setup(&m.to_draft()));
+    ws::check_at(
+        &mut r,
+        &mut node,
+        &sc,
+        &refugium_view::restore::RealApi,
+        200_000,
+    );
+    sc.clear();
+    ws::listed(&sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, held_since(mt(190_000)));
+    let before = sc.calls().len();
+    ws::watch(&mut r, &mut node, &sc);
+    assert_eq!(state(&r)["birth"], born);
+    assert!(
+        !sc.calls()[before..].contains(&Method::GetBlockHash),
+        "a block the node lacks was asked for"
+    );
+    assert!(r.offer_note(&node).is_some());
+}
+
+/// A wallet's file that knows no code 1. Its card is cleared, another wallet's code 1 and card are
+/// scanned and cleared again, and then its own card is scanned: the other wallet's birth is not its own.
+#[test]
+fn card_scanned_back_takes_no_other_wallets_code_1() {
+    // Another wallet's card over the same two keys (scan_public_kit.rs, `OTHER_CARD`).
+    const OTHER: &str =
+        "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+    let (_, _, m) = late_first_scan();
+    assert_eq!(state(&m)["birth"], Value::Null);
+    let (node, _sc, mut r) = reopen(&m);
+    r.edit_card("");
+    r.edit_digest("");
+    for i in 0..r.plates().len() {
+        r.edit_plate(i, "");
+    }
+    for i in 0..r.seat_checks().len() {
+        r.edit_seat_check(i, "");
+    }
+    r.scan_public_records(&node, BIRTH).unwrap();
+    r.scan_public_records(&node, OTHER).unwrap();
+    r.edit_card("");
+    r.scan_public_records(&node, CARD).unwrap();
+    assert_eq!(r.left_name(), None, "it is the same card");
+    assert_eq!(r.birth_code(), None, "the other wallet's code 1");
+    assert!(r.month_prompt().is_some(), "the scan's start is asked for");
+    // A code 1 read with the card itself is the card's.
+    r.edit_card("");
+    r.scan_public_records(&node, &format!("{BIRTH_B}\n{CARD}"))
+        .unwrap();
+    assert_eq!(r.birth_code(), Some(BIRTH_B));
+}
+
+/// The same with no wallet opened: a code 1 read with one card is not the next card's, whether the
+/// first card is cleared or written over. One read before the card is typed stays.
+#[test]
+fn a_code_1_read_with_one_card_is_not_the_next_cards() {
+    const OTHER: &str =
+        "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+    let (node, _sc) = node_at(TIP);
+    for cleared in [true, false] {
+        let mut m = RestoreModel::new();
+        m.scan_public_records(&node, BIRTH).unwrap();
+        m.scan_public_records(&node, OTHER).unwrap();
+        if cleared {
+            m.edit_card("");
+            m.scan_public_records(&node, CARD).unwrap();
+        } else {
+            m.edit_card(CARD);
+        }
+        assert_eq!(m.birth_code(), None, "cleared {cleared}");
+    }
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&node, BIRTH).unwrap();
+    for n in 1..=CARD.len() {
+        m.edit_card(&CARD[..n]);
+    }
+    m.edit_card(&format!("{CARD}q"));
+    m.edit_card(CARD);
+    assert_eq!(m.birth_code(), Some(BIRTH), "typed after its code 1");
+}
+
+/// Another wallet's card over the same two keys (scan_public_kit.rs, `OTHER_CARD`).
+const OTHER_CARD: &str =
+    "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+
+/// No wallet opened, or one opened from a file that knows no code 1, with every field emptied.
+fn empty_fields(opened: bool) -> (Node, ScriptedCore, RestoreModel) {
+    if !opened {
+        let (node, sc) = node_at(TIP);
+        return (node, sc, RestoreModel::new());
+    }
+    let (_, _, file) = late_first_scan();
+    assert_eq!(state(&file)["birth"], Value::Null);
+    let (node, sc, mut m) = reopen(&file);
+    m.edit_card("");
+    m.edit_digest("");
+    for i in 0..m.plates().len() {
+        m.edit_plate(i, "");
+    }
+    for i in 0..m.seat_checks().len() {
+        m.edit_seat_check(i, "");
+    }
+    (node, sc, m)
+}
+
+/// Take letters off the end of the card field until `keep` are left, one edit for each, as the
+/// screen reports each keystroke.
+fn delete_card_to(m: &mut RestoreModel, keep: usize) {
+    let text = m.card_field().text().to_owned();
+    for n in (keep..text.len()).rev() {
+        m.edit_card(&text[..n]);
+    }
+}
+
+/// A card deleted letter by letter passes through cut strings before the field is empty: its code 1
+/// goes all the same.
+#[test]
+fn a_code_1_goes_when_its_card_is_deleted_letter_by_letter() {
+    let got = [false, true].map(|opened| {
+        let (node, _sc, mut m) = empty_fields(opened);
+        m.scan_public_records(&node, BIRTH_B).unwrap();
+        m.scan_public_records(&node, OTHER_CARD).unwrap();
+        delete_card_to(&mut m, 0);
+        assert_eq!(m.card_field().text(), "");
+        m.scan_public_records(&node, CARD).unwrap();
+        (
+            m.birth_code().map(str::to_owned),
+            m.month_prompt().is_some(),
+        )
+    });
+    assert_eq!(got, [(None, true), (None, true)], "[no wallet, a file's]");
+}
+
+/// A cut rest of one card with another written over it, and a card added below with the first
+/// one's line then taken away: the code 1 is the first card's alone.
+#[test]
+fn a_code_1_goes_when_its_card_is_written_over() {
+    let got = [false, true].map(|opened| {
+        [false, true].map(|below| {
+            let (node, _sc, mut m) = empty_fields(opened);
+            m.scan_public_records(&node, BIRTH_B).unwrap();
+            m.scan_public_records(&node, OTHER_CARD).unwrap();
+            if below {
+                m.edit_card(&format!("{OTHER_CARD}\n{CARD}"));
+            } else {
+                delete_card_to(&mut m, OTHER_CARD.len() / 2);
+            }
+            m.edit_card(CARD);
+            m.birth_code().map(str::to_owned)
+        })
+    });
+    assert_eq!(
+        got,
+        [[None, None], [None, None]],
+        "[no wallet, a file's] of [cut, below]"
+    );
+}
+
+/// A letter off and on again, or the end of the card deleted and typed again, keeps the code 1;
+/// the card it goes with is still this one.
+#[test]
+fn a_slip_in_the_card_keeps_its_code_1() {
+    let (node, _sc) = node_at(TIP);
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&node, &format!("{BIRTH}\n{CARD}"))
+        .unwrap();
+    let off = format!("{}q", &CARD[..CARD.len() - 1]);
+    assert_ne!(off, CARD);
+    m.edit_card(&off);
+    assert_eq!(m.birth_code(), Some(BIRTH), "a letter off");
+    m.edit_card(CARD);
+    delete_card_to(&mut m, CARD.len() / 2);
+    assert_eq!(m.birth_code(), Some(BIRTH), "half deleted");
+    for n in CARD.len() / 2..=CARD.len() {
+        m.edit_card(&CARD[..n]);
+    }
+    assert_eq!(m.birth_code(), Some(BIRTH), "typed again");
+    m.edit_card("");
+    assert_eq!(m.birth_code(), None, "the card taken away");
+}
+
+/// A card of two strings is one card: a slip in one, or one taken out, keeps the code 1. Another
+/// card written over it string by string takes the code with it.
+#[test]
+fn a_code_1_goes_with_both_strings_of_its_card() {
+    let strings = |card: &str| {
+        let card = mr_codec::card::decode_string(card, mr_codec::Network::Signet).unwrap();
+        mr_codec::chunked::encode_card_chunked(
+            &card.header,
+            card.descriptor(),
+            mr_codec::Network::Signet,
+            Some(2),
+        )
+        .unwrap()
+    };
+    let (a, b) = (strings(CARD), strings(OTHER_CARD));
+    let both = format!("{}\n{}", a[0], a[1]);
+    let (node, _sc) = node_at(TIP);
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&node, BIRTH).unwrap();
+    m.edit_card(&a[0]);
+    m.edit_card(&both);
+    for (field, what) in [
+        (format!("{}q\n{}", a[0], a[1]), "a slip in the first string"),
+        (a[1].clone(), "the first string taken out"),
+        (both.clone(), "both again"),
+    ] {
+        m.edit_card(&field);
+        assert_eq!(m.birth_code(), Some(BIRTH), "{what}");
+    }
+    m.edit_card(&format!("{}\n{}", a[0], b[1]));
+    m.edit_card(&format!("{}\n{}", b[0], b[1]));
+    assert_eq!(m.birth_code(), None, "the other card");
+}
+
+/// A wallet's state that holds a code 1 comes back with its card while another code 1 is offered:
+/// its own wins.
+#[test]
+fn a_state_with_a_code_1_keeps_it_over_one_offered() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    sc.clear();
+    run_first_obs(
+        &mut m,
+        &mut node,
+        &sc,
+        || {
+            script_h(&sc, TIP, utc(2026, 12, 14));
+            script_block(&sc, 301_099 - 144);
+        },
+        || observe(&sc, 301_300, Some(&[]), None),
+    );
+    let (node, _sc, mut r) = reopen(&m);
+    let own = r.birth_code().map(str::to_owned);
+    assert!(own.is_some());
+    assert_ne!(own.as_deref(), Some(BIRTH_B));
+    r.edit_card("");
+    r.scan_public_records(&node, BIRTH_B).unwrap();
+    r.scan_public_records(&node, CARD).unwrap();
+    assert_eq!(r.left_name(), None, "it is the same card");
+    assert_eq!(r.birth_code().map(str::to_owned), own);
+}
+
+/// A seeded walk over two wallets' cards and codes: scans and typing, cards cleared at once and
+/// letter by letter, written over, slipped in, and files opened again. The walk keeps its own
+/// record of the card each code 1 was read with: a code 1 held beside a whole card is never one
+/// read with the other card.
+#[test]
+fn walk_a_code_1_is_never_held_beside_another_card() {
+    use refugium_view::saveload::format::Record;
+
+    const CARDS: [&str; 2] = [CARD, OTHER_CARD];
+    const STEPS: usize = 12_000;
+
+    /// The wallet whose card is whole in the field, when exactly one is.
+    fn whole(field: &str) -> Option<usize> {
+        let rows: Vec<String> = field
+            .lines()
+            .map(|l| {
+                l.chars()
+                    .filter(|c| !c.is_whitespace() && *c != '-')
+                    .collect::<String>()
+                    .to_ascii_lowercase()
+            })
+            .collect();
+        let held = [0, 1].map(|w| rows.iter().any(|r| r == CARDS[w]));
+        match held {
+            [true, false] => Some(0),
+            [false, true] => Some(1),
+            _ => None,
+        }
+    }
+
+    #[derive(Default)]
+    struct Oracle {
+        /// The card each code 1 was read with.
+        read_with: HashMap<String, usize>,
+        /// The last code 1 read that no whole card has been beside yet.
+        unmet: Option<String>,
+        looks: usize,
+        with_a_code: usize,
+        faults: Vec<String>,
+    }
+
+    impl Oracle {
+        fn look(&mut self, m: &RestoreModel, step: usize) {
+            let Some(w) = whole(m.card_field().text()) else {
+                return;
+            };
+            if let Some(code) = self.unmet.take() {
+                self.read_with.insert(code, w);
+            }
+            self.looks += 1;
+            if let Some(code) = m.birth_code() {
+                self.with_a_code += 1;
+                if self.read_with.get(code) != Some(&w) {
+                    self.faults
+                        .push(format!("step {step}: {code} beside card {w}"));
+                }
+            }
+        }
+
+        fn edit(&mut self, m: &mut RestoreModel, text: &str, step: usize) {
+            m.edit_card(text);
+            self.look(m, step);
+        }
+    }
+
+    let born = |name: &str| {
+        let approval = json!({
+            "network": "signet", "height": 301_234, "tip_source": "node",
+            "median_time": mt(301_234),
+        });
+        refugium_view::create::a8::wallet_state_record(&approval, name, ws::NOW).unwrap()
+    };
+    let unborn = late_first_scan().2.wallet_state_record().unwrap();
+    let file = |w: usize, data: Vec<u8>| -> Vec<Record> {
+        let mut m = RestoreModel::new();
+        m.edit_card(CARDS[w]);
+        let mut records = m.to_draft();
+        records.retain(|r| r.kind != KIND_WALLET_STATE);
+        records.push(Record {
+            kind: KIND_WALLET_STATE,
+            tier: 2,
+            data,
+        });
+        records
+    };
+
+    let mut seen = Oracle::default();
+    let mut files = Vec::new();
+    for w in 0..2 {
+        let own = file(w, born(&format!("file {w}")));
+        let mut m = RestoreModel::new();
+        assert!(m.from_setup(&own));
+        seen.read_with.insert(m.birth_code().unwrap().to_owned(), w);
+        files.push(own);
+        files.push(file(w, unborn.clone()));
+    }
+
+    // xorshift64, so that every run walks the same way.
+    let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut pick = move |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed % n as u64).unwrap()
+    };
+
+    let (node, _sc) = node_at(TIP);
+    let mut m = RestoreModel::new();
+    let mut reads = 0;
+    let mut brought_back = 0;
+    for step in 0..STEPS {
+        let w = pick(2);
+        let text = m.card_field().text().to_owned();
+        let left = m.left_name().is_some();
+        let mut reopened = false;
+        match pick(10) {
+            // A scan of a code 1, of a card, or of both.
+            0..=2 => {
+                let what = pick(3);
+                reads += 1;
+                let code = format!("wallet birth: signet 301234 2026-12-14 read {reads}");
+                let records = match what {
+                    0 => code.clone(),
+                    1 => CARDS[w].to_owned(),
+                    _ => format!("{code}\n{}", CARDS[w]),
+                };
+                if m.scan_public_records(&node, &records).is_ok() && what != 1 {
+                    seen.unmet = Some(code);
+                }
+                seen.look(&m, step);
+            }
+            // The card cleared, or written over, at once.
+            3 => seen.edit(&mut m, "", step),
+            4 => seen.edit(&mut m, CARDS[w], step),
+            // A card typed from its first letter over whatever is there.
+            5 => {
+                for n in 1..=CARDS[w].len() {
+                    seen.edit(&mut m, &CARDS[w][..n], step);
+                }
+            }
+            // Letters taken off the end: all of them, or some.
+            6 => {
+                let keep = if pick(2) == 0 {
+                    0
+                } else {
+                    pick(text.len() + 1)
+                };
+                for n in (keep..text.len()).rev() {
+                    seen.edit(&mut m, &text[..n], step);
+                }
+            }
+            // A slip, mended.
+            7 => {
+                if !text.is_empty() {
+                    let at = pick(text.len());
+                    let off = format!("{}b{}", &text[..at], &text[at + 1..]);
+                    seen.edit(&mut m, &off, step);
+                    seen.edit(&mut m, &text, step);
+                }
+            }
+            // A card added below, and the lines above it taken away.
+            8 => {
+                seen.edit(&mut m, &format!("{text}\n{}", CARDS[w]), step);
+                seen.edit(&mut m, CARDS[w], step);
+            }
+            // A file opened, or the wallet saved and opened again.
+            _ => {
+                let own = m.to_draft();
+                let which = pick(files.len() + 1);
+                assert!(m.from_setup(files.get(which).unwrap_or(&own)));
+                seen.unmet = None;
+                reopened = true;
+                seen.look(&m, step);
+            }
+        }
+        brought_back += usize::from(!reopened && left && m.left_name().is_none());
+    }
+    assert!(
+        seen.faults.is_empty(),
+        "{} faults in {} looks, the first: {:?}",
+        seen.faults.len(),
+        seen.looks,
+        seen.faults.first()
+    );
+    println!(
+        "looks {}, with a code 1 {}, states brought back {brought_back}",
+        seen.looks, seen.with_a_code
+    );
+    // The walk does reach what it is for.
+    assert!(seen.looks > 500, "{}", seen.looks);
+    assert!(seen.with_a_code > 100, "{}", seen.with_a_code);
+    assert!(brought_back > 20, "{brought_back}");
 }

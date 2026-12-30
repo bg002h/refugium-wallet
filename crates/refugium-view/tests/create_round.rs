@@ -180,6 +180,7 @@ struct Recorder {
     fakes: Mutex<VecDeque<Fake>>,
     /// Ask mr for a card made with `--no-fingerprints` (its seat-key lines print without one).
     no_fingerprints: bool,
+    former_check: bool,
     /// The Shape cannot hold two seats of one seed inside one thresh (SH-1a, RW-1 port), so the
     /// refusal that offers `--same-seed` is raised here while the request lacks it; a call with
     /// it goes on to the real mr.
@@ -242,7 +243,28 @@ impl CreateApi for Recorder {
                     )),
                 }
             }
-            None => api::create(req, network, io),
+            None => {
+                let mut result = api::create(req, network, io);
+                if self.former_check {
+                    let set = result
+                        .report
+                        .out
+                        .iter()
+                        .find_map(|l| l.trim().strip_prefix("set id "))
+                        .unwrap()
+                        .to_owned();
+                    for digits in [
+                        "aaaa-bbbb-cccc-dddd-eeee",
+                        "1111-2222-3333-4444-5555-6666-7777-8888",
+                    ] {
+                        result
+                            .report
+                            .out
+                            .push(format!("kit note: `--seat-check {set}:@1=sc:{digits}`"));
+                    }
+                }
+                result
+            }
             Some(Fake::Code0None) => Outcome {
                 report: Report::default(),
                 result: Ok((0, None)),
@@ -2075,7 +2097,13 @@ fn seat_key_line_of_another_wallet_seat_or_network_does_not_check() {
     key.network = bitcoin::NetworkKind::Main;
     let main = own.line.replace(xpub, &key.to_string());
     assert!(main.contains("xpub xpub"), "{main}");
-    let (_, state) = run_seat_key_check(&own, &own.card, &main);
+    let (refusal, state) = run_seat_key_check(&own, &own.card, &main);
+    assert!(
+        refusal
+            .as_deref()
+            .is_some_and(|r| r.contains("it is a key for Bitcoin's main network")),
+        "{refusal:?}"
+    );
     assert_ne!(state, Step5State::Checked, "another network");
 }
 
@@ -2438,7 +2466,7 @@ fn stop_8_inputs_gate_during_mint() {
     assert_eq!(g.reason.as_deref(), Some(MINT_LINE));
     let mut core = sc.clone();
     let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
-    m.finish_mint(&mut node, done);
+    assert!(m.apply_mint(&mut node, done));
     assert!(m.inputs_gate(&node).enabled, "after the Mint");
     assert_eq!(m.minted().unwrap().set_id, "d4b55973d663a7a1");
     // Another job: Create's inputs stay enabled.
@@ -2946,7 +2974,8 @@ fn create_step1_advanced_to_guided() {
 
 // ---- walk-2 PR 2, S2: steps 3 and 4's model, Mint's gate (D24-E24, D24-E25) ---
 
-const HANDBACK_WAIT: &str = "Mint waits for the sitting's hand-back (step 4).";
+const HANDBACK_WAIT: &str =
+    "Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.";
 const OTHER_CARDS_WAIT: &str = "The sitting waits for your answer about other cards (step 4).";
 
 #[test]
@@ -3228,7 +3257,7 @@ fn mint_gate_order() {
     sc.clear();
     // No job, the tick unticked.
     assert_eq!(reason(&m, &node).as_deref(), Some(OTHER_CARDS_WAIT));
-    // Ticked, seat 1's key field empty.
+    // Once ticked, the empty key field leaves the Mint waiting for handback.
     m.set_sibling_tick(true);
     edit_typed(&mut m, 1, "");
     assert_eq!(reason(&m, &node).as_deref(), Some(HANDBACK_WAIT));
@@ -3444,24 +3473,6 @@ fn create_texts_are_the_specs() {
             missing.push(format!("{at}: {t:?}"));
         }
     }
-    // RW-1: the plane changed these four texts and SPEC_ui still has the Template's wording.
-    // Each must still be absent (a stale entry fails), until the spec catches up.
-    const PLANE_TEXTS_NOT_YET_IN_SPEC: [&str; 4] = [
-        "§8.3 PAGE_TITLES[2]",
-        "§8.3 PAGE_INTROS[0]",
-        "§8.3 OTHER_CARDS_TEXT",
-        "§8.3 RF_S4_OTHER_CARDS",
-    ];
-    let (owed, missing): (Vec<String>, Vec<String>) = missing.into_iter().partition(|m| {
-        PLANE_TEXTS_NOT_YET_IN_SPEC
-            .iter()
-            .any(|p| m.starts_with(&format!("{p}:")))
-    });
-    assert_eq!(
-        owed.len(),
-        PLANE_TEXTS_NOT_YET_IN_SPEC.len(),
-        "a plane text reached the spec: drop it from the list: {owed:?}"
-    );
     assert!(
         missing.is_empty(),
         "not in the spec:\n{}",
@@ -4321,7 +4332,17 @@ fn create_remint_failure_keeps_card() {
             assert_eq!(m.save(&home.join("c.txt"), true), SaveResult::Saved);
         }
         let made = api.calls().len();
-        mint_failing(&mut m, &mut node, &sc, &api, reply);
+        match reply {
+            Ok(v) => sc.reply(Method::GetBlockchainInfo, v),
+            Err(f) => sc.fail(Method::GetBlockchainInfo, f),
+        };
+        let mut core = sc.clone();
+        let call = m.begin_mint(&mut node).unwrap();
+        let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+        assert!(
+            !m.apply_mint(&mut node, done),
+            "{case}: no replacement card"
+        );
         assert_eq!(api.calls().len(), made, "{case}: no api::create");
         assert!(m.job_text().unwrap().starts_with(text), "{case}");
         assert!(m.mint_gate(&node).enabled, "{case}: Mint enabled again");
@@ -5283,3 +5304,35 @@ fn finish_seat_checks_drop_a_foreign_set_id() {
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
+
+#[test]
+fn only_current_checks_are_added_to_recovery_instructions() {
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(
+        &mut m,
+        &mut node,
+        &sc,
+        &Recorder {
+            former_check: true,
+            ..Default::default()
+        },
+    );
+    let step = m.step5().unwrap();
+    let lines: Vec<_> = step
+        .cards
+        .iter()
+        .flat_map(|c| &c.notes)
+        .filter(|l| l.starts_with("Wallet recovery, seat @1:"))
+        .collect();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("1111-2222-3333-4444-5555-6666-7777-8888"))
+    );
+    assert!(
+        lines
+            .iter()
+            .all(|l| !l.contains("aaaa-bbbb-cccc-dddd-eeee"))
+    );
+}

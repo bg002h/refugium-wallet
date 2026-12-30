@@ -166,9 +166,9 @@ fn red_damaged_key_part_refused() {
     let n = node();
     let mut m = RestoreModel::new();
     let first = PLATE0.split_whitespace().next().unwrap();
-    assert!(
-        m.scan_public_records(&n, &flip(first)).is_err(),
-        "damaged mk1 part accepted"
+    assert_eq!(
+        m.scan_public_records(&n, &flip(first)).unwrap_err(),
+        "Key part has a transcription error. Rescan the original copy."
     );
     assert!(m.plates().is_empty());
 }
@@ -177,9 +177,10 @@ fn red_two_set_ids_in_checks_refused() {
     let n = node();
     let mut m = RestoreModel::new();
     let other = SC1.replace("52f7710efc8c50c5", "d4b55973d663a7a1");
-    assert!(
+    assert_eq!(
         m.scan_public_records(&n, &format!("{SC0}\n{other}"))
-            .is_err()
+            .unwrap_err(),
+        "Seat checks name different Refugium sets."
     );
     assert!(m.seat_check_values().is_empty());
 }
@@ -198,7 +199,10 @@ fn red_check_for_absent_seat_refused() {
     let mut m = RestoreModel::new();
     m.scan_public_records(&n, CARD).unwrap();
     let absent = SC1.replace("@1", "@9");
-    assert!(m.scan_public_records(&n, &absent).is_err());
+    assert_eq!(
+        m.scan_public_records(&n, &absent).unwrap_err(),
+        "A seat check belongs to another set or names an absent seat."
+    );
 }
 #[test]
 fn red_two_digests_refused() {
@@ -206,9 +210,10 @@ fn red_two_digests_refused() {
     let mut m = RestoreModel::new();
     m.scan_public_records(&n, "card digest: 0af3092ecc3e776c")
         .unwrap();
-    assert!(
+    assert_eq!(
         m.scan_public_records(&n, "card digest: 0af3092ecc3e776d")
-            .is_err()
+            .unwrap_err(),
+        "This digest conflicts with the card digest already entered."
     );
 }
 #[test]
@@ -231,7 +236,10 @@ fn red_two_different_seat_lines_refused() {
         support::REC1.split_once(']').unwrap().1
     );
     m.scan_public_records(&n, &a).unwrap();
-    assert!(m.scan_public_records(&n, &b).is_err());
+    assert_eq!(
+        m.scan_public_records(&n, &b).unwrap_err(),
+        "Conflicting public key lines for the same seat."
+    );
 }
 
 /// The signet card of UI spec 8.3's example (preset `none`): another wallet's card over the
@@ -349,4 +357,75 @@ fn moh_p_r3_panel_names_missing_card_part() {
         !line.contains("code 3 (Wallet card, part 2 of 2)"),
         "{line}"
     );
+}
+
+#[test]
+fn a_card_alone_does_not_establish_the_network() {
+    for network in [mr_codec::Network::Signet, mr_codec::Network::Main] {
+        assert!(mr_codec::card::decode_string(CARD, network).is_ok());
+    }
+    let testnet = Node::new(Network::testnet4(), "/unused-cookie".into());
+    let mut model = RestoreModel::new();
+    model.scan_public_records(&testnet, CARD).unwrap();
+    let error = model
+        .scan_public_records(
+            &testnet,
+            "wallet birth: signet 301234 2026-12-14 Owner and Heir",
+        )
+        .unwrap_err();
+    assert!(
+        error.contains("signet") && error.contains("testnet4"),
+        "{error}"
+    );
+}
+
+#[test]
+fn repeated_birth_lines_share_the_scan_record_budget() {
+    let n = node();
+    let line = "wallet birth: signet 301234 2026-12-14 Owner and Heir\n";
+    let mut m = RestoreModel::new();
+    assert!(m.scan_public_records(&n, &line.repeat(2048)).is_ok());
+    assert!(m.scan_public_records(&n, &line.repeat(2049)).is_err());
+}
+
+/// Create's finish holds the lists read only, and every way out gives the holder's own back open:
+/// after a refused finish (its note shows), after a second hold of the same card, and after a clear.
+#[test]
+fn rw146_every_way_out_of_the_hold_opens_the_lists() {
+    let n = node();
+    for (way, note) in [("release", true), ("release", false), ("clear", false)] {
+        let mut m = RestoreModel::new();
+        let i = m.add_plate();
+        m.edit_plate(i, PLATE0);
+        for _ in 0..2 {
+            m.hold(refugium_view::restore::HeldInputs {
+                card: vec![CARD.into()],
+                digest: String::new(),
+                plates: vec![support::PLATE1.into()],
+                seat_checks: vec![SC1.into()],
+                born: None,
+            });
+        }
+        if note {
+            m.set_finish_note(Some("refused".into()));
+        }
+        assert_eq!(
+            (m.add_plate(), m.add_seat_check()),
+            (usize::MAX, usize::MAX)
+        );
+        assert!(!m.edit_plate(0, PLATE0) && !m.edit_plate(usize::MAX, PLATE0));
+        assert!(!m.edit_seat_check(0, SC0) && !m.edit_seat_check(usize::MAX, SC0));
+        assert!(m.scan_public_records(&n, SC0).is_err());
+        assert_eq!(m.plates()[0].text(), support::PLATE1);
+        assert_eq!(m.seat_checks()[0].text(), SC1);
+        if way == "clear" {
+            m.clear();
+            assert_eq!((m.add_plate(), m.add_seat_check()), (0, 0), "{way}");
+        } else {
+            m.release_held();
+            assert_eq!(m.plates()[0].text(), PLATE0);
+            assert_eq!((m.add_plate(), m.add_seat_check()), (1, 0), "{way}");
+        }
+        assert_eq!(m.finish_note(), None, "{way}");
+    }
 }

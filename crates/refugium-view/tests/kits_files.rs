@@ -40,12 +40,28 @@ fn kits_cards_by_place() {
                 .flat_map(|c| c.strings.clone())
                 .collect();
             assert!(own.len() <= 12);
+            use mr_codec::sitting::sealed::{format_hash, public_data_hash};
+            let input: Vec<&str> = own.iter().map(String::as_str).collect();
+            assert_eq!(p.digest, format_hash(&public_data_hash(&input, false)));
             for code in &own {
                 assert!(p.text.contains(code.as_str()), "{name} {}: {code}", p.x);
             }
         }
         let one = m.plans(person, MAX_CODES, MAX_BYTES).unwrap();
         assert_eq!(one.len(), 1);
+        let bytes = cards
+            .iter()
+            .flat_map(|c| &c.strings)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+            .len();
+        assert_eq!(m.plans(person, MAX_CODES, bytes).unwrap().len(), 1);
+        assert!(
+            m.plans(person, MAX_CODES, bytes - 1)
+                .is_ok_and(|files| files.len() > 1)
+        );
+        assert!(m.plans(person, MAX_CODES, 1).is_err());
         let dir = scratch(&format!("kits_cards_by_place_{name}"));
         let written = write(&dir, &plans).unwrap();
         assert_eq!(written.len(), 2);

@@ -359,6 +359,13 @@ fn restore_rail_six_steps() {
     common::watch_screen(&app);
     settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
     assert_eq!(b.get_step(), 6, "Watch this Refugium opens step 6");
+    for (i, title) in titles.iter().enumerate().take(5).skip(1) {
+        let label = format!("Step {}, {title}, reached, done", i + 1);
+        assert!(
+            by_role(&app, AccessibleRole::Tab, &label).is_some(),
+            "{label}"
+        );
+    }
     assert!(
         common::shows_line(&app, WALLET_FILE),
         "the wallet-file screen"

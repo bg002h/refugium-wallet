@@ -39,7 +39,7 @@ screens phases:
 | grid step | needs | because |
 |---|---|---|
 | 1.1 | screens B1 (label reading: descriptor lookup, parts, N, H, calendar date, floors, `scpp_coin_open_height`) and B2 (o(k), d(k), the kinds) | the grid reads each wallet with SP-2's rules and never re-parses a label itself |
-| 1.2 (T-GR-39 to T-GR-41, T-GR-109 rows: `grid_due_hover_by_target`, `grid_hover_card_texts`) | screens B3b (the Move forward on or off rule: "has a target" is `d(k)` an epoch and the kept export lists wallet (k, t), t Move forward's target from e (SP-11); Send's reasons do not enter it) | GR-5.4 reads that rule |
+| 1.2 (T-GR-39 to T-GR-41, T-GR-109 rows: `grid_due_hover_by_target`, `grid_hover_card_texts`) | screens B3b (the Move forward on or off rule: "has a target" is `d(k)` an epoch and the kept export lists wallet (k, t) within the GR-5.4 horizon, t Move forward's target from e (SP-11); Send's reasons do not enter it) | GR-5.4 reads that rule |
 | 1.2 (T-WS-07, T-WS-08, T-WS-09, T-WS-10 texts) | screens B3a (the wallet cards' text constants) | the hover card quotes the parent's texts, not copies |
 | 1.5, 2.3, 4.2, 6.2 | screens A4's entries and Esc and crumb rows | cells call the entries; Esc and the crumb return to a cell |
 | every phase | mr pin of screens phase 0 (mr#201, `hot::blocks_wait_text`) | `wait_text` of a block wait carries its day range: `grid_cell_short_reading_lines`, `grid_rule_line_texts`, `grid_scale_per_shortest_delta` print "52,560 blocks (328 to 402 days)" and "8,760 blocks (54 to 67 days)"; steps 1.2, 1.3 go after the pin lands |
@@ -230,7 +230,7 @@ goldens do not change: GR-21 item 11). The two SEAM rows keep their assertions a
 `<W>` button to the cell's accessible name T-GR-56 (rewritten in the RED commit).
 
 **1.6: the hover card.** Pointer and focus open the 320 px card below the cell (above in the last row), kept inside the
-panel, role `tooltip`, not focusable; Esc closes, focus stays; the latest event wins; the selected look eases by pointer
+panel, accessible role `text` in Slint, not focusable; Esc closes, focus stays; the latest event wins; the selected look eases by pointer
 over 180 ms (M10 recipe) and at once by focus.
 
 | row | step | expected | RED fails because | catches |
@@ -239,7 +239,7 @@ over 180 ms (M10 recipe) and at once by focus.
 | grid_hover_card_above_in_last_row (gui) | 1.6 | TRACE | card has no position | always below |
 | grid_hover_card_selected_look_eases_on_pointer (gui) | 1.6 | TRACE | no eased look | easing the focus path; animating the card |
 | grid_hover_latest_event_wins (gui) | 1.6 | TRACE | no card | two cards at once |
-| grp_hover_card_look_and_stays (gui) | 1.6 | a 320 px bubble, 12 px point on the cell's centre (kept when the card shifts), `surface-300`, role `tooltip`; stays open while the pointer is on the cell or the card, closes when the pointer leaves both, when focus leaves, and when a read ends; with focus on cell A, the pointer entering then leaving cell B shows A's card again, and after Esc on A it does not (Q6); no animation on the card | no card look | a card that closes when the pointer moves onto it |
+| grp_hover_card_look_and_stays (gui) | 1.6 | a 320 px bubble, 12 px point on the cell's centre (kept when the card shifts), `surface-300`, accessible role `text` in Slint; stays open while the pointer is on the cell or the card, closes when the pointer leaves both, when focus leaves, and when a read ends; with focus on cell A, the pointer entering then leaving cell B shows A's card again, and after Esc on A it does not (Q6); no animation on the card | no card look | a card that closes when the pointer moves onto it |
 
 FILTER 1.6 mr-gui grid_behaviour 5 grid_hover_card_opens_on_focus_and_esc_closes grid_hover_card_above_in_last_row grid_hover_card_selected_look_eases_on_pointer grid_hover_latest_event_wins grp_hover_card_look_and_stays
 

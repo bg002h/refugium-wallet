@@ -2,6 +2,17 @@
 //! network floors, the month field and the restored wallet restore page (spec 5.1 R4, 5.3).
 use super::RestoreModel;
 
+/// Every member that a writer of a seat entry has written (`device.rs`). A new member goes in
+/// here with its writer.
+const SEAT_MEMBERS: [&str; 6] = [
+    "letter",
+    "fp",
+    "fp_at",
+    "registered_at",
+    "address_at",
+    "epoch",
+];
+
 /// Code 1's fields and `fixed` (spec: A10's wallet-state record).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StateBirth {
@@ -54,12 +65,23 @@ impl WalletState {
                 _ => return None,
             },
         };
-        Some(WalletState {
+        let seats = v.get("seats")?.as_array()?.clone();
+        // A seat entry is kept whole, so the comparison below cannot see a member of a later
+        // release in it.
+        let mut members = seats.iter().filter_map(|s| s.as_object()).flatten();
+        if members.any(|(k, _)| !SEAT_MEMBERS.contains(&k.as_str())) {
+            return None;
+        }
+        let state = WalletState {
             birth,
             scan_from: v.get("scan_from")?.as_u64(),
             missing,
-            seats: v.get("seats")?.as_array()?.clone(),
-        })
+            seats,
+        };
+        // What the next save would drop is a form this release does not know.
+        serde_json::from_slice(&state.to_record())
+            .is_ok_and(|w| crate::saveload::format::holds_all(&w, &v))
+            .then_some(state)
     }
 
     /// The record's bytes.
@@ -75,14 +97,23 @@ impl WalletState {
         .unwrap_or_default()
     }
 
-    /// Code 1 as the page prints it, when the birth is known.
+    /// Code 1 as the page prints it, when the birth is known and its name holds a letter.
     pub fn code1(&self) -> Option<String> {
         let b = self.birth.as_ref()?;
+        let name = code1_name(&b.name)?;
         Some(format!(
-            "wallet birth: {} {} {} {}",
-            b.chain, b.height, b.date, b.name
+            "wallet birth: {} {} {} {name}",
+            b.chain, b.height, b.date
         ))
     }
+}
+
+/// A record's wallet name as code 1 and the page's title hold it: one line, no space at either
+/// end; `None` when nothing is left. An older record can hold the name as it was typed.
+pub(crate) fn code1_name(name: &str) -> Option<String> {
+    let line = name.replace(char::is_control, " ");
+    let name = line.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 /// The scan floor of `chain` (spec 5.1 R4: main 1,000,000, signet 300,000, testnet4 120,000,
@@ -162,6 +193,32 @@ impl RestoreModel {
         (y >= 1970).then_some((y, *m))
     }
 
+    /// Whether the month typed begins more than a day after `now` (Unix seconds): the holder's own
+    /// calendar can be 14 hours ahead of UTC, and the median time runs behind the clock. The scan
+    /// starts a month before the one typed, so a day costs nothing.
+    fn month_after(&self, now: u64) -> bool {
+        self.month_input()
+            .and_then(|(y, m)| first_of_month(y, m))
+            .is_some_and(|first| first > now.saturating_add(86_400))
+    }
+
+    /// The refusal of a month that has not come yet, while the month is asked: by the node's
+    /// median time when a node is Synced, else by this computer's `clock` (Unix seconds).
+    pub fn month_refusal(
+        &self,
+        node: &refugium_node::node::Node,
+        clock: u64,
+    ) -> Option<&'static str> {
+        use refugium_node::node::NodeState;
+        self.month_prompt()?;
+        let now = match node.session_tip() {
+            Some(t) if node.state() == &NodeState::Synced => t.mediantime,
+            _ => clock,
+        };
+        self.month_after(now)
+            .then_some(refugium_words::restore::THAT_MONTH_HAS_NOT_COME_YET)
+    }
+
     /// The line above the month field: shown while no birth date is held (R3 read no code 1, or
     /// code 1's `unknown yet` form).
     pub fn month_prompt(&self) -> Option<&'static str> {
@@ -202,7 +259,7 @@ impl RestoreModel {
     ) -> (super::run::StartPlan, u64) {
         use super::birth::{Birth, BirthCode};
         use super::run::StartPlan;
-        let Some(tip) = node.session_tip().map(|t| t.blocks) else {
+        let Some((tip, now)) = node.session_tip().map(|t| (t.blocks, t.mediantime)) else {
             return (StartPlan::Whole, 0);
         };
         let chain = refugium_node::node::Network::session().chain();
@@ -223,11 +280,12 @@ impl RestoreModel {
             && let Some(date) =
                 chrono::NaiveDate::from_ymd_opt(i32::from(year), u32::from(month), u32::from(day))
                     .and_then(|d| d.and_hms_opt(0, 0, 0))
-                    .and_then(|t| u64::try_from(t.and_utc().timestamp()).ok())
+                    .map(|t| t.and_utc().timestamp().max(0) as u64)
         {
             return (StartPlan::Birth { height, date }, tip);
         }
-        if let Some((year, month)) = self.month_input() {
+        // A month that has not come would start the scan after the payments: as if none was typed.
+        if let Some((year, month)) = self.month_input().filter(|_| !self.month_after(now)) {
             let (y, m) = month_before(year, month);
             if let Some(first) = first_of_month(y, m) {
                 return (StartPlan::Month { first }, tip);
@@ -357,6 +415,11 @@ impl RestoreModel {
             catch_up,
             rescan_from: None,
             only: false,
+            start: self
+                .wallet_state
+                .as_ref()
+                .and_then(|w| w.scan_from.or(w.birth.as_ref().map(|b| b.height))),
+            tip: node.session_tip().map_or(0, |t| t.blocks),
         }
     }
 
@@ -466,5 +529,56 @@ impl RestoreModel {
         let call = self.begin_scan_again_from_floor(node)?;
         self.drive(node, call, core, clock, now);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::super::run::StartPlan;
+    use super::*;
+    use refugium_node::fake::ScriptedCore;
+    use refugium_node::node::{Clock, Network, Node};
+
+    /// 2026-10-02.
+    const NOW: u64 = 1_790_986_000;
+
+    struct At;
+    impl Clock for At {
+        fn now(&self) -> u64 {
+            NOW
+        }
+    }
+
+    /// 2026-10-31 11:00 UTC: on Kiritimati it is 1 November, and a wallet made that morning was made
+    /// in November.
+    #[test]
+    fn the_month_of_the_holders_own_calendar_is_taken() {
+        let evening = 1_793_444_400;
+        let mut m = RestoreModel::new();
+        m.set_month(11, "2026");
+        assert!(!m.month_after(evening));
+        assert!(m.month_after(evening - 86_400));
+        m.set_month(12, "2026");
+        assert!(m.month_after(evening));
+    }
+
+    /// A run started again with a month typed since that has not come: the floor, never that month.
+    #[test]
+    fn no_scan_starts_from_a_month_that_has_not_come() {
+        let sc = ScriptedCore::new().synced(NOW);
+        let mut node = Node::new(Network::signet(), "/nonexistent/signet/.cookie".into());
+        node.connect_with(&sc.factory(), &At, &|| "/nonexistent/signet/.cookie".into())
+            .unwrap();
+        let mut m = RestoreModel::new();
+        m.set_month(10, "2026");
+        assert!(matches!(m.start_plan(&node).0, StartPlan::Month { .. }));
+        for (month, year) in [(11, "2026"), (5, "2072")] {
+            m.set_month(month, year);
+            assert!(
+                matches!(m.start_plan(&node).0, StartPlan::Floor(_)),
+                "{month} {year}"
+            );
+        }
     }
 }

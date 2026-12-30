@@ -286,6 +286,9 @@ pub(in crate::create) fn listed_seeds(mine: &[SeedId], role: Role) -> Vec<SeedId
     if role == Role::Helper {
         return Vec::new();
     }
+    // Preserve emergency seeds even in a partly edited plan. The Refuges gate
+    // rejects the combination of two distinct ordinary seeds and an emergency
+    // seed for the same person before Mint.
     let two = mine.iter().filter(|s| !s.is_emergency()).count() > 1;
     let own = if role == Role::Cosigner {
         SeedKind::Cosigner

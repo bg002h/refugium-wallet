@@ -30,6 +30,9 @@ pub struct ActionCall {
     pub(crate) at: (usize, u64),
     /// [`super::ActionModel`]'s opening count when Continue was pressed.
     pub(crate) opened: u64,
+    /// The run whose wallet it is for: a Continue that ends after another wallet was opened
+    /// changes nothing there.
+    pub(crate) stamp: crate::restore::WatchStamp,
     /// The kind of wallet (k, e) and the target epoch step 1 was drawn for.
     pub(crate) held_kind: Option<Kind>,
     /// The Refresh review warned that the heirs can spend immediately.
@@ -124,6 +127,8 @@ pub struct ActionDone {
     pub(crate) at: (usize, u64),
     /// [`ActionCall`]'s `opened`.
     pub(crate) opened: u64,
+    /// [`ActionCall`]'s `stamp`.
+    pub(crate) stamp: crate::restore::WatchStamp,
 }
 
 fn calls(
@@ -333,5 +338,6 @@ pub fn run_continue(
         values,
         at: call.at,
         opened: call.opened,
+        stamp: call.stamp,
     }
 }

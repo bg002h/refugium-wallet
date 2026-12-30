@@ -35,7 +35,7 @@ pub const T11: &str =
     "This file is already open in another Refugium Wallet window. Close it there first.";
 
 /// T13: the one failure of opening.
-pub const T13: &str = "Wrong password, or this is not a readable Refugium Wallet save file.";
+pub const T13: &str = "Wrong password, or this is not a readable Refugium Wallet save file, or a newer version of the program made it.";
 
 /// T17: a write failed.
 pub const T17: &str = "Refugium Wallet could not write <path>: <error>.";
@@ -109,15 +109,29 @@ pub const T20B: &str =
 /// T8b: Save on a screen while the open item is the other screen's (SL-10).
 pub const T8B: &str = "Close the work open in this window first (Close, beside Save).";
 
-/// T30: the question on opening a minted setup with no engraving recorded (SL-11); `<name>` is
+/// T30: the question on opening a minted setup that can continue (SL-11); `<name>` is
 /// the item's name.
-pub const T30: &str = "<name> is minted, and no engraving is recorded. Continue at <step>, or open it in Restore to watch its wallet?";
+pub const T30: &str =
+    "<name> is minted. Continue at <step>, or open it in Restore to watch its wallet?";
 
 /// T31: the replay did not give the card the file holds (SL-11).
 pub const T31: &str = "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet.";
 
 /// The list's kind word of a finished setup that can continue (SL-9).
-pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, engraving not recorded";
+pub const KIND_MINTED_UNENGRAVED: &str = "Minted Refugium, can continue";
+
+/// T32M: stands before T32 to T35 while a Mint runs for the open work (SL-5); `<name>` is the open
+/// file, or the name the work's file would give it.
+pub const T32M: &str = "A Mint is running for <name>. Opening another wallet stops it.";
+
+/// T42M: T32M before the New question's texts, T42 to T45 (FIX D4).
+pub const T42M: &str = "A Mint is running for <name>. Starting a new one stops it.";
+
+/// T28M: T32M before the header Close's question (SL-9): T28, T28S, T36 or T37.
+pub const T28M: &str = "A Mint is running for <name>. Closing it stops it.";
+
+/// T28S: header Close while a Mint runs and nothing else would ask (SL-9).
+pub const T28S: &str = "Close <file name>? Your work is saved in it first.";
 
 /// T32: Open saved work while saved work is open (SL-5, SL-E35); `<file name>` is the open file.
 pub const T32: &str = "Close <file name> and open another file? All your work is saved in it: there is no unsaved work.";
@@ -167,6 +181,9 @@ pub const T40: &str = "Not saved: <file name> holds more than one Refugium, so t
 
 /// T41: above the list of a file that holds more than one Refugium.
 pub const T41: &str = "<file name> was saved by an earlier version and holds more than one Refugium. This version keeps one Refugium in each file: open one, then Save puts it in a file of its own. Only Delete changes <file name>.";
+
+/// T41H: in T41's place when the file holds saved work that this window cannot open.
+pub const T41H: &str = "<file name> also holds saved work that this window cannot open, so it is not in this list. A newer or an earlier version may have made it, or it is for another network. It stays in the file. This version keeps one Refugium in each file: open one, then Save puts it in a file of its own. Only Delete changes <file name>.";
 
 /// T42: the New question, everything saved.
 pub const T42: &str = "Close <file name> and start a new Refugium? All your work is saved in it: there is no unsaved work.";
@@ -333,6 +350,7 @@ pub const FH_29: &str = "All checks pass. This Refugium is minted; its cards are
 
 /// The save line after a save inside a target (D6, "Saved"): decided by the builder.
 pub const FH_SAVED: &str = "Saved";
+pub const SAVE_NOT_STARTED: &str = "Save could not start. Save again.";
 
 // Words of refugium-view `saveload/file.rs` (Studio P0, B-18).
 pub const KEY_LENGTH: &str = "key length";

@@ -48,8 +48,14 @@
           ./crates/mr-gui-ui/ui
           # The .slint files load these with @image-url (widgets.slint,
           # dashboard/lock-symbol.slint); the slint build fails without them.
-          ./design/assets/map-stations
-          ./design/assets/small-marks
+          ./design/assets/map-stations/calendar.svg
+          ./design/assets/map-stations/stopwatch.svg
+          ./design/assets/small-marks/calendar-shield-ink.svg
+          ./design/assets/small-marks/calendar-shield.svg
+          ./design/assets/small-marks/clock-shield.svg
+          ./design/assets/small-marks/countdown-clock-shield-amber.svg
+          ./design/assets/small-marks/faceted-shield.svg
+          ./design/assets/small-marks/inline-refugium.svg
         ];
       };
       cargoVendorDir = craneLib.vendorCargoDeps { inherit src; };
@@ -117,6 +123,7 @@
         CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = mingwCC;
         # Linking (not just clippy): std's `-l:libpthread.a`, as in `windows`.
         CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L ${mingw.windows.pthreads}/lib";
+        # Unset RUSTFLAGS first. An exported value overrides the target flags below.
         # Link with nix's mold (pkgs.mold is nix's wrapper: it keeps the /nix/store
         # RUNPATH that a bare /usr/bin/ld.mold loses, so test binaries still start).
         CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";

@@ -566,7 +566,7 @@ struct Ctx {
     n: usize,
     in_flight: Option<Instant>,
     /// The process's CPU time (ms) when the action in flight began.
-    cpu0_ms: u64,
+    cpu0_ms: Option<u64>,
     tail: VecDeque<String>,
     log_path: PathBuf,
     cap: Duration,
@@ -645,7 +645,7 @@ fn install_hook(ctx: &Shared) {
     }));
 }
 
-/// Resident memory in kB (Linux; 0 elsewhere, where the rule is not checked).
+/// Resident memory in kB (Linux; unavailable elsewhere, where the rule is not checked).
 fn rss_kb() -> u64 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
@@ -660,7 +660,7 @@ fn rss_kb() -> u64 {
 
 /// The process's CPU time in ms (Windows: kernel plus user time of every thread).
 #[cfg(windows)]
-fn cpu_ms() -> u64 {
+fn cpu_ms() -> Option<u64> {
     use std::ffi::c_void;
     /// FILETIME: a count of 100 ns units in two halves.
     #[repr(C)]
@@ -692,12 +692,12 @@ fn cpu_ms() -> u64 {
         )
     };
     let ms = |t: FileTime| ((u64::from(t.high) << 32) | u64::from(t.low)) / 10_000;
-    if ok == 0 { 0 } else { ms(kernel) + ms(user) }
+    (ok != 0).then(|| ms(kernel) + ms(user))
 }
 
-/// The process's CPU time in ms (Linux; 0 elsewhere).
+/// The process's CPU time in ms (Linux; unavailable elsewhere).
 #[cfg(not(windows))]
-fn cpu_ms() -> u64 {
+fn cpu_ms() -> Option<u64> {
     std::fs::read_to_string("/proc/self/stat")
         .ok()
         .and_then(|s| {
@@ -706,7 +706,6 @@ fn cpu_ms() -> u64 {
             // utime and stime, fields 14 and 15 of the line, in ticks of 10 ms.
             Some((f.get(11)?.parse::<u64>().ok()? + f.get(12)?.parse::<u64>().ok()?) * 10)
         })
-        .unwrap_or(0)
 }
 
 /// Whether the action in flight has stalled, from the CPU time the process
@@ -730,22 +729,18 @@ fn spawn_watchdog(ctx: &Shared) {
             // needs about 4.5 s of CPU, and a loaded runner gives a walk a
             // fraction of a core. Elsewhere than Linux and Windows the CPU time
             // is not read: wall only.
+            let used = started.and_then(|_| cpu_ms()?.checked_sub(cpu0?));
             if let Some(t) = started
-                && stalled(
-                    cfg!(any(target_os = "linux", windows))
-                        .then(|| Duration::from_millis(cpu_ms().saturating_sub(cpu0))),
-                    t.elapsed(),
-                    cap,
-                )
+                && stalled(used.map(Duration::from_millis), t.elapsed(), cap)
             {
                 // The CPU the process used meanwhile tells a busy action from
                 // a starved machine (cpu far below wall).
                 fail(
                     &ctx,
                     &format!(
-                        "one action did not return within {cap:?} (wall {:?}, process cpu {} ms)",
+                        "one action did not return within {cap:?} (wall {:?}, process cpu {})",
                         t.elapsed(),
-                        cpu_ms().saturating_sub(cpu0)
+                        used.map_or_else(|| "unavailable".to_owned(), |ms| format!("{ms} ms"))
                     ),
                 );
             }
@@ -835,7 +830,7 @@ fn walk<T: Target>(
         prepared,
         n: 0,
         in_flight: None,
-        cpu0_ms: 0,
+        cpu0_ms: None,
         tail: VecDeque::new(),
         log_path: log_path.to_owned(),
         cap: set.cap,
@@ -1523,6 +1518,10 @@ fn monkey_walk() {
     if std::env::var_os("MONKEY_INNER").is_none() {
         return;
     }
+    assert!(
+        std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none(),
+        "the inner walk must not inherit the desktop bus"
+    );
     let dir = PathBuf::from(std::env::var("MONKEY_INNER_DIR").unwrap());
     let log = dir.join("actions.log");
     let settings = Settings {

@@ -65,7 +65,7 @@ build_wallet_bin() {
     (flock -x 9 && cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name" "${wallet_features[@]}" &&
         cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$dest/$name") \
         9>"$(dirname -- "$CARGO_TARGET_DIR")/.wallet-target-$(basename -- "$CARGO_TARGET_DIR").lock" || return 1
-    if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$dest" "$name"; fi
+    if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$dest" "$name" || echo "Binary cache write failed. Using the built files." >&2; fi
 }
 # mr-gui looks for mr-sitting and x-terminal-emulator first in its own executable's directory
 # (sitting_spawn.rs, "paired install"). Keep it in a directory of its own and link it into $bin,
@@ -83,8 +83,8 @@ fi
 grep -E '^(reused|built) ' "$scratch/finalizer.log" || true
 install -m700 "$helper" "$bin/mr-sitting"
 chmod 700 "$bin/mr-finalize-sitting"
-# Q0 (architect-rw2-drivers-1209): prove this mr-sitting speaks approval route -2 before any
-# driver walks it. RF-M12 ("hand-back exists") exists only on route -2 and is checked after the
+# Q0 (architect-rw2-drivers-1209): prove this mr-sitting speaks approval route -3 before any
+# driver walks it. RF-M12 ("hand-back exists") is used here on route -3 and is checked after the
 # approval loads and before any terminal check, so it needs no PTY and writes nothing.
 route2_probe() {
     local t h out
@@ -108,31 +108,45 @@ route2_probe() {
     if [[ $out != 8 ]] ||
             [[ $(grep -c "is the hand-back of an earlier sitting of this approval that reached delivery, and mr-sitting never overwrites one" "$t/out") != 1 ]] ||
             [[ -n $(ls -A "$t/state") ]]; then
-        echo 'FAIL mr-sitting does not speak approval route -2' >&2
+        echo 'FAIL mr-sitting does not speak approval route -3' >&2
         exit 1
     fi
-    echo "PASS mr-sitting speaks approval route -2 (RF-M12 on the hand-back probe)"
+    echo "PASS mr-sitting speaks approval route -3 (RF-M12 on the hand-back probe)"
     rm -rf -- "$t"
 }
 route2_probe
 run_personal_kits() {
+    local outcome="^PASS ((Brian|Liz) spent the issued outpoint in block [0-9]+|Liz refused as non-final for candidate block [0-9]+|Brian refused Liz's kit before signing|Liz refused Brian's kit before signing)$"
     install_gui
     # The journey needs an executable terminal shim. Its private kits,
     # scanner input and signing processes stay in fresh RAM directories.
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
-        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log" || true
-        # Only the exception line and source locations: a failed screen dump holds signet test seeds.
-        grep -m3 -E '^(RuntimeError|AssertionError|CalledProcessError|subprocess|KeyError|TimeoutError|FileNotFoundError)' "$scratch/heir.log" | cut -c1-200 >&2 || true
-        # The cut above would drop the end of a refused scan command; it is public descriptor text.
+        grep -E "$outcome" "$scratch/heir.log" || true
+        # Keep exception values and screen dumps in the private log.
+        sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/heir.log" | tail -3 >&2 || true
+        # One exception line is public descriptor text: a refused scan command, printed whole.
         grep -m1 '^RuntimeError: unexpected export scan command: ' "$scratch/heir.log" >&2 || true
-        grep -E '^  File "' "$scratch/heir.log" | tail -3 | cut -c1-200 >&2 || true
         sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/heir.log" | tail -4 >&2 || true
         echo 'FAIL approved owner/heir personal-kit spending drill' >&2
         exit 1
     fi
-    [[ $(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log") == 5 ]]
-    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log"
+    local passed
+    passed=$(grep -cE "$outcome" "$scratch/heir.log") || {
+        [[ $? == 1 ]] || { echo 'Could not read the heir results' >&2; return 1; }
+    }
+    if [[ $passed != 5 ]]; then
+        echo "Expected 5 matching heir outcomes, found $passed" >&2
+        return 1
+    fi
+    # A duplicate block report cannot substitute for the other signer's outcome.
+    local distinct
+    distinct=$(grep -E "$outcome" "$scratch/heir.log" | sed -E 's/ [0-9]+$//' | sort -u | wc -l) || return 1
+    if (( distinct != 5 )); then
+        echo "Expected five distinct heir outcomes" >&2
+        return 1
+    fi
+    grep -E "$outcome" "$scratch/heir.log"
     grep -Ex 'PASS blind CLI: empty first window; Liz discovered change index 1[0-9]{3} and spent the issued outpoint' "$scratch/heir.log"
 }
 # visible_wallet_journey <journey flag> <log name>: the GUI journey (signet --visible-wallet, or
@@ -186,8 +200,7 @@ run_case() {
     if ! (cd "$wallet" && cargo nextest run --locked --offline -p mr-gui --test gui_tests \
             --run-ignored "$ignored" --no-tests=fail -E "test(=$case_name)") >"$scratch/gui.log" 2>&1; then
         echo "FAIL wallet GUI case $1 (build or assertion)" >&2
-        # Print the first panic (location and message lines) and source locations; signet-only test data.
-        grep -m1 -A2 -E "panicked at" "$scratch/gui.log" | sed -E 's/^/panic: /' >&2 || true
+        # Print locations only. Assertion messages can contain backup material.
         sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p; s/^[[:space:]]*--> ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/source \1/p" "$scratch/gui.log" | tail -4 >&2
         return 1
     fi
@@ -201,13 +214,12 @@ run_case w2_sitting_wiring::fresh::fresh_approved_sitting_reaches_real_helper on
 echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer through the production launcher; the helper refused the line terminal before any draw'
 # The -2 route refuses a line terminal: the PTY approval driver types the helper's screens while
 # the Rust case (one AppWindow) imports each result and writes the wallet-side files (PD-3).
-if ! python3 -u "$wallet/scripts/offline-sitting-journey.py" "$bin" ab --drill-dir "$RW_DRILL_DIR" >"$scratch/ab.log" 2>&1; then
+# The driver takes only an empty private runtime folder, and the case above left its files in the shared one.
+mkdir -m700 "$scratch/ab-runtime"
+if ! XDG_RUNTIME_DIR="$scratch/ab-runtime" python3 -u "$wallet/scripts/offline-sitting-journey.py" "$bin" ab --drill-dir "$RW_DRILL_DIR" >"$scratch/ab.log" 2>&1; then
     echo 'FAIL wallet GUI case fresh_root_wallets_same_window (PTY approval driver; build or assertion)' >&2
-    # The exception line, then the stuck screen: every seed in this drill is a disposable signet test seed.
-    grep -m3 -E '^(RuntimeError|AssertionError|CalledProcessError|subprocess)' "$scratch/ab.log" | cut -c1-200 >&2 || true
-    # The driver's last screen and the Rust case's panic, so a red run names the stuck prompt (rw#328).
-    sed -n '/^--- screen ---$/,$p' "$scratch/ab.log" | head -16 | cut -c1-200 >&2 || true
-    grep -m1 -A2 -E 'panicked at' "$scratch/ab.log" | cut -c1-200 | sed -E 's/^/panic: /' >&2 || true
+    sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/ab.log" | tail -3 >&2 || true
+    sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \\1/p" "$scratch/ab.log" | tail -4 >&2 || true
     exit 1
 fi
 echo 'PASS wallet GUI: interrupted helper left no hand-back; fresh A and B issued by the PTY approval driver and real mr-sitting (approval route)'
@@ -220,12 +232,10 @@ cp "$scratch/kits/a/issued.json" "$scratch/oracle.json"
 cp "$scratch/kits/a/alice/public-kit.txt" "$RW_PUBLIC_KIT_DIR/alice.txt"
 cp "$scratch/kits/a/bob/public-kit.txt" "$RW_PUBLIC_KIT_DIR/bob.txt"
 # Delete private test copies before the clean-profile public restore.
-find "$scratch"/{kits,tmp,config,state,runtime} -depth -mindepth 1 -delete
+find "$scratch"/{kits,tmp,config,state,runtime,ab-runtime} -depth -mindepth 1 -delete
 if ! "$here/public-restore.sh" "$wallet" "$RW_PUBLIC_KIT_DIR" >"$scratch/public-restore.log" 2>&1; then
     echo 'FAIL isolated wallet GUI public-plate restore' >&2
     sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/public-restore.log" >&2
-    grep -m1 -A2 -E 'panicked at' "$scratch/public-restore.log" | cut -c1-200 | sed -E 's/^/panic: /' >&2 || true
-    tail -5 "$scratch/public-restore.log" | cut -c1-200 >&2 || true
     exit 1
 fi
 if ! python3 "$here/compare_receipts.py" "$scratch/oracle.json" "$RW_PUBLIC_KIT_DIR/observed.json"; then

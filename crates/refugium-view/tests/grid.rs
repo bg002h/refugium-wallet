@@ -454,7 +454,7 @@ fn grid_seconds_wait_cell_has_no_state() {
         vec![
             GLOSS0.to_owned(),
             amt_line(50, "Rainy-day refuge"),
-            "Each deposit opens to your heirs 180 days after it confirms. This wait counts time, not blocks, so no date is shown for each coin.".to_owned(),
+            "Each deposit opens to your heirs 180 days after it confirms. This wait counts time, not blocks, so no date is shown for each coin. Open this wallet to see.".to_owned(),
             CLICK.to_owned(),
         ]
     );
@@ -1880,11 +1880,31 @@ fn grp_settings_file_robustness() {
         "the .tmp is renamed away"
     );
     let mut other = Store::open(Some(&dir));
+    // This process has already read A when another changes it. Its write
+    // to B must leave the new value of A alone.
+    st.set(
+        a,
+        Record {
+            order: Order::Largest,
+            ..st.record(a)
+        },
+    );
+
     other.set(
         b,
         Record {
             order: Order::Largest,
             ..Record::default()
+        },
+    );
+    let newer = Store::open(Some(&dir));
+    assert_eq!(newer.record(a).order, Order::Largest);
+    assert_eq!(newer.record(b).order, Order::Largest);
+    st.set(
+        a,
+        Record {
+            order: Order::Soonest,
+            ..st.record(a)
         },
     );
     let both = Store::open(Some(&dir));
@@ -2017,6 +2037,7 @@ fn grid_o_refused_no_open_claim() {
     fx.set_o(0, Refused("mr: no".to_owned()));
     let g = fx.grid();
     assert_ne!(g.cell(0, 3).and_then(|c| c.tag), Some(Tag::OpenToHeir));
+    assert_eq!(g.cell(0, 3).expect("confirmed coins").tag, None);
     let hover = g.cell_text(0, 3, fx.dating()).unwrap().hover;
     assert!(
         !hover
@@ -2948,14 +2969,14 @@ fn grid_wait_cell_names_the_path_in_every_sentence() {
             &floor,
             false,
             format!(
-                "{empty} Each deposit opens to Heir 2, 52,560 blocks (328 to 402 days) after it confirms, or on 2033-05-18, whichever comes later"
+                "{empty} Each deposit opens to Heir 2, 52,560 blocks (328 to 402 days) after it confirms, or on 2033-05-18, whichever comes later | Origin itself opens to Heir 3 on 2035-01-01, if that comes first."
             ),
         ),
         (
             &floor,
             true,
             format!(
-                "{oldest} Heir 2 at block 1,112,460, {left} or on 2033-05-18, whichever comes later."
+                "{oldest} Heir 2 at block 1,112,460, {left} or on 2033-05-18, whichever comes later. | Origin itself opens to Heir 3 on 2035-01-01, if that comes first."
             ),
         ),
         (
@@ -2987,4 +3008,466 @@ fn grid_wait_cell_names_the_path_in_every_sentence() {
     ] {
         assert_eq!(hover(paths.clone(), coin), format!("{want} | {CLICK}"));
     }
+}
+
+#[test]
+fn a_missing_outpoint_never_hides_another_arrival() {
+    let mut fx = Fx::new();
+    fx.coin(0, 0, 0, TIP - 5, 10_000);
+    fx.coin(0, 0, 0, TIP - 3, 5_000);
+    for coin in fx.read.wallets.iter_mut().flat_map(|w| &mut w.coins) {
+        coin.txid.clear();
+        coin.vout = 0;
+    }
+    let banner = banners(&fx.read, &[]).main.expect("both shown");
+    let set = dismiss(&fx.read, &[], &banner);
+    assert!(set.is_empty());
+    assert_eq!(banners(&fx.read, &set).main, Some(banner));
+}
+
+#[test]
+fn grid_floor_can_come_from_the_variant_alone() {
+    let mut fx = Fx::new();
+    let plain = "@0 any time; @1 each UTXO's confirmation + 1,000 blocks";
+    fx.paths(2, 0, 0, plain);
+    fx.paths(2, 0, 1, plain);
+    fx.coin(2, 0, 0, TIP - 10, 1_000);
+    fx.coin(2, 0, 1, TIP - 10, 2_000);
+    assert!(!fx.grid().cell(2, 0).unwrap().floored);
+    fx.paths(2, 0, 1, "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)");
+    let grid = fx.grid();
+    let cell = grid.cell(2, 0).unwrap();
+    assert_eq!(cell.variant_amount, 2_000);
+    assert!(cell.floored);
+}
+
+/// deep-read rw-action I-1: a wait wallet whose calendar date (or calendar floor) is tomorrow,
+/// with a coin confirmed ten blocks ago. The dashboard says what the wallet page says: Move soon,
+/// with no ring left to run, an edge warning and the refuge first under "Soonest".
+#[test]
+fn grid_wait_cell_with_a_calendar_date_inside_the_lead_says_move_soon() {
+    // (label, blocks the oldest coin has, epoch 0's kind is Open by an anchor whose date is ahead)
+    let calendar = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2030-01-02";
+    let floor = "@0 any time; @1 from 2030-01-02 and each UTXO's confirmation + 52,560 blocks";
+    let mut wrong = vec![];
+    for (name, paths, conf, open) in [
+        ("calendar date, inside the lead", calendar, 10, false),
+        ("calendar floor, inside the lead", floor, 60_000, false),
+        (
+            "calendar date, epoch open by its height",
+            calendar,
+            10,
+            true,
+        ),
+        (
+            "calendar date, wait inside the lead",
+            calendar,
+            40_000,
+            false,
+        ),
+    ] {
+        let mut fx = Fx::new();
+        fx.paths(2, 0, 0, paths);
+        // The median time is 2030-01-01; the date is one day ahead.
+        fx.read.epochs.time_axis = vec![None, None, Some((MEDIANTIME as i64 + 86_400, 31_536_000))];
+        fx.set_o(2, Epoch(u64::from(open))).set_d(2, Epoch(1));
+        fx.coin(2, 0, 0, TIP - conf, 150_000);
+        let g = fx.grid();
+        let c = g.cell(2, 0).unwrap();
+        let hover = text_or_empty(&fx, 2, 0).hover.join(" ");
+        let got = (
+            c.tag,
+            c.ring().and_then(|r| r.arc),
+            g.cell_warn(2, 0).map(|w| w.left),
+            hover.contains("Move these coins forward before then."),
+        );
+        let want = (Some(Tag::MoveSoon), None, Some(144), true);
+        if got != want {
+            wrong.push(format!("{name}: {got:?}; {hover}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The other side: a date beyond the lead, a date reached, and a plain wait keep their tags.
+#[test]
+fn grid_wait_cell_with_no_calendar_date_inside_the_lead_keeps_its_tag() {
+    let calendar = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2032-01-02";
+    let plain = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
+    for (paths, d) in [(calendar, 0), (plain, 1)] {
+        let mut fx = Fx::new();
+        fx.paths(2, 0, 0, paths);
+        fx.set_o(2, Epoch(0)).set_d(2, Epoch(d));
+        fx.coin(2, 0, 0, TIP - 10, 150_000);
+        assert_eq!(tag(&fx.grid(), 2, 0), Some(Tag::Funded), "{paths}");
+        assert!(fx.grid().cell_warn(2, 0).is_none(), "{paths}");
+    }
+}
+
+/// A wait in days counts from the time of the coin's block to the tip's median time, and the
+/// earliest of all heirs decides the cell: inside the lead Move soon with the days left, past it
+/// open now. The texts name a date, never a block.
+#[test]
+fn grid_wait_in_days_is_counted_from_the_coins_block() {
+    const DAY: u64 = 86_400;
+    let mixed = "@0 any time; @1 each UTXO's confirmation + 25,920,000 seconds; @2 each UTXO's confirmation + 52,560 blocks";
+    let alone = "@0 any time; @1 each UTXO's confirmation + 25,920,000 seconds";
+    for paths in [mixed, alone] {
+        for (age, want, reading) in [
+            (10, Some(Tag::Funded), "290 days left"),
+            (119, Some(Tag::Funded), "181 days left"),
+            (121, Some(Tag::MoveSoon), "179 days left"),
+            (299, Some(Tag::MoveSoon), "1 day left"),
+            (300, Some(Tag::OpenToHeir), "open now"),
+            (400, Some(Tag::OpenToHeir), "open now"),
+        ] {
+            let mut fx = Fx::new();
+            fx.paths(2, 0, 0, paths);
+            // One wallet with a later epoch to move to, one without.
+            let d = if paths == mixed {
+                Epoch(0)
+            } else {
+                FirstEpoch::None
+            };
+            fx.set_o(2, Epoch(0)).set_d(2, d);
+            // The blocks came slowly: by their count alone nothing is near.
+            fx.coin(2, 0, 0, TIP - 100, 150_000);
+            fx.wallet(2, 0, 0).coins[0].time = Some(MEDIANTIME - age * DAY);
+            let g = fx.grid();
+            let c = g.cell(2, 0).unwrap();
+            let t = text_or_empty(&fx, 2, 0);
+            let what = format!("{paths}, {age} days: {t:?}");
+            assert_eq!(c.tag, want, "{what}");
+            assert_eq!(t.reading[0], reading, "{what}");
+            assert_eq!(c.ring().and_then(|r| r.arc), None, "{what}");
+            let hover = t.hover.join(" ");
+            assert!(!hover.contains("at block"), "{what}");
+            let ends = refugium_view::dashboard::format::unix_date(
+                MEDIANTIME + (300 - age.min(300)) * DAY,
+            );
+            let warn = g.cell_warn(2, 0).map(|w| w.text);
+            match want {
+                Some(Tag::Funded) => assert_eq!(warn, None, "{what}"),
+                Some(Tag::MoveSoon) => {
+                    assert_eq!(
+                        warn,
+                        Some(format!("your heirs can spend from {ends}")),
+                        "{what}"
+                    );
+                    assert_eq!(c.move_target, paths == mixed, "{what}");
+                    let todo = if c.move_target {
+                        "Move these coins forward before then."
+                    } else {
+                        "Refresh the wait before then."
+                    };
+                    assert!(hover.contains(todo), "{what}");
+                }
+                _ => assert!(
+                    hover.contains("Your heirs can spend these coins now."),
+                    "{what}"
+                ),
+            }
+            if want != Some(Tag::OpenToHeir) {
+                let line = format!("The oldest coins here open to your heirs on {ends}.");
+                assert!(hover.contains(&line), "{what}");
+            }
+        }
+    }
+    // Not confirmed yet: its wait has not begun, in days as in blocks.
+    let mut fx = Fx::new();
+    fx.paths(2, 0, 0, alone);
+    fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+    fx.unconfirmed(2, 0, 0, 150_000);
+    let t = text_or_empty(&fx, 2, 0);
+    assert_eq!(t.reading, ["wait starts when confirmed"], "{t:?}");
+}
+
+/// 500 random wallets with waits in blocks and in days, against a second calculation: what is left
+/// of every heir's wait for every coin, one by one, and the least of them. While one heir is not
+/// counted (Core gave no time for a coin's block) nothing says Funded and no opening is named.
+#[test]
+fn grid_mixed_waits_match_a_second_calculation_500() {
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = move |below: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % below
+    };
+    let mut seen = std::collections::BTreeMap::<String, u32>::new();
+    for i in 0..500 {
+        let mut fx = Fx::new();
+        fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+        // (blocks left, the wait counts time) of every heir and coin; None: not known.
+        let mut left: Vec<(Option<i64>, bool)> = vec![];
+        for slot in 0..=(next(2) as usize) {
+            let heirs: Vec<(u64, bool)> = (0..1 + next(3))
+                .map(|_| match next(2) {
+                    0 => (1 + next(65_535), false),
+                    _ => (512 * (1 + next(65_535)), true),
+                })
+                .collect();
+            let label: Vec<String> = heirs
+                .iter()
+                .enumerate()
+                .map(|(j, (n, secs))| {
+                    let unit = if *secs { "seconds" } else { "blocks" };
+                    format!(
+                        "@{} each UTXO's confirmation + {} {unit}",
+                        j + 1,
+                        crate::grid_support::n(*n as i64)
+                    )
+                })
+                .collect();
+            fx.paths(2, 0, slot, &format!("@0 any time; {}", label.join("; ")));
+            for _ in 0..1 + next(3) {
+                let age = next(70_000);
+                // A block takes 8 to 12 minutes; one coin in ten has no time from Core.
+                let time = (next(10) > 0).then(|| MEDIANTIME - age * (480 + next(240)));
+                fx.coin(2, 0, slot, TIP - age, 1 + next(1_000_000));
+                fx.wallet(2, 0, slot).coins.last_mut().unwrap().time = time;
+                for (n, secs) in &heirs {
+                    let l = if *secs {
+                        time.map(|t| {
+                            let s = (t + n) as i64 - MEDIANTIME as i64;
+                            if s <= 0 { 0 } else { (s + 599) / 600 }
+                        })
+                    } else {
+                        Some(*n as i64 - age as i64)
+                    };
+                    left.push((l, *secs));
+                }
+            }
+        }
+        let missing = left.iter().any(|(l, _)| l.is_none());
+        let known = left.iter().filter_map(|(l, secs)| Some(((*l)?, *secs)));
+        let least = known.clone().map(|(l, _)| l).min();
+        let in_time = known.clone().any(|(l, secs)| Some(l) == least && secs);
+        let in_blocks = known.clone().any(|(l, secs)| Some(l) == least && !secs);
+        if in_time && in_blocks {
+            continue;
+        }
+        let want = match least {
+            Some(l) if l <= 0 => Some(Tag::OpenToHeir),
+            Some(l) if l < LEAD && in_time => Some(Tag::MoveSoon),
+            Some(l) if l < LEAD => Some(Tag::RefreshSoon),
+            _ if missing => None,
+            _ => Some(Tag::Funded),
+        };
+        let g = fx.grid();
+        let c = g.cell(2, 0).unwrap();
+        assert_eq!(c.tag, want, "{i}: {left:?} {:?}", fx.read.wallets);
+        assert_eq!(
+            c.first.map(|f| f.l),
+            least.filter(|l| !missing || *l <= 0),
+            "{i}: {left:?}"
+        );
+        if missing && want != Some(Tag::OpenToHeir) {
+            assert_eq!(text_or_empty(&fx, 2, 0).reading[0], "not known", "{i}");
+        }
+        *seen.entry(format!("{want:?}")).or_default() += 1;
+    }
+    assert_eq!(seen.len(), 5, "every state came up: {seen:?}");
+}
+
+/// deep-read rw-action C-1: Heir 1 waits 90 days counted in time, Heir 2 a year in blocks (or a
+/// far height), and Core gave no time for the coin's block. The coin is about 139 days old, so
+/// Heir 1 has been able to spend it for weeks. The cell must not count the blocks to Heir 2's path
+/// as the time left.
+#[test]
+fn grid_cell_with_a_wait_counted_in_time_claims_no_later_opening() {
+    let mut wrong = vec![];
+    for paths in [
+        "@0 any time; @1 each UTXO's confirmation + 7,776,256 seconds; @2 each UTXO's confirmation + 52,560 blocks",
+        "@0 any time; @1 each UTXO's confirmation + 7,776,256 seconds; @2 from height 1,400,000 (estimated between 2034-11-27 and 2035-05-26)",
+    ] {
+        let mut fx = Fx::new();
+        fx.paths(2, 0, 0, paths);
+        fx.set_o(2, Epoch(0)).set_d(2, Epoch(0));
+        fx.coin(2, 0, 0, TIP - 20_000, 150_000);
+        let tag = tag(&fx.grid(), 2, 0);
+        let t = text_or_empty(&fx, 2, 0);
+        let all = format!("{:?} {:?} {}", t.reading, t.hover, t.name);
+        if tag.is_some()
+            || t.reading != ["not known"]
+            || all.contains("at block")
+            || !all.contains("This wait counts time, not blocks")
+            || !all.contains("Open this wallet to see.")
+        {
+            wrong.push(format!("{paths}\n  tag {tag:?}\n  {all}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// 1,500 random Refugiums, each over three epochs, against a calculation of its own, written from
+/// the rules (BIP 68 and the ruling: every heir's wait of every coin and the epoch's own height,
+/// the earliest decides) and not from the code: several heirs, waits in blocks and in time, coins
+/// at different heights and not yet confirmed, openings one block (or one second) to each side of
+/// the tip and of the 180 days, and blocks without a time.
+#[test]
+fn deep_read_every_cell_names_the_earliest_heir_1500() {
+    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut next = move |below: u64| {
+        seed ^= seed << 7;
+        seed ^= seed >> 9;
+        seed % below
+    };
+    let tip = TIP as i64;
+    let mt = MEDIANTIME as i64;
+    let mut seen = std::collections::BTreeMap::<String, u32>::new();
+    for i in 0..1_500 {
+        let mut fx = Fx::new();
+        let edge = [0, 1, LEAD, LEAD + 1][next(4) as usize] + next(3) as i64 - 1;
+        let h0 = match next(4) {
+            0 => tip + edge,
+            _ => tip - 20_000 + next(160_000) as i64,
+        };
+        let delta = 1 + next(60_000) as i64;
+        fx.with_epochs(3).reanchor(2, h0, delta);
+        // The same heirs in every epoch.
+        let heirs: Vec<(i64, bool)> = (0..1 + next(3))
+            .map(|_| match next(2) {
+                0 => (1 + next(65_535) as i64, false),
+                _ => (512 * (1 + next(65_535) as i64), true),
+            })
+            .collect();
+        for e in 0..3 {
+            let date = h0 + delta * e as i64;
+            let mut parts: Vec<String> = heirs
+                .iter()
+                .enumerate()
+                .map(|(j, (n, secs))| {
+                    let unit = if *secs { "seconds" } else { "blocks" };
+                    format!(
+                        "@{} each UTXO's confirmation + {} {unit}",
+                        j + 1,
+                        crate::grid_support::n(*n)
+                    )
+                })
+                .collect();
+            parts.push(format!(
+                "@1 from height {} (estimated between 2034-11-27 and 2035-05-26)",
+                crate::grid_support::n(date)
+            ));
+            fx.paths(2, e, 0, &format!("@0 any time; {}", parts.join("; ")));
+            // What opens first, in blocks from the tip, and whether a block's time is missing.
+            let mut least: Option<i64> = None;
+            let mut missing = false;
+            let coins = next(4);
+            for _ in 0..coins {
+                let mut opens: Vec<i64> = vec![];
+                if next(8) == 0 {
+                    fx.unconfirmed(2, e, 0, 1 + next(1_000_000));
+                    // Its waits begin in the next block at the earliest.
+                    let soonest = heirs
+                        .iter()
+                        .map(|(n, secs)| if *secs { 1.max((n + 599) / 600) } else { 1 + n })
+                        .min()
+                        .unwrap();
+                    if date - tip <= soonest {
+                        opens.push(date - tip);
+                    }
+                } else {
+                    // One coin in two sits at an edge of one heir's wait.
+                    let (n, secs) = heirs[next(heirs.len() as u64) as usize];
+                    let edge = [0, LEAD][next(2) as usize];
+                    let (age, time) = match (next(2), secs) {
+                        (0, false) => {
+                            let age = (n - edge + next(3) as i64 - 1).clamp(0, 900_000);
+                            (age, mt - age * 600)
+                        }
+                        (0, true) => {
+                            let secs_old = (n - edge * 600 + next(3) as i64 - 1).max(0);
+                            (secs_old / 600, mt - secs_old)
+                        }
+                        _ => {
+                            let most = [70_000, 6_000][next(2) as usize];
+                            let age = next(most) as i64;
+                            (age, mt - age * (480 + next(240) as i64))
+                        }
+                    };
+                    let time = (next(6) > 0).then_some(time);
+                    fx.coin(2, e, 0, (tip - age) as u64, 1 + next(1_000_000));
+                    fx.wallet(2, e, 0).coins.last_mut().unwrap().time = time.map(|t| t as u64);
+                    for (n, secs) in &heirs {
+                        match (secs, time) {
+                            (false, _) => opens.push(n - age),
+                            (true, Some(t)) => {
+                                let left = t + n - mt;
+                                opens.push(if left <= 0 { 0 } else { (left + 599) / 600 });
+                            }
+                            (true, None) => missing = true,
+                        }
+                    }
+                    opens.push(date - tip);
+                }
+                least = opens.into_iter().chain(least).min();
+            }
+            let g = fx.grid();
+            let c = g.cell(2, e).unwrap();
+            let text = text_or_empty(&fx, 2, e);
+            let what = format!(
+                "{i} epoch {e}: date {}, heirs {heirs:?}, least {least:?}, missing {missing}: {:?} {text:?}",
+                date - tip,
+                fx.wallet(2, e, 0).coins,
+            );
+            let says = format!("{} {}", text.reading.join(" "), text.hover.join(" "));
+            if coins == 0 {
+                assert_eq!(c.tag, Some(Tag::Empty), "{what}");
+                continue;
+            }
+            let warn = g.cell_warn(2, e).map(|w| w.text);
+            let open = least.is_some_and(|l| l <= 0);
+            let state = if open || date <= tip {
+                assert_eq!(c.tag, Some(Tag::OpenToHeir), "{what}");
+                "open"
+            } else if missing {
+                // An heir's wait is not known: it may have ended. No opening is named, and the
+                // warning a known one gives stays.
+                assert_ne!(c.tag, Some(Tag::Funded), "{what}");
+                assert_ne!(c.tag, Some(Tag::OpenToHeir), "{what}");
+                assert_eq!(c.first, None, "{what}");
+                assert_eq!(text.reading[0], "not known", "{what}");
+                assert!(says.contains("Open this wallet to see."), "{what}");
+                assert!(!says.contains("open to your heirs at"), "{what}");
+                let near = least.is_some_and(|l| l < LEAD);
+                assert!(!near || c.tag.is_some(), "{what}");
+                assert_eq!(
+                    warn.as_deref(),
+                    c.tag.map(|_| "your heirs may be able to spend now"),
+                    "{what}"
+                );
+                if c.tag.is_some() {
+                    "unknown, near"
+                } else {
+                    "unknown"
+                }
+            } else if let Some(l) = least {
+                assert_eq!(c.first.map(|f| f.l), Some(l), "{what}");
+                assert!(!says.contains("not known"), "{what}");
+                if l < LEAD {
+                    assert!(
+                        matches!(c.tag, Some(Tag::MoveSoon | Tag::RefreshSoon)),
+                        "{what}"
+                    );
+                    assert!(warn.is_some(), "{what}");
+                    "soon"
+                } else if l == LEAD || date - tip <= LEAD {
+                    "at the lead"
+                } else {
+                    assert_eq!(c.tag, Some(Tag::Funded), "{what}");
+                    assert_eq!(warn, None, "{what}");
+                    "funded"
+                }
+            } else {
+                assert_eq!(c.first, None, "{what}");
+                assert_ne!(c.tag, Some(Tag::OpenToHeir), "{what}");
+                "not confirmed"
+            };
+            *seen.entry(state.to_owned()).or_default() += 1;
+        }
+    }
+    assert_eq!(seen.len(), 7, "every state came up: {seen:?}");
+    println!("{seen:?}");
 }

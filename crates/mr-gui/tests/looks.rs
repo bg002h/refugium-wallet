@@ -42,6 +42,7 @@ fn read() -> GridRead {
                 confirmations,
                 txid: format!("{:064x}", k * 100 + e as usize * 10 + s),
                 vout: 0,
+                time: None,
             })
             .into_iter()
             .collect(),

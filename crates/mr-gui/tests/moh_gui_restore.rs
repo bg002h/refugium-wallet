@@ -435,6 +435,22 @@ fn moh_p_r4_lines_and_chain_refusal() {
         "Code 1 was not read. In which month did you make this wallet? Leave empty if unsure."
     ));
     assert!(common::has_label(app, "Year"), "the year field");
+    // A month that has not come is refused in one line under Watch, once; clearing it opens Watch.
+    let b = app.global::<RestoreBridge>();
+    let not_yet = "That month has not come yet. Type the month in which the wallet was made, or leave it empty.";
+    assert!(!shows_line(app, not_yet));
+    b.invoke_set_month(5, "2072".into());
+    settle(app);
+    let lines = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == not_yet)
+        .count();
+    assert_eq!(lines, 1, "one line");
+    assert!(!b.get_watch_enabled());
+    b.invoke_set_month(0, "".into());
+    settle(app);
+    assert!(!shows_line(app, not_yet));
+    assert!(b.get_watch_enabled());
 }
 
 const NO_SIGNER: &str = "No signing device is set up for this wallet on this computer.";
@@ -599,7 +615,7 @@ fn moh_w1r_asks_what_the_holder_has() {
     press_button(app, "A page titled SEED B or SEED P");
     assert!(shows_line(
         app,
-        "Type the 24 words from your SEED page into the device, or scan its words QR."
+        "Use a new or empty device. Loading a seed replaces the one the device holds now, and money of that seed is lost if its words are written down nowhere else. Type the 24 words from your SEED page into the device, or scan its words QR."
     ));
     assert!(button(app, HOLDS).is_some());
     press_button(app, "Back");
@@ -613,7 +629,7 @@ fn moh_w1r_asks_what_the_holder_has() {
     press_button(app, "Only a page titled ROOT 1");
     assert!(shows_line(
         app,
-        "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below."
+        "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below. Load it on a new or empty device, and on no other unless its own seed is backed up."
     ));
 }
 
@@ -745,6 +761,29 @@ fn walk_after_w3(r: &Rig) {
     settle(app);
 }
 
+/// One mistyped character after "A device that already holds my seed": the page never says to wipe
+/// the device, which may hold the only copy of the seed.
+#[test]
+fn a_mistyped_fingerprint_never_says_to_wipe_the_device() {
+    let r = watched("l1");
+    let app = &r.app;
+    press_button(app, SETUP);
+    press_button(app, "A device that already holds my seed");
+    type_fp(app, "5d388377");
+    press_button(app, "Check");
+    assert!(shows_line(
+        app,
+        "No seat of this wallet has fingerprint 5D388377."
+    ));
+    for n in common::dump(app) {
+        assert!(!n.label.contains("wipe it"), "{}", n.label);
+    }
+    assert!(shows_line(
+        app,
+        "Look at the 8 characters on the device again and compare them with what you typed. If the seed has a passphrase, type it on the device and look again. Do not wipe this device: it may hold the only copy of a seed. If it still does not match, use another device, one that is new or empty, and load your seed there."
+    ));
+}
+
 /// P-W15: W1s's More and W1g's More: the ROOT 1 warning, and today's grown Load text.
 #[test]
 fn moh_p_w1s_line_and_w1g_more() {
@@ -754,7 +793,7 @@ fn moh_p_w1s_line_and_w1g_more() {
     press_button(app, "A page titled SEED B or SEED P");
     assert!(shows_line(
         app,
-        "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now."
+        "A page titled ROOT 1 never goes on a signing device. If you loaded it, do not wipe the device yet: first make sure that every seed on it, and the words of ROOT 1, are written down elsewhere. Only then wipe it."
     ));
     press_button(app, "Back");
     press_button(app, "Only a page titled ROOT 1");
@@ -768,7 +807,7 @@ fn moh_p_w1s_line_and_w1g_more() {
     )));
 }
 
-const OTHER_GENESIS: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
+const OTHER_BLOCK_1: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 
 fn connects(app: &AppWindow) -> usize {
     i_slint_backend_testing::ElementHandle::find_by_accessible_label(app, "Connect").count()
@@ -795,23 +834,23 @@ fn settle_until(app: &AppWindow, done: fn(&AppWindow) -> bool) {
     assert!(done(app), "the wait did not end");
 }
 
-// rw#323 fold, s1 I-1: the start-up try goes through R2's genesis check.
+// rw#323 fold, s1 I-1: the start-up try goes through R2's check of the known block.
 #[test]
 fn moh_r2_startup_connect_drops_custom_genesis() {
-    // A custom signet: chain "signet", another genesis block.
+    // A custom signet: chain "signet", the same genesis block, another block 1.
     let sc = ScriptedCore::new().synced_but(
         SystemClock.now(),
         Method::GetBlockHash,
-        serde_json::json!(OTHER_GENESIS),
+        serde_json::json!(OTHER_BLOCK_1),
     );
     let app = app_with(&sc);
     shell::start_up_connect(&app);
     settle(&app);
     assert!(
         !app.global::<NodeBridge>().get_synced(),
-        "a custom-genesis signet was connected by the start-up try"
+        "a custom signet was connected by the start-up try"
     );
-    // The same node with the signet genesis is connected.
+    // The same node with the public signet's block 1 is connected.
     let sc = ScriptedCore::new().synced(SystemClock.now());
     let app = app_with(&sc);
     shell::start_up_connect(&app);

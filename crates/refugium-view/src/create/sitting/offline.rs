@@ -7,8 +7,7 @@ use std::io::Write;
 const FORMAT: &str = "refugium-offline-sitting-3";
 /// The import waits for the holder's comparison of the result check (Brian 2026-12-08: compare, never type).
 pub const RESULT_CHECK_ASK: &str = refugium_words::create::RESULT_CHECK_ASK;
-const INVALID: &str =
-    "The offline sitting approval is incomplete or differs from the wallet configuration.";
+const INVALID: &str = "The offline sitting approval is incomplete or differs from the wallet configuration. Check the plan and make sure the wallet and the offline stick use matching releases.";
 
 /// RF-G1: no approval for this result.
 const RF_G1: &str = refugium_words::create::RF_G1;
@@ -21,7 +20,7 @@ const RESULT_FORMAT_V1: &str = "refugium-offline-result-1";
 /// The prefix every result format of mr-sitting begins with: one not named above is a later
 /// mr-sitting's (RF-G4u).
 const RESULT_FORMAT_FAMILY: &str = "refugium-offline-result-";
-/// A file that is not a sitting result: not JSON, or JSON with no result `format`.
+/// A file that is not a sitting result: invalid JSON or a missing or unrelated format tag.
 pub(super) const NOT_A_RESULT: &str =
     refugium_words::create::EXPECTED_THE_COMPLETE_OFFLINE_RESULT_JSON;
 /// RF-G2: a v1 file, or a v2 file with no receipt or core.
@@ -231,6 +230,7 @@ pub(super) fn digest(value: &Value) -> String {
 /// `<runtime>/refugium-result-<approval>.sha256` holds the result's SHA-256, in a folder of this
 /// user that no other user can write. A result that crossed from another computer has no such
 /// mark here, whatever terminal mr-gui launched (architect-handback-c1-1208).
+/// macOS follows this Unix check, but the Linux helper writes no local marker there.
 #[cfg(unix)]
 fn delivered_here(runtime: Option<&Path>, approval: &str, id: &str) -> bool {
     use std::os::unix::fs::MetadataExt;
@@ -446,10 +446,12 @@ impl CreateModel {
         });
         d["sitting"] = settings;
         d["step"] = json!(1);
-        // The far-date answers are the desktop's own and set nothing in the wallet.
+        // The far-date answers and Warning F's ticks are the desktop's own and set nothing in the
+        // wallet.
         if let Some(o) = d.as_object_mut() {
             o.remove("heir_date");
             o.remove("dates_answered");
+            o.remove("needs_ticked");
         }
         Ok(d)
     }
@@ -484,7 +486,7 @@ impl CreateModel {
             PathCall {
                 inputs: self.inputs(),
                 tip,
-                generation: self.path_generation,
+                generation: self.path_generation.clone(),
             },
             &RealApi,
         );
@@ -800,6 +802,8 @@ impl CreateModel {
         if !m.from_draft(draft.to_string().as_bytes()) {
             return Err(INVALID.into());
         }
+        // An approval is written only once Warning F's ticks were set; it does not carry them.
+        m.tick_every_need();
         m.approved_owner_heir = policy_has_owner_heir(a);
         m.consents = serde_json::from_value(a["consents"].clone()).map_err(|_| INVALID)?;
         let bytes = a["plan"].as_str().ok_or(INVALID)?.as_bytes();
@@ -1561,6 +1565,7 @@ impl CreateModel {
         next.sibling = self.sibling;
         next.heir_date = self.heir_date;
         next.dates_answered.clone_from(&self.dates_answered);
+        next.needs_ticked.clone_from(&self.needs_ticked);
         next.sitting.folder = self.sitting.folder.clone();
         next.sitting.exported = Some(Exported {
             accepted: Some(id),
@@ -1596,4 +1601,55 @@ impl CreateModel {
         *self = next;
         Ok(())
     }
+}
+
+#[test]
+fn approval_comparison_includes_consent_even_when_the_plan_is_unchanged() -> Result<(), String> {
+    let mut model = CreateModel::new();
+    assert!(model.start_toggle_preset("owner-heir").is_ok());
+    let approved = json!({
+        "configuration": model.approval_configuration()?,
+        "consents": model.consents,
+    });
+    assert_eq!(model.settings_differ(&approved), Ok(false));
+    model.consents[0] = true;
+    assert_eq!(model.settings_differ(&approved), Ok(true));
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn delivery_mark_requires_an_absolute_private_directory_and_short_regular_file()
+-> std::io::Result<()> {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let mark = root.join("refugium-result-public.sha256");
+    let ok = |path: &Path| delivered_here(Some(path), "public", "abc");
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+    std::fs::write(&mark, "abc\n")?;
+    assert!(ok(root));
+    let cwd = std::env::current_dir()?;
+    let mut relative = std::path::PathBuf::new();
+    for _ in cwd.ancestors().skip(1) {
+        relative.push("..");
+    }
+    relative.push(root.strip_prefix("/").map_err(std::io::Error::other)?);
+    assert!(relative.join("refugium-result-public.sha256").is_file());
+    assert!(!ok(&relative));
+    for open_to_others in [0o720, 0o702] {
+        std::fs::set_permissions(root, std::fs::Permissions::from_mode(open_to_others))?;
+        assert!(!ok(root), "{open_to_others:o}");
+    }
+    std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o700))?;
+    let other = root.join("other");
+    std::fs::rename(&mark, &other)?;
+    symlink(&other, &mark)?;
+    assert!(!ok(root));
+    std::fs::remove_file(&mark)?;
+    std::fs::write(&mark, format!("abc{}", " ".repeat(78)))?;
+    assert!(!ok(root));
+    std::fs::write(&mark, format!("abc{}", " ".repeat(77)))?;
+    assert!(ok(root));
+    Ok(())
 }

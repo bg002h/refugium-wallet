@@ -1,8 +1,6 @@
 > **Not version 1 yet.** This software has not reached v1 and has not been
 > formally released. Backward compatibility and availability are not guaranteed.
 
-Full catalog of the constellation's scripts: https://github.com/bg002h/mnemonic-refugium/blob/coordinator/coordinator/scripts/README.md
-
 | script | path | purpose | usage |
 | --- | --- | --- | --- |
 | `code-docs-check.sh` | `ci/code-docs-check.sh` | Policy check that no scanned code file names a docs file (design/** or **/*.md, outside run-decision.sh's CODE_DOCS list) that the CI run decision would skip. | `bash ci/code-docs-check.sh` |
@@ -10,7 +8,7 @@ Full catalog of the constellation's scripts: https://github.com/bg002h/mnemonic-
 | `run-decision.sh` | `ci/run-decision.sh` | Decides whether a CI or G-13 run does its build and test work or skips it (docs-only synchronize, or the same work already ran); reads RD_* env, prints run=true or run=false and a reason=<text> line, fails open. | `RD_EVENT=<event> RD_ACTION=<action> RD_REF=<ref> RD_BEFORE=<sha> RD_AFTER=<sha> bash ci/run-decision.sh` |
 | `run-decision-test.sh` | `ci/run-decision-test.sh` | Tests for run-decision.sh and code-docs-check.sh: builds throwaway git repos with a stub curl and asserts the run decision for each case; prints the count of cases passed. | `bash ci/run-decision-test.sh` |
 | `check-unwrap-deny.sh` | `scripts/check-unwrap-deny.sh` | Checks clippy's unwrap_used and expect_used are denied in every hand-written mr-gui module and GUI-free crate: a static scan (with its own awk self-test), then a clippy run on scratch copies with a planted unwrap; --static-only stops after the static scan, --self-test runs only the awk self-test. | `scripts/check-unwrap-deny.sh --static-only` |
-| `ci-fetch.sh` | `scripts/ci-fetch.sh` | CI's only credentialed step: fetches every crate into CARGO_HOME (and with --nix evaluates the flake packages) so later steps run offline with no secret in their environment. | `scripts/ci-fetch.sh [--nix [flake-attr ...]]` |
+| `ci-fetch.sh` | `scripts/ci-fetch.sh` | CI's one online step: fetches every crate into CARGO_HOME (and with --nix evaluates the flake packages) so later steps run offline. It needs no token. | `scripts/ci-fetch.sh [--nix [flake-attr ...]]` |
 | `font-rename.py` | `scripts/font-rename.py` | Renames an IBM Plex Sans or Mono file to Refugium Sans or Mono by rewriting only its `name` table (OFL reserved name), and compares two fonts table by table; needs fontTools from Nix. | `font-rename.py rename IN.ttf OUT.ttf` or `font-rename.py compare A.ttf B.ttf` |
 | `ci-windows-mingw.sh` | `scripts/ci-windows-mingw.sh` | Windows CI: downloads a pinned, checksum-verified MinGW-w64 toolchain into the runner tool cache without admin rights and puts it on PATH (dlltool and a C compiler) for the job. | `scripts/ci-windows-mingw.sh` |
 | `codec-check.sh` | `scripts/codec-check.sh` | Fails if the resolved dependency graph holds more than one copy of mr-codec, md-codec or mk-codec (two ms-codec copies are the allowed exception); --list FILE checks a package list instead of cargo metadata, --self-test proves a duplicate fails. | `scripts/codec-check.sh --self-test` |

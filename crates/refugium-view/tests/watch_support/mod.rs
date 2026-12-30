@@ -358,7 +358,19 @@ pub fn check_at(
     api: &dyn RestoreApi,
     blocks: u64,
 ) {
-    sc.reply(Method::GetBlockchainInfo, tip_reply(blocks, TIP_TIME));
+    check_at_time(m, node, sc, api, blocks, TIP_TIME);
+}
+
+/// [`check_at`] with the tip's median time.
+pub fn check_at_time(
+    m: &mut RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    api: &dyn RestoreApi,
+    blocks: u64,
+    mediantime: u64,
+) {
+    sc.reply(Method::GetBlockchainInfo, tip_reply(blocks, mediantime));
     let mut core = sc.clone();
     big(|| m.check(node, &mut core, &CLOCK, api)).unwrap();
     sc.clear();

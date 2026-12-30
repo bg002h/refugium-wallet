@@ -344,6 +344,7 @@ fn kits_held_from_a_read() {
         confirmations: 3,
         txid: String::new(),
         vout: 0,
+        time: None,
     };
     let member = |k, coins| GridWallet {
         k,
@@ -466,7 +467,7 @@ fn kits_danger_lines() {
     let hal = danger(&lost("hal"), "hal", &off(), None);
     assert!(
         hal.contains(
-            "At risk now: not known, because no node is connected. Treat it as everything in \
+            "At risk now: not known, because no synced node is available. Treat it as everything in \
              Estate 3of5. Open"
         ),
         "{hal}"
@@ -483,7 +484,7 @@ fn kits_danger_lines() {
     assert!(
         fay.ends_with(
             "before block 1,260,000. Make new wallets without this seed and move the coins well \
-             before then. No node is connected, so this program cannot see whether that block \
+             before then. No synced node is available, so this program cannot see whether that block \
              has come."
         ),
         "{fay}"
@@ -819,7 +820,7 @@ fn kits_gone_and_moved() {
     );
     assert!(
         text.ends_with(
-            "Every kit you already gave out stops working when the coins have moved. New kits \
+            "After the move, old kits can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. New kits \
              are needed for: fay, hal, gus, cara, bob, dan and eve. Do not stop until they have \
              them."
         ),

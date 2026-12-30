@@ -338,7 +338,13 @@ fn kits_check_file_after_the_kit_is_closed() {
     );
     assert_eq!(says(&m), want("given"));
     do_move(&mut m, Move::Moved);
-    assert_eq!(says(&m), want("an old kit"));
+    // No kit is made here any more, so the plate is of no use for one (KP-98).
+    let destroy = |w: &str| {
+        format!(
+            "This check file is for SEED F, and bob's kit is {w}. Nothing was marked. An extra seed plate is a full secret. Destroy it."
+        )
+    };
+    assert_eq!(says(&m), destroy("an old kit"));
     let mut m = family_model();
     let request = save_request(
         &mut m,
@@ -354,6 +360,9 @@ fn kits_check_file_after_the_kit_is_closed() {
     );
     let got = m.read_check(file.as_bytes()).unwrap_err().text();
     assert_eq!(got, want("gone"));
+    do_move(&mut m, Move::Moved);
+    let got = m.read_check(file.as_bytes()).unwrap_err().text();
+    assert_eq!(got, destroy("gone"));
 }
 
 #[test]

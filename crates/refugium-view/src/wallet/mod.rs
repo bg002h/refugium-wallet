@@ -11,7 +11,7 @@ pub mod who;
 
 pub use actions::{Actions, ActionsInput, Control, actions};
 pub use label::{
-    Card, Classes, Dates, Floor, Lead, Lock, Part, PartKind, Reading, Subtitle, classes,
+    Card, Classes, Dates, Floor, Lead, Lock, Part, PartKind, Passed, Reading, Subtitle, classes,
     days_to_date, read_label, wallet_descriptor, wallet_open_height,
 };
 pub use picker::{Picker, PickerRow, PickerRowInput, ReceiveEntry, picker_row};

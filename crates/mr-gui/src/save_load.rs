@@ -20,8 +20,8 @@ use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, Save
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
     Closing, ContinueDone, NewWork, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, Then,
-    close_question_with, dashboard_eyebrow, file_line, header_close_question_with, holds_work,
-    window_title, work_on_restore,
+    close_question_with, dashboard_eyebrow, file_line, header_close_question_minting,
+    header_close_question_with, holds_work, window_title, work_on_restore,
 };
 use refugium_view::saveload::texts;
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel};
@@ -83,6 +83,7 @@ pub(crate) struct SaveState {
     jobs: u32,
     /// A later save runs (the session holds the file on the worker).
     saving: bool,
+    save_not_started: bool,
     /// A window close waits for the running save and the due save.
     closing: bool,
     /// The header Close waits for the running save.
@@ -127,6 +128,12 @@ pub(crate) struct SaveState {
 }
 
 impl SaveState {
+    /// Whether the Save dialog makes its file now. An autosave into the open file waits for it:
+    /// after Save as the new file is the open one.
+    fn dialog_saves(&self) -> bool {
+        self.save_dialog.as_ref().is_some_and(SaveDialog::busy)
+    }
+
     /// Whether a save runs.
     pub(crate) fn is_saving(&self) -> bool {
         self.saving
@@ -187,6 +194,7 @@ impl SaveState {
             rx,
             jobs: 0,
             saving: false,
+            save_not_started: false,
             closing: false,
             closing_item: false,
             delete_row: None,
@@ -298,6 +306,24 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         probe.set_path(&text);
         probe.synced_warning().unwrap_or_default().into()
     });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_save_edited(move || {
+        if let Some(app) = w.upgrade()
+            && let Some(d) = c.borrow_mut().save.save_dialog.as_mut()
+            && d.edited()
+        {
+            app.global::<SaveLoadBridge>().set_save_message("".into());
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_edited(move || {
+        if let Some(app) = w.upgrade()
+            && let Some(d) = c.borrow_mut().save.open_dialog.as_mut()
+            && d.edited()
+        {
+            app.global::<SaveLoadBridge>().set_open_message("".into());
+        }
+    });
     b.on_password_warning(|text| {
         SaveDialog::weak_warning_for(text.as_str(), session_network())
             .unwrap_or_default()
@@ -393,7 +419,7 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_close(move || {
         if let Some(app) = w.upgrade() {
-            close_item(&app, &c);
+            close_item(&app, &c, false);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -604,7 +630,7 @@ fn start_finish(app: &AppWindow, c: &Shared) {
         job
     };
     if let Some(job) = job
-        && !spawn(app, c, move || JobDone::Save(job.run()))
+        && !spawn_write(app, c, move || JobDone::Save(job.run()))
     {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
@@ -621,7 +647,14 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     let line = with_restore(&restore, |r| {
         ctl.save.session.save_line_with(on_restore, &ctl.model, r)
     });
-    b.set_save_line(line.text().unwrap_or_default().into());
+    if line.text().is_none() {
+        ctl.save.save_not_started = false;
+    }
+    b.set_save_line(if ctl.save.save_not_started {
+        texts::SAVE_NOT_STARTED.into()
+    } else {
+        line.text().unwrap_or_default().into()
+    });
     // One Refugium per file: the title, the file line, whether work is held, the Save as
     // dialog's first line, the list's first line and the question's first button.
     with_restore(&restore, |r| {
@@ -666,12 +699,19 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     // The close-and-open question; out of the way while its Save runs.
     let shown = !ctl.save.question_hidden();
     b.set_open_question(
-        session
-            .open_question()
-            .filter(|_| shown)
-            .unwrap_or_default()
-            .into(),
+        if !shown {
+            None
+        } else if minting(ctl) {
+            session.open_question_minting(&ctl.model)
+        } else {
+            session.open_question().map(str::to_owned)
+        }
+        .unwrap_or_default()
+        .into(),
     );
+    let another = with_restore(&restore, |r| session.another_card_line(r));
+    app.global::<crate::ui::RestoreBridge>()
+        .set_another_card(another.unwrap_or_default().into());
     b.set_open_question_saved(session.open_question_saved());
     b.set_open_question_message(if shown {
         ctl.save.question_message.as_str().into()
@@ -733,7 +773,7 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     let due = with_restore(&restore, |r| {
         ctl.save.session.autosave_due_with(&ctl.model, r)
     });
-    if due && !ctl.save.saving && !ctl.save.timer.running() {
+    if due && !ctl.save.saving && !ctl.save.dialog_saves() && !ctl.save.timer.running() {
         let (w, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
         ctl.save.timer.start(move || {
             autosave(&w, &weak_ctl);
@@ -769,9 +809,10 @@ fn autosave(w: &slint::Weak<AppWindow>, c: &Weak<RefCell<Ctl>>) {
     // A timer armed before a failed save does not retry the same draft (SL-7).
     let due = {
         let ctl = c.borrow();
-        with_restore(&ctl.save.restore, |r| {
-            ctl.save.session.autosave_due_with(&ctl.model, r)
-        })
+        !ctl.save.dialog_saves()
+            && with_restore(&ctl.save.restore, |r| {
+                ctl.save.session.autosave_due_with(&ctl.model, r)
+            })
     };
     if due && start_save(&app, &c) {
         refresh(&app, &c);
@@ -797,7 +838,7 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     let Some(job) = job else {
         return false;
     };
-    if spawn(app, c, move || JobDone::Save(job.run())) {
+    if spawn_write(app, c, move || JobDone::Save(job.run())) {
         return true;
     }
     // The thread did not start: the file went with the job (its lock is
@@ -824,7 +865,7 @@ pub(crate) fn start_kits_save(app: &AppWindow, c: &Shared, record: Vec<u8>) -> b
     let Some(job) = job else {
         return false;
     };
-    if spawn(app, c, move || JobDone::Kits(job.run())) {
+    if spawn_write(app, c, move || JobDone::Kits(job.run())) {
         return true;
     }
     // The thread did not start: the file went with the job (its lock is released); the session
@@ -837,8 +878,9 @@ pub(crate) fn start_kits_save(app: &AppWindow, c: &Shared, record: Vec<u8>) -> b
 }
 
 /// Close: any due save is written first (a running save is waited for), then
-/// the item ends and the start screen shows; a failed save ends nothing.
-fn close_item(app: &AppWindow, c: &Shared) {
+/// the item ends and the start screen shows; a failed save ends nothing. While a Mint runs for the
+/// item it asks first, unless the question was answered (`told`).
+fn close_item(app: &AppWindow, c: &Shared, told: bool) {
     let mut asks = false;
     let job = {
         let mut guard = c.borrow_mut();
@@ -849,9 +891,14 @@ fn close_item(app: &AppWindow, c: &Shared) {
         }
         ctl.save.closing_item = false;
         let restore = ctl.save.restore.clone();
-        let closing = with_restore(&restore, |r| {
-            ctl.save.session.press_close_with(&mut ctl.model, r)
-        });
+        let stops = !told && minting(ctl) && !ctl.save.session.item_on_restore();
+        let closing = if stops {
+            Closing::Asks
+        } else {
+            with_restore(&restore, |r| {
+                ctl.save.session.press_close_with(&mut ctl.model, r)
+            })
+        };
         match closing {
             Closing::Ended => None,
             Closing::Asks => {
@@ -874,7 +921,7 @@ fn close_item(app: &AppWindow, c: &Shared) {
         item_ended(app, c);
         return;
     };
-    if !spawn(app, c, move || JobDone::Close(job.run())) {
+    if !spawn_write(app, c, move || JobDone::Close(job.run())) {
         // The thread did not start: the file went with the job (its lock is
         // released); the session starts over.
         let mut ctl = c.borrow_mut();
@@ -887,6 +934,7 @@ fn close_item(app: &AppWindow, c: &Shared) {
 
 /// The item ended and Create is fresh: the start screen.
 fn item_ended(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().save.save_not_started = false;
     crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
     release_waiting_run(c);
@@ -921,6 +969,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 
 /// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
+    c.borrow_mut().save.save_not_started = false;
     crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
     let on_restore = c.borrow().save.session.item_on_restore();
@@ -996,7 +1045,7 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
         job
     };
     if let Some(job) = job
-        && !spawn(app, c, move || JobDone::Save(job.run()))
+        && !spawn_write(app, c, move || JobDone::Save(job.run()))
     {
         let mut ctl = c.borrow_mut();
         ctl.save.saving = false;
@@ -1004,6 +1053,22 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
         ctl.drop_chooser_answers();
     }
     refresh(app, c);
+}
+
+// A failure to start has no completion callback. Publish it now (an autosave
+// need not cause a redraw) and keep it across the cancel path until a retry.
+fn spawn_write(
+    app: &AppWindow,
+    c: &Shared,
+    work: impl FnOnce() -> JobDone + Send + 'static,
+) -> bool {
+    let started = spawn(app, c, work);
+    c.borrow_mut().save.save_not_started = !started;
+    if !started {
+        app.global::<SaveLoadBridge>()
+            .set_save_line(texts::SAVE_NOT_STARTED.into());
+    }
+    started
 }
 
 /// Run `work` on a worker thread; its result comes back through `jobs_ended`.
@@ -1204,7 +1269,7 @@ fn save_press(app: &AppWindow, c: &Shared) {
         job
     };
     if let Some(job) = job
-        && !spawn(app, c, move || JobDone::Create(job.run()))
+        && !spawn_write(app, c, move || JobDone::Create(job.run()))
     {
         // The failed job cannot finish. Take the cancel path so the pending
         // approval cannot be resumed by a later, unrelated successful Save.
@@ -1320,6 +1385,9 @@ fn begin_new(app: &AppWindow, c: &Shared, what: NewWork) {
 /// The New question's "Close and start" or "Close without saving", and the end of its Save: the
 /// work ends, the file closes and the new work starts (FIX D4).
 fn close_and_start(app: &AppWindow, c: &Shared) {
+    if question_asked_again(app, c) {
+        return;
+    }
     let what = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1510,7 +1578,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     };
     if again {
         // A Close waited for a running save.
-        close_item(app, c);
+        close_item(app, c, false);
     }
     continue_close(app, c);
     continue_open(app, c);
@@ -1627,6 +1695,7 @@ fn finish_close(app: &AppWindow, c: &Shared) -> CloseRequestResponse {
             close_question_with(&ctl.model, r, &ctl.save.session)
         })
     };
+    c.borrow_mut().close_saved = false;
     match ask {
         None => {
             c.borrow_mut().save.session.close();
@@ -1667,13 +1736,26 @@ fn failure_text(
     }
 }
 
-/// A Close whose save failed ended nothing: the close question asks, the failure in its message line.
+/// Whether a Mint runs. It is always one of Create's work.
+fn minting(ctl: &Ctl) -> bool {
+    ctl.node.with_ref(|n| n.running()) == Some(refugium_node::job::JobKind::Mint)
+}
+
+/// A Close that ended nothing (its save failed, or a Mint runs): the close question asks, a failure
+/// in its message line.
 fn ask_after_failed_close(app: &AppWindow, c: &Shared) {
     let asked = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
+        let mints = minting(ctl);
         let text = with_restore(&ctl.save.restore, |r| {
-            header_close_question_with(&ctl.model, r, &ctl.save.session)
+            let text = header_close_question_with(&ctl.model, r, &ctl.save.session);
+            let told = mints
+                .then(|| header_close_question_minting(&ctl.model, r, &ctl.save.session))
+                .flatten();
+            // With nothing to lose but the Mint: "Close" and "Go back".
+            ctl.close_saved = text.is_none() && told.is_some();
+            told.or(text.map(str::to_owned))
         });
         if text.is_some() {
             ctl.close_asking = true;
@@ -1851,7 +1933,7 @@ fn advance(app: &AppWindow, c: &Shared) {
                     ctl.save.question_message.clear();
                 }
                 // As the header Close: nothing is due, so the item ends.
-                close_item(app, c);
+                close_item(app, c, true);
                 return;
             }
         }
@@ -1869,9 +1951,33 @@ fn file_closed_by_change(session: &mut SaveSession) -> bool {
     )
 }
 
+/// The close-and-open or close-and-start question asks again when a job that ended under it gave
+/// something more to lose than it tells: the press ends nothing then.
+fn question_asked_again(app: &AppWindow, c: &Shared) -> bool {
+    let again = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let restore = ctl.save.restore.clone();
+        let again = with_restore(&restore, |r| {
+            ctl.save.session.open_question_asked_again(&ctl.model, r)
+        });
+        if again {
+            ctl.save.after = None;
+        }
+        again
+    };
+    if again {
+        refresh(app, c);
+    }
+    again
+}
+
 /// The close-and-open question's "Close and open" or "Close without saving", and the end of its
 /// Save: the work ends, the file closes and the Open dialog shows (SL-5).
 fn close_and_open(app: &AppWindow, c: &Shared) {
+    if question_asked_again(app, c) {
+        return;
+    }
     let mut ended = false;
     {
         let mut guard = c.borrow_mut();
@@ -1906,6 +2012,31 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
 /// when a failed header Close asked it, the item ends as that Close ends it and the window stays
 /// (SL-6, SL-9).
 pub(crate) fn close_now(app: &AppWindow, c: &Shared) {
+    // A job that ended while the question stood may have given something more to lose (a Mint's
+    // card): the question asks again, and tells it.
+    let shown = app.global::<CreateBridge>().get_close_question();
+    let now = {
+        let ctl = c.borrow();
+        let asks = if ctl.save.from_header {
+            header_close_question_with
+        } else {
+            close_question_with
+        };
+        with_restore(&ctl.save.restore, |r| {
+            asks(&ctl.model, r, &ctl.save.session)
+        })
+        .filter(|now| ctl.close_asking && !shown.ends_with(now))
+    };
+    if let Some(now) = now {
+        {
+            let mut ctl = c.borrow_mut();
+            ctl.save.after = None;
+            ctl.close_saved = false;
+        }
+        app.global::<CreateBridge>().set_close_question(now.into());
+        refresh(app, c);
+        return;
+    }
     if c.borrow().save.from_header {
         {
             let mut guard = c.borrow_mut();
@@ -1949,6 +2080,8 @@ fn with_live_preview_marker(mut title: String, live: bool) -> String {
 
 #[cfg(test)]
 mod live_preview_title_tests {
+    // These tests cover the formatter and the normal build. They do not exercise
+    // build.rs setting MR_GUI_LIVE_PREVIEW or the window title binding in a live build.
     use super::with_live_preview_marker;
 
     /// The normal build carries no marker, and its title is byte-identical.

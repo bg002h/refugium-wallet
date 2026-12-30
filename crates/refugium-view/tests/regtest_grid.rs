@@ -414,6 +414,57 @@ fn grp_regtest_wait_cell_floor() {
     }
 }
 
+// ---- grp_regtest_second_date_opens -----------------------------------------------------
+
+/// Two heirs with a date each, the first date beside a wait: once the second date is past too, its
+/// heir spends every coin at once (Core's own judgement), so the cell, the wallet's page and the
+/// arrived banner say open, not the first heir's far later block.
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn grp_regtest_second_date_opens() {
+    let day = unix() / DAY;
+    let (first, second) = ((day - 60) * DAY, (day - 30) * DAY);
+    let template = format!(
+        "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),and_v(v:after({first}),older(5000))),and_v(v:pkh(@2),after({second})))))"
+    );
+    let delta = Delta::Seconds(31_536_000);
+    let Some(mut fx) = Fx::new("grid-second-date", &template, 3, delta) else {
+        return;
+    };
+    let (waits, dated) = (fx.signer("waits", &[1]), fx.signer("dated", &[2]));
+    let coin = fx.pay(0);
+    let h = fx.height_of(&coin);
+    let g = fx.read();
+    let tip = fx.tip();
+    // Core: the second heir at once, the first only in block h + 5000.
+    assert_eq!(fx.judge(&dated, &coin, NOT_FINAL, second), Ok(()));
+    let early = fx.judge(&waits, &coin, 5_000, first);
+    assert_eq!(early, Err(BIP68.to_owned()));
+    let cell = g.cell(0, 0).unwrap();
+    let page = fx.b.wallet_screen(&fx.s.m, &fx.s.node, 0, 0, "Savings");
+    let page = page.expect("the wallet's page");
+    let read = fx.b.grid_read(&fx.s.m, &fx.s.node).unwrap();
+    let arrived = refugium_view::dashboard::grid::banner::arrived(&read);
+    eprintln!(
+        "tip {tip}, coin at {h}: first {:?}, tag {:?}",
+        cell.first, cell.tag
+    );
+    eprintln!("cell: {:#?}", lines(&fx, &g));
+    eprintln!(
+        "page: note {:?}, card {:?}, rows {:?}",
+        page.note, page.card, page.rows
+    );
+    eprintln!("page: lanes {:?}", page.lanes);
+    eprintln!("arrived: {}", arrived.len());
+    let f = f_of(&g).expect("an opening");
+    assert!(
+        f <= tip,
+        "the cell opens at {f}, Core lets the heir spend at {tip}"
+    );
+    let far = format!("{:?}", (&page.card, &page.rows, &page.lanes));
+    assert!(!far.contains(&(h + 5_000).to_string()), "{far}");
+}
+
 // ---- grp_regtest_cell_both_dates -------------------------------------------------------
 
 /// 6.1: a date wallet with a `from height` ahead and a past `from <date>` (the B2 card): both

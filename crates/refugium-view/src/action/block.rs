@@ -25,7 +25,8 @@ pub struct BlockText {
 
 /// The block of Refresh the wait on wallet (k, `e`) of refuge `refuge` with receive `label`, for
 /// `kind` at the tip (`blocks`, `mediantime`) with `d` = d(k); `None` when the epoch takes deposits
-/// (or is later), when its kind cannot be told, or for a calendar floor still ahead.
+/// (or is later), when its kind cannot be told, or for a calendar floor still
+/// ahead with no other heir's own block or date.
 pub fn block_text(
     kind: Option<Kind>,
     e: u64,
@@ -47,14 +48,26 @@ pub fn block_text(
     };
     let when = |h: i64| format::when(h, Dating::Live(tip));
     let block = format::block;
-    if matches!(&r.floor, Floor::Calendar(_)) && !open {
+    let dates = classes(&r).dates;
+    // Another heir's own block or date, with no wait, opens these coins whatever the floor holds.
+    if matches!(&r.floor, Floor::Calendar(_)) && !open && dates == Dates::None {
         return None;
     }
-    let dates = classes(&r).dates;
-    if !r.independent_path_open(blocks, mediantime) && (open || dates == Dates::None) {
+    // A block or date that comes after another heir's wait is not the refreshed coins' first opening.
+    if !r.independent_path_open(blocks, mediantime)
+        && (open || dates == Dates::None || r.wait_ends_first(blocks, mediantime))
+    {
         return Some(BlockText {
             heading: Some(refugium_words::variants::review_the_spending_conditions_for(&e_title)),
-            body: Some(r.spending_conditions()),
+            body: Some(if open && dates == Dates::None && r.is_wait {
+                format!(
+                    "{} {}",
+                    r.spending_conditions(),
+                    refugium_words::variants::REFRESH_UNCONFIRMED
+                )
+            } else {
+                r.spending_conditions()
+            }),
             move_hint: None,
             move_button: None,
             ack: Ack::Tick(refugium_words::variants::I_HAVE_REVIEWED_WHEN_MY_HEIRS.to_owned()),

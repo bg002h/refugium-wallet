@@ -541,6 +541,9 @@ export struct CrRefuge {
     name-refusal: string,
     paths: [CrPathRow],
     warnings: [string],
+    // The tick under the warning of people who are always needed; empty: no such warning.
+    needs-label: string,
+    needs-ticked: bool,
     add-path-label: string,
     remove-spoken: string,
     picker: CrPicker,
@@ -874,6 +877,8 @@ export global CreateBridge {
     in property <CrDateNote> start-date-note;
     callback answer-start-date(bool);
     callback answer-path-date(int, bool);
+    // The refuge, and whether its needs-label tick is set.
+    callback set-needs-tick(int, bool);
     // The path, 0 at first or 1 after the wait, the keys needed.
     callback set-path-keys(int, int, int);
     callback set-path-unit(int, int);
@@ -1168,6 +1173,8 @@ export global CreateBridge {
     in property <string> save-message;
     in property <bool> close-asking;
     in property <string> close-question;
+    // Its saved form (T28S): nothing but a running Mint ends, so "Close" and "Go back" stand alone.
+    in property <bool> close-saved;
     // The failure of a Save the question started (or of the Close that asked it), empty for none.
     in property <string> close-message;
 
@@ -1231,7 +1238,8 @@ export component TickBox inherits Rectangle {
     // What a screen reader says in place of `label`, when it is not empty.
     in property <string> spoken;
     callback toggled;
-    min-height: Theme.min-target;
+    // As high as its label, however many lines the label takes at this width.
+    min-height: max(Theme.min-target, row.preferred-height);
     min-width: Theme.min-target;
     accessible-role: checkbox;
     accessible-label: root.spoken != "" ? root.spoken : root.label;
@@ -1257,7 +1265,7 @@ export component TickBox inherits Rectangle {
         clicked => { focus.focus(); if (root.enabled) { root.toggled(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
-    HorizontalLayout {
+    row := HorizontalLayout {
         spacing: Theme.sp-10;
         alignment: start;
         Rectangle {
@@ -2327,6 +2335,13 @@ component MenuRefuge inherits Rectangle {
             }
         }
         for w in root.refuge.warnings: SelectableNotice { text: w; }
+        if root.refuge.needs-label != "": TickBox {
+            label: root.refuge.needs-label;
+            checked: root.refuge.needs-ticked;
+            enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
+            reason: root.refuge.lock != "" ? root.refuge.lock : CreateBridge.inputs-reason;
+            toggled => { CreateBridge.set-needs-tick(root.refuge.id, !root.refuge.needs-ticked); }
+        }
         if !root.refuge.catalog-policy && !root.refuge.picker.open: HorizontalLayout {
             alignment: start;
             IceButton {
@@ -3883,7 +3898,7 @@ export component PublicKitViewer inherits VerticalLayout {
         }
         if root.saving: VerticalLayout {
             spacing: Theme.sp-8;
-            GuardedField { label: "New public kit file"; text <=> root.destination; }
+            GuardedField { label: "New public kit file"; holds-path: true; text <=> root.destination; }
             if CreateBridge.public-kit-message != "": SelectableNotice { text: CreateBridge.public-kit-message; }
             HorizontalLayout {
                 spacing: Theme.sp-8;
@@ -4297,6 +4312,7 @@ export component CreateScreen inherits Rectangle {
         export-path := GuardedField {
             label: CreateBridge.save-field-label;
             in-page: false;
+            holds-path: true;
             text <=> CreateBridge.save-path;
         }
         if CreateBridge.save-message != "": create-save-message := SelectableNotice { text: CreateBridge.save-message; in-page: false; }
@@ -4334,8 +4350,8 @@ export component CloseQuestion inherits Rectangle {
         HorizontalLayout {
             spacing: Theme.sp-12;
             alignment: start;
-            close-save := IceButton { label: "Save"; primary: true; clicked => { CreateBridge.close-save(); } }
-            close-now := IceButton { label: "Close without saving"; amber: true; clicked => { CreateBridge.close-now(); } }
+            close-save := IceButton { label: CreateBridge.close-saved ? "Close" : "Save"; primary: true; clicked => { CreateBridge.close-save(); } }
+            if !CreateBridge.close-saved: close-now := IceButton { label: "Close without saving"; amber: true; clicked => { CreateBridge.close-now(); } }
             close-back := IceButton { label: "Go back"; clicked => { CreateBridge.close-back(); } }
         }
     }

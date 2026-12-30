@@ -528,7 +528,7 @@ On base (before the RED commit) each command ends `error: no tests to run` (RED 
 
 | Row | Test | Binary | File | Spec cell | RED observable | Wrong implementation caught |
 |---|---|---|---|---|---|---|
-| P-W8a | `moh_p_core_methods_and_h_of_t` | refugium-view::moh_restore | crates/refugium-view/tests/moh_restore.rs | - | stub: Method::GetBlockHeader, ListSinceBlock; no H(t) function | H(t) off by one block at an exact median-time tie |
+| P-W8a | `moh_p_core_methods_and_h_of_t` | refugium-view::moh_restore | crates/refugium-view/tests/moh_restore.rs | - | stub: Method::GetBlockHeader (ListSinceBlock belongs to W14 under D8-1); no H(t) function | H(t) off by one block at an exact median-time tie |
 | P-W8b | `moh_p_code1_writer_and_parser` | refugium-view::moh_restore | crates/refugium-view/tests/moh_restore.rs | - | stub: code 1 writer and parser; `wallet birth: signet 301234 2026-12-14 Owner and Heir` unparsed | parser accepts a name with control characters; chain not compared |
 
 RED commands (run each after writing the RED commit; the base column is the output with no test file yet):

@@ -5,8 +5,8 @@
 //! when that epoch differs from the held one, the same call at `min_lead` 0
 //! (o) is also asked at that tip, and the model holds d, o and the tip),
 //! `deriveaddresses` and `getreceivedbyaddress` for each index from 0, then
-//! `api::address` at that tip. This round hands out member (0, 0) only:
-//! epoch 0, slot 0 (MD23-7). It runs on a thread the caller gives
+//! `api::address` at that tip. The caller chooses the refuge and epoch;
+//! the receive member uses slot zero. It runs on a thread the caller gives
 //! `mr_codec::par::STACK_BYTES` of stack (§4.1.1 "Calling convention"); the
 //! model takes the result back ([`super::BalanceModel::finish_receive`]).
 
@@ -112,7 +112,9 @@ pub fn receive_descriptor(descs: &[WatchDescriptor]) -> Option<&WatchDescriptor>
 
 /// W2-10 "Receive": the warnings above the address of a Receive read of `card` (its
 /// strings), from the saved minted Create items of the open file `body` that hold the
-/// same card, in file order.
+/// same card, in file order. An item whose draft record does not read, or stands there twice, gives
+/// one line that says so: no line would say that its plates were checked. So does an item with
+/// two card texts, one of them this card's.
 pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -> Vec<String> {
     use crate::create::CreateModel;
     use crate::saveload::format::{KIND_CARD_TEXT, KIND_CREATE_DRAFT};
@@ -137,15 +139,22 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
             let first = all.next()?;
             all.next().is_none().then_some(first)
         };
-        let (Some(text), Some(draft)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
+        let Some(text) = one(KIND_CARD_TEXT) else {
+            // Two card texts: the item does not say which card it is, and one of them is this one.
+            let mut texts = item.records.iter().filter(|r| r.kind == KIND_CARD_TEXT);
+            if texts.any(|r| same(&r.data)) {
+                out.push(refugium_words::balance::RECEIVE_SETUP_UNREAD_TEXT.to_owned());
+            }
             continue;
         };
-        if !same(&text.data) {
+        let any = item.records.iter().any(|r| r.kind == KIND_CREATE_DRAFT);
+        if !same(&text.data) || !any {
             continue;
         }
         let mut m = CreateModel::new();
-        if m.from_draft(&draft.data) {
-            out.extend(m.receive_plate_warnings());
+        match one(KIND_CREATE_DRAFT) {
+            Some(draft) if m.from_draft(&draft.data) => out.extend(m.receive_plate_warnings()),
+            _ => out.push(refugium_words::balance::RECEIVE_SETUP_UNREAD_TEXT.to_owned()),
         }
     }
     out

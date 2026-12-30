@@ -353,14 +353,20 @@ impl WalkRecord {
                 counts,
             });
         }
-        Some(WalkRecord {
+        let w = WalkRecord {
             node,
             devices,
             phone,
             test,
             screen,
-        })
+        };
+        keeps(&w.to_bytes(), &v).then_some(w)
     }
+}
+
+/// The bytes the next save writes hold all of the record read.
+fn keeps(written: &[u8], read: &serde_json::Value) -> bool {
+    serde_json::from_slice(written).is_ok_and(|w| crate::saveload::format::holds_all(&w, read))
 }
 
 fn quorum_json(q: &Quorum) -> serde_json::Value {
@@ -502,7 +508,7 @@ impl WalkInput {
             serde_json::Value::Null => None,
             c => Some(c.as_str()?.to_owned()),
         };
-        Some(WalkInput {
+        let w = WalkInput {
             seeds,
             refuges,
             hot,
@@ -518,7 +524,8 @@ impl WalkInput {
                 .get("unchecked_warn")
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
-        })
+        };
+        keeps(&w.to_bytes(), &v).then_some(w)
     }
 }
 
@@ -550,13 +557,15 @@ impl Walk {
 
     /// The walk resumed from a kept record.
     pub fn resume(input: WalkInput, record: WalkRecord) -> Walk {
-        Walk {
+        let mut w = Walk {
             input,
             record,
             lines: BTreeMap::new(),
             left: false,
             receive_gated: false,
-        }
+        };
+        w.read_addresses_again();
+        w
     }
 
     /// The record to keep.
@@ -819,7 +828,7 @@ impl Walk {
                 } else if let Some(n) = self.seed(l).and_then(|s| s.root) {
                     let net = &self.input.network;
                     format!(
-                        "Seed {l} grows from root {n}, and root {n}'s plate is never loaded on a device. On the offline computer, run: mr-sitting child --network {net} --letters {l}. Type root {n}'s plate when it asks, and root {n}'s passphrase if it has one, and type the words it prints for seed {l} into the device, with seed {l}'s passphrase if it has one. If root {n}'s passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
+                        "Seed {l} grows from root {n}, and root {n}'s plate is never loaded on a device. On the offline computer, run: mr-sitting child --network {net} --letters {l}. Type root {n}'s plate when it asks, and root {n}'s passphrase if it has one, and type the words it prints for seed {l} into the device (a new or empty one, and no other unless its own seed is backed up), with seed {l}'s passphrase if it has one. If root {n}'s passphrase begins or ends with a space or a tab, add --passphrase-exact to that command."
                     )
                 } else {
                     refugium_words::create::load_seed_into_s_signing_device_2(l, &person, &label)
@@ -971,7 +980,8 @@ impl Walk {
         })
     }
 
-    /// A device counts only after its fingerprint and the current member's first address match.
+    /// A device counts only after its fingerprint and the current member's first address match. An
+    /// address that differs is told whether or not the fingerprint was compared.
     pub fn answer_addr(&mut self, letter: char, refuge: usize, matched: bool) -> Option<String> {
         let r = self.input.refuges.get(refuge)?;
         if matched && r.first_address.is_empty() {
@@ -979,7 +989,7 @@ impl Walk {
         }
         let epoch = r.epoch;
         let d = self.device_mut(letter);
-        if !d.fp_matched {
+        if matched && !d.fp_matched {
             return None;
         }
         d.counts.retain(|c| c.refuge != refuge);
@@ -1202,10 +1212,40 @@ impl Walk {
         if refuge >= self.input.refuges.len() {
             return Some(ReceiveNote::closed());
         }
-        if self.input.refuges[refuge].epoch != epoch {
-            return Some(ReceiveNote::closed());
+        // Another epoch is judged as that epoch's own: the devices registered in it count, those
+        // of this one do not. Asking moves nothing.
+        let mut at = self.clone();
+        at.set_epoch(refuge, epoch);
+        at.receive_note(refuge)
+    }
+
+    /// The first epoch that still hands out an address is a later one than the walk's: the refuge
+    /// moves there. Its page says so until the holder has been at the new registration file.
+    pub fn move_to_epoch(&mut self, refuge: usize, epoch: u64) {
+        self.set_epoch(refuge, epoch);
+        if let Some(r) = self.input.refuges.get(refuge) {
+            let line = refugium_words::create::moved_press_back_to_register(&r.name);
+            self.lines.insert(refuge, line);
         }
-        self.receive_note(refuge)
+    }
+
+    /// The holder passed the refuge's registration page: its first address is read again.
+    pub fn clear_address_line(&mut self, refuge: usize) {
+        self.lines.remove(&refuge);
+    }
+
+    /// From the Finish screen back to Signing devices: what was put off there is still open.
+    pub fn back_to_devices(&mut self) {
+        self.record.screen = screen_name(Screen::Devices).to_owned();
+        self.read_addresses_again();
+    }
+
+    /// The first addresses kept from an earlier visit are read again at today's tip: only that
+    /// read finds out that a refuge moved to a later epoch.
+    fn read_addresses_again(&mut self) {
+        for r in &mut self.input.refuges {
+            r.first_address.clear();
+        }
     }
 
     /// How many addresses of the refuge Receive shows while its limit holds: `Some(1)` (index 0

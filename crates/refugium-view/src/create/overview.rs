@@ -303,7 +303,20 @@ impl CreateModel {
                 }
                 id
             }
-            StartFrom::Preset(p) => self.add_preset_refuge(p, band, name),
+            StartFrom::Preset(p) => {
+                if !self.presets_to_add().contains(&p) {
+                    return Err(
+                        "This preset is not available to add. Choose another preset.".into(),
+                    );
+                }
+                // A later path can fail after earlier paths and their people were added.
+                let before = self.clone();
+                let result = self.add_preset_refuge(p, band, name);
+                if result.is_none() {
+                    *self = before;
+                }
+                result
+            }
         };
         let id = id.ok_or_else(|| menu::CAP_REASON.to_owned())?;
         self.plane_changed();
@@ -353,10 +366,12 @@ impl CreateModel {
     pub fn check_all(&self, node: &Node, minted: bool) -> Vec<CheckItem> {
         let mut v = Vec::new();
         let bmo = self.entry == Entry::BuildMyOwn;
+        // Step 5 is shut until the sitting is approved: the person starts it at step 4.
+        let last = if self.step_open(5) { 5 } else { 4 };
         if !minted && bmo && self.waits_for_handback() {
             v.push(CheckItem {
                 text: super::W2_M_01.to_owned(),
-                goes_to: GoesTo::Refugium(5),
+                goes_to: GoesTo::Refugium(last),
             });
         }
         v.extend(self.check_settled());
@@ -379,7 +394,7 @@ impl CreateModel {
         } else if node.state() != &NodeState::Synced {
             v.push(CheckItem {
                 text: super::mint_waits(node.state().name()),
-                goes_to: GoesTo::Refugium(5),
+                goes_to: GoesTo::Refugium(last),
             });
         }
         v

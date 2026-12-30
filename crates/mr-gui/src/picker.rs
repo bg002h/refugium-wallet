@@ -62,7 +62,7 @@ fn on_thread(ask: impl FnOnce() -> Option<PathBuf> + Send + 'static, reply: Pick
     let started = std::thread::Builder::new()
         .name("refugium-chooser".into())
         .spawn(move || {
-            // A panic in the chooser answers `None`, so the caller's chooser never stays open.
+            // With unwinding, a chooser panic answers None. Release builds abort on panic.
             let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(ask))
                 .ok()
                 .flatten();

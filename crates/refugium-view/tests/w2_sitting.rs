@@ -1646,7 +1646,8 @@ const MINT_TIP: Tip = Tip {
     blocks: 100,
     mediantime: 1_790_985_000,
 };
-const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
+const W2_M_01: &str =
+    "Mint waits for the sitting: start it at step 4, then read its hand-back at step 5.";
 const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
 
 /// S4's wait line.
@@ -2094,10 +2095,6 @@ fn w2_draft_schema2() {
     give_anchor(&mut m2);
     let mut a = draft_json(&ex.m);
     let mut b = draft_json(&m2);
-    println!(
-        "PROBE step after import={} after reload={}",
-        a["step"], b["step"]
-    );
     assert_eq!(a["step"], json!(6), "the import moves to the step after it");
     a.as_object_mut().unwrap().remove("step");
     b.as_object_mut().unwrap().remove("step");
@@ -2378,7 +2375,97 @@ fn w2_receive_warns() {
     assert!(receive_warnings(&hot_body(json!("pass")), &card).is_empty());
 }
 
-/// PROBE s1 (review only): after a read no two seeds hold one letter.
+/// A saved setup of this card that this version cannot read (a newer one wrote a member of its own
+/// into the draft, or the item holds the draft record twice): Receive cannot say whether its plates
+/// were checked, and says that once for each such item. It never says nothing.
+#[test]
+fn w2_receive_warns_of_a_saved_setup_it_cannot_read() {
+    use refugium_view::balance::receive_warnings;
+    use refugium_view::saveload::format::{Body, KIND_CREATE_DRAFT};
+    const UNREAD: &str = "This version of Refugium Wallet cannot read the saved setup of this card, so it cannot say whether its plates were checked. A newer version may have made it.";
+    let card: Vec<String> = vec!["mk1 first string".into(), "mk1 second string".into()];
+    let other: Vec<String> = vec!["mk1 another set's string".into()];
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _b, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, &handback_with(|h| h.keys[2].verified = false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    let before = receive_warnings(
+        &Body {
+            items: vec![minted_item(&card, ex.m.to_draft())],
+        },
+        &card,
+    );
+    assert!(!before.is_empty() && !before.contains(&UNREAD.to_owned()));
+    let later = {
+        let mut v = draft_json(&ex.m);
+        v["later"] = json!(1);
+        v.to_string().into_bytes()
+    };
+    let unread = minted_item(&card, later.clone());
+    let body = |items: Vec<_>| Body { items };
+    assert_eq!(
+        receive_warnings(&body(vec![unread.clone()]), &card),
+        [UNREAD]
+    );
+    assert!(receive_warnings(&body(vec![unread.clone()]), &other).is_empty());
+    // The draft record twice: once for the item, whatever either record holds.
+    let mut twice = minted_item(&card, ex.m.to_draft());
+    twice.records.push(twice.records[1].clone());
+    assert_eq!(receive_warnings(&body(vec![twice]), &card), [UNREAD]);
+    // Once for each item, in file order with the lines of the items that do read.
+    let mut want = vec![UNREAD.to_owned()];
+    want.extend(before.clone());
+    want.push(UNREAD.to_owned());
+    let readable = minted_item(&card, ex.m.to_draft());
+    assert_eq!(
+        receive_warnings(&body(vec![unread.clone(), readable, unread.clone()]), &card),
+        want
+    );
+    // An item with no draft record says nothing.
+    let mut bare = unread;
+    bare.records.retain(|r| r.kind != KIND_CREATE_DRAFT);
+    assert!(receive_warnings(&body(vec![bare]), &card).is_empty());
+}
+
+/// A saved setup with two card text records, one of them this card's: this version does not say
+/// which card the setup is, so Receive says that it cannot read it, once for the item.
+#[test]
+fn w2_receive_warns_of_a_saved_setup_with_two_card_texts() {
+    use refugium_view::balance::receive_warnings;
+    use refugium_view::saveload::format::{Body, KIND_CREATE_DRAFT};
+    const UNREAD: &str = "This version of Refugium Wallet cannot read the saved setup of this card, so it cannot say whether its plates were checked. A newer version may have made it.";
+    let card: Vec<String> = vec!["mk1 first string".into(), "mk1 second string".into()];
+    let other: Vec<String> = vec!["mk1 another set's string".into()];
+    let third: Vec<String> = vec!["mk1 a third set's string".into()];
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _b, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, &handback_with(|h| h.keys[2].verified = false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    // The item's first and second card text, in that order.
+    let item = |first: &[String], second: &[String]| {
+        let mut item = minted_item(first, ex.m.to_draft());
+        let added = minted_item(second, Vec::new()).records[0].clone();
+        item.records.push(added);
+        item
+    };
+    let warns = |items: Vec<_>, card: &[String]| receive_warnings(&Body { items }, card);
+    assert_eq!(warns(vec![item(&card, &other)], &card), [UNREAD]);
+    assert_eq!(warns(vec![item(&other, &card)], &card), [UNREAD]);
+    assert_eq!(warns(vec![item(&card, &card)], &card), [UNREAD]);
+    assert!(warns(vec![item(&other, &other)], &card).is_empty());
+    assert!(warns(vec![item(&card, &other)], &third).is_empty());
+    assert_eq!(
+        warns(vec![item(&card, &other), item(&other, &card)], &card),
+        [UNREAD, UNREAD]
+    );
+    // With no draft record either.
+    let mut bare = item(&other, &card);
+    bare.records.retain(|r| r.kind != KIND_CREATE_DRAFT);
+    assert_eq!(warns(vec![bare], &card), [UNREAD]);
+}
+
+/// An heir who joined after the export takes the letter the sitting gave: the hand-back is
+/// refused, and no two seeds share a letter.
 #[test]
 fn probe_s1_read_letter_unique() {
     let mut ex = example_at(EXPORT_T);
@@ -2392,17 +2479,20 @@ fn probe_s1_read_letter_unique() {
     let l = ex.m.seed_letter(dave).expect("Dave's letter");
     put_hb(&ex, &hb, &handback_for(&bytes, &[("cosigner1", l)], false));
     let out = ex.m.read_handback(None);
+    assert_eq!(
+        out,
+        ReadOutcome::Refused(refugium_words::create::RF_G8.to_owned())
+    );
     let all: Vec<(SeedId, Option<char>)> =
         ex.m.build_seeds()
             .into_iter()
             .map(|s| (s, ex.m.seed_letter(s)))
             .collect();
-    eprintln!("PROBE out={out:?} dave={l} letters={all:?}");
     let mut held: Vec<char> = all.iter().filter_map(|(_, c)| *c).collect();
     let n = held.len();
     held.sort_unstable();
     held.dedup();
-    assert_eq!(held.len(), n, "two seeds share a letter");
+    assert_eq!(held.len(), n, "two seeds share a letter after {out:?}");
 }
 
 /// W2-HB-03 names `plan-id`, `plan-sha256` or `network`; `w2_handback_refusals` row (3) drives
@@ -3917,6 +4007,50 @@ fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
     assert!(ex.m.import_offline_result(&changed).is_err());
 }
 
+/// Warning F's tick never enters the approval; the sitting's return is accepted all the same, the
+/// import keeps the tick, and the card is asked nothing more.
+#[test]
+fn a_ticked_wallet_goes_through_its_sitting() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    let second = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(
+        !matches!(
+            ex.m.export_plan(&idle_node(), &RealApi),
+            ExportOutcome::Written(_)
+        ),
+        "no sitting before the tick"
+    );
+    ex.m.set_needs_tick(second, true);
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert!(a["configuration"].get("needs_ticked").is_none());
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.minted().is_some(), "the card came");
+    assert!(ex.m.needs_tick(second).unwrap().ticked);
+    assert_eq!(ex.m.refuges_gate().reason, None);
+}
+
 // ---- rw#257 fold (Brian 2026-12-06): approval locks, chain reference, photo, edits ----
 
 /// Brian 12-06 (stale approval): a retained approval keeps its tip and locks; a later tip
@@ -3951,9 +4085,10 @@ fn retained_offline_approval_keeps_its_tip_and_locks() {
         blocks: 200_150,
         mediantime: NOW + 90_000,
     };
-    if let Ok(v2) = ex.m.preview_offline_sitting(later) {
-        let _ = ex.m.accept_offline_preview(&v2);
-    }
+    assert!(
+        ex.m.preview_offline_sitting(later).is_err(),
+        "a different reference must be refused before accepting a new preview"
+    );
     assert_eq!(
         ex.m.retained_offline_approval(),
         Some(&a1),
@@ -5022,7 +5157,7 @@ fn rv_phone_brought_no_seed_next_waits_on_tick() {
 // ---- RW-2 group A: the switch (approval -2, W2_SI texts, finalizer v2) ----
 
 const SPEC_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
-const SPEC_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
+const SPEC_SI_02: &str = "The sitting opened in a terminal. When it finishes, return here. Follow any comparison prompt before accepting the wallet.";
 const SPEC_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const SPEC_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 
@@ -5207,6 +5342,9 @@ fn rv_finalizer_returns_refuges_and_executors() {
     let second = ex.m.add_refuge(Band::Vault).unwrap();
     ex.m.set_refuge_name(second, "Vault two");
     add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    ex.m.set_needs_tick(second, true);
+    let guide = ex.m.sitting_refuge_seats();
+    let kits = ex.m.sitting_public_kits();
     let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
     let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
     let refuges = r["refuges"].as_array().unwrap();
@@ -5214,6 +5352,27 @@ fn rv_finalizer_returns_refuges_and_executors() {
     assert_eq!(refuges[0]["shape"], 0);
     assert_eq!(refuges[0]["name"], "Vault one");
     assert_eq!(refuges[1]["name"], "Vault two");
+    assert_eq!(guide.len(), refuges.len());
+    for ((title, seats), rf) in guide.iter().zip(refuges) {
+        assert_eq!(title, rf["name"].as_str().unwrap());
+        let exported: std::collections::BTreeSet<_> = rf["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|path| path["seats"].as_array().unwrap())
+            .map(|seat| usize::try_from(seat.as_u64().unwrap()).unwrap())
+            .collect();
+        assert_eq!(*seats, exported.into_iter().collect::<Vec<_>>());
+    }
+    // The same two signers are reused. A second refuge does not add kits.
+    assert_eq!(
+        kits,
+        [
+            ("Alice".to_owned(), vec![1, 2]),
+            ("Bob".to_owned(), vec![0, 2]),
+            ("Eve".to_owned(), vec![0, 1, 2]),
+        ]
+    );
     for rf in refuges {
         assert!(rf["epoch"].is_u64());
         let paths = rf["paths"].as_array().unwrap();
@@ -5577,6 +5736,16 @@ fn rv_import_not_a_result_file() {
         "the approval file picked as the result"
     );
     let good = v2_result(&a, &h);
+    for other in [
+        "other-refugium-offline-result-2",
+        "REFUGIUM-OFFLINE-RESULT-2",
+        "refugium-offline-result",
+        "",
+    ] {
+        let mut packet = good.clone();
+        packet["format"] = serde_json::json!(other);
+        refused_with(&mut ex, &packet, NOT_A_RESULT);
+    }
     let mut numeric = good.clone();
     numeric["format"] = serde_json::json!(2);
     let mut unformatted = good.clone();
@@ -5835,6 +6004,21 @@ fn rv_import_check_order() {
         none.m.import_offline_result(&file["core"]),
         Err(RF_G1.to_owned())
     );
+    let mut no_core = file.clone();
+    no_core.as_object_mut().unwrap().remove("core");
+    assert_eq!(ex.m.import_offline_result(&no_core), Err(RF_G2.to_owned()));
+    for bad in [
+        serde_json::json!(null),
+        serde_json::json!([]),
+        serde_json::json!(2),
+    ] {
+        let mut malformed = file.clone();
+        malformed["core"] = bad;
+        assert_eq!(
+            ex.m.import_offline_result(&malformed),
+            Err(RF_G2.to_owned())
+        );
+    }
     // RF-G2 before RF-G3: a v1 packet of another approval.
     let (_o, _d2, other) = import_rig(200001);
     assert_eq!(
@@ -6592,6 +6776,17 @@ fn f10_finish_run_as(
     found: bool,
     released: bool,
 ) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
+    f10_at_processed(m, tip_blocks, found, released, tip_blocks, false)
+}
+
+fn f10_at_processed(
+    m: &CreateModel,
+    tip_blocks: u64,
+    found: bool,
+    released: bool,
+    processed: u64,
+    check_parked: bool,
+) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
     use refugium_node::fake::Event;
     use serde_json::json;
     let src = m.finish_source().unwrap();
@@ -6656,7 +6851,7 @@ fn f10_finish_run_as(
     let wi = json!({
         "walletname": n, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": "00", "height": tip_blocks },
+        "lastprocessedblock": { "hash": "00", "height": processed },
     });
     sc.reply(Method::ListWallets, json!([n]));
     sc.reply(Method::GetWalletInfo, wi.clone());
@@ -6688,6 +6883,16 @@ fn f10_finish_run_as(
         std::time::Duration::ZERO,
     )
     .unwrap();
+    if check_parked {
+        assert_eq!(
+            r.step6(&node, std::time::Duration::ZERO).state,
+            refugium_view::restore::Step6State::Watching
+        );
+        assert!(
+            r.watching_set_id(&node, std::time::Duration::ZERO)
+                .is_none()
+        );
+    }
     let rescans: Vec<Vec<serde_json::Value>> = sc
         .events()
         .into_iter()
@@ -7065,9 +7270,18 @@ fn held_offline_approval_untick_names_the_other_cards_question() {
     ));
     let tip = tip_at(200_000, NOW - 600);
     let v = ex.m.preview_offline_sitting(tip).unwrap();
+    assert!(ex.m.other_cards_shown());
     ex.m.accept_offline_preview(&v).unwrap();
     assert!(ex.m.open_step(ex.m.seat_step()));
+    assert!(!ex.m.other_cards_shown());
+    let brought = seed(ex.c, SeedKind::Heir);
+    assert!(!ex.m.offline_approval_changed());
+    assert!(ex.m.set_seed_make(brought, Make::Draws));
+    assert!(ex.m.offline_approval_changed());
+    assert!(ex.m.set_seed_make(brought, Make::Existing));
+    assert!(!ex.m.offline_approval_changed());
     ex.m.set_sibling_tick(false);
+    assert!(ex.m.other_cards_shown());
     assert!(!ex.m.step_open(5));
     assert_eq!(
         ex.m.action_bar(&idle_node()).reason.as_deref(),
@@ -7282,4 +7496,55 @@ fn rv_approval_names_receipt_states() {
     assert_eq!(m.preview_offline_chain(&at), Ok(older.clone()));
     try_import(&mut m, &v2_result(&older, &h)).unwrap();
     assert!(m.minted().is_some());
+}
+
+#[test]
+fn printed_banner_separates_both_public_items() {
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    file["receipt"]["seeds"] = serde_json::json!([{"letter":"root N"}]);
+    let items = file["receipt"]["items"].as_array_mut().unwrap();
+    for (kit, label, kind) in [("kit one", "first", "md1"), ("kit two", "second", "label")] {
+        let index = items.len();
+        items.push(serde_json::json!({"index":index,"kit":kit,"label":label,"kind":kind,"state":"printed-not-read-back","copies":[]}));
+    }
+    try_import(&mut ex.m, &file).unwrap();
+    let banner = ex.m.import_banner().unwrap();
+    assert!(
+        banner.contains("kit one · first; kit two · second"),
+        "{banner}"
+    );
+}
+
+#[test]
+fn f10_equal_height_compares_median_time() {
+    for (delta, expected) in [(0, NOW - 300 - 86_400), (1, 0)] {
+        let tip = Tip {
+            blocks: 200_000,
+            mediantime: NOW - 300 + delta,
+        };
+        let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
+            tip,
+            node: Some(tip),
+            typing_confirmed: false,
+        });
+        let stamps = f10_stamps(&m, tip.blocks);
+        assert!(!stamps.is_empty());
+        assert!(
+            stamps.iter().all(|t| *t == serde_json::json!(expected)),
+            "{delta} {stamps:?}"
+        );
+    }
+}
+
+#[test]
+fn f10_scan_start_must_have_been_processed() {
+    let m = f10_imported_at(&f10_ref_node());
+    for (processed, start) in [
+        (199_855, vec![]),
+        (199_856, vec![serde_json::json!(199_856)]),
+    ] {
+        let (_, rescans) = f10_at_processed(&m, 200_010, true, false, processed, true);
+        assert_eq!(rescans, vec![start]);
+    }
 }

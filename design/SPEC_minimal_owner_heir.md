@@ -772,16 +772,19 @@ Once one is checked, "Receive" works, and until every kit row is "Packed" (or "S
 (seed C; seed B when Drawn or when it was loaded later at B10's `l`), the line follows the Words QR switch, read from
 the accepted approval, never the draft (as the passphrase state is):
 
+> Instruction: Use a new or empty device, and no other unless its own seed is backed up.
 > Instruction: Type the 24 words from seed <L>'s backup page into the signing device.
 
 With `words_qr` true (A4):
 
+> Instruction: Use a new or empty device, and no other unless its own seed is backed up.
 > Instruction: Scan the CompactSeedQR on seed <L>'s backup page with the signing device, or type its 24 words.
 
 For a grown seed with no page of its own (seed B, `device` `sitting`), with the command `mr-sitting child --network
 <net> --letters B` and a copy button under it:
 
 > Instruction: On the offline computer, regrow seed B from root 1's backup with this command.
+> Instruction: Load it on a new or empty device, and on no other unless its own seed is backed up.
 
 More: today's Load texts. Buttons as today; the "Done" button reads "My device now holds my seed" (RW-16). Next: W2.
 
@@ -791,11 +794,11 @@ More: today's Load texts. Buttons as today; the "Done" button reads "My device n
 
 "It does not match" shows, from the walk's `WalkSeed.passphrase` for the seed being loaded (<L> is its letter). Switch off:
 
-> Instruction: The device holds another seed or passphrase. Wipe it and load seed <L> again.
+> Shows: The device holds another seed or passphrase. Load seed <L> on a new or empty device. Do not wipe this one unless its own seed is backed up.
 
 Switch on:
 
-> Instruction: The device holds another seed or passphrase. Type seed <L>'s passphrase on it, or wipe it and load again.
+> Shows: The device holds another seed or passphrase. If seed <L> has a passphrase, type it on the device and look again. If not, load seed <L> on a new or empty device. Do not wipe this one unless its own seed is backed up.
 
 **W3. Register.**
 
@@ -1034,8 +1037,9 @@ line: `-datadir`, `-conf` (from that file: `datadir`, `rpccookiefile`, and `rpcp
 `-rpccookiefile`, and its chain flag. A process whose command line cannot be read is skipped silently. The cookie of a
 candidate is `<datadir>/<chain folder>/.cookie` (signet `signet`, testnet4 `testnet4`, regtest `regtest`) unless
 `rpccookiefile` names another; the port is Core's default for the chain unless one is given. Each candidate is tried with
-today's checks; it counts only when getblockchaininfo's `chain` is the session's and `getblockhash 0` is the session
-network's genesis block (a custom signet keeps chain "signet" with another genesis, and is dropped). Same cookie and port
+today's checks; it counts only when getblockchaininfo's `chain` is the session's and the node has the session
+network's known block: on signet the public signet's block 1, elsewhere the genesis block (a custom signet has the same
+genesis block and another block 1, and is dropped). Same cookie and port
 twice count once. The app reads only processes of its own user, so no elevation is asked on any OS; the network of a
 candidate is settled by connecting, never by its flags.
 
@@ -1092,6 +1096,7 @@ codes, never mr's items:
 <N> is known once the card and one part of every key plate are read. Before that:
 
 > Shows: Read <k> codes so far. Still needed: <label>, <label>.
+> For one code the first sentence reads “Read 1 code so far.”
 
 In the second form an item whose number is known is written `code <n> (<label>)`. A key plate with no part read is written
 `Key plate <L>`. The "minted card digest" item is not listed on this route. Code 1 is listed while unread but never holds the
@@ -1134,7 +1139,14 @@ second when it read code 1's `unknown yet` form:
 
 With a month and year, S = H(the first day of the month before, 00:00 UTC) − 144; empty, S is the network's floor: main 1,000,000,
 signet 300,000, testnet4 120,000, regtest 0; a floor above the tip counts as 0. The field takes any month, before the floor
-included (a signet wallet born before block 300,000 types an earlier month). Brian's floors
+included (a signet wallet born before block 300,000 types an earlier month), and refuses a month after the current
+one: Watch stays off, and under it stands
+
+> Shows: That month has not come yet. Type the month in which the wallet was made, or leave it empty.
+
+"Current" is the month of the node's median time while a node is synced, else of this computer's clock, and the next month from a
+day before it begins (the holder's own calendar can be ahead of UTC, and the median time runs behind). A scan never starts
+from such a month: a run that is started again with one typed since starts at the floor. Brian's floors
 (RW-7: "1,000,000 for main net, 300,000 for signet"; the mainnet floor is above today's tip, which he accepted) and the architect's
 testnet4 floor (about the same chain age as signet's, with margin for its uneven block rate).
 
@@ -1202,8 +1214,24 @@ completed scan to the tip is exactly one of two things, and nothing else counts:
 - the catch-up of a saved wallet the GUI opens again (Watch's own `.refugium` file, or "Open saved work"), read from Core once
   per opening: the GUI has loaded the wallet's Core wallet, Core has rescanned the blocks that wallet missed before the load
   returned (Bitcoin Core v26.0, `CWallet::AttachChain` in `src/wallet/wallet.cpp`), `getwalletinfo` reports `scanning` false, and
-  `getblockchaininfo` reports `initialblockdownload` false. If any of these does not hold at the opening (a scan runs, the
+  `getblockchaininfo` reports `initialblockdownload` false, and the scan record holds no pending line for this wallet (at whatever
+  port and cookie file the node had when that scan started), and Core's import time of the wallet's descriptors is not later than
+  the held birth's date. If any of these does not hold at the opening (a scan runs, the
   node is still syncing), nothing changes; the next opening tries again. Without a node (a typed tip) nothing rolls.
+
+When Core's import time of the wallet's descriptors is later than this restore's own start (code 1's date, the first day of the
+month before the typed one, the floor), no earlier scan covers this restore: the rescan offer stands, and says "Bitcoin Core may
+have looked only from <month> on. If money seems to be missing, scan again from <birth>." before what a rescan costs. `<month>` is
+that import time's year and month, `<birth>` this restore's own start: code 1's date, the year and month, or the floor's block. One
+offer too many (after a rescan Core still gives the first import's time) is accepted. A wallet state that says where its first scan
+started has the missing-payments line instead. That state may come from another computer: when Core's import time here is later than
+the block that scan started at (a created wallet's: its birth), or this node has not reached that block, the rescan offer stands with
+its usual words and nothing rolls.
+
+**Another card over an opened wallet.** When the card in step 2 is changed and a wallet state is held, the state (birth, name, scan
+start, registered devices) and code 1 are the first card's: they go, and so does the open signing-device panel. While the wallet's
+file is open, the line under the card field says "Another card: open the file again to go back to <name>." A registered device
+counts only for the seat and the fingerprint it was registered for.
 
 Then, with F and T read as at the check:
 
@@ -1231,15 +1259,17 @@ already holds my seed" to W2r; "Only a page titled ROOT 1" to W1g. No default.
 
 **W1s. Load from a seed page.**
 
+> Shows: Use a new or empty device. Loading a seed replaces the one the device holds now, and money of that seed is lost if its words are written down nowhere else.
 > Instruction: Type the 24 words from your SEED page into the device, or scan its words QR.
 
 Button "My device now holds my seed" (primary) to W2r; "Back" to W1r. More: "A page titled ROOT 1 never goes on a signing
-device. If you loaded it, wipe the device now." (W1s keeps one More: by RW-6's test it holds an act, wipe.) A restored wallet
+device. If you loaded it, do not wipe the device yet: first make sure that every seed on it, and the words of ROOT 1, are written down elsewhere. Only then wipe it." (W1s keeps one More: by RW-6's test it holds an act, wipe.) A restored wallet
 holds no approval, so it cannot know the Words QR switch (A4): W1s offers the words QR for a page that has one (logged choice).
 
 **W1g. Regrow from root 1.**
 
 > Instruction: On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below.
+> Instruction: Load it on a new or empty device, and on no other unless its own seed is backed up.
 
 Acted on: one row per seat: its spend label and `mr-sitting child --network <net> --letters <L>` (<L> the card's letter
 for that seat) with a copy button. More: today's grown Load text. Button "My device now holds my seed" (RW-16), to W2r. Below the
@@ -1293,7 +1323,7 @@ texts), whose screen starts with one line naming what it spends:
 No match:
 
 > Shows: No seat of this wallet has fingerprint <typed, upper case>.
-> Instruction: Type the seed's passphrase on the device if it has one; else wipe it and load again.
+> Shows: Look at the 8 characters on the device again and compare them with what you typed. If the seed has a passphrase, type it on the device and look again. Do not wipe this device: it may hold the only copy of a seed. If it still does not match, use another device, one that is new or empty, and load your seed there.
 
 The field stays for a new try (a passphrase typed on the device changes the fingerprint); "Back" goes to W1r. There are no seat
 buttons and no catch-all button. Create's W2 stays a yes/no on one value: a careless "It matches" there is caught one screen later (W3's
@@ -1319,7 +1349,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
 | E12 | The sitting cannot draw a page (line mode, or no RAM folder) | B7's second form; B8's by-hand line |
 | E13 | A seed's passphrase is turned on | STOP-2 (a): B5p after the last roll; B10, B11, their `d` line and W2 tell the holder to type the passphrase on the device; the fingerprint shown is the one with the passphrase |
 | E14 | Kits made on a later day | A10 opens from the wallet page any day; the wallet restore pages come from the accepted result |
-| E15 | A holder loads root 1 (ROOT 1: OFFLINE COMPUTER ONLY) onto a device | W1r's answers send a ROOT 1 page to W1g; root 1's fingerprint matches no seat, so W2r's no-match lines say to wipe the device; W1s's More says wipe now |
+| E15 | A holder loads root 1 (ROOT 1: OFFLINE COMPUTER ONLY) onto a device | W1r's answers send a ROOT 1 page to W1g; root 1's fingerprint matches no seat, so W2r's no-match lines send the holder to another device, new or empty; W1s's More says not to wipe the device before every seed on it, and the words of ROOT 1, are written down elsewhere |
 | E16 | A typed height (no node) does not fit the date, or is below the release checkpoint, or the date is before the checkpoint's day (a wrong computer clock) | A6 shows C1's one line (it names the height and the date); Approve stays disabled until either is retyped to fit or "These values are right" is pressed. A6 shows one line at a time in the order H1, H2, H3, then C1 |
 | E17 | Kits not made | Only for a wallet made from an approval with `preset owner-heir`: until every kit row's Packed (or Sealed) box is ticked, added kits included, A9 and the wallet page show "Kits not made yet. Make each kit's wallet restore page from Kits."; the checks and boxes are saved in the `.refugium` file at each change. A restored wallet shows no E17 line |
 | E18 | Desktop lost before any wallet restore page is made and checked | Only a wallet made from an approval with `preset owner-heir` has this rule; every other wallet's Receive is unchanged (a wallet from another preset, the legacy plan route or Build my own, and a restored wallet). Until one kit page is made and checked, "Receive" is off and A9 and the wallet page show "No kit page is made and checked yet: until one is, this wallet lives only on this computer."; K2 shows its own reminder (W-27); A8 opens A10 first. A skipped check (K2) does not count, and ticking Packed does not make it count; W4's More says not to send coins here. A restored wallet is exempt (R4) |
@@ -1331,7 +1361,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
 | E24 | The first save has no password | A5's T51 line shows; Save works; the file reopens with "Open saved work" then Enter and no password prompt (W-5) |
 | E25 | Receive before any signing device has checked the address | The wallet page shows the W-31 line beside Receive; it warns and never refuses (W-31) |
 | E26 | A backup or a kit is marked "securely destroyed" or "stolen or lost" | Stored in the `.refugium` file and shown with its date; no other rule changes; what the wallet does is decided later (W-32) |
-| E27 | R2 finds no node, an unsynced one, or several | None: today's form with the no-node line and "Try again"; one unsynced: today's syncing line; two or more: the list, the remembered one first, the first preselected; a node of another network or with another genesis (a custom signet) is dropped; a node typed in the form is checked as today (RW-2) |
+| E27 | R2 finds no node, an unsynced one, or several | None: today's form with the no-node line and "Try again"; one unsynced: today's syncing line; two or more: the list, the remembered one first, the first preselected; a node of another network or a custom signet (another block 1) is dropped; a node typed in the form is checked as today (RW-2) |
 | E28 | The wallet restore page lacks a seat's check (printed before codes were numbered) | R3 does not check by itself and its panel lists the missing "Seat check <L>" codes; today's "Review and check" and "Check" then give R4's amber NOT_TIED_TEXT with Watch kept; a refused plate shows today's refusal and Watch stays off (RW-5) |
 | E29 | Code 1 is not read, reads `unknown yet`, or is for another chain | Not read or `unknown yet`: R4 asks the month and year, empty means the network's floor; another chain: R3 refuses it with its line; a wrong-high height can only move the start earlier (RW-7) |
 | E30 | No signing device is set up on a restored wallet | R5's line shows and "Set up a signing device" is the primary button until W4 matches for one seat (RW-9a) |
@@ -1364,7 +1394,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
   characters 0-9 or A-F (its format line); no other refusal. Warnings added: R3's and H3's never-scan line (before the fact: it
   names the pages not to scan, "ROOT" and "SEED"); R2's no-node line (it names "Try again"); R4's amber NOT_TIED_TEXT for a page
   that lacks a seat's check (today's text); the missing-payments line (it names the scan from the floor); R5's no-device line (the
-  primary button is the next step); W1s's More (wipe the device now); W2r's no-match lines (type the passphrase, or wipe and load
+  primary button is the next step); W1s's More (write down every seed on the device, only then wipe it); W2r's no-match lines (type the passphrase, or another device and load
   again). Removed: R4's More, W3's More, R2's own form when a node is found. Heights show with thousands separators; no holder
   screen shows a Unix time.
 - Removed prompts: listed under "Not shown for this preset" (3.2) and A6's removal of G12's fields.
@@ -1468,7 +1498,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | A5 save first, folder | R-5 `moh_a5_export_saves_first_and_folder_is_next_to_file` | dialog at Export; plan in `<stem>-sitting/` |
 | A6 node tip | R-6 `moh_a6_approval_shows_node_tip_as_date` | first line with `<height>` and `<date>`; no 10-digit number on the page |
 | A6 no node | R-7 `moh_a6_no_node_asks_height_only` | empty height field with focus on it, date prefilled, approve disabled until typed; H1 for "92a", H2 for 0 and (mainnet) 92,700, H3 for "14/12/2026"; "927 000" and "927,000" accepted |
-| A9 and W1 | R-8 `moh_w1_grown_seed_with_own_page_loads_from_page` | seed C's W1 line names its backup page, not `mr-sitting child`; with `words_qr` false it reads "Type the 24 words from seed C's backup page into the signing device." and with it true "Scan the CompactSeedQR on seed C's backup page with the signing device, or type its 24 words." |
+| A9 and W1 | R-8 `moh_w1_grown_seed_with_own_page_loads_from_page` | seed C's W1 line names its backup page, not `mr-sitting child`; with `words_qr` false it reads "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed C's backup page into the signing device." and with it true "Use a new or empty device, and no other unless its own seed is backed up. Scan the CompactSeedQR on seed C's backup page with the signing device, or type its 24 words." |
 | A10 to K3 | R-9 `moh_k1_public_page_strings_equal_result` | every string on the page equals the accepted result's |
 | K2 skip | R-10 `moh_k2_skip_marks_not_read_back` | status "wallet restore page made, not read back"; while E18 holds, K2 and "Skip the check" show "Receive stays off until one kit's wallet restore page is made and checked." |
 | K2 mismatch | R-11 `moh_k2_unknown_string_line` | K2's no-match line; nothing ticks |
@@ -1504,7 +1534,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | A5 no password (W-5) | R-41 `sl13_empty_password_shows_no_password_line` | an empty Password shows T51 on Signet, Main, Testnet and Regtest; Save is enabled; "abcd1234" keeps T26 on Signet and T27 on Main; `sl1_empty_password` still passes; T18's line moves to T51 |
 | Receive before a device check (W-31) | R-42 `moh_receive_warns_until_a_device_checks_address` | with no seed counted, Receive shows the W-31 line beside the address on an owner-heir or owner-heir-tr wallet, created or restored, and OP-RCV-NONE's note stays; one counted seed removes the line; no other template shows it |
 | R2 candidates (RW-2) | R-43 `moh_r2_candidates_from_processes_and_conf` | through a fake process list, file system and conf the candidates are exact: `bitcoind -signet -datadir=/d` gives `/d/signet/.cookie` on port 38332; a conf with top-level `rpcport=1` and `[signet] rpcport=38339` gives 38339; `signet.rpcport=38340` gives 38340; another user's process is skipped; an unreadable command line is skipped |
-| R2 connects (RW-2) | R-44 `moh_r2_connects_alone_lists_several_drops_other_chain` | with fake nodes: one synced node, R2 is passed by and the rail shows Node done; two, R2 lists both with the first preselected; a testnet4 node in a signet session is dropped; a node with chain "signet" and another genesis is dropped; none, the form and both lines |
+| R2 connects (RW-2) | R-44 `moh_r2_connects_alone_lists_several_drops_other_chain` | with fake nodes: one synced node, R2 is passed by and the rail shows Node done; two, R2 lists both with the first preselected; a testnet4 node in a signet session is dropped; a node with chain "signet" and another block 1 is dropped; none, the form and both lines |
 | Wallet restore page (RW-4a) | R-45 `moh_restore_page_named_and_headlined` | the K1 view and the printed HTML start with the headline; A10's row reads "Wallet restore page: not made"; the buttons read "Show wallet restore page" and "Print wallet restore page"; the save path ends ` wallet restore page.html`; no rw holder-visible constant in `create/texts.rs`, `restore/texts.rs` or `texts.rs` contains "public page" (case-insensitive) |
 | Never-scan line (RW-4b) | R-46 `moh_r3_never_scan_root_or_seed_line` | R3 and H3 show the line with an empty field, before any scan |
 | Numbered codes (RW-5a) | R-47 `moh_page_numbers_every_code` | for the fixture wallet the K1 view and the HTML list exactly: code 1 `Wallet birth`; `Wallet card, part 1 of 1`; `Seat check B`; `Seat check C`; `Key plate B, part 1 of 2`; `Key plate B, part 2 of 2`; `Key plate C, part 1 of 2`; `Key plate C, part 2 of 2`; each check's string equals the probe's mr `--seat-check` value |
@@ -1512,7 +1542,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | R3 trigger (RW-5b) | R-49 `moh_r3_waits_for_seat_checks_and_refuses_substituted_plate` | in the `restore_check.rs` harness (extends the architect's probe E1): the card and both plates without the checks give no auto-check, and the panel lists both seat-check codes; plus both checks give Checked, CHECKED_TEXT and Watch on; the substituted plate @1 plus both checks gives VerifyRefused and Watch off; CHECKED_TEXT never shows in any state but Checked |
 | No More, no Skip Checks (RW-6, RW-18) | R-50 `moh_r4_w3_no_more_and_no_skip_checks` | R4 and W3 expose no More; no rw holder-visible text contains "Skip Checks"; `create_6_9.rs:378`'s pinned Reg text ends "and accept it on the device."; T-CE-17's test pins the new REGISTER_INTRO |
 | Birth code, scan start (RW-7) | R-51 `moh_birth_code_written_and_scan_start` | a created fixture wallet's page has code 1 `wallet birth: signet <tip> <date> <name>`; restore reads it; the import's timestamp is block S's median time and the rescan start is S = min(h, H(d)) − 144; a typed h above H(d) gives H(d) − 144; a testnet4 code in a signet session shows the refusal line |
-| Month and floors (RW-7) | R-52 `moh_r4_month_year_and_floors` | no code 1: R4 shows the line; March 2026 gives S = H(2026-02-01) − 144; empty on signet gives 300,000; a fake tip of 50,000 on testnet4 gives 0; a month before the floor is accepted |
+| Month and floors (RW-7) | R-52 `moh_r4_month_year_and_floors` | no code 1: R4 shows the line; March 2026 gives S = H(2026-02-01) − 144; empty on signet gives 300,000; a fake tip of 50,000 on testnet4 gives 0; a month before the floor is accepted; `a_birth_month_that_has_not_come_is_refused`: 2072 typed for 2027 is refused in one line and nothing is asked of Core |
 | Missing payments (RW-7, RW-9b) | R-53 `moh_missing_payments_line` | it shows only after a first scan with S above the floor; "Scan again from block 300,000" rescans from 300,000 and removes the line; "Nothing is missing" removes it, and it stays removed after save and reopen; it shows again after reopen when neither was pressed |
 | Setup button (RW-9a) | R-54 `moh_r5_setup_button_primary_until_a_seat_counted` | a restored wallet shows the line, and the button is primary; after W4 matches for one seat, the line is gone and the button is secondary; the same after save and reopen |
 | Titles (RW-10) | R-55 `moh_texts_name_root_1_and_seed_pages` | no rw holder-visible text contains "KEEP; DO NOT LOAD"; W1r, W1g and E15's texts name "ROOT 1" and "SEED <L>" |

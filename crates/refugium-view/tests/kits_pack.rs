@@ -929,6 +929,28 @@ fn kits_oldbag_unpack_checks_the_cards() {
     assert_eq!(m.state(fay), Some(State::ReadyToPack));
 }
 
+/// The page says where a plate is: "in the box" after "has it", and the other way round, needs a
+/// new page. The same answer again keeps it.
+#[test]
+fn kits_a_moved_plate_needs_a_new_page() {
+    let in_box = |person| Move::InBox { person, seat: 0 };
+    let brought = |person| Move::Brought { person, seat: 0 };
+    for (first, then) in [
+        (brought as fn(usize) -> Move, in_box as fn(usize) -> Move),
+        (in_box, brought),
+    ] {
+        let mut m = shared_people(["al", "bob", "al"], 1);
+        let al = who(&m, "al");
+        do_move(&mut m, first(al));
+        do_move(&mut m, Move::PageMade { person: al });
+        do_move(&mut m, first(al));
+        let made = |m: &KitsModel| m.person_state(al).unwrap().page.is_some();
+        assert!(made(&m), "the same answer keeps the page");
+        do_move(&mut m, then(al));
+        assert!(!made(&m), "the page names the plate's old place");
+    }
+}
+
 #[test]
 fn kits_owner_is_not_told() {
     let mut m = family_model();

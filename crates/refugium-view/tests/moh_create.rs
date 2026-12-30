@@ -462,6 +462,8 @@ mod a6 {
         let v = a6_check(Network::Main, "977,520", "2026-11-25", Some(near), false);
         assert_eq!(line(&v), Some(A6Line::Doubt), "{v:?}");
         assert!(v.text.contains("typing mistake"), "{}", v.text);
+        // The page with the two fields is shown only while the node is NOT synced.
+        assert!(!v.text.contains("which is synced"), "{}", v.text);
         let v = a6_check(Network::Main, "977,520", "2026-11-25", Some(near), true);
         assert!(v.line.is_none() && v.approvable, "{v:?}");
     }

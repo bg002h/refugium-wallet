@@ -365,6 +365,19 @@ const HEADING: &str = "This epoch also holds 0.02000000 sBTC in Variant 1, 26,28
 fn vm_gui_button_opens_step1() {
     use slint::Model as _;
     let app = variant_wallet();
+    app.global::<mr_gui::ui::BalanceBridge>()
+        .invoke_variant_move_in(-1);
+    assert_ne!(
+        app.global::<mr_gui::ui::ActionBridge>()
+            .get_title()
+            .as_str(),
+        "Move them into this wallet"
+    );
+    assert_eq!(
+        route(&app),
+        Route::Wallet,
+        "negative slot must never pick variant 1"
+    );
     let b = by_role(&app, AccessibleRole::Button, "Move them into this wallet")
         .expect("no Move them into this wallet button");
     assert!(b.accessible_enabled().unwrap_or(false), "the button is on");
@@ -398,6 +411,27 @@ fn vm_gui_button_opens_step1() {
     // Esc returns to the wallet.
     common::press(app.window(), slint::platform::Key::Escape);
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
+
+/// A slot no variant has opens an empty step 1: neither variant 1 nor the action opened before.
+#[test]
+fn vm_gui_a_slot_no_variant_has_opens_nothing() {
+    use mr_gui::ui::{ActionBridge, BalanceBridge};
+    let app = variant_wallet();
+    let b = app.global::<BalanceBridge>();
+    for slot in [0, -1, i32::MIN, i32::MAX] {
+        for before in ["a move", "variant 1"] {
+            if before == "a move" {
+                b.invoke_action_opened(1);
+            } else {
+                b.invoke_variant_move_in(1);
+            }
+            let has_view = || app.global::<ActionBridge>().get_has_view();
+            assert!(has_view(), "{before} opens");
+            b.invoke_variant_move_in(slot);
+            assert!(!has_view(), "slot {slot} shows {before}");
+        }
+    }
 }
 
 /// VM-4 (window): the notice's heading and body are on the wallet screen under the header.

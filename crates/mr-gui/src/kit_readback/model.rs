@@ -162,6 +162,29 @@ mod tests {
     }
 
     #[test]
+    fn bare_readback_requires_a_unique_record() {
+        let mut check = Checklist::new(
+            [
+                ("First", "card digest: 0123456789abcdef"),
+                ("Second", "--seat-check 0123456789abcdef"),
+            ]
+            .into_iter(),
+        );
+        let result = read(&mut check, "0123456789abcdef");
+        assert_eq!(
+            result,
+            Some((
+                false,
+                "This bare value fits multiple records. Scan the labelled record to identify it."
+                    .into()
+            ))
+        );
+        assert_eq!(check.remaining().count(), 2);
+        assert!(read(&mut check, "card digest: 0123456789abcdef").is_some_and(|(ok, _)| ok));
+        assert_eq!(check.remaining().count(), 1);
+    }
+
+    #[test]
     fn saved_records_are_expectations_and_duplicates_do_not_increment() {
         let mut check = Checklist::new(
             [

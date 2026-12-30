@@ -414,19 +414,43 @@ impl KitsModel {
             let list = people::list_hash(&cards);
             let codes = people::codes(&cards).len();
             let form = people::same_form(&person.name);
-            let mut state = match old.iter().position(|s| people::same_form(&s.name) == form) {
+            // Names can change, even by swapping. Prefer exact seats to a name.
+            let seats: Vec<_> = person.seats().into_iter().collect();
+            let matches: Vec<_> = old
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| s.seats == seats)
+                .collect();
+            let found = match matches.as_slice() {
+                [(i, _)] if !seats.is_empty() => Some(*i),
+                // No state has these very seats: the notes split a kit or joined two, or the
+                // state has no seats. The name decides, for a state that shares a seat or has
+                // none, so a lost kit, an open seal and a delivered kit stay with their person.
+                [] => old.iter().position(|s| {
+                    people::same_form(&s.name) == form
+                        && (s.seats.is_empty() || s.seats.iter().any(|seat| seats.contains(seat)))
+                }),
+                _ => matches
+                    .iter()
+                    .find_map(|(i, s)| (people::same_form(&s.name) == form).then_some(*i)),
+            };
+            let mut state = match found {
                 Some(i) => old.remove(i),
                 None => PersonState::new(
                     person.name.clone(),
                     person.role,
-                    person.seats().into_iter().collect(),
+                    seats.clone(),
                     list.clone(),
                     codes,
                 ),
             };
             state.name = person.name.clone();
             state.role = person.role;
-            state.seats = person.seats().into_iter().collect();
+            if state.seats != seats {
+                state.wheres.retain(|seat, _| seats.contains(seat));
+                state.seeds.retain(|entry| seats.contains(&entry.seat));
+            }
+            state.seats = seats;
             let kit = self.person_kit(person);
             if (state.list != list || state.ticks.len() != codes)
                 && !states::state(&state, &kit.shape(&state), record.moved.is_some()).closed()
@@ -437,7 +461,10 @@ impl KitsModel {
             out.people.push(state);
         }
         // Every seat is one of `people`'s: a state of nobody here claims none.
-        old.iter_mut().for_each(|s| s.seats.clear());
+        for state in &mut old {
+            state.seats.clear();
+            state.wheres.clear();
+        }
         out.people.append(&mut old);
         out
     }

@@ -300,6 +300,8 @@ struct Entry {
 /// The round's Restore, this session (nothing is stored).
 #[derive(Debug, Default)]
 pub struct RestoreModel {
+    /// The wallet open here: another one for every item that is loaded or closed.
+    wallet: refugium_node::identity::Identity,
     current: u8,
     card: GuardedText,
     digest: GuardedText,
@@ -334,6 +336,9 @@ pub struct RestoreModel {
     r2: r2::R2State,
     /// MOH code 1 as read at R3, whole.
     birth_line: Option<String>,
+    /// The card `birth_line` goes with: its whole strings, as [`plain`] writes them. `None`
+    /// while no whole card has been beside that code 1.
+    birth_card: Option<Vec<String>>,
     /// MOH R4's month (1 to 12, 0 for none) and year, as typed.
     month: (u8, String),
     /// MOH the wallet's `0x0012` state: read from a reopened file, or written at Watch.
@@ -344,16 +349,72 @@ pub struct RestoreModel {
     device_epoch: Option<(refugium_node::node::Tip, Vec<String>, Option<u64>)>,
     /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
     catch_up_done: bool,
+    /// What went when another card was typed over its own.
+    left: Option<Left>,
+}
+
+/// The state that belongs to a card another one was typed over: it comes back with that card, so a
+/// slip of the hand never costs the wallet its birth, name and devices.
+#[derive(Debug)]
+struct Left {
+    /// The card, as [`RestoreModel::card_values`] had it.
+    card: Vec<String>,
+    wallet_state: state::WalletState,
+    birth_line: Option<String>,
+    catch_up_done: bool,
+    /// The name of its birth, empty when the state named none.
+    name: String,
+}
+
+/// A card string as it is compared: without separators, in small letters.
+fn plain(row: &str) -> String {
+    mr_codec::codex32::strip_separators(row).to_ascii_lowercase()
+}
+
+/// Whether two lists of card strings are one card: the size of the letters, the separators and the
+/// order of the parts say nothing.
+fn same_card(a: &[String], b: &[String]) -> bool {
+    let sorted = |card: &[String]| {
+        let mut rows: Vec<String> = card.iter().map(|r| plain(r)).collect();
+        rows.sort();
+        rows
+    };
+    sorted(a) == sorted(b)
+}
+
+/// The whole card strings of the field, as [`plain`] writes them: not one still being typed.
+fn whole_strings(card: &[String]) -> Vec<String> {
+    card.iter()
+        .filter(|r| mr_codec::codex32::unwrap(&mr_codec::codex32::strip_separators(r)).is_ok())
+        .map(|r| plain(r))
+        .collect()
+}
+
+/// Whether two whole card strings belong to one card: one string, or two of one set.
+fn of_one_card(a: &str, b: &str) -> bool {
+    let set = |s| {
+        mr_codec::chunked::read_chunk(s)
+            .ok()
+            .map(|c| c.header.set_id)
+    };
+    a == b || set(a).is_some_and(|id| set(b) == Some(id))
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
 #[derive(Debug, Default)]
 struct Parked {
+    current: u8,
+    kit_notes: Option<String>,
+    roles_known: bool,
     card: GuardedText,
     digest: GuardedText,
     plates: Vec<Entry>,
     seat_checks: Vec<Entry>,
     birth_line: Option<String>,
+    birth_card: Option<Vec<String>>,
+    month: (u8, String),
+    wallet_state: Option<state::WalletState>,
+    catch_up_done: bool,
 }
 
 /// What Create's finish gives Restore (SP-4 item 3): the Minted card, its digest, its plates and
@@ -430,6 +491,15 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
     if begins_mk1(body) {
         PlateCheck::Plate(v)
     } else if v.starts_with(mr_codec::seatkey::PREFIX) {
+        let network = miniscript::bitcoin::NetworkKind::from(session_network().to_bitcoin());
+        if mr_codec::seatkey::parse(&v)
+            .is_ok_and(|lines| lines.iter().any(|line| line.xpub.network != network))
+        {
+            return PlateCheck::Refused(refugium_words::restore::key_entry(
+                n,
+                refugium_words::restore::DEVICE_KEY_MAIN_NETWORK,
+            ));
+        }
         match mr_codec::seatkey::as_record(&v, None, false, None) {
             Ok(record) => PlateCheck::Plate(record),
             // Only the card can distinguish an intentionally omitted fingerprint
@@ -492,6 +562,26 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
     }
     // The seat number only goes into the two beginnings cut off here.
     let refused = mr_codec::plates::parse_record(1, body).err()?.to_string();
+    // Explain only refused records. Never join fragments or guess a key.
+    if let Some((first, rest)) = key.split_once(char::is_whitespace)
+        && first.starts_with("tpub")
+    {
+        let rest = rest.trim_start();
+        if device_shape(after_seat_label(rest).unwrap_or(rest)) {
+            return Some(words::DEVICE_KEY_MULTIPLE.into());
+        }
+        // The key itself is whole: a name or a note stands behind it.
+        if first.parse::<miniscript::bitcoin::bip32::Xpub>().is_ok() && !rest.is_empty() {
+            return Some(words::DEVICE_KEY_TEXT_AFTER.into());
+        }
+        if !rest.is_empty()
+            && rest
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c.is_whitespace())
+        {
+            return Some(words::DEVICE_KEY_SPACE.into());
+        }
+    }
     let refused = refused.strip_prefix("key 1: ").unwrap_or(&refused);
     let refused = refused
         .strip_prefix("not a `[fingerprint/path]xpub` record: ")
@@ -572,6 +662,11 @@ impl RestoreModel {
                 && self.card_values() == r.inputs.card
                 && self.digest_value().as_deref().unwrap_or_default() == r.inputs.digest
         })
+    }
+
+    /// Which wallet is open here: a new one with every item that is loaded or closed.
+    pub fn wallet(&self) -> &refugium_node::identity::Identity {
+        &self.wallet
     }
 
     /// A new Restore: step 1, no input, no result.
@@ -696,11 +791,18 @@ impl RestoreModel {
     pub fn hold(&mut self, h: HeldInputs) {
         if self.parked.is_none() {
             self.parked = Some(Box::new(Parked {
+                current: self.current,
+                kit_notes: self.kit_notes.take(),
+                roles_known: self.roles_known,
                 card: std::mem::take(&mut self.card),
                 digest: std::mem::take(&mut self.digest),
                 plates: std::mem::take(&mut self.plates),
                 seat_checks: std::mem::take(&mut self.seat_checks),
                 birth_line: self.birth_line.take(),
+                birth_card: self.birth_card.take(),
+                month: std::mem::take(&mut self.month),
+                wallet_state: self.wallet_state.take(),
+                catch_up_done: std::mem::take(&mut self.catch_up_done),
             }));
         }
         let text = |v: &str| {
@@ -742,6 +844,13 @@ impl RestoreModel {
             self.plates = p.plates;
             self.seat_checks = p.seat_checks;
             self.birth_line = p.birth_line;
+            self.birth_card = p.birth_card;
+            self.month = p.month;
+            self.wallet_state = p.wallet_state;
+            self.catch_up_done = p.catch_up_done;
+            self.current = p.current;
+            self.kit_notes = p.kit_notes;
+            self.roles_known = p.roles_known;
             self.generation += 1;
             self.results = None;
             self.interrupted = None;
@@ -789,7 +898,85 @@ impl RestoreModel {
     pub fn edit_card(&mut self, raw: &str) -> bool {
         self.kit_notes = None;
         self.roles_known = false;
-        self.edit_with(|m| m.card.edit(raw))
+        let before = self.card_values();
+        let refused = self.edit_with(|m| m.card.edit(raw));
+        let after = self.card_values();
+        if !same_card(&after, &before) {
+            if self.bring_back(None) {
+                // The state is the card's in the field again.
+            } else if let Some(state) = self.wallet_state.take() {
+                // The state (birth, name, scan start, devices) is the card's before the edit.
+                // Code 1 read before a first card is kept: no state is held then.
+                let birth_line = self.birth_line.take();
+                self.birth_card = None;
+                let catch_up_done = std::mem::take(&mut self.catch_up_done);
+                self.device = None;
+                // What was left first is the opened wallet's: a state made for a card typed since
+                // does not take its place.
+                self.left.get_or_insert_with(|| Left {
+                    card: before,
+                    name: state
+                        .birth
+                        .as_ref()
+                        .map(|b| b.name.clone())
+                        .unwrap_or_default(),
+                    wallet_state: state,
+                    birth_line,
+                    catch_up_done,
+                });
+            }
+        }
+        self.keep_code_1_with_its_card();
+        refused
+    }
+
+    /// A code 1 stays with the card it was read with: it goes when the field is emptied or holds a
+    /// whole card that has none of that card's strings. A string still being typed changes
+    /// nothing. Called after each change of the card field or of the code 1.
+    fn keep_code_1_with_its_card(&mut self) {
+        let whole = whole_strings(&self.card_values());
+        if let Some(card) = &self.birth_card
+            && (self.card.text().trim().is_empty()
+                || !whole.is_empty() && !whole.iter().any(|s| card.contains(s)))
+        {
+            self.birth_line = None;
+            self.birth_card = None;
+        }
+        if self.birth_line.is_some()
+            && let Some(first) = whole.first()
+        {
+            // Only further strings of the same card join it: another card's string set beside
+            // them does not.
+            let card = self.birth_card.get_or_insert_with(|| vec![first.clone()]);
+            for s in whole {
+                if !card.contains(&s) && of_one_card(&card[0], &s) {
+                    card.push(s);
+                }
+            }
+        }
+    }
+
+    /// Give the card in the field its state back, when it is the one the state left with, whether it
+    /// was typed or scanned. `birth` is a code 1 read with it, for a state that had none.
+    fn bring_back(&mut self, birth: Option<String>) -> bool {
+        let card = self.card_values();
+        let Some(left) = self.left.take_if(|l| same_card(&l.card, &card)) else {
+            return false;
+        };
+        self.wallet_state = Some(left.wallet_state);
+        self.birth_line = left.birth_line.or(birth);
+        // The code 1 is now this card's, whichever of the two it is.
+        self.birth_card = None;
+        self.catch_up_done = left.catch_up_done;
+        self.device = None;
+        true
+    }
+
+    /// The name of the wallet whose state went when another card was typed over its own (empty
+    /// when the state named none); `None` once that card is typed again or another wallet is
+    /// opened.
+    pub fn left_name(&self) -> Option<&str> {
+        self.left.as_ref().map(|l| l.name.as_str())
     }
 
     /// Card strings as the field holds it.
@@ -864,8 +1051,11 @@ impl RestoreModel {
         self.plates.iter().map(|e| &e.text).collect()
     }
 
-    /// "Add another": a new empty plate entry; its index.
+    /// "Add another": the index of a new empty plate entry, or `usize::MAX` while held.
     pub fn add_plate(&mut self) -> usize {
+        if self.held() {
+            return usize::MAX;
+        }
         self.plates.push(Entry::default());
         self.plates.len() - 1
     }
@@ -907,8 +1097,11 @@ impl RestoreModel {
         self.seat_checks.iter().map(|e| &e.text).collect()
     }
 
-    /// "Add another": a new empty seat-check entry; its index.
+    /// "Add another": the index of a new empty seat-check entry, or `usize::MAX` while held.
     pub fn add_seat_check(&mut self) -> usize {
+        if self.held() {
+            return usize::MAX;
+        }
         self.seat_checks.push(Entry::default());
         self.seat_checks.len() - 1
     }
@@ -1243,7 +1436,8 @@ impl RestoreModel {
                 (Some(setup), Some(id)) if setup != id => {
                     Gate::off(one_setup_text(&setup.chars().take(8).collect::<String>()))
                 }
-                _ => Gate::on(),
+                // The node is Synced here, so its median time decides, not the clock.
+                _ => self.month_refusal(node, 0).map_or_else(Gate::on, Gate::off),
             };
         }
         match s.state {
@@ -1262,4 +1456,53 @@ impl RestoreModel {
             },
         }
     }
+}
+
+#[test]
+fn release_restores_the_original_step_notes_and_roles_after_two_holds() {
+    let mut model = RestoreModel::new();
+    model.current = 3;
+    model.kit_notes = Some("previous kit".to_owned());
+    model.roles_known = true;
+    for label in ["first", "replacement"] {
+        model.hold(HeldInputs {
+            card: vec![label.to_owned()],
+            digest: String::new(),
+            plates: vec![],
+            seat_checks: vec![],
+            born: None,
+        });
+        let counts = (model.plates.len(), model.seat_checks.len());
+        assert_eq!(model.add_plate(), usize::MAX);
+        assert_eq!(model.add_seat_check(), usize::MAX);
+        assert_eq!((model.plates.len(), model.seat_checks.len()), counts);
+        assert!(model.kit_notes.is_none());
+        assert!(!model.roles_known);
+        model.current = 6;
+    }
+    model.release_held();
+    assert_eq!(model.current_step(), 3);
+    assert_eq!(model.kit_notes.as_deref(), Some("previous kit"));
+    assert!(model.roles_known);
+}
+
+#[test]
+fn a_draft_saved_while_a_finish_holds_keeps_the_holders_step() {
+    let step = |m: &RestoreModel| {
+        m.to_draft()
+            .iter()
+            .find(|r| r.kind == crate::saveload::format::KIND_STEP)
+            .map(|r| r.data.clone())
+    };
+    let mut model = RestoreModel::new();
+    model.current = 3;
+    model.hold(HeldInputs {
+        card: vec!["created".to_owned()],
+        digest: String::new(),
+        plates: vec![],
+        seat_checks: vec![],
+        born: None,
+    });
+    assert_eq!(model.current_step(), 5);
+    assert_eq!(step(&model), Some(vec![3]));
 }

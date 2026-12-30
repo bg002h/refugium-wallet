@@ -20,7 +20,9 @@ pub const KP_96A: &str = "A name here has at most 64 characters. This one has <n
 /// KP-93.
 pub const KP_93: &str =
     "An extra seed plate is a full secret. Destroy it, or use it for that person's kit.";
-/// KP-97, before KP-93.
+/// KP-93 once the coins have moved: no kit is made with it here any more.
+pub const EXTRA_PLATE_OLD_KIT: &str = "An extra seed plate is a full secret. Destroy it.";
+/// KP-97, before the warning for the kit's state.
 pub const KP_97: &str = "This check file is for SEED <L>, and <name>'s kit is <gone, an old kit, given or packed>. Nothing was marked.";
 /// KP-98.
 pub const KP_98: &str = "<name>'s kit is gone. It opened wallets that are empty now. Make the new kit on the new Refugium's Kits page.";
@@ -214,6 +216,7 @@ pub const IT_WAS_WRITTEN_FOR_A_DIFFERENT_VERSION: &str = "it was written for a d
 pub const YOUR_OWN_COPY: &str = "your own copy";
 
 // Words of refugium-view `kits/endings.rs` (Studio P0, B-18).
+pub const KP_45_WHOLE: &str = "Two plates end like this. Type the whole code.";
 pub const THE_WHOLE_CODE: &str = "the whole code";
 pub const CHARACTERS_10: &str = "10 characters";
 
@@ -239,7 +242,10 @@ pub const CHECK_NUMBER: &str = ": check number";
 pub fn seed_seat(letter: impl std::fmt::Display, seat: impl std::fmt::Display) -> String {
     format!("SEED {letter}, seat @{seat}")
 }
-pub const THE_WALLET_CARD: &str = "the wallet card";
-pub fn s_key(p1: impl std::fmt::Display) -> String {
-    format!("{}'s key", p1)
+pub const THE_WALLET_CARD: &str = CARD_WALLET;
+pub fn s_key(name: impl std::fmt::Display) -> String {
+    CARD_KEY.replace("<name>", &name.to_string())
 }
+
+pub const FINISH_CHOOSING: &str = "Finish choosing a file or folder in the open window first.";
+pub const NO_REQUEST_SAVED: &str = "No kit request was saved.";

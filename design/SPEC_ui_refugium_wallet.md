@@ -1800,11 +1800,11 @@ which carries its own actions [D24-E15]. The reason is the one the check or row 
 | Reason | When | Reason text |
 |---|---|---|
 | U1 | the cookie file does not exist (check 1, or before a later request: row R12): reading it fails with error kind `NotFound` [D24-E15] | the whole state text is: "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. If it is running on signet but was started without `-server` (the Bitcoin Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option "Enable RPC server"), restart it with that, then press Retry. If it is running on signet with `-server`, it keeps its files in another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only in this version." |
-| U1a | the cookie file exists but cannot be read (check 1, or row R12): reading it fails with any other error, or the path is not a regular file, or the file holds more than 4096 bytes [D24-E15] | the whole state text is "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <path> (<the error's text, as the system gives it; Refugium's own texts are `expected a regular cookie file` for a path that is neither a regular file nor a folder, and `cookie file exceeds 4096 bytes` for a file of more than 4096 bytes>)." and then, when <path> is a folder (whatever the error): " This is a folder: Cookie file needs the file `.cookie` in the `signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in Cookie file, then press Connect."; else, when the error is a permission refusal (error kind `PermissionDenied`): " Run Refugium as the user that runs Bitcoin Core, then press Retry."; else: " Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect." |
+| U1a | the cookie file exists but cannot be read (check 1, or row R12): reading it fails with any other error, or the path is not a regular file, or the file holds more than 4096 bytes [D24-E15] | the whole state text is "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <path> (<the error's text, as the system gives it; Refugium's own texts are `expected a regular cookie file` for a path that opens successfully but is neither a regular file nor a folder (an open failure keeps the OS error), and `cookie file exceeds 4096 bytes` for a file of more than 4096 bytes>)." and then, when <path> is a folder (whatever the error): " This is a folder: Cookie file needs the file `.cookie` in the `signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in Cookie file, then press Connect."; else, when the error is a permission refusal (error kind `PermissionDenied`): " Run Refugium as the user that runs Bitcoin Core, then press Retry."; else: " Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect." |
 | U2 | no HTTP reply (check 2, row R4) | "no node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port" (the shown text has no backticks: SPEC_screens_plan E23) |
 | U3 | an HTTP 503 reply whose body is not a JSON-RPC reply (check 2, row R4; Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295) | "Bitcoin Core is shutting down" |
 | U4 | JSON-RPC error -28 (check 2a, row R2) | "Bitcoin Core is starting: <its error message, verbatim>" |
-| U5 | HTTP 401 (check 3, row R1) | "Bitcoin Core refused the sign-in from the cookie file <path>" |
+| U5 | HTTP 401 (check 3, row R1) | "Bitcoin Core at 127.0.0.1:<port> refused the sign-in from the cookie file <path>: check that the port belongs to the node that wrote this cookie file, then press Connect." |
 | U6 | JSON-RPC error -18 (row R3; after a Connect only) | "Bitcoin Core has not loaded this setup's wallet: it has restarted" |
 | U7 | before a request, the cookie file holds a cookie other than the one the latest Connect read (row R13; after a Connect only) | "Bitcoin Core has restarted since Refugium connected" |
 
@@ -3102,7 +3102,12 @@ display and an NFC reader [A5-I1].
   with `ms1`, whatever the checksum, and clears the clipboard after a paste.
   Split words at whitespace and then at `,` `;` `:` `=` `|`. Skip list numbers at the start
   of each word, including `1.`, `2)`, `3:`, `(4)`, `[5]`, `#6`, `7-` and `8 -`. Ignore punctuation
-  around a word. Standalone punctuation outside these markers breaks a run. Its text says what
+  around a word. Words joined by `|` `/` `.` `+` `_` `-`, an en or em dash or brackets count as
+  separate words, and so do words with ` | ` or ` / ` between them. Only in a field that asks
+  for a file ("Save to", "Open from", "Cookie file", "New public kit file"), and only for a path that
+  starts at a root, a home, a drive or a share, count each folder and file name alone, and names
+  of one word each in a row; 12 words in a row over any names still are a phrase. In every other
+  field a path is ordinary text. Standalone punctuation outside these markers breaks a run. Its text says what
   already happened: "This looks like seed words. Refugium never takes cold seeds here.
   If these are the words of one of your cold seeds, treat that seed as exposed: before
   any deposit, make a new seed for its seat; if the setup holds coins, plan a move
@@ -3123,13 +3128,20 @@ display and an NFC reader [A5-I1].
   holds coins, plan a move (Recovery manual)." The field then drops further typing and a pasted
   clipboard is emptied, as after the seed rule. Fields for public records, the scan window,
   Paste and Import show RS-04 alone; for a seed they keep their texts.
+  These checks cannot reliably recognize incomplete, mistyped or case-changed WIF keys,
+  numbered WIF lines, a key with its beginning cut off, or a damaged extended key whose
+  prefix is split into groups or joined to other letters or digits. They do not normalize
+  full-width letters or interpret literal escape sequences. They do not check for encrypted
+  6P keys. A 64-digit hexadecimal value can be a transaction ID, so only the public record
+  fields apply the additional hexadecimal rule. A partial key may already be in a saved
+  draft. Never enter private material to test the guard.
 - **A save file with a private key.** A file that holds a whole private key is not opened, and no
   save writes one: `SPEC_gui_save_load_v0.md` SL-2 "A private key in a file". There is no text
   RS-05.
 - **No field takes an over-long value.** Every field the seed rule guards also refuses and
   clears a text longer than its class takes, after the seed rule (which wins on a text both
   refuse), and leaves the clipboard alone. The classes: a participant's or a refuge's name,
-  at most 200 characters; any other one-line field, at most 4,096 (a file path, Linux's
+  at most 200 characters; any other one-line field, a file path among them, at most 4,096 (Linux's
   PATH_MAX); a multi-line field (Card strings, a plate, a key record), at most 16,384 (over
   twice the longest card, 64 strings of 96 characters in groups of 4 with line breaks,
   7,679). Characters are Unicode scalar values. Its text: "This is longer than this field
@@ -4428,6 +4440,14 @@ main content, unreadable as an answer (W-6, W-21, W-26, W-41).
 
 ### 8.3 Create this round (draft 23, signet; node rules as draft 24)
 
+**Current refuge setup wording.** The seed page is titled "How each seed is made".
+The first page introduces the choice with "Pick a ready-made refuge, or build your own. One Refugium can hold several, mixed: each refuge has its own addresses and its own rules for who can spend. Up to 8 refuges in one Refugium."
+
+The other-card question explains "Every Refugium card puts each seat's key at the same path in its seed, so mr asks whether you already have another mr1 or md1 card on these paths, from any seeds. A second card on keys that are already backed up can be lost: whoever holds the plates may recover one card's funds and never learn of the other. This version cannot take a list of your other cards, so it can make this card only when you have none."
+
+While the answer is outstanding, show "The sitting waits for your answer about other cards (step 4)."
+
+
 The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_s4_create.md.
 
 Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md.
@@ -4496,8 +4516,8 @@ roles", "Back to Seeds and keys", "Back to Check and mint"), a secondary button 
 that step. Right: the primary button, which is, on steps 1 to 3, "Continue to <the next
 step's rail title>" ("Continue to People and roles", "Continue to Seeds and keys",
 "Continue to Check and mint"), opening that step; on step 4 before Minted, Mint; on step 4
-once Minted, "Continue to Plate plan", with Mint as a secondary button to its left (a Mint
-can be pressed again, [D24-E2]); on step 5, "Save as text file…", the same save as step 4's
+once Minted, "Continue to Plate plan", with a disabled "Minted" button to its left until
+a change clears the card, a consent is unticked or a repeat Mint is refused. On step 5, "Save as text file…", the same save as step 4's
 "Keep a copy" (its dialog, replace question and gate) [D24-E28]. When the primary button or
 Mint is disabled, its reason is shown in the bar to its left, in the hint role (§5.2), wrapping in
 the room between the two buttons; when that room is narrower than 160 px, the reason
@@ -4509,7 +4529,7 @@ The bar's reason is not a selectable block
 (§5.5: a reason under or beside a disabled control; the button speaks it as its
 description). Keyboard order: the page's controls first, then Back, then the bar's right
 buttons from left to right. The in-page "Continue" buttons and step 4's in-page Mint are
-gone. "Back to start" stays in the header and keeps every entry (below).
+gone. "Back to start" stays in the header and keeps every entry.
 
 **The rail** [D24-E21] (W-23, W-28; P-19 closed 2026-11-24: the rail draws no note, as the board D7 frame 3 draws none; erratum, G5-N4). Each reached step's row
 (steps 1 to 5 that can be opened) shows its status after its title, also while it is the
@@ -4583,7 +4603,7 @@ nobody has answered. The note holds the text PN-1, the text PN-2 and two buttons
 "Keep block <h>". <n> is 1,260,000 less the largest whole number of 52,560 blocks that leaves <n> at least 105,120
 blocks above the tip; without such an <n> there is no note. "Use" writes <n> to every preset's heir date in the round
 and to each preset added later; "Keep" changes nothing. The answer is for the round and is saved in the draft. The answers to the far-date notes ("heir_date",
-"dates_answered") are saved in the draft only. They are never in an offline approval, and an import keeps the desktop's own answers. Each of
+"dates_answered") and the ticks of SPEC_w14s2_s4_create S4-6 Warning F ("needs_ticked") are saved in the draft only. They are never in an offline approval, and an import keeps the desktop's own answers. Each of
 these is also the answer "Keep": Continue, or leaving Start by the rail, while the note shows; editing a preset's date.
 If Start had no live tip, the same note stands at the top of the Seeds step, with the same rules. The note never
 blocks Continue. Once a preset's date is not 1,260,000, its row in Start's list has the line "Heir from <D>".
@@ -5519,7 +5539,7 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
 ### 10.3 Local state [B-C3, B-I12, B2-I8, B2-M11]
 
 - Everything the app stores (draft setups, names, "Kept at", RPC credentials, node,
-  registration and index records) is kept in save files the holder names, each encrypted under a password the holder types (Argon2id, then an AEAD). The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12); On macOS each save marks the save file excluded from Time Machine (Apple's `kCFURLIsExcludedFromBackupKey`, set on every save; a failure is ignored). Windows and Linux have no per-file mark: a backup tool there may keep old copies of the save file, which hold only what the password protects. (§SL-18 item 8) Each format version fixes its KDF parameters; a weak password is warned, never refused; the plan sets the auto-lock timeout (A5b).
+  registration and index records) is kept in save files the holder names, each encrypted under a password the holder types (Argon2id, then an AEAD). The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12). On macOS each save marks the save file excluded from Time Machine (Apple's `kCFURLIsExcludedFromBackupKey`, set on every save; a failure is ignored). Windows and Linux have no per-file mark: a backup tool there may keep old copies of the save file, which hold only what the password protects. (§SL-18 item 8) Each format version fixes its KDF parameters; a weak password is warned, never refused; the plan sets the auto-lock timeout (A5b).
 - Save files (v0) are specified in design/SPEC_gui_save_load_v0.md.
 - The password screen says (v0's dialog shows T3 of design/SPEC_gui_save_load_v0.md §SL-4): "Forgetting this password loses names, places and
   records here, never funds: your plates restore every setup. Your spending wallet comes
@@ -5918,7 +5938,7 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
 6. If any is missing: `importdescriptors` with one object per missing descriptor, in
    the export's order, exactly mr's import object
    `{"desc": <descriptor>, "range": [0, 999], "active": false, "timestamp": 0}`
-   (`crates/mr-codec/src/export.rs:93-100`, the range `CORE_RANGE`, `crates/mr-codec/src/export.rs:31`), except Create's finish for a card whose every seed was born in its sitting: `"timestamp"` is the approval's node median time less 86,400 (walk-create F10). With no node value in the approval, or a reference past the node's tip: 0. At most 1,000
+   (`crates/mr-codec/src/export.rs:93-100`, the range `CORE_RANGE`, `crates/mr-codec/src/export.rs:31`), except Create's finish for a card whose every seed was born in its sitting: `"timestamp"` is the approval's node median time less 86,400 (walk-create F10). With no node value in the approval, no session tip, or a reference past the session tip, use 0. At most 1,000
    objects per call. Before its first call, Refugium writes N's pending line ("The
    scan record", below; row E39 when it cannot), then clears "scanned". Before the
    first call the screen shows mr's line "a node with `-blockfilterindex=1` (Core v25
@@ -6051,7 +6071,9 @@ it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never re
   refusal of row E38 or E39 with Cancel's text ("The pending line fails closed"); at
   row E13's end, the end is not written and nothing is said.
 - **Which counts** [whole-diff r1 C1]. A pending line for N, or no line: no end
-  (item 5a). An end: it is the scan's end. The end is **recent** when it is not after
+  (item 5a). A pending line of N at another port or cookie file counts too, unless an
+  end of N at this port and cookie file was written after it. An end: it is the
+  scan's end. The end is **recent** when it is not after
   now and at most 24 hours (86,400 seconds) before now, by this computer's clock when
   item 5 runs (Brian's "within 24 hours", binding). A recent end gives item 5b and
   sets "scanned" with the run's port and cookie file (no record is written);
@@ -6196,6 +6218,9 @@ latest run ended at Watching and "scanned" does not hold), Balance (above its am
 or its text), Receive (above its address or its text) and Send (above its fields or
 its text) show, in amber: "Refugium has no record that Bitcoin Core finished a scan of
 the chain for this setup's wallet in this session or the last 24 hours, so these
+amounts and addresses can miss payments. Restore, step 6, offers a rescan." When the
+offer stands because Bitcoin Core's own scan of the wallet began later than this restore's
+start, the note names that cause: "Bitcoin Core may have looked only from <month> on. These
 amounts and addresses can miss payments. Restore, step 6, offers a rescan." It makes
 no call and changes no read, gate or field. Wording ratified (Brian 2026-10-21 ratification batch;
 FOLLOWUPS `rescan-offer-provisional`).
@@ -6356,20 +6381,20 @@ a good Refresh lists them all again, the Review, Save and "Saved to" lines are n
 Build's result reads "Balance's latest read no longer shows every coin this PSBT spends as
 confirmed. If this PSBT was signed and sent, that payment spent them: do not build it again. Otherwise this PSBT, and any copy saved, may not be accepted; build a new one."
 Under a rest choice, a later read that lists an input with fewer than W confirmations: T-RP-14, the Review stays.
+A payment signed at a reached height that a later read finds ahead again (blocks undone): the Review stays, and above it
+"Bitcoin Core undid blocks after this PSBT was built: block <H> is not reached any more. Bitcoin Core refuses this payment before <when H>. After that the same PSBT works."
+The addresses in the Review are written by the wallet from the PSBT's scripts for the network in use, not copied from `decodepsbt`.
 A Core reply to any of these calls is
 classified by §4.2.1's table "Replies after Connect" (rows R9 to R11 and R14, and R1
 to R4, R12 and R13; §12.1 rows E18, E24, E26, E33 and E34); after a refusal or error the fields are
 editable again and Build stays enabled.
 
-**Change address.** As Receive's steps 1 to 4 on the change descriptor of
-member (0, 0) of the From member's own shape: the `WatchDescriptor` right after
-the first one (export order) whose `change` is false, whose label begins
-`member (0, 0) ` and whose label's last `; ` part is `shape k (id
-...)` with the same k as the last part of the From member's label (a From member whose label
-does not end in a `shape k (id ...)` part has no such descriptor: Receive's step 1, No member
-(0, 0)); with `api::address` given `change` true, `shape` k when k is not 0,
-and Build's tip (its first call; no second tip read); an "Addresses disagree" or a refusal there stops Send with that state
-(*pending* MD23-15). On a card with one shape that descriptor is the one right after R.
+**Change address.** Apply SP-10 using Build's first tip. For a spend from wallet (k, e),
+use the change descriptor of wallet (k, max(e, d(k))) when d(k) is an epoch.
+If mr refuses d(k), stop before handing out an address. When there is no d(k),
+use (k, e) only after the matching fallback acknowledgement under SP-10.
+Check the first unused change address with both mr and Core. A refusal or an
+"Addresses disagree" result stops Send.
 Change never leaves the From member's shape (its refuge).
 
 **The call** (named arguments, as Bitcoin Core 31.1's `walletcreatefundedpsbt` help
@@ -6386,7 +6411,7 @@ gives them), on wallet N:
   <h> and <h> is at most the tip's height; otherwise, and under every rest choice, 0 (MD23-14, amended 2026-12-14 by D9 and 2026-12-21 by
   FIX_heir_payment_1221). A descriptor has an **heir's path** when all of this holds: it has a path that spends at any
   time; every absolute lock it holds is the same one height, below 500000000; and one key alone spends once that height is
-  reached, a key that signs in no path that spends at any time. The wallets of the presets owner-heir, 2of3-heir and
+  reached, a key that signs in no path that spends at any time. In particular, repeating the owner key for the heir does not qualify. The wallets of the presets owner-heir, 2of3-heir and
   3of5-2heirs have one. A card with two dates, with a group of heirs, with a wait on the heir's path, or with a
   co-signer's own key after the date has none;
 - `options`: `{"add_inputs": false, "changeAddress": <change address>, "fee_rate":
@@ -6662,11 +6687,8 @@ since `mr` reads its secret lines from stdin.**
   (FIX_heir_payment_1221): (b) for every heir's path as §12.3's `locktime` defines it; every `older()` path stays (a)
   (`rw-send-rest-path`). Amended 2026-12-24: (b) for a rest path as `SPEC_heir_send_restore.md` 3.1 defines it;
   every other `older()` path stays (a).
-- **MD23-15 Where change goes.** (a) Member (0, 0)'s change chain at its first unused
-  index, checked by mr and Core [§12.3]; (b) the spent member's own change chain.
-  **Recommend (a)**: mr's closing checklist asks that change go to the current epoch
-  ("migrate on spend"), which this round's Receive member is. On a card with two or
-  more shapes, member (0, 0) here is the From member's own shape's.
+- **MD23-15 Where change goes.** Resolved by SP-10. Follow §12.3 for the
+  destination epoch, fallback acknowledgement and address checks.
 - **MD23-16 Restore's "why" question.** (a) Not asked this round [§12.1]: it decides
   only the spending wallet, which this round does not have; (b) asked, with only the
   "lost or compromised" path. **Recommend (a)**.

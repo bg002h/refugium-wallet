@@ -826,7 +826,10 @@ pub(crate) fn render(app: &AppWindow) {
                     fixed_date: c.calendar.is_some(),
                     station_reading: if let Some(cal) = &c.calendar {
                         refugium_view::dashboard::format::record_date(&cal.date)
-                    } else if let Some(first) = c.first.filter(|f| ring.is_some() && f.l > 0) {
+                    } else if let Some(first) = c
+                        .first
+                        .filter(|f| ring.is_some() && f.l > 0 && f.timed.is_none())
+                    {
                         format!(
                             "{} blocks left",
                             refugium_view::dashboard::format::int(first.l)

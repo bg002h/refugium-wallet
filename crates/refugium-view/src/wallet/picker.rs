@@ -1,7 +1,7 @@
 //! The Receive picker (SP-9, C1): one row per refuge naming the epoch that takes deposits.
 //! Pure over text and numbers.
 
-use super::label::{Dates, Floor, classes, read_label, wallet_open_height};
+use super::label::{Dates, Floor, Passed, classes, read_label, wallet_open_height};
 use super::texts;
 use super::who::{Others, named, others};
 use crate::balance::FirstEpoch;
@@ -157,8 +157,19 @@ fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) ->
             .and_then(|h| i64::try_from(h).ok())
             .map(when);
         let combined = match (&r.floor, &c.dates) {
-            (Floor::Calendar(d), _) => {
-                refugium_words::wallet::each_deposit_opens_to_your_heirs(&head, wait, d)
+            (Floor::Calendar(d), dates) => {
+                let mut text =
+                    refugium_words::wallet::each_deposit_opens_to_your_heirs(&head, wait, d);
+                // Another heir's own height or date, with no wait, can come before the floor.
+                if let Dates::Epoch(h) | Dates::Both(h, _) = dates {
+                    text.push(' ');
+                    text.push_str(&texts::deposits_epoch_date(&when(*h)));
+                }
+                if let Dates::Calendar(d) | Dates::Both(_, d) = dates {
+                    text.push(' ');
+                    text.push_str(&texts::deposits_calendar_date(d));
+                }
+                text
             }
             (_, Dates::Both(h, d)) => {
                 refugium_words::wallet::each_deposit_opens_to_your_heirs_2(when(*h), &head, wait, d)
@@ -176,7 +187,7 @@ fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) ->
         };
         // Somebody else can spend now: the sentence names who has to wait.
         match others(input.label.unwrap_or_default(), input.roles_known) {
-            Some(o) => named(&combined, &who_waits(&o, &r.floor, input.blocks)),
+            Some(o) => named(&combined, &who_waits(&o, &r.floor, &c.dates, input.blocks)),
             None => combined,
         }
     } else {
@@ -186,10 +197,10 @@ fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) ->
 
 /// Whose wait a row's sentence is on: the floored wait's, or everyone's who has to wait when the
 /// sentence gives a date too.
-fn who_waits(o: &Others, floor: &Floor, blocks: u64) -> String {
+fn who_waits(o: &Others, floor: &Floor, dates: &Dates, blocks: u64) -> String {
     match floor {
-        Floor::Calendar(_) => o.wait(),
-        Floor::Height(_) => o.first(blocks + 1, false),
-        Floor::None => o.later(),
+        Floor::Calendar(_) if *dates == Dates::None => o.wait(),
+        Floor::Height(_) => o.first(blocks + 1, Passed::default()),
+        Floor::Calendar(_) | Floor::None => o.later(),
     }
 }

@@ -857,6 +857,7 @@ export component ActionScreen inherits Rectangle {
         action-export-path := GuardedField {
             label: ActionBridge.save-field-label;
             in-page: false;
+            holds-path: true;
             text <=> ActionBridge.save-path;
         }
         if ActionBridge.save-message != "": action-save-message := SelectableNotice { text: ActionBridge.save-message; in-page: false; }

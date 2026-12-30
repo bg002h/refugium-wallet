@@ -1478,7 +1478,7 @@ fn receive_limit_fails_closed_on_an_unreadable_walk() {
 }
 
 /// Review (a): the limit is checked against (k, e). A walk lifted at epoch 0 does not lift
-/// Receive of the wallet at another epoch: index 0 only, OP-RCV-NONE.
+/// Receive of the wallet at another epoch: index 0 only, OP-RCV-EPOCH.
 #[test]
 fn receive_limit_checks_the_wallet_epoch() {
     use refugium_view::balance::receive_limit;
@@ -1501,8 +1501,8 @@ fn receive_limit_checks_the_wallet_epoch() {
         receive_limit(&body, &card, 0, 0).is_none(),
         "lifted at its own epoch"
     );
-    let n = receive_limit(&body, &card, 0, 1).expect("another epoch fails closed");
-    assert_eq!(n.condition, RcvCondition::None);
+    let n = receive_limit(&body, &card, 0, 1).expect("another epoch is registered on its own");
+    assert_eq!(n.condition, RcvCondition::Epoch);
 }
 
 /// Review (b): an item that holds walk records but whose card or draft record is missing or

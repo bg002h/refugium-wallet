@@ -111,6 +111,11 @@ pub fn card_wait(oldest_when: &str) -> String {
     format!("The oldest coins here open to your heirs at {oldest_when}.")
 }
 
+/// T-WS-07 for a wait that counts time: it ends on a date, not at a block.
+pub fn card_wait_date(date: &str) -> String {
+    format!("The oldest coins here open to your heirs on {date}.")
+}
+
 /// T-WS-35: the oldest coins are all unconfirmed, so the height is not yet known.
 pub fn card_wait_unconfirmed(wait: &str) -> String {
     format!("The oldest coins here open to your heirs {wait} after they confirm.")

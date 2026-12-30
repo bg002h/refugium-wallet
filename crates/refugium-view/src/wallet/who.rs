@@ -2,7 +2,7 @@
 //! than one path open at any time. Its screens list who can spend, and their sentences on the wait
 //! name the path that has it. Every other wallet's sentences stay as they are.
 
-use super::label::{Lock, Part, PartKind, Reading, read_label};
+use super::label::{Lock, Part, PartKind, Passed, Reading, read_label};
 use super::texts;
 use crate::balance::plain::{ANY_TIME, plain_paths, when_words};
 
@@ -184,14 +184,20 @@ impl Others {
         })
     }
 
-    /// Who the epoch's calendar date is for.
-    pub(crate) fn calendar(&self) -> String {
-        self.names(|p| {
-            p.kind == PartKind::Date
-                && p.locks.iter().any(
-                    |l| matches!(l, Lock::FromDate(d) if Some(d) == self.reading.calendar_date.as_ref()),
-                )
-        })
+    /// Who the calendar date `date` is for: the heirs who wait for nothing else, else those whose
+    /// own wait has it.
+    pub(crate) fn calendar(&self, date: &str) -> String {
+        let has = |p: &Part| {
+            p.locks
+                .iter()
+                .any(|l| matches!(l, Lock::FromDate(d) if d == date))
+        };
+        let alone = |p: &Part| p.kind == PartKind::Date && has(p);
+        if self.reading.parts.iter().any(alone) {
+            self.names(alone)
+        } else {
+            self.names(has)
+        }
     }
 
     /// Everyone who has to wait, for a sentence on the wait and the dates together.
@@ -199,11 +205,21 @@ impl Others {
         self.names(|_| true)
     }
 
-    /// Who a coin confirmed at `h` opens to first; `reached` as in
+    /// The paths at these places of the label, by name.
+    pub(crate) fn at_parts(&self, places: &[usize]) -> String {
+        let parts = &self.reading.parts;
+        self.names(|p| {
+            places
+                .iter()
+                .any(|i| parts.get(*i).is_some_and(|q| std::ptr::eq(p, q)))
+        })
+    }
+
+    /// Who a coin confirmed at `h` opens to first; `passed` as in
     /// [`Reading::coin_open_height_reached`].
-    pub(crate) fn first(&self, h: u64, reached: bool) -> String {
-        let open = self.reading.coin_open_height_reached(h, reached);
-        self.names(|p| open.is_some() && self.reading.part_open_height(p, h, reached) == open)
+    pub(crate) fn first(&self, h: u64, passed: Passed<'_>) -> String {
+        let open = self.reading.coin_open_height_reached(h, passed);
+        self.names(|p| open.is_some() && self.reading.part_open_height(p, h, passed) == open)
     }
 }
 

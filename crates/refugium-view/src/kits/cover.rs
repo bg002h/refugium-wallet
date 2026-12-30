@@ -29,9 +29,27 @@ pub(super) struct Way {
     pub(super) months: Option<(String, String)>,
     /// The tip has reached [`Way::until`].
     pub(super) reached: bool,
+    /// The highest block or date over the epochs that count, with its months, when it is not
+    /// [`Way::until`] and the tip has not reached it.
+    pub(super) newer: Option<Newer>,
 }
 
+/// A lock and its months.
+pub(super) type Newer = ((LockKind, i64), Option<(String, String)>);
+
 impl Way {
+    /// This path for the newest money that counts, when that waits longer.
+    fn for_newer(&self) -> Option<Self> {
+        let (until, months) = self.newer.clone()?;
+        Some(Self {
+            until: Some(until),
+            months,
+            reached: false,
+            newer: None,
+            ..self.clone()
+        })
+    }
+
     fn unlocked(&self) -> bool {
         self.wait.is_none() && (self.until.is_none() || self.reached)
     }
@@ -486,12 +504,25 @@ pub(super) fn said(facts: &Facts<'_>, own: &BTreeSet<u8>, plate_of: &BTreeMap<u8
             };
             alone |= way.spend.alone(own);
             alone_later |= way.spend.alone(own) && !way.unlocked();
-            let into = if way.unlocked() { &mut now } else { &mut later };
-            if !into
-                .iter()
-                .any(|l| l.text == line.text && l.plates == line.plates)
-            {
-                into.push(line);
+            // The person's own date: the lowest block alone would promise newer money too early.
+            let newer = way
+                .for_newer()
+                .and_then(|w| own_line(facts, k, &w, own, plate_of))
+                .map(|l| Line {
+                    text: words::NEWER_MONEY.replace("<line>", &l.text),
+                    ..l
+                });
+            let add = |line: Line, into: &mut Vec<Line>| {
+                if !into
+                    .iter()
+                    .any(|l| l.text == line.text && l.plates == line.plates)
+                {
+                    into.push(line);
+                }
+            };
+            add(line, if way.unlocked() { &mut now } else { &mut later });
+            if let Some(line) = newer {
+                add(line, &mut later);
             }
         }
     }
@@ -594,8 +625,8 @@ pub(super) struct Holder<'a> {
     pub(super) day: String,
     /// The download address as the page prints it.
     pub(super) address: String,
-    /// The saved notes hold nothing for this page.
-    pub(super) no_notes: bool,
+    /// The original notes for this holder and set, if saved.
+    pub(super) notes: Option<String>,
 }
 
 /// One paragraph of a date or rest block: the parts every cover with them shares.
@@ -750,7 +781,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     let look = words::TO_LOOK
         .replace("<open>", open)
         .replace("<plate>", plate);
-    let to_spend = if holder.no_notes {
+    let to_spend = if holder.notes.is_none() {
         words::TO_SPEND_BARE
     } else {
         words::TO_SPEND
@@ -983,8 +1014,13 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         out.extend(money);
         out.push(check);
     }
-    if holder.no_notes {
+    if holder.notes.is_none() {
         out.push(words::CV_20.to_owned());
+    } else if holder.notes.as_deref().is_some_and(|notes| {
+        // Match the executor wording in the original mr kit notes.
+        notes.contains("with executor ")
+    }) {
+        out.push(words::EXECUTOR_CARD.to_owned());
     }
     out
 }
@@ -1047,6 +1083,17 @@ pub(super) fn seeds_said(seeds: &[(char, u8)]) -> String {
     )
 }
 
+fn root_plates(roots: &[(char, u8)]) -> String {
+    let added = if roots.len() == 1 {
+        words::ROOT_PLATE
+    } else {
+        words::ROOT_PLATES
+    };
+    added
+        .replace("<r>", &roots.len().to_string())
+        .replace("SEED <L>", &seeds_said(roots))
+}
+
 /// The box's page, one paragraph per item, and the letters of its seeds not in `checked`, seats
 /// rising. `answers`, `passphrase` and `checked` go by the seed's first seat.
 pub(super) fn box_cover(
@@ -1056,7 +1103,7 @@ pub(super) fn box_cover(
     checked: &BTreeSet<u8>,
 ) -> (Vec<String>, Vec<(char, u8)>) {
     let mut plates: Vec<String> = Vec::new();
-    let mut roots: Vec<String> = Vec::new();
+    let mut roots: Vec<(char, u8)> = Vec::new();
     let mut here: BTreeSet<u8> = BTreeSet::new();
     let mut absent: Vec<String> = Vec::new();
     let mut cards = 0usize;
@@ -1072,7 +1119,7 @@ pub(super) fn box_cover(
                     here.extend(seed.seats.iter().copied());
                 }
                 Some(InBox::Root) => {
-                    roots.push(seed.letter.to_string());
+                    roots.push((seed.letter, seed.seat()));
                     here.extend(seed.seats.iter().copied());
                 }
                 Some(InBox::No { card: true }) => cards += 1,
@@ -1101,17 +1148,8 @@ pub(super) fn box_cover(
             },
         );
     if !roots.is_empty() {
-        let added = if roots.len() == 1 {
-            words::ROOT_PLATE
-        } else {
-            words::ROOT_PLATES
-        };
         what.push(' ');
-        what.push_str(
-            &added
-                .replace("<r>", &roots.len().to_string())
-                .replace("SEED <L>", &format!("SEED {}", roots.join(", "))),
-        );
+        what.push_str(&root_plates(&roots));
     }
     let mut can = if absent.is_empty() {
         let said = said(facts, &here, &BTreeMap::new());
@@ -1231,6 +1269,7 @@ mod tests {
                 until: None,
                 months: None,
                 reached: false,
+                newer: None,
             };
             own_line(&facts, 0, &way, &BTreeSet::from([2]), &BTreeMap::new())
                 .expect("a line")
@@ -1252,6 +1291,18 @@ mod tests {
 
 #[cfg(test)]
 mod seeds_said_tests {
+    #[test]
+    fn kits_root_plates_of_one_letter_show_seats() {
+        assert_eq!(
+            super::root_plates(&[('E', 0), ('E', 1)]),
+            "2 root plates, from which SEED E, seat @0 and SEED E, seat @1 grow."
+        );
+        assert_eq!(
+            super::root_plates(&[('F', 2)]),
+            "1 root plate, from which SEED F grows."
+        );
+    }
+
     #[test]
     fn kits_unchecked_seeds_of_one_letter_show_seats() {
         assert_eq!(

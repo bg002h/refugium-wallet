@@ -32,7 +32,18 @@ impl fmt::Debug for Cookie {
 
 /// Read the first line of a regular cookie file no larger than 4 KiB.
 pub fn read(path: &Path) -> io::Result<Cookie> {
-    const LIMIT: u64 = 4096;
+    // Avoid opening devices and waking FIFO writers. Still check the open
+    // handle below in case the path changes between metadata and open.
+    #[cfg(unix)]
+    {
+        let kind = std::fs::metadata(path)?.file_type();
+        if !kind.is_file() && !kind.is_dir() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a regular cookie file",
+            ));
+        }
+    }
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -54,17 +65,40 @@ pub fn read(path: &Path) -> io::Result<Cookie> {
             "expected a regular cookie file",
         ));
     }
-    let too_large = || io::Error::new(io::ErrorKind::InvalidData, "cookie file exceeds 4096 bytes");
     if meta.len() > LIMIT {
         return Err(too_large());
     }
+    read_bounded(file)
+}
+
+const LIMIT: u64 = 4096;
+
+fn too_large() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "cookie file exceeds 4096 bytes")
+}
+
+fn read_bounded(file: impl Read) -> io::Result<Cookie> {
     // Bound the read itself even if the file grows after the metadata check.
     let mut text = String::new();
-    if file.take(LIMIT + 1).read_to_string(&mut text)? as u64 > LIMIT {
+    let mut bounded = file.take(LIMIT + 1);
+    let read = bounded.read_to_string(&mut text);
+    // A partial final character can make the UTF-8 conversion fail after the
+    // reader has already consumed the extra byte.
+    if bounded.limit() == 0 {
         return Err(too_large());
     }
+    read?;
     let line = text.lines().next().unwrap_or_default();
     Ok(Cookie::new(line))
+}
+
+#[test]
+fn cookie_size_precedes_utf8_at_the_read_boundary() {
+    let mut bytes = vec![b'x'; 4096];
+    assert!(read_bounded(bytes.as_slice()).is_ok());
+    bytes.extend("é".as_bytes());
+    let error = read_bounded(bytes.as_slice()).expect_err("too large");
+    assert_eq!(error.to_string(), "cookie file exceeds 4096 bytes");
 }
 
 /// Which of reason U1a's endings a read error gets (UI §4.2.1, U1a).

@@ -1442,6 +1442,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
             confirmations: 10,
             txid: format!("{s:064x}"),
             vout: 0,
+            time: None,
         }],
     };
     let mut wallets = vec![wallet(0, main)];
@@ -1577,6 +1578,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
                     confirmations: 10,
                     txid: format!("{e:064x}"),
                     vout: 0,
+                    time: None,
                 }]
             } else {
                 vec![]
@@ -2087,6 +2089,7 @@ fn multi_read(
                         confirmations: 10,
                         txid: format!("{:064x}", k * 10 + e as usize),
                         vout: 0,
+                        time: None,
                     })
                     .collect(),
             });
@@ -2719,6 +2722,7 @@ fn banner_read(main: bool, variant: bool) -> refugium_view::dashboard::grid::Gri
         confirmations: 10,
         txid: format!("{:064x}", 100 + n),
         vout: 0,
+        time: None,
     };
     if main {
         read.wallets[0].coins.push(coin(1, 10_000));

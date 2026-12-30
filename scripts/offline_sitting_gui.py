@@ -359,16 +359,24 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         found = []
         # xdotool search exits 1 when nothing matches: the portal window is simply not up yet, so
         # report no picker and let wait() poll (it still raises after its timeout, naming the picker).
-        ids = subprocess.run(
+        search = subprocess.run(
             [self.xd, "search", "--class", "Xdg-desktop-portal-gtk"],
             check=False,
             env=self.env,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             text=True,
-        ).stdout
-        for w in ids.split():
-            size = self.tool("getwindowgeometry", w).split("Geometry:")[-1].strip()
+        )
+        if search.returncode and (search.returncode != 1 or search.stderr.strip()):
+            raise RuntimeError(f"folder picker search failed: {search.stderr.strip()[:200]}")
+        for w in search.stdout.split():
+            geometry = subprocess.run(
+                [self.xd, "getwindowgeometry", w], env=self.env, capture_output=True, text=True
+            )
+            if geometry.returncode:
+                # A matching window can disappear between enumeration and inspection.
+                continue
+            size = geometry.stdout.split("Geometry:")[-1].strip()
             if int(size.split("x")[0]) > 200:
                 found.append(w)
         return found
@@ -491,11 +499,11 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         shown = None
         while time.monotonic() < end:
             shown = [
-                o.get_name()
+                name[len("Result check: "):].strip()
                 for o in self.find("Result check: ")
-                if (o.get_name() or "").startswith("Result check: ")
+                if (name := o.get_name() or "").startswith("Result check: ")
             ]
-            if shown and self.find("The result check matches", ("button",)):
+            if shown and all(shown) and self.find("The result check matches", ("button",)):
                 break
             misses += 1
             # Back to the top every 40 polls, else a few wheel clicks down at a time.
@@ -506,8 +514,9 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             time.sleep(0.18)
         else:
             raise RuntimeError(f"GUI did not show the result check (A8): saw {shown}")
-        got = shown[0][len("Result check: "):].strip()
-        assert got == expected, f"the desktop's result check {got!r} differs from the sitting's {expected!r}"
+        for got in shown:
+            if got != expected:
+                raise AssertionError(f"the desktop's result check {got!r} differs from the sitting's {expected!r}")
         self.press("The result check matches")
 
     def kits_continue(self):

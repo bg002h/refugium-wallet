@@ -63,14 +63,14 @@ fn moh_w1_grown_seed_with_own_page_loads_from_page() {
     let l = w.seed_instruction(SeedScreen::Load('C'));
     assert_eq!(
         l,
-        "Type the 24 words from seed C's backup page into the signing device."
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed C's backup page into the signing device."
     );
     assert!(!l.contains("mr-sitting child"));
     assert_eq!(w.seed_command(SeedScreen::Load('C')), None, "no command");
     let w = owner_heir("sitting", "later", true);
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('C')),
-        "Scan the CompactSeedQR on seed C's backup page with the signing device, or type its 24 words."
+        "Use a new or empty device, and no other unless its own seed is backed up. Scan the CompactSeedQR on seed C's backup page with the signing device, or type its 24 words."
     );
     // The line follows the accepted approval's switch kept in the input, through its bytes.
     let again = WalkInput::from_bytes(&w_input(&w).to_bytes()).unwrap();
@@ -86,7 +86,7 @@ fn moh_w1_grown_seed_with_own_page_loads_from_page() {
     let w = owner_heir("later", "later", false);
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('B')),
-        "Type the 24 words from seed B's backup page into the signing device."
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed B's backup page into the signing device."
     );
 }
 
@@ -100,7 +100,7 @@ fn moh_w1_grown_owner_seed_create_walk() {
     let w = owner_heir("sitting", "later", false);
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('B')),
-        "On the offline computer, regrow seed B from root 1's backup with this command."
+        "On the offline computer, regrow seed B from root 1's backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up."
     );
     assert_eq!(
         w.seed_command(SeedScreen::Load('B')).as_deref(),
@@ -137,7 +137,9 @@ fn moh_w2_mismatch_line_names_seed_and_passphrase() {
     let mut off = owner_heir("sitting", "later", false);
     assert_eq!(
         off.answer_fp('C', false).as_deref(),
-        Some("The device holds another seed or passphrase. Wipe it and load seed C again.")
+        Some(
+            "The device holds another seed or passphrase. Load seed C on a new or empty device. Do not wipe this one unless its own seed is backed up."
+        )
     );
     let mut seeds = vec![
         seed('A', "Ann", None, "sitting"),
@@ -149,13 +151,15 @@ fn moh_w2_mismatch_line_names_seed_and_passphrase() {
     assert_eq!(
         on.answer_fp('C', false).as_deref(),
         Some(
-            "The device holds another seed or passphrase. Type seed C's passphrase on it, or wipe it and load again."
+            "The device holds another seed or passphrase. If seed C has a passphrase, type it on the device and look again. If not, load seed C on a new or empty device. Do not wipe this one unless its own seed is backed up."
         )
     );
     // Another seed's switch does not show on this seed's line.
     assert_eq!(
         on.answer_fp('B', false).as_deref(),
-        Some("The device holds another seed or passphrase. Wipe it and load seed B again.")
+        Some(
+            "The device holds another seed or passphrase. Load seed B on a new or empty device. Do not wipe this one unless its own seed is backed up."
+        )
     );
 }
 
@@ -194,7 +198,7 @@ fn moh_r5_w2r_matches_fingerprint_to_seat() {
         d.check_fingerprint("0a1b2c3d"),
         Fp::NoMatch([
             "No seat of this wallet has fingerprint 0A1B2C3D.".to_owned(),
-            "Type the seed's passphrase on the device if it has one; else wipe it and load again."
+            "Look at the 8 characters on the device again and compare them with what you typed. If the seed has a passphrase, type it on the device and look again. Do not wipe this device: it may hold the only copy of a seed. If it still does not match, use another device, one that is new or empty, and load your seed there."
                 .to_owned()
         ])
     );
@@ -354,7 +358,7 @@ fn moh_w1_brought_seed_keeps_todays_text() {
     );
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('A')),
-        "Type the 24 words from seed A's backup page into the signing device.",
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed A's backup page into the signing device.",
         "a seed made in the sitting keeps the page line"
     );
 }

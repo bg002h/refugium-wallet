@@ -2388,6 +2388,19 @@ fn restore_device_key_main_network() {
         assert!(record_values(&m).is_empty(), "{own}");
         assert!(!m.auto_check_due(), "{own}");
     }
+    let mut m = family_scanned(&node, &[]);
+    let before = m.plate_values();
+    assert_eq!(
+        m.scan_public_records(&node, &seat_key_line(&xpub, 2, 'F')),
+        Err(format!("Unreadable public seat-key line: {MAIN_NETWORK}."))
+    );
+    let typed = model(&family_card(), &[&seat_key_line(&xpub, 2, 'F')], &[]);
+    assert_eq!(
+        typed.plate_refusal(0),
+        Some(format!("Key entry 1: {MAIN_NETWORK}"))
+    );
+    assert_eq!(m.plate_values(), before);
+    accepted(m.scan_public_records(&node, &seat_key_line(bob(), 2, 'F')));
     // The wallet-specific forms of the main network keep their own reason.
     for (prefix, version) in [
         ("ypub", [0x04, 0x9D, 0x7C, 0xB2]),
@@ -2481,6 +2494,16 @@ fn restore_device_key_same_key() {
         assert!(got.contains("0 added · 1 already entered"), "{got}");
         assert_eq!(m.plate_values().len(), 8);
     }
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, &format!("@2={}", bob())));
+    let before = m.plate_values();
+    let repeated = accepted(m.scan_public_records(&node, &format!("@0={}", bob())));
+    assert!(
+        repeated.contains("0 added · 1 already entered"),
+        "{repeated}"
+    );
+    assert!(!repeated.contains("seat @0"), "{repeated}");
+    assert_eq!(m.plate_values(), before);
     // Before them: the plate takes its place.
     let mut m = family_scanned(&node, &[]);
     accepted(m.scan_public_records(&node, &other));
@@ -2629,6 +2652,14 @@ fn versioning_rw_restore_names_it() {
     if got.as_ref().err() != Some(&want) {
         wrong.push(format!("scan over a typed version 0 key: {got:?}"));
     }
+    let mut m = RestoreModel::new();
+    let at = m.add_plate();
+    let _ = m.edit_plate(at, &MK1_CONTENT_V2.join(" "));
+    assert_eq!(
+        m.scan_public_records(&node, "card digest: 0123456789abcdef")
+            .unwrap_err(),
+        "An existing manual entry could not be read. Correct or clear that field before scanning. mk1: the strings say version 1 and their content says version 2"
+    );
     // A complete typed card that joins and then is not read (T2, T3): the
     // same beginning, so the fault is not laid on the scanned record.
     for (label, card, said) in [
@@ -3400,5 +3431,183 @@ fn check_every_passed_but_ending_has_its_state() {
         check_other(&mut m, &mut node, &sc, &api);
         assert_eq!(m.step5(&node).state, want, "{ending:?}, held");
         assert!(!m.watch_gate(&node).enabled, "{ending:?}, held");
+    }
+}
+
+#[test]
+fn restore_device_key_separates_a_second_key_from_a_broken_line() {
+    let key = bob();
+    let (origin, body) = key.split_once(']').unwrap();
+    let (left, right) = body.split_at(25);
+    for (input, why) in [
+        (
+            format!("{key} Bob"),
+            "there is something after the key: leave it out",
+        ),
+        (
+            format!("{key} Bob's phone"),
+            "there is something after the key: leave it out",
+        ),
+        (
+            format!("{key} {key}"),
+            "this entry holds more than one key: put each key in its own entry",
+        ),
+        (
+            format!("{origin}]{left} {right}"),
+            "there is a space inside the key: copy it again without spaces or line breaks",
+        ),
+        (
+            format!("{origin}]{left}\n{right}"),
+            "there is a space inside the key: copy it again without spaces or line breaks",
+        ),
+    ] {
+        let m = model(&family_card(), &[&input], &[]);
+        assert_eq!(m.plate_refusal(0), Some(device_refusal("Entry 1", why)));
+        assert!(m.plate_values().is_empty());
+    }
+}
+
+#[test]
+fn restore_network_alias() {
+    use miniscript::bitcoin::NetworkKind;
+    let (node, _sc) = connected(TIP.blocks);
+    let lines = family_scan_plate(2);
+    let mut plate = mk_codec::decode(&lines.split_whitespace().collect::<Vec<_>>()).unwrap();
+    plate.xpub.network = NetworkKind::Main;
+    let main = mk_codec::encode(&plate).unwrap().join("\n");
+    let (origin, key) = bob().split_once(']').unwrap();
+    let (fp, path) = origin[1..].split_once('/').unwrap();
+    let seat =
+        format!("seat key: seat @2 (letter F): origin path m/{path}, xpub {key}, fingerprint {fp}");
+    let marked = format!("@2={}", bob());
+    for (pair, kept) in [
+        ([main.as_str(), bob()], bob()),
+        ([bob(), main.as_str()], bob()),
+        ([main.as_str(), seat.as_str()], marked.as_str()),
+        ([seat.as_str(), main.as_str()], &marked),
+    ] {
+        let mut m = family_scanned(&node, family_checks());
+        for line in pair {
+            accepted(m.scan_public_records(&node, line));
+        }
+        assert_eq!(m.plate_values().len(), 8);
+        assert!(m.auto_check_due());
+        assert_eq!(record_values(&m), [kept]);
+        let (state, text) = checked(&family_card(), &m.plate_values(), family_checks());
+        assert_eq!(state, Step5State::Checked, "{text}");
+        three_wallets_are_watched(&m.plate_values());
+    }
+}
+
+/// A key plate of another network is set aside when the device's record names the same key. Check
+/// never sees it, so the wallets it names decide nothing at the scan either: not that the plates
+/// are of two Refugiums, not that one was made for another wallet, not that they do name one.
+#[test]
+fn restore_a_plate_set_aside_names_no_wallet_at_the_scan() {
+    use miniscript::bitcoin::NetworkKind;
+    let (node, _sc) = connected(TIP.blocks);
+    let read = |i: usize| {
+        let text = family_scan_plate(i);
+        mk_codec::decode(&text.split_whitespace().collect::<Vec<_>>()).unwrap()
+    };
+    let lines = |plate: &mk_codec::KeyCard| mk_codec::encode(plate).unwrap().join("\n");
+    let own = read(2).wallet_ties;
+    // Whether the other plates name their wallets, or none does.
+    for tied in [true, false] {
+        let mut start = vec![family_card()];
+        start.extend((0..8).filter(|&i| i != 2).map(|i| {
+            let mut plate = read(i);
+            if !tied {
+                plate.wallet_ties.clear();
+            }
+            lines(&plate)
+        }));
+        start.extend(family_checks().iter().map(|c| (*c).to_owned()));
+        let mut alone = scanned(&node, &start);
+        let want = accepted(alone.scan_public_records(&node, bob()));
+        for ties in [own.clone(), vec![[0xde, 0xad, 0xbe, 0xef]], vec![]] {
+            let mut plate = read(2);
+            plate.xpub.network = NetworkKind::Main;
+            plate.wallet_ties = ties;
+            let main = lines(&plate);
+            let mut m = scanned(&node, &start);
+            accepted(m.scan_public_records(&node, bob()));
+            let said = accepted(m.scan_public_records(&node, &main));
+            for line in [
+                refugium_words::restore::KEY_PLATES_NAME_NO_WALLET,
+                "was made for another wallet",
+            ] {
+                assert_eq!(said.contains(line), want.contains(line), "{said}\n{want}");
+            }
+            assert_eq!(m.plate_values(), alone.plate_values());
+            let mut m = scanned(&node, &start);
+            // Before its record the plate is no alias yet; the record then sets it aside.
+            if m.scan_public_records(&node, &main).is_ok() {
+                accepted(m.scan_public_records(&node, bob()));
+                assert_eq!(record_values(&m), [bob()]);
+            }
+        }
+    }
+}
+
+#[test]
+fn restore_corrected_origin() {
+    let (node, _sc) = connected(TIP.blocks);
+    let zero = format!("[00000000/{}", bob().split_once('/').unwrap().1);
+    // With no card to ask, the known fingerprint stays in either order, and the card fits it.
+    for order in [[bob(), zero.as_str()], [zero.as_str(), bob()]] {
+        let mut m = scanned(&node, &order);
+        assert_eq!(record_values(&m), [bob()]);
+        accepted(m.scan_public_records(&node, &family_card()));
+        assert_eq!(record_values(&m), [bob()]);
+    }
+    // A correction under another seat's mark is none: the first record stays.
+    let marked = format!("@2={}", bob());
+    let other = format!("@3=[11111111/{}", bob().split_once('/').unwrap().1);
+    let mut m = scanned(&node, &[marked.as_str()]);
+    let _ = m.scan_public_records(&node, &other);
+    assert_eq!(record_values(&m), [marked]);
+    let mut m = family_scanned(&node, family_checks());
+    accepted(m.scan_public_records(&node, bob()));
+    assert!(m.scan_public_records(&node, &zero).is_err());
+    assert_eq!(record_values(&m), [bob()]);
+}
+
+/// A card made with `--no-fingerprints` asks for `[00000000/...]`: that form takes the known one's
+/// place once the card is there, whichever of the three came first.
+#[test]
+fn restore_zero_fingerprint_card() {
+    let (node, _sc) = connected(TIP.blocks);
+    let zero = format!("[00000000/{}", bob().split_once('/').unwrap().1);
+    let rows: Vec<&str> = family::LINES[8..12].to_vec();
+    let net = mr_codec::Network::Signet;
+    let card = mr_codec::chunked::decode_strings(&rows, net).unwrap();
+    let mut shapes: Vec<_> = (0..card.header.shape_count())
+        .map(|k| card.shape(k).unwrap().descriptor().clone())
+        .collect();
+    for (_, fp) in shapes
+        .iter_mut()
+        .flat_map(|d| d.tlv.fingerprints.iter_mut().flatten())
+    {
+        *fp = [0; 4];
+    }
+    let card = mr_codec::chunked::encode_card_shapes(&card.header, &shapes, net)
+        .unwrap()
+        .join("\n");
+    assert_ne!(card, family_card());
+    for order in [
+        [card.as_str(), bob(), &zero],
+        [bob(), &card, &zero],
+        [&zero, bob(), &card],
+        [bob(), &zero, &card],
+    ] {
+        let mut m = scanned(&node, &order);
+        accepted(m.scan_public_records(&node, &zero));
+        assert_eq!(record_values(&m).len(), 1);
+        assert!(
+            record_values(&m)[0].ends_with(&zero),
+            "{:?}",
+            record_values(&m)
+        );
     }
 }

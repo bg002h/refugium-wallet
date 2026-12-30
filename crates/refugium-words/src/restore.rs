@@ -165,10 +165,32 @@ pub fn scanning_text(p: u32) -> String {
 /// §12.1 item 5a, row E35: the offer's button.
 pub const RESCAN_LABEL: &str = "Rescan the chain";
 
+/// MOH 5.3: the rescan offer when Bitcoin Core holds the wallet, but scanned the chain for it only
+/// from a later time (`month`) than this restore's own start (`birth`).
+pub fn bitcoin_core_may_have_looked_only(month: &str, birth: &str) -> String {
+    format!(
+        "Bitcoin Core may have looked only from {month} on. If money seems to be missing, scan again from {birth}. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one."
+    )
+}
+
+/// The card field after another card was typed over an opened wallet's: that wallet's birth, name
+/// and devices are no longer on the screen, but its file still has them.
+pub fn another_card_open_the_file_again(name: &str) -> String {
+    format!("Another card: open the file again to go back to {name}.")
+}
+
 /// §12.2 "The offer note": Balance, Receive and Send while the offer stands
 /// (amber; rescan ruling 2026-10-21, wording ratified, Brian 2026-10-21
 /// ratification batch).
 pub const OFFER_NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
+
+/// [`OFFER_NOTE`] when the offer stands because Bitcoin Core's own scan of the wallet began only
+/// in `month`, later than this restore's start.
+pub fn offer_note_looked_only_from(month: &str) -> String {
+    format!(
+        "Bitcoin Core may have looked only from {month} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan."
+    )
+}
 
 /// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
 /// record's pending line could not be written or read back, so no scan
@@ -267,18 +289,15 @@ pub const NO_SIGNER_LINE: &str = "No signing device is set up for this wallet on
 pub const W1R_QUESTION: &str = "What do you have for this signing device?";
 pub const W1R_HOLDS: &str = "A device that already holds my seed";
 pub const W1R_ROOT: &str = "Only a page titled ROOT 1";
-pub const W1S_LINE: &str =
-    "Type the 24 words from your SEED page into the device, or scan its words QR.";
-pub const W1S_MORE: &str =
-    "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now.";
-pub const W1G_LINE: &str = "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below.";
+pub const W1S_LINE: &str = "Use a new or empty device. Loading a seed replaces the one the device holds now, and money of that seed is lost if its words are written down nowhere else. Type the 24 words from your SEED page into the device, or scan its words QR.";
+pub const W1S_MORE: &str = "A page titled ROOT 1 never goes on a signing device. If you loaded it, do not wipe the device yet: first make sure that every seed on it, and the words of ROOT 1, are written down elsewhere. Only then wipe it.";
+pub const W1G_LINE: &str = "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below. Load it on a new or empty device, and on no other unless its own seed is backed up.";
 pub const NO_OFFLINE_LINE: &str =
     "No offline computer? You can make one from a spare computer and two USB sticks.";
 pub const W2R_LINE: &str =
     "On the device, show its master key fingerprint, and type its 8 characters here.";
 pub const W2R_FORMAT: &str = "Type the 8 characters, 0 to 9 and A to F, that the device shows.";
-pub const W2R_NO_MATCH_2: &str =
-    "Type the seed's passphrase on the device if it has one; else wipe it and load again.";
+pub const W2R_NO_MATCH_2: &str = "Look at the 8 characters on the device again and compare them with what you typed. If the seed has a passphrase, type it on the device and look again. Do not wipe this device: it may hold the only copy of a seed. If it still does not match, use another device, one that is new or empty, and load your seed there.";
 pub fn a_page_titled(p1: impl std::fmt::Display) -> String {
     format!("A page titled {}", p1)
 }
@@ -311,7 +330,7 @@ pub fn this_devices_fingerprint_matched_so_its_2(
     name: impl std::fmt::Display,
 ) -> String {
     format!(
-        "{} This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device.",
+        "{} This device's fingerprint matched. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device.",
         p1
     )
 }
@@ -320,7 +339,7 @@ pub fn this_devices_address_for_differs_so_2(
     net: impl std::fmt::Display,
 ) -> String {
     format!(
-        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched. On the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Send nothing to {name} until this device shows the same address."
     )
 }
 pub fn seed_s_device_is_registered_for_2(
@@ -350,6 +369,15 @@ pub const THE_TIP_IS_OUT_OF_RANGE_4: &str = "the tip is out of range";
 pub const THE_TIP_IS_OUT_OF_RANGE_5: &str = "the tip is out of range";
 pub const MR_REFUSED_2: &str = "mr refused";
 pub const MR_DID_NOT_FINISH_2: &str = "mr did not finish";
+pub fn registration_saved(path: impl std::fmt::Display) -> String {
+    format!("Saved the registration file to {path}.")
+}
+/// `taken`: the file of the wallet's name that belongs to something else.
+pub fn registration_saved_beside(path: impl std::fmt::Display, taken: &str) -> String {
+    format!(
+        "Saved the registration file to {path}. The file {taken} beside it is not of this wallet and was left as it is."
+    )
+}
 pub const SHOW_THE_FIRST_ADDRESS_2: &str = "Show the first address";
 
 // Words of refugium-view `restore/policy.rs`.
@@ -563,6 +591,9 @@ pub const CODE_1_WAS_NOT_READ_IN: &str =
     "Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.";
 pub const CODE_1_HAS_NO_BIRTH_DATE: &str =
     "Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure.";
+/// The refusal of a birth month after the current one.
+pub const THAT_MONTH_HAS_NOT_COME_YET: &str =
+    "That month has not come yet. Type the month in which the wallet was made, or leave it empty.";
 pub fn does_a_payment_seem_to_be(floor: impl std::fmt::Display) -> String {
     format!(
         "Does a payment seem to be missing? Scan again from block {floor} to look further back."
@@ -717,3 +748,21 @@ pub fn device_key_does_not_fit_seat(j: impl std::fmt::Display) -> String {
         "A key from a signing device does not fit seat @{j}, the seat marked in front of it: enter it without @{j}=. Nothing was added. If step 3 already holds it, empty that field before you scan again."
     )
 }
+
+/// A scanned `seat key:` line that is refused for `reason`.
+pub fn unreadable_seat_key_line(reason: impl std::fmt::Display) -> String {
+    format!("Unreadable public seat-key line: {reason}.")
+}
+
+/// Two device keys pasted into one field.
+pub const DEVICE_KEY_MULTIPLE: &str =
+    "this entry holds more than one key: put each key in its own entry";
+/// A name or a note behind a key that is whole.
+pub const DEVICE_KEY_TEXT_AFTER: &str = "there is something after the key: leave it out";
+/// A break inside the encoded key, not a gap after the origin.
+pub const DEVICE_KEY_SPACE: &str =
+    "there is a space inside the key: copy it again without spaces or line breaks";
+
+/// Code 1 was recognized but did not parse.
+pub const UNREADABLE_BIRTH_LINE: &str =
+    "The wallet birth line cannot be read. Scan or copy the complete Wallet birth code again.";

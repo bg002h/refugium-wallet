@@ -112,7 +112,7 @@ expect false "docs-only synchronize" pull_request synchronize "$PR" "$c1" "$docs
 expect false "docs-only synchronize, one commit" pull_request synchronize "$PR" "$c1" "$docs"
 design_nonmd=$(commit design/data.json)
 expect false "design/** non-md file" pull_request synchronize "$PR" "$docs2" "$design_nonmd"
-grep -qF -- "Bearer" "$RD_TEST_CURL_LOG" &&
+grep -qiE -- "Bearer|Authorization[[:space:]]*:" "$RD_TEST_CURL_LOG" &&
   { failed=$((failed + 1)); echo "FAIL the token is on curl's command line" >&2; } ||
   { passed=$((passed + 1)); echo "ok   the token is not on curl's command line"; }
 grep -qxF "Authorization: Bearer t" "$RD_TEST_CURL_STDIN" &&

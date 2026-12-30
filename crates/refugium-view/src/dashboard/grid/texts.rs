@@ -11,7 +11,7 @@ use super::{Axis, Cell, CellWho, Grid, Path, Row, Tag};
 use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, block, epoch_a11y, epoch_title, wait_text, when};
 use crate::wallet::who::named;
-use crate::wallet::{Floor, texts as ws};
+use crate::wallet::{Floor, Lock, PartKind, texts as ws};
 
 /// The texts of GR-18 (and the parent's T-DB-04 to T-DB-06 the grid places), with their
 /// placeholders: `(id, text)`.
@@ -327,16 +327,47 @@ impl Grid {
         ) {
             return None;
         }
+        if let Some(at) = c.at_latest {
+            // One heir's wait is not known, and may have ended: nothing is said of the time left.
+            let left = i64::try_from(at.saturating_sub(self.blocks)).ok()?.max(1);
+            let text =
+                refugium_words::grid::may_be_able_to_spend_now(refugium_words::grid::YOUR_HEIRS);
+            return Some(crate::dashboard::edge::Warn { left, text });
+        }
         let tip = i64::try_from(self.blocks).ok()?;
         let who = match &c.who {
             Some(w) => named(refugium_words::grid::YOUR_HEIRS, &w.first),
             None => refugium_words::grid::YOUR_HEIRS.to_owned(),
         };
         let who = who.as_str();
+        // A date ahead of a wait cell warns by the date, unless the coins open sooner; a calendar
+        // floor opens nothing before the oldest coins' own wait has ended.
+        let waits_to = match &c.first {
+            Some(f) => i64::try_from(f.f).ok()?,
+            None => i64::MAX,
+        };
+        if let Some(d) = c.soon_date.as_ref().filter(|d| d.hp <= waits_to) {
+            let floor = c.oldest_open.and_then(|o| i64::try_from(o).ok());
+            let left = (d.hp.max(floor.unwrap_or(d.hp)) - tip).max(1);
+            let text = if floor.is_some_and(|o| o > d.hp) {
+                crate::dashboard::texts::warned_deadline(who, left)
+            } else {
+                let who = match &c.who {
+                    Some(w) if floor.is_some() => named(refugium_words::grid::YOUR_HEIRS, &w.wait),
+                    Some(w) => named(refugium_words::grid::YOUR_HEIRS, &w.calendar),
+                    None => who.to_owned(),
+                };
+                refugium_words::grid::can_spend_from(&d.date, who)
+            };
+            return Some(crate::dashboard::edge::Warn { left, text });
+        }
         let (h, text) = match (&c.first, &c.calendar) {
             (Some(f), _) => {
                 let h = i64::try_from(f.f).ok()?;
-                (h, None)
+                let text = f
+                    .timed
+                    .map(|t| refugium_words::grid::can_spend_from(format::unix_date(t), who));
+                (h, text)
             }
             (None, Some(cal)) => (
                 cal.hp,
@@ -436,24 +467,43 @@ fn reading_lines(row: &Row, c: &Cell, blocks: u64, dating: Dating) -> Vec<String
         lines.push(match (c.funded, c.first) {
             (false, _) => t("T-GR-20").to_owned(),
             (true, Some(f)) if f.l <= 0 => t("T-GR-18").to_owned(),
-            (true, Some(f)) => fill(
-                "T-GR-17",
-                &[(
-                    "<LEFT WAIT>",
-                    &wait_text(u32::try_from(f.l).unwrap_or(u32::MAX)),
-                )],
-            ),
+            (true, Some(f)) => {
+                // A wait that counts time has days left, from the tip's median time.
+                let time = f.timed.and_then(|t| i64::try_from(t).ok());
+                let left = match time.zip(dating.tip()) {
+                    Some((end, tip)) => format::days_left(end - tip.time),
+                    None => wait_text(u32::try_from(f.l).unwrap_or(u32::MAX)),
+                };
+                fill("T-GR-17", &[("<LEFT WAIT>", &left)])
+            }
             (true, None) if c.unconfirmed == c.amount => t("T-GR-19").to_owned(),
             (true, None) => t("T-GR-26").to_owned(),
         });
         if let Some(h) = r.epoch_date {
             lines.push(about_line("T-GR-95", h));
         }
-        if let Some(d) = &r.calendar_date {
-            let id = if open { "T-GR-104" } else { "T-GR-105" };
-            lines.push(fill(id, &[("<DATE>", d)]));
+        // The date of an heir who waits too opens nothing before that wait has ended.
+        let alone = |d: &String| {
+            r.parts.iter().any(|p| {
+                p.kind == PartKind::Date
+                    && p.locks
+                        .iter()
+                        .any(|l| matches!(l, Lock::FromDate(x) if x == d))
+            })
+        };
+        let floor = match (&r.floor, c.floor_reached) {
+            (Floor::Calendar(d), false) => Some(d),
+            _ => None,
+        };
+        if let Some(d) = r.calendar_date.as_ref().filter(|d| Some(*d) != floor) {
+            let id = match (open, alone(d)) {
+                (true, _) => "T-GR-104",
+                (false, true) => "T-GR-105",
+                (false, false) => "T-GR-113",
+            };
+            lines.push(fill(id, &[("<DATE>", d), ("<FLOOR>", d)]));
         }
-        if let (Floor::Calendar(d), false) = (&r.floor, open) {
+        if let Some(d) = floor {
             lines.push(fill("T-GR-113", &[("<FLOOR>", d)]));
         }
     } else {
@@ -539,7 +589,8 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         let line = if row.axis == Axis::NoLock {
             t("T-GR-112").to_owned()
         } else if r.is_some_and(|r| r.seconds_wait) {
-            fill("T-GR-110", &[("<WAIT>", &wait)])
+            let text = fill("T-GR-110", &[("<WAIT>", &wait)]);
+            format!("{text} {}", refugium_words::grid::OPEN_THIS_WALLET_TO_SEE)
         } else {
             t("T-GR-88").to_owned()
         };
@@ -552,6 +603,10 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         return vec![t("T-GR-42").to_owned()];
     };
     let mut v = vec![];
+    let itself = |d: &str| {
+        let text = fill("T-GR-106", &[("<E>", &epoch), ("<DATE>", d)]);
+        of(text, |w| &w.calendar)
+    };
     if !c.funded {
         if r.is_wait {
             let wait = r.wait_words.clone().unwrap_or_default();
@@ -578,6 +633,9 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
                 }
                 let floored = matches!(&r.floor, Floor::Calendar(_));
                 v.push(of(s, if floored { |w| &w.wait } else { |w| &w.later }));
+                if let (true, Some(d)) = (floored, &r.calendar_date) {
+                    v.push(itself(d));
+                }
             }
         } else if let Some(h) = r.epoch_date {
             v.push(fill("T-GR-33", &[("<EPOCH WHEN>", &when_of(h))]));
@@ -605,10 +663,6 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
         return v;
     }
     let both = r.epoch_date.is_some() && r.calendar_date.is_some();
-    let itself = |d: &str| {
-        let text = fill("T-GR-106", &[("<E>", &epoch), ("<DATE>", d)]);
-        of(text, |w| &w.calendar)
-    };
     match c.first {
         Some(f) if f.path == Path::Date => {
             let text = ws::card_date(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX)));
@@ -621,14 +675,19 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
             }
         }
         Some(f) => {
-            let text = ws::card_wait(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX)));
+            let text = match f.timed {
+                Some(t) => ws::card_wait_date(&format::unix_date(t)),
+                None => ws::card_wait(&when_of(i64::try_from(f.f).unwrap_or(i64::MAX))),
+            };
             v.push(of(text, |w| &w.first));
             if let (false, Some(h)) = (both, r.epoch_date) {
                 v.push(fill("T-DB-04", &[("<EPOCH WHEN>", &when_of(h))]));
             } else if let Some(d) = &r.calendar_date {
                 v.push(itself(d));
             }
-            if c.tag == Some(Tag::RefreshSoon) {
+            if c.soon_date.is_some() || (c.tag == Some(Tag::MoveSoon) && c.move_target) {
+                v.push(t("T-GR-36").to_owned());
+            } else if matches!(c.tag, Some(Tag::RefreshSoon | Tag::MoveSoon)) {
                 v.push(t("T-GR-37").to_owned());
             }
         }
@@ -645,6 +704,20 @@ fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
                     ],
                 );
                 v.push(of(text, |w| &w.wait));
+                if let Some(d) = &r.calendar_date {
+                    v.push(itself(d));
+                }
+                if c.soon_date.is_some() {
+                    v.push(t("T-GR-36").to_owned());
+                }
+            }
+            // Its wait counts time and a calendar floor is ahead: the floor is on the reading.
+            _ if r.seconds_wait && c.unconfirmed < c.amount => {
+                let wait = r.wait_words.clone().unwrap_or_default();
+                v.push(of(fill("T-GR-110", &[("<WAIT>", &wait)]), |w| &w.wait));
+                if c.soon_date.is_some() {
+                    v.push(t("T-GR-36").to_owned());
+                }
             }
             _ => v.push(t("T-GR-38").to_owned()),
         },

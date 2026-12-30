@@ -633,6 +633,12 @@ fn moh_a10_marks_and_added_kits_saved() {
         rows.iter().find(|k| k.id == public).unwrap().text,
         "Third party: its wallet restore page only."
     );
+    // A title with a "/" still names one file in the folder the dialog shows.
+    let mut slash = m.clone();
+    let id = slash.add_kit("Bank box 1/2", &[]).expect("a kit");
+    let name = slash.k1_file_name(&id).unwrap();
+    assert!(!name.contains(['/', '\\']), "{name}");
+    assert!(name.starts_with("Bank box 1"), "{name}");
     // The file keeps all of it across a close and a reopen.
     let dir = Dir::new("a10");
     let path = dir.path().join("a10.refugium");
@@ -1259,5 +1265,402 @@ fn pqp_w17_an_unmarked_template_is_not_owner_heir_on_the_desktop() {
             .any(|t| t[2].as_str().unwrap().starts_with("mr1")),
         "{}",
         inv[1]
+    );
+}
+
+/// `m` (minted) saved as a new file `path`; the session keeps the file open.
+fn saved_setup(
+    svc: &SaveServices,
+    path: &Path,
+    m: &CreateModel,
+) -> refugium_view::saveload::model::SaveSession {
+    use refugium_view::saveload::model::{SaveDialog, SaveSession};
+    let mut session = SaveSession::new();
+    let mut d = SaveDialog::new(svc);
+    d.set_path(path.to_str().unwrap());
+    d.set_password("pw");
+    d.set_again("pw");
+    let job = d.press_save_create(svc, m).expect("the checks pass");
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    session
+}
+
+/// Open `path` (one finished setup) into fresh models: the Continue question shows.
+fn opened_setup(
+    svc: &SaveServices,
+    path: &Path,
+) -> (
+    refugium_view::saveload::model::SaveSession,
+    CreateModel,
+    refugium_view::restore::RestoreModel,
+) {
+    use refugium_view::restore::RestoreModel;
+    use refugium_view::saveload::model::{OpenDialog, SaveSession};
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let mut d = OpenDialog::new(svc);
+    d.set_path(path.to_str().unwrap());
+    d.set_password("pw");
+    let job = d.press_open(svc).expect("the checks pass");
+    assert!(
+        d.finish_with(job.run(), &mut create, &mut restore, &mut session),
+        "{:?}",
+        d.message()
+    );
+    (session, create, restore)
+}
+
+/// [`opened_setup`], then "Continue": Create shows the card again.
+fn continued(
+    svc: &SaveServices,
+    path: &Path,
+) -> (
+    refugium_view::saveload::model::SaveSession,
+    CreateModel,
+    refugium_view::restore::RestoreModel,
+) {
+    let (mut session, mut create, restore) = opened_setup(svc, path);
+    let job = session.press_continue().expect("Continue starts");
+    let done = std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, || job.run(&RealApi))
+            .unwrap()
+            .join()
+            .unwrap()
+    });
+    session.finish_continue(done, &mut create);
+    assert!(create.minted().is_some(), "Continue shows the card");
+    (session, create, restore)
+}
+
+/// The data of the records of `kinds` in the one item of the closed file at `path`.
+fn kept(svc: &SaveServices, path: &Path, kinds: &[u16]) -> Vec<Vec<u8>> {
+    let mut f = OpenFile::open(svc, path, Password::new("pw")).unwrap();
+    assert_eq!(f.body().items.len(), 1);
+    let out = f.body().items[0]
+        .records
+        .iter()
+        .filter(|r| kinds.contains(&r.kind))
+        .map(|r| r.data.clone())
+        .collect();
+    f.close();
+    out
+}
+
+/// Another card typed over an opened wallet's: the screen says how to go back, and the file does
+/// have that wallet still, with its birth.
+#[test]
+fn another_card_over_an_opened_wallet_says_how_to_go_back() {
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (m, _, _) = accepted(NOW, tip, false);
+    let svc = services();
+    let dir = Dir::new("another-card");
+    let path = dir.path().join("w.dat");
+    saved_setup(&svc, &path, &m).close();
+    let whole = [format::KIND_CARD_TEXT, format::KIND_WALLET_STATE];
+    let before = kept(&svc, &path, &whole);
+    assert_eq!(before.len(), 2);
+
+    let (mut session, create, mut restore) = opened_setup(&svc, &path);
+    assert!(session.open_in_restore(&mut restore));
+    let name = restore
+        .wallet_state()
+        .and_then(|w| w.birth.as_ref())
+        .expect("the file holds the wallet's birth")
+        .name
+        .clone();
+    assert_eq!(session.another_card_line(&restore), None);
+    let card = restore.card_field().text().to_owned();
+    // A slip of the hand: one character more; then the card as it was, and all of it is back.
+    restore.edit_card(&format!("{card}q"));
+    let line = format!("Another card: open the file again to go back to {name}.");
+    assert_eq!(session.another_card_line(&restore), Some(line));
+    if let Some(job) = session.begin_save_with(&create, &restore) {
+        session.finish_save(job.run());
+    }
+    restore.edit_card(&card);
+    assert_eq!(session.another_card_line(&restore), None);
+    assert!(restore.wallet_state().is_some());
+    if let Some(job) = session.begin_save_with(&create, &restore) {
+        session.finish_save(job.run());
+    }
+    session.close();
+    assert_eq!(kept(&svc, &path, &whole), before, "the file has it still");
+    let (mut session, _, mut restore) = opened_setup(&svc, &path);
+    assert!(session.open_in_restore(&mut restore));
+    assert_eq!(session.another_card_line(&restore), None);
+    assert!(restore.wallet_state().is_some());
+}
+
+/// The plates and seat checks typed in Restore stay in the file when a kit is marked in Create.
+#[test]
+fn a_kit_mark_keeps_the_plates_and_seat_checks() {
+    use refugium_view::create::a10::Mark;
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (m, _, _) = accepted(NOW, tip, false);
+    let svc = services();
+    let dir = Dir::new("mark-keeps-plates");
+    let path = dir.path().join("w.dat");
+    saved_setup(&svc, &path, &m).close();
+
+    // Open in Restore: a plate and a seat check are typed and saved into the item.
+    let (mut session, create, mut restore) = opened_setup(&svc, &path);
+    assert!(session.open_in_restore(&mut restore));
+    if restore.plates().is_empty() {
+        restore.add_plate();
+    }
+    if restore.seat_checks().is_empty() {
+        restore.add_seat_check();
+    }
+    restore.edit_plate(0, "@0=mk1 a plate the holder typed");
+    restore.edit_seat_check(0, "@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8");
+    let job = session
+        .begin_save_with(&create, &restore)
+        .expect("the plate is due");
+    session.finish_save(job.run());
+    assert!(!session.save_failed());
+    session.close();
+    let typed = kept(&svc, &path, &[format::KIND_PLATE, format::KIND_SEAT_CHECK]);
+    assert_eq!(typed.len(), 2, "both are in the file");
+
+    // Later: Continue, then a kit is marked stolen.
+    let (mut session, mut create, restore) = continued(&svc, &path);
+    let kit = create.kits_rows()[0].id.clone();
+    assert!(create.kit_mark(&kit, Some(Mark::Stolen)));
+    let job = session
+        .begin_save_with(&create, &restore)
+        .expect("the mark is due");
+    session.finish_save(job.run());
+    assert!(!session.save_failed());
+    session.close();
+    let after = kept(&svc, &path, &[format::KIND_PLATE, format::KIND_SEAT_CHECK]);
+    assert_eq!(
+        after.len(),
+        typed.len(),
+        "the mark's save took the plate and the seat check out of the file"
+    );
+    assert_eq!(after, typed);
+}
+
+/// An answer in the Open walk is saved with the wallet, and Continue resumes the walk there.
+#[test]
+fn a_walk_answer_is_saved_with_the_wallet() {
+    use refugium_view::restore::RestoreModel;
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (mut m, _, _) = accepted(NOW, tip, false);
+    let svc = services();
+    let dir = Dir::new("walk-saved");
+    let path = dir.path().join("w.dat");
+    let mut session = saved_setup(&svc, &path, &m);
+    let none = RestoreModel::new();
+    assert!(!session.is_due_with(&m, &none), "nothing is due");
+    let first = m.walk().expect("the result starts the walk").screen();
+    m.walk_mut().unwrap().skip();
+    assert_ne!(
+        m.walk().unwrap().screen(),
+        first,
+        "the answer moved the walk"
+    );
+    assert_eq!(
+        session.new_file_needed(&m, &none),
+        None,
+        "a walk answer is told to be a new Refugium"
+    );
+    let job = session
+        .begin_save_with(&m, &none)
+        .expect("the answer is due");
+    session.finish_save(job.run());
+    assert!(!session.save_failed());
+    session.close();
+    let (input, record) = m.walk_bytes().unwrap();
+    assert_eq!(
+        kept(
+            &svc,
+            &path,
+            &[format::KIND_WALK_INPUT, format::KIND_WALK_RECORD]
+        ),
+        [input, record]
+    );
+    let (mut session, again, _) = continued(&svc, &path);
+    assert_eq!(again.walk().unwrap().screen(), m.walk().unwrap().screen());
+    session.close();
+}
+
+/// A kit marked stolen after a walk answer is saved into the same file.
+#[test]
+fn a_kit_mark_after_a_walk_answer_is_saved() {
+    use refugium_view::create::a10::Mark;
+    use refugium_view::restore::RestoreModel;
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (mut m, _, _) = accepted(NOW, tip, false);
+    let svc = services();
+    let dir = Dir::new("mark-after-walk");
+    let path = dir.path().join("w.dat");
+    let mut session = saved_setup(&svc, &path, &m);
+    m.walk_mut().unwrap().skip();
+    let kit = m.kits_rows()[0].id.clone();
+    assert!(m.kit_mark(&kit, Some(Mark::Stolen)));
+    if let Some(job) = session.begin_save_with(&m, &RestoreModel::new()) {
+        session.finish_save(job.run());
+    }
+    session.close();
+    assert_eq!(
+        kept(&svc, &path, &[KIND_BACKUP_STATUS]),
+        [m.backup_status_record().unwrap().to_vec()],
+        "the mark is not in the file"
+    );
+}
+
+/// A node connecting while the walk shows is no new Refugium either.
+#[test]
+fn a_connected_node_is_no_new_refugium() {
+    use refugium_view::restore::RestoreModel;
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (mut m, _, _) = accepted(NOW, tip, false);
+    let svc = services();
+    let dir = Dir::new("walk-connected");
+    let path = dir.path().join("w.dat");
+    let mut session = saved_setup(&svc, &path, &m);
+    let was = m.walk().unwrap().input().connected;
+    m.walk_mut().unwrap().set_connected(!was);
+    assert_eq!(session.new_file_needed(&m, &RestoreModel::new()), None);
+    session.close();
+}
+
+/// Every answer of the Open walk, every kit mark, plate and seat check stays through save, close
+/// and open again, in any order: a small model of what the person did against the file.
+#[test]
+fn deep_read_random_order_of_answers_marks_and_plates_stays() {
+    use refugium_view::create::a10::Mark;
+    use refugium_view::restore::RestoreModel;
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let svc = services();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut pick = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let in_file = |path: &Path, plates: &[String], checks: &[String], what: &str| {
+        for (kind, typed) in [
+            (format::KIND_PLATE, plates),
+            (format::KIND_SEAT_CHECK, checks),
+        ] {
+            let held = kept(&svc, path, &[kind]);
+            assert_eq!(held.len(), typed.len(), "{what}: kind {kind}");
+            for t in typed {
+                assert!(held.iter().any(|h| h == t.as_bytes()), "{what}: {t}");
+            }
+        }
+    };
+    let (mut answers, mut marks, mut typed_in, mut opens) = (0, 0, 0, 0);
+    for round in 0..8 {
+        let (mut create, _, _) = accepted(NOW, tip, false);
+        let dir = Dir::new(&format!("random-order-{round}"));
+        let path = dir.path().join("w.dat");
+        let mut session = saved_setup(&svc, &path, &create);
+        let mut restore = RestoreModel::new();
+        // What the person typed on Restore, by row.
+        let (mut plates, mut checks) = (Vec::<String>::new(), Vec::<String>::new());
+        for step in 0..14 {
+            let what = format!("round {round}, step {step}");
+            match pick(5) {
+                0 | 1 => {
+                    let walk = create.walk_mut().expect("the walk");
+                    if pick(2) == 0 {
+                        walk.skip();
+                    } else {
+                        walk.done();
+                    }
+                    answers += 1;
+                }
+                2 => {
+                    let rows = create.kits_rows();
+                    let row = usize::try_from(pick(rows.len() as u64)).unwrap();
+                    let mark = [None, Some(Mark::Stolen), Some(Mark::Destroyed)]
+                        [usize::try_from(pick(3)).unwrap()];
+                    create.kit_mark(&rows[row].id.clone(), mark);
+                    marks += 1;
+                }
+                // A plate or a seat check typed on Restore, from the file.
+                3 => {
+                    if let Some(job) = session.begin_save_with(&create, &restore) {
+                        session.finish_save(job.run());
+                    }
+                    session.close();
+                    let (mut s, c, mut r) = opened_setup(&svc, &path);
+                    assert!(s.open_in_restore(&mut r), "{what}");
+                    if pick(2) == 0 {
+                        let i = plates.len();
+                        while r.plates().len() <= i {
+                            r.add_plate();
+                        }
+                        plates.push(format!("@{i}=mk1 plate typed at {step}"));
+                        r.edit_plate(i, &plates[i]);
+                    } else {
+                        let i = checks.len();
+                        while r.seat_checks().len() <= i {
+                            r.add_seat_check();
+                        }
+                        checks.push(format!(
+                            "@{i}=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-{step:04x}"
+                        ));
+                        r.edit_seat_check(i, &checks[i]);
+                    }
+                    let job = s.begin_save_with(&c, &r).expect("it is due");
+                    s.finish_save(job.run());
+                    assert!(!s.save_failed(), "{what}");
+                    s.close();
+                    in_file(&path, &plates, &checks, &what);
+                    (session, create, restore) = continued(&svc, &path);
+                    typed_in += 1;
+                }
+                _ => {
+                    if let Some(job) = session.begin_save_with(&create, &restore) {
+                        session.finish_save(job.run());
+                        assert!(!session.save_failed(), "{what}");
+                    }
+                    let walk = create.walk_bytes();
+                    let screen = create.walk().map(|w| w.screen());
+                    let kits = create.backup_status_record().map(|r| r.to_vec());
+                    session.close();
+                    in_file(&path, &plates, &checks, &what);
+                    (session, create, restore) = continued(&svc, &path);
+                    assert_eq!(create.walk_bytes(), walk, "{what}");
+                    assert_eq!(create.walk().map(|w| w.screen()), screen, "{what}");
+                    assert_eq!(
+                        create.backup_status_record().map(|r| r.to_vec()),
+                        kits,
+                        "{what}"
+                    );
+                    opens += 1;
+                }
+            }
+        }
+        session.close();
+    }
+    assert!(
+        answers > 20 && marks > 10 && typed_in > 10 && opens > 10,
+        "{answers} {marks} {typed_in} {opens}"
     );
 }
