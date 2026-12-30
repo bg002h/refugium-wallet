@@ -4755,6 +4755,52 @@ fn a_delete_beside_a_hidden_item_keeps_it_and_the_line() {
     }
 }
 
+/// Delete removes the item of the row that was pressed, also when another item of the file has
+/// the same id: one with no row, before or after it, or one with a row of its own.
+#[test]
+fn a_delete_removes_the_item_of_its_row_when_two_have_one_id() {
+    let dir = scratch("h134-one-id");
+    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
+    let twin = |item: Item| Item {
+        id: readable().id,
+        ..item
+    };
+    let mut cases = vec![(
+        "a second row",
+        vec![
+            twin(c_item(2, 6, &example(), Some("Second, started 2026-11-08"))),
+            readable(),
+        ],
+        1,
+    )];
+    for (what, hidden, _) in hidden_kinds() {
+        cases.push((what, vec![twin(hidden.clone()), readable()], 0));
+        cases.push((what, vec![readable(), twin(hidden)], 0));
+    }
+    let mut wrong = Vec::new();
+    for (i, (what, items, row)) in cases.into_iter().enumerate() {
+        let path = dir.join(format!("{i}.dat"));
+        file_of(&svc, &path, items.clone());
+        let (mut session, _create, _restore) = open_asked(&svc, &path);
+        assert_eq!(
+            session.delete_question(row),
+            Some(texts::fill(
+                texts::T22,
+                &[("name", "Owner and heir, started 2026-11-07")]
+            )),
+            "{what}"
+        );
+        let job = session.delete_item(row).expect("a draft row has Delete");
+        session.finish_save(job.run());
+        session.close();
+        let kept: Vec<Item> = items.into_iter().filter(|x| *x != readable()).collect();
+        if peek(&svc, &path) != kept {
+            wrong.push(format!("{i}: {what}"));
+        }
+    }
+    assert!(wrong.is_empty(), "another item was removed: {wrong:?}");
+}
+
 /// A minted setup that can continue, alone beside a hidden item: the list, its question when
 /// chosen, and "Go back" shows the list with the line again.
 #[test]
@@ -6440,7 +6486,7 @@ fn slp1_save_takes_fresh_nonce() {
     let nonce = nonces_of(&fs::read(&path).unwrap()).1;
     assert!(!seen.contains(&nonce), "add_item reused a body nonce");
     seen.push(nonce);
-    f.delete_item(id).unwrap();
+    f.delete_item(0, id).unwrap();
     let nonce = nonces_of(&fs::read(&path).unwrap()).1;
     assert!(!seen.contains(&nonce), "delete_item reused a body nonce");
     // The primitive itself: two seals of one plaintext under one key differ.

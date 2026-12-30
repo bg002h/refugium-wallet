@@ -355,15 +355,29 @@ pub(super) fn old_setup(body: &Body, id: [u8; 16]) -> bool {
 
 /// The rows of `body`'s items this build opens, in file order.
 pub fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow> {
-    body.items
-        .iter()
-        .filter_map(|item| match item.kind {
+    placed_rows(body, clock).map(|(_, row)| row).collect()
+}
+
+/// Where in `body` the item of row `index` stands. An id does not say it: two items of one id
+/// are two items, and one of them may have no row.
+pub(super) fn place_of_row(body: &Body, clock: &dyn Clock, index: usize) -> Option<usize> {
+    placed_rows(body, clock).nth(index).map(|(at, _)| at)
+}
+
+/// Each row with the place of its item in `body`.
+fn placed_rows<'a>(
+    body: &'a Body,
+    clock: &'a dyn Clock,
+) -> impl Iterator<Item = (usize, ItemRow)> + 'a {
+    body.items.iter().enumerate().filter_map(|(at, item)| {
+        let row = match item.kind {
             ITEM_KIND_CREATE => create_row(item, clock),
             ITEM_KIND_RESTORE => restore_row(item, clock),
             ITEM_KIND_SETUP => setup_row(item, clock),
             _ => None,
-        })
-        .collect()
+        };
+        row.map(|row| (at, row))
+    })
 }
 
 /// A Create draft's name: its entry and the date it was started.

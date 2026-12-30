@@ -1402,7 +1402,7 @@ impl SaveSession {
             let item = match plan(&action, file, &draft, records) {
                 Write::Rewrite(item, kind, records) => file.preview_save(item, kind, &records)?,
                 Write::Inputs(item, records) => file.preview_inputs(item, &records)?,
-                Write::Add(..) | Write::Delete(_) | Write::Kits(..) => return None,
+                Write::Add(..) | Write::Delete(..) | Write::Kits(..) => return None,
             };
             return Some((item.kind, item.records, action.shape(self.shape), draft));
         }
@@ -1650,7 +1650,7 @@ impl SaveSession {
         self.close_failed = false;
         let path = file.path().to_path_buf();
         let shape = action.shape(self.shape);
-        let deleting = matches!(action, Action::Delete(_));
+        let deleting = matches!(action, Action::Delete(..));
         let failure = match result {
             Ok(id) => {
                 if deleting {
@@ -2222,7 +2222,9 @@ impl SaveSession {
             return None;
         }
         let id = row.id;
-        self.start(Action::Delete(id), Zeroizing::default(), Vec::new())
+        let file = self.file.as_ref()?;
+        let at = items::place_of_row(file.body(), file.clock(), index)?;
+        self.start(Action::Delete(at, id), Zeroizing::default(), Vec::new())
     }
 
     /// The list's Go back: as [`SaveSession::close`].
@@ -2602,8 +2604,8 @@ enum Action {
     Save([u8; 16]),
     /// Append a new item holding the draft and its name.
     Add,
-    /// Remove an item and every record it holds.
-    Delete([u8; 16]),
+    /// Remove the item at this place of the body, and every record it holds.
+    Delete(usize, [u8; 16]),
     /// Rewrite the open Restore draft's records and name.
     SaveRestore([u8; 16]),
     /// Append a new Restore draft.
@@ -2634,7 +2636,7 @@ impl Action {
             Action::FinishCreate(..) | Action::AddSetup(_) | Action::SaveStepRecord(_) => {
                 Shape::SetupCreate
             }
-            Action::Delete(_) | Action::SaveKits(_) => current,
+            Action::Delete(..) | Action::SaveKits(_) => current,
         }
     }
 }
@@ -2651,7 +2653,7 @@ enum Write {
     /// `add_item`.
     Add(u8, Vec<Record>),
     /// `delete_item`.
-    Delete([u8; 16]),
+    Delete(usize, [u8; 16]),
 }
 
 /// What `action` writes into `file`, with the draft bytes and records it was started with.
@@ -2667,7 +2669,7 @@ fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) ->
             let name = items::name_to_write(None, draft, file.clock(), now);
             Write::Add(ITEM_KIND_CREATE, draft_records(draft.to_vec(), name))
         }
-        Action::Delete(item) => Write::Delete(*item),
+        Action::Delete(at, item) => Write::Delete(*at, *item),
         Action::SaveRestore(item) => {
             let name = items::restore_name_to_write(held(item), file.clock(), now);
             Write::Rewrite(*item, None, with_name(records, name))
@@ -2727,7 +2729,7 @@ impl SaveJob {
             }
             Write::Inputs(item, records) => file.set_inputs(item, &records).map(|()| item),
             Write::Add(kind, records) => file.add_item(kind, &records),
-            Write::Delete(item) => file.delete_item(item).map(|()| item),
+            Write::Delete(at, item) => file.delete_item(at, item).map(|()| item),
             Write::Kits(item, records) => records
                 .into_iter()
                 .try_for_each(|r| file.set_kits(item, r))

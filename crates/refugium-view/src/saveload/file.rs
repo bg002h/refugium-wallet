@@ -1168,11 +1168,11 @@ impl OpenFile {
         })
     }
 
-    /// Remove `item` and every record it holds, with `save`'s checks and
-    /// write; an `item` not in the body is `Changed`.
-    pub fn delete_item(&mut self, item: [u8; 16]) -> Result<(), SaveError> {
+    /// Remove the item at place `at` of the body and every record it holds, with `save`'s
+    /// checks and write; a place with no item of id `item` is `Changed`.
+    pub fn delete_item(&mut self, at: usize, item: [u8; 16]) -> Result<(), SaveError> {
         self.commit(|body, _| {
-            let at = body.items.iter().position(|i| i.id == item)?;
+            body.items.get(at).filter(|i| i.id == item)?;
             body.items.remove(at);
             Some(())
         })
