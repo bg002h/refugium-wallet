@@ -10,7 +10,7 @@ mod watch_support;
 use bitcoin::bip32::Xpub;
 use bitcoin::secp256k1::Secp256k1;
 use miniscript::{Descriptor, DescriptorPublicKey};
-use mr_codec::api::{ExportRequest, Io, Network, Outcome, Report, VerifyRequest, WatchDescriptor};
+use mr_codec::api::{ExportRequest, Io, Network, Outcome, VerifyRequest, WatchDescriptor};
 use refugium_view::restore::{RealApi, RestoreApi};
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -129,7 +129,7 @@ fn stored_wallets_restore_from_short_and_long_plates_to_the_stored_addresses() {
                 .filter(|(at, _)| at.0 == e && at.1 == s && at.2 == d.change)
             {
                 let address = parsed
-                    .at_derivation_index(at.3)
+                    .derive_at_index(at.3)
                     .unwrap()
                     .address(bitcoin::Network::Signet)
                     .unwrap();
