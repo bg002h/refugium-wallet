@@ -172,7 +172,7 @@ pub enum HeirCard {
     Open,
 }
 
-/// The four consents this round offers (§8.3 "Consents at step 4").
+/// The consents this round offers (§8.3 "Consents at step 4").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Consent {
     /// `same_seed`.
@@ -185,10 +185,12 @@ pub enum Consent {
     LockupNoWindow,
     /// `hot_cold_seed` (Build my own, S4-8).
     HotColdSeed,
+    /// `accept_set_end`: the set ends before the planned years. Offered at every level.
+    AcceptSetEnd,
 }
 
 impl Consent {
-    /// The four, in the request's order.
+    /// The four that only Advanced shows, in the request's order.
     pub const ALL: [Consent; 4] = [
         Consent::SameSeed,
         Consent::ReorderSlot,
@@ -197,7 +199,8 @@ impl Consent {
     ];
 
     /// mr's flag: a refusal "names" the consent when its `mr: ` line or its
-    /// `override: ` line holds it (UI §8.3); the tick's label.
+    /// `override: ` line holds it (UI §8.3); the tick's label, but for `hot_cold_seed` and
+    /// `accept_set_end`.
     pub fn flag(self) -> &'static str {
         match self {
             Consent::SameSeed => "--same-seed",
@@ -205,16 +208,18 @@ impl Consent {
             Consent::LockupSlot => "--lockup-slot",
             Consent::LockupNoWindow => "--lockup-no-window",
             Consent::HotColdSeed => "--hot-cold-seed",
+            Consent::AcceptSetEnd => "--accept-set-end",
         }
     }
 
-    /// The five, in the request's order.
-    pub const EVERY: [Consent; 5] = [
+    /// The six, in the request's order.
+    pub const EVERY: [Consent; 6] = [
         Consent::SameSeed,
         Consent::ReorderSlot,
         Consent::LockupSlot,
         Consent::LockupNoWindow,
         Consent::HotColdSeed,
+        Consent::AcceptSetEnd,
     ];
 
     /// The consent of mr's flag.
@@ -229,8 +234,24 @@ impl Consent {
             Consent::LockupSlot => 2,
             Consent::LockupNoWindow => 3,
             Consent::HotColdSeed => 4,
+            Consent::AcceptSetEnd => 5,
         }
     }
+}
+
+/// The words of `mr`'s set-end refusal (`set_end_verdict`) that each of its lines holds.
+const SET_END_LINE: &str = "before the tip plus the horizon (";
+
+/// `mr`'s set-end lines in `panel`, joined; `None` when it has none. A made card prints the
+/// refusal's line too, and its `warning: ` line beside it, which is not taken.
+fn set_end_words(panel: &Panel) -> Option<String> {
+    let lines: Vec<&str> = panel
+        .lines()
+        .iter()
+        .filter(|l| !l.text.starts_with("warning: ") && l.text.contains(SET_END_LINE))
+        .map(|l| l.text.strip_prefix("mr: ").unwrap_or(&l.text))
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("; "))
 }
 
 /// Whether an input that starts a job may be pressed, and why not.
@@ -654,7 +675,7 @@ struct Minted {
     kit_saved: BTreeMap<(String, String), PathBuf>,
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
-    consents: [bool; 5],
+    consents: [bool; 6],
     /// The Creator's seed letter M and emergency key letter E as the Mint's request had
     /// them (S6-4); never re-read from the live model.
     creator_letters: Option<(Option<char>, Option<char>)>,
@@ -693,6 +714,9 @@ pub struct CreateModel {
     letter_moved: Option<(menu::seeds::SeedId, char, char, menu::seeds::SeedId)>,
     /// The tip of the latest refusal that named `hot_cold_seed`, for its label.
     refusal_tip: Option<Tip>,
+    /// `mr`'s own words that the set ends before the planned years, as its latest refusal or
+    /// made card printed them: the `accept_set_end` tick's label.
+    set_end: Option<String>,
     /// The open person picker (S4-5).
     picker: Option<menu::path::Picker>,
     /// The path whose editor is open (one at a time).
@@ -736,8 +760,8 @@ pub struct CreateModel {
     /// a Mint).
     generation: Identity,
     path_generation: Identity,
-    consents: [bool; 5],
-    named: [bool; 5],
+    consents: [bool; 6],
+    named: [bool; 6],
     latest_names_consent: bool,
     minted: Option<Minted>,
     /// Where the plate list gets each seat's plate; the default calls mr.
@@ -836,6 +860,7 @@ impl CreateModel {
             words_qr: false,
             letter_moved: None,
             refusal_tip: None,
+            set_end: None,
             picker: None,
             editor: None,
             plane_notices: Vec::new(),
@@ -864,8 +889,8 @@ impl CreateModel {
             wallet: Identity::new(),
             generation: Identity::new(),
             path_generation: Identity::new(),
-            consents: [false; 5],
-            named: [false; 5],
+            consents: [false; 6],
+            named: [false; 6],
             latest_names_consent: false,
             minted: None,
             plate_source: std::sync::Arc::new(late::MrPlates),
@@ -2694,7 +2719,7 @@ impl CreateModel {
 
     /// A refusal's lines at `tip`: each consent whose flag a line holds is
     /// named (its tick is offered). Only the four consents Guided does not
-    /// show make the "Switch to Advanced" text.
+    /// show ([`Consent::ALL`]) make the "Switch to Advanced" text.
     pub fn note_refusal(&mut self, lines: &[String], tip: Tip) {
         let mut names = false;
         for c in Consent::EVERY {
@@ -2702,7 +2727,7 @@ impl CreateModel {
                 self.named[c.index()] = true;
                 if c == Consent::HotColdSeed {
                     self.refusal_tip = Some(tip);
-                } else {
+                } else if Consent::ALL.contains(&c) {
                     names = true;
                 }
             }
@@ -4321,10 +4346,14 @@ impl CreateModel {
     fn take_result(
         &mut self,
         r: run::Called,
-        consents: [bool; 5],
+        consents: [bool; 6],
         creator_letters: Option<(Option<char>, Option<char>)>,
         now: u64,
     ) {
+        // A refusal and the card made with the tick print the same line.
+        if let Some(words) = set_end_words(&r.panel) {
+            self.set_end = Some(words);
+        }
         let shown_code = r.shown_code();
         match (r.code, r.card) {
             (0, Some(card)) => {
@@ -4508,13 +4537,13 @@ impl CreateModel {
         self.consents[c.index()]
     }
 
-    /// The consent ticks Advanced shows: each consent a refusal named this
-    /// session, or ticked. None in Guided.
+    /// The consent ticks shown: each consent a refusal named this session, or ticked.
+    /// Guided shows only `hot_cold_seed` and `accept_set_end`.
     pub fn consent_offers(&self, node: &Node) -> Vec<ConsentOffer> {
         let gate = self.mint_gate(node);
         Consent::EVERY
             .into_iter()
-            .filter(|c| self.level == Level::Advanced || *c == Consent::HotColdSeed)
+            .filter(|c| self.level == Level::Advanced || !Consent::ALL.contains(c))
             // `hot_cold_seed` is Build my own's (UI §8.3 "Fields left at
             // their default"): a preset neither offers nor sends it.
             .filter(|c| *c != Consent::HotColdSeed || self.entry == Entry::BuildMyOwn)
@@ -4529,8 +4558,15 @@ impl CreateModel {
     }
 
     /// A consent tick's label: mr's flag, but for `hot_cold_seed`, whose label
-    /// names the seeds (S4-8) when it can.
+    /// names the seeds (S4-8) when it can, and `accept_set_end`, whose label is
+    /// what `mr` said.
     fn consent_label(&self, c: Consent) -> String {
+        if c == Consent::AcceptSetEnd {
+            return match &self.set_end {
+                Some(words) => refugium_words::create::i_accept_the_set_ends_as(words),
+                None => refugium_words::create::I_ACCEPT_THE_SET_ENDS.to_owned(),
+            };
+        }
         if c == Consent::HotColdSeed
             && let Some(l) = self.refusal_tip.and_then(|t| self.hot_cold_label(t))
         {

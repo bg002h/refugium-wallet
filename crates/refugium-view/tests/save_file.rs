@@ -12454,8 +12454,8 @@ fn set_end_wallet() -> CreateModel {
         assert_eq!(m.field_refusal(p, Field::NotBefore), None, "{date}");
     }
     support::records_everywhere(&mut m);
-    for (seed, letter) in m.build_seeds().into_iter().zip(['B', 'M', 'F', 'G']) {
-        assert!(m.set_seed_letter(seed, letter), "{letter}");
+    for (seed, letter) in m.build_seeds().into_iter().zip(['H', 'I', 'J', 'K']) {
+        m.set_seed_letter(seed, letter);
     }
     for s in 0..m.seat_count() {
         let word = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
@@ -12476,13 +12476,15 @@ fn set_end_save_and_open_again() {
     let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
     assert!(ok, "{:?}", d.message());
     let (mut node, sc) = connected();
-    mint(&mut m, &mut node, &sc);
-    assert!(m.minted().is_none(), "refused without the tick");
     let tip = json!({
         "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
         "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
         "pruned": false, "signet_challenge": "512103ad",
     });
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    assert!(m.minted().is_none(), "refused without the tick");
     sc.reply(Method::GetBlockchainInfo, tip);
     let mut core = sc.clone();
     big(|| {

@@ -8,14 +8,17 @@ use refugium_node::node::Tip;
 
 use super::run::{self, Called, CreateApi, Inputs};
 use super::{CreateModel, Entry};
+use crate::saveload::format::{KIND_MINT_REPLAY, KIND_MINT_REPLAY_SET_END};
 
 /// The Mint replay record's length: the tip's blocks and median time, the clock (each a u64
 /// LE), then one byte of consents.
 pub const REPLAY_LEN: usize = 25;
 
-/// The bits of the consents byte that mean a consent: bit 0 `same_seed` to bit 4
-/// `hot_cold_seed`, in the order of [`Consent::EVERY`].
+/// The bits of the consents byte that mean a consent, in the order of [`Consent::EVERY`]:
+/// bit 0 `same_seed` to bit 4 `hot_cold_seed` in a [`KIND_MINT_REPLAY`] record, and to bit 5
+/// `accept_set_end` in a [`KIND_MINT_REPLAY_SET_END`] record.
 const CONSENT_BITS: u8 = 0b1_1111;
+const SET_END_CONSENT_BITS: u8 = 0b11_1111;
 
 /// What a finished setup keeps of the Mint that made its card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,11 +28,21 @@ pub struct MintReplay {
     /// The clock the Mint's request was built with (Unix seconds).
     pub now: u64,
     /// The consents the card was minted under: `same_seed`, `reorder_slot`, `lockup_slot`,
-    /// `lockup_no_window`, `hot_cold_seed`.
-    pub consents: [bool; 5],
+    /// `lockup_no_window`, `hot_cold_seed`, `accept_set_end`.
+    pub consents: [bool; 6],
 }
 
 impl MintReplay {
+    /// The record's kind: a replay with `accept_set_end` is a form of its own, which a
+    /// reader that does not know it never reads in part.
+    pub fn kind(&self) -> u16 {
+        if self.consents[5] {
+            KIND_MINT_REPLAY_SET_END
+        } else {
+            KIND_MINT_REPLAY
+        }
+    }
+
     /// The record's 25 bytes.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut v = Vec::with_capacity(REPLAY_LEN);
@@ -46,16 +59,22 @@ impl MintReplay {
         v
     }
 
-    /// The record `bytes` hold; `None` for any other length, or with bits 5 to 7 set.
-    pub fn from_bytes(bytes: &[u8]) -> Option<MintReplay> {
-        if bytes.len() != REPLAY_LEN || bytes[REPLAY_LEN - 1] & !CONSENT_BITS != 0 {
+    /// The record of `kind` that `bytes` hold; `None` for another kind or length, or with
+    /// a bit set that the kind has no consent for.
+    pub fn from_bytes(kind: u16, bytes: &[u8]) -> Option<MintReplay> {
+        let bits = match kind {
+            KIND_MINT_REPLAY => CONSENT_BITS,
+            KIND_MINT_REPLAY_SET_END => SET_END_CONSENT_BITS,
+            _ => return None,
+        };
+        if bytes.len() != REPLAY_LEN || bytes[REPLAY_LEN - 1] & !bits != 0 {
             return None;
         }
         let u64_at = |at: usize| -> Option<u64> {
             Some(u64::from_le_bytes(bytes.get(at..at + 8)?.try_into().ok()?))
         };
         let byte = bytes[REPLAY_LEN - 1];
-        let mut consents = [false; 5];
+        let mut consents = [false; 6];
         for (i, on) in consents.iter_mut().enumerate() {
             *on = byte & (1 << i) != 0;
         }
@@ -84,7 +103,7 @@ pub struct ReplayCall {
 pub struct ReplayDone {
     /// `None` when the call was not made (the Mint's own refusals before the call).
     pub(crate) result: Option<Called>,
-    pub(crate) consents: [bool; 5],
+    pub(crate) consents: [bool; 6],
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// W2-11: the label plate's run, when the item had it added (`None` too when it was
     /// not made).

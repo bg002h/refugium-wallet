@@ -55,8 +55,8 @@ pub(crate) struct Inputs {
     pub(crate) heir_card: Vec<String>,
     pub(crate) keys: Vec<String>,
     /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`,
-    /// `hot_cold_seed`.
-    pub(crate) consents: [bool; 5],
+    /// `hot_cold_seed`, `accept_set_end`.
+    pub(crate) consents: [bool; 6],
     /// Build my own: the Creator's seed letter M and emergency key letter E, as the
     /// request's seat map has them (S6-4).
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
@@ -314,8 +314,10 @@ impl Inputs {
             lockup_slot,
             lockup_no_window,
             hot_cold_seed,
+            accept_set_end,
         ] = self.consents;
         r.hot_cold_seed = hot_cold_seed;
+        r.accept_set_end = accept_set_end;
         r.same_seed = same_seed;
         r.reorder_slot = reorder_slot;
         r.lockup_slot = lockup_slot;
@@ -539,7 +541,7 @@ pub struct MintDone {
     pub(crate) generation: Identity,
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
-    pub(crate) consents: [bool; 5],
+    pub(crate) consents: [bool; 6],
     /// The Creator's letters (M, E) the call was made with (S6-4).
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: the refusal made before the call, which was not made.

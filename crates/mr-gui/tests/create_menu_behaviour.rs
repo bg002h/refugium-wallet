@@ -2143,7 +2143,10 @@ fn set_end_tick_on_screen_makes_the_wallet() {
     let labels: Vec<String> = consents.iter().map(|c| c.label.to_string()).collect();
     assert_eq!(labels.len(), 1, "{labels:?}");
     let label = labels[0].clone();
-    assert!(label.starts_with("I accept: slot 0 ends at epoch "), "{label}");
+    assert!(
+        label.starts_with("I accept: slot 0 ends at epoch "),
+        "{label}"
+    );
     assert!(
         label.ends_with("; funds received after the set ends need a new set to leave by."),
         "{label}"

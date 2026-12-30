@@ -30,7 +30,7 @@ fn minted(m: &mut CreateModel) {
         m.edit_key(s, menu_records::record(W[s % 7], s as u32));
     }
     m.set_sibling_tick(true);
-    m.consents = [true; 5];
+    m.consents = [true; 6];
     let call = ReplayCall {
         inputs: m.inputs(),
         tip: Tip {

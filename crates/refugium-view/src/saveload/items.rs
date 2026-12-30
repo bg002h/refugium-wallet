@@ -3,8 +3,8 @@
 use super::file::Clock;
 use super::format::{
     Body, Item, KIND_BACKUP_STATUS, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT,
-    KIND_KIT_NOTES, KIND_MINT_REPLAY, KIND_NAME, KIND_WALK_INPUT, KIND_WALK_RECORD,
-    KIND_WALLET_STATE, Record,
+    KIND_KIT_NOTES, KIND_MINT_REPLAY, KIND_MINT_REPLAY_SET_END, KIND_NAME, KIND_WALK_INPUT,
+    KIND_WALK_RECORD, KIND_WALLET_STATE, Record,
 };
 use super::texts::KIND_MINTED_UNENGRAVED;
 use crate::create::a10::KitsStatus;
@@ -222,6 +222,19 @@ fn only_record(item: &Item, kind: u16) -> Option<&Record> {
     all.next().is_none().then_some(first)
 }
 
+/// The item's Mint replay: exactly one record of the two replay kinds, and it reads.
+fn replay_record(item: &Item) -> Option<MintReplay> {
+    let mut all = item
+        .records
+        .iter()
+        .filter(|r| [KIND_MINT_REPLAY, KIND_MINT_REPLAY_SET_END].contains(&r.kind));
+    let first = all.next()?;
+    if all.next().is_some() {
+        return None;
+    }
+    MintReplay::from_bytes(first.kind, &first.data)
+}
+
 /// What `item` keeps for Continue, when it is a finished setup that can continue: exactly one
 /// Create draft record that loads and exactly one valid Mint replay record, and it opens in
 /// Restore as well (D1, D11).
@@ -230,7 +243,7 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
         return None;
     }
     let draft = only_record(item, KIND_CREATE_DRAFT)?.data.clone();
-    let replay = MintReplay::from_bytes(&only_record(item, KIND_MINT_REPLAY)?.data)?;
+    let replay = replay_record(item)?;
     let mut model = CreateModel::new();
     if !model.from_draft(&draft) {
         return None;
@@ -407,6 +420,7 @@ pub fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
         tier: 2,
         data: data.into_bytes(),
     };
+    let replay = create.mint_replay()?;
     let mut records = vec![
         text(KIND_CARD_TEXT, card.strings.join("\n")),
         text(KIND_CARD_DIGEST, card.digest.clone()),
@@ -417,9 +431,9 @@ pub fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
             data: create.to_draft(),
         },
         Record {
-            kind: KIND_MINT_REPLAY,
+            kind: replay.kind(),
             tier: 2,
-            data: create.mint_replay()?.to_bytes(),
+            data: replay.to_bytes(),
         },
     ];
     if let Some((input, record)) = create.walk_bytes() {

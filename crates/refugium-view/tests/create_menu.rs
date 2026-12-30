@@ -9285,7 +9285,10 @@ fn set_end_refused_then_made(level: Level) {
     let (code, card, text) = set_end_mr(&m, true);
     assert_eq!(code, 0, "{text}");
     assert!(!card.is_empty());
-    assert_eq!(minted.strings, card, "the card of `mr create --accept-set-end`");
+    assert_eq!(
+        minted.strings, card,
+        "the card of `mr create --accept-set-end`"
+    );
     let offers = m.consent_offers(&node);
     assert_eq!(offers[0].label, label, "the label stays after the Mint");
     assert!(offers[0].ticked && m.save_gate().enabled);
