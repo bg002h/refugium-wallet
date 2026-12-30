@@ -12465,6 +12465,81 @@ fn set_end_wallet() -> CreateModel {
     m
 }
 
+/// With a second refuge `mr`'s set-end line names the shape, which its output for the
+/// made card does not. The box must keep the refusal's words across a save and a
+/// reopening, or the next Make would ask again.
+#[test]
+fn set_end_reopened_wallet_keeps_its_words() {
+    let dir = scratch("set-end-reopen-words");
+    let svc = std_p1b(&dir);
+    let path = dir.join("w.dat");
+    let mut m = set_end_wallet();
+    let [alice, bob, ..] = m.people()[..] else {
+        panic!("three people")
+    };
+    let everyday = m.add_refuge(Band::Middle).unwrap();
+    m.open_picker(everyday);
+    m.picker_tick(alice, true);
+    m.picker_tick(bob, true);
+    m.picker_choose(PathKind::Multisig);
+    m.picker_add().expect("the path is added");
+    m.set_needs_tick(everyday, true);
+    support::records_everywhere(&mut m);
+    for s in 0..m.seat_count() {
+        let word = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
+        m.edit_key(s, menu_records::record(word, s as u32));
+    }
+    m.set_sibling_tick(true);
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let (mut node, sc) = connected();
+    let tip = json!({
+        "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+        "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::AcceptSetEnd,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some(), "{:?}", m.job_text());
+    let strings = m.minted().unwrap().strings.clone();
+    let label = m.consent_offers(&node)[0].label.clone();
+    assert!(label.contains("shape 0: "), "{label}");
+    assert!(mint_save(&mut session, &m), "the Mint saves at once");
+    let mut none = RestoreModel::new();
+    let Closing::Ended = session.press_close_with(&mut m, &mut none) else {
+        panic!("nothing is due")
+    };
+    session.close();
+
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    press_and_run(&mut session, &mut create, &RealApi);
+    assert_eq!(create.minted().expect("made again").strings, strings);
+    let (mut node, sc) = connected();
+    assert_eq!(create.consent_offers(&node)[0].label, label);
+    sc.reply(Method::GetBlockchainInfo, tip);
+    let mut core = sc.clone();
+    big(|| create.mint(&mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    assert!(
+        create.consent_ticked(Consent::AcceptSetEnd),
+        "the same words are not asked again"
+    );
+    assert_eq!(create.minted().expect("made").strings, strings);
+}
+
 #[test]
 fn set_end_save_and_open_again() {
     use refugium_view::create::MintReplay;

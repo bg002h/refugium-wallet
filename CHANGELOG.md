@@ -13,7 +13,8 @@ the crates still take version 0.1.0-alpha.1.
   one. Cards without keys do not change.
 - Create: `mr` refuses a wallet whose set ends before the tip plus 10 years (two
   dates about a year or more apart can do this), and the page now offers a box to
-  accept that.
+  accept that. The tick holds only for the words the box showed: when a later Mint
+  would give other words, it makes no card and offers the box again, unticked.
 - A wallet with a wait that somebody else can spend from now (a second path of its
   policy is open at any time) no longer says "Plenty of time". Its page lists "Who
   can spend, and from when", as the page of a wallet without a wait does, and the

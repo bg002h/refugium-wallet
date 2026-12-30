@@ -7,7 +7,7 @@
 use refugium_node::node::Tip;
 
 use super::run::{self, Called, CreateApi, Inputs};
-use super::{CreateModel, Entry};
+use super::{Consent, CreateModel, Entry};
 use crate::saveload::format::{KIND_MINT_REPLAY, KIND_MINT_REPLAY_SET_END};
 
 /// The Mint replay record's length: the tip's blocks and median time, the clock (each a u64
@@ -104,6 +104,8 @@ pub struct ReplayDone {
     /// `None` when the call was not made (the Mint's own refusals before the call).
     pub(crate) result: Option<Called>,
     pub(crate) consents: [bool; 6],
+    /// The set-end box's words, when the card was made with that consent.
+    pub(crate) set_end: Option<String>,
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// W2-11: the label plate's run, when the item had it added (`None` too when it was
     /// not made).
@@ -117,10 +119,15 @@ pub fn run_replay(c: ReplayCall, api: &dyn CreateApi) -> ReplayDone {
     let consents = inputs.consents;
     let creator_letters = inputs.creator_letters;
     let result = run::mint_at_tip(&inputs, tip, api).ok();
+    // The box's words are those of `mr`'s refusal, not of its lines for the made card.
+    let set_end = consents[Consent::AcceptSetEnd.index()]
+        .then(|| run::set_end_asked(&inputs, tip, api))
+        .flatten();
     let label = label.and_then(|(i, t)| run::label_call(&i, t, api).ok());
     ReplayDone {
         result,
         consents,
+        set_end,
         creator_letters,
         label,
     }
@@ -193,6 +200,7 @@ impl CreateModel {
         // W2-11: whether the item had its label plate added (the Mint's result resets it).
         let label = m.sitting.label;
         let hot = m.sitting.hot.clone();
+        m.set_end = done.set_end;
         m.take_result(called, done.consents, done.creator_letters, replay.now);
         if hot.backup_binding.is_some() && m.sitting.hot.backup_binding == hot.backup_binding {
             m.sitting.hot.backups = hot.backups;

@@ -676,6 +676,8 @@ struct Minted {
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
     consents: [bool; 6],
+    /// The set-end box's words when the card was made.
+    set_end: Option<String>,
     /// The Creator's seed letter M and emergency key letter E as the Mint's request had
     /// them (S6-4); never re-read from the live model.
     creator_letters: Option<(Option<char>, Option<char>)>,
@@ -4220,6 +4222,7 @@ impl CreateModel {
             wallet: self.wallet.clone(),
             generation: self.generation.clone(),
             now: self.now,
+            set_end: self.set_end.clone(),
         })
     }
 
@@ -4350,13 +4353,29 @@ impl CreateModel {
         creator_letters: Option<(Option<char>, Option<char>)>,
         now: u64,
     ) {
-        // A refusal and the card made with the tick print the same line.
-        if let Some(words) = set_end_words(&r.panel) {
-            self.set_end = Some(words);
+        // The box shows the words of `mr`'s refusal (the lines for a made card do not name
+        // the shape). A tick covers only the words shown: other words untick it, and no card
+        // made under it stays.
+        let set_end = Consent::AcceptSetEnd.index();
+        let words = set_end_words(&r.panel);
+        if r.code != 0 && words.is_some() && words != self.set_end {
+            if consents[set_end] {
+                self.consents[set_end] = false;
+                self.clear_card();
+            }
+            self.set_end = words;
+        } else if self.set_end.is_none() {
+            self.set_end = words;
         }
         let shown_code = r.shown_code();
         match (r.code, r.card) {
             (0, Some(card)) => {
+                // Made without it: nothing ends early, so the tick and its box go.
+                if !consents[set_end] {
+                    self.consents[set_end] = false;
+                    self.named[set_end] = false;
+                    self.set_end = None;
+                }
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
                 if same.is_none() {
                     self.cards_minted += 1;
@@ -4431,6 +4450,7 @@ impl CreateModel {
                     saved_path,
                     kit_saved,
                     consents,
+                    set_end: self.set_end.clone(),
                     creator_letters,
                     now,
                     late: late::Late::default(),
@@ -4500,10 +4520,17 @@ impl CreateModel {
             return Err(gate);
         }
         let i = c.index();
-        let retick = !self.consents[i] && self.minted.as_ref().is_some_and(|m| m.consents[i]);
+        let kept = self.minted.as_ref().filter(|m| m.consents[i]);
+        // A card made under other set-end words is not the one this tick is for.
+        let other_words =
+            c == Consent::AcceptSetEnd && kept.is_some_and(|m| m.set_end != self.set_end);
+        let retick = !self.consents[i] && kept.is_some() && !other_words;
         self.consents[i] = true;
         if retick {
             return Ok(None);
+        }
+        if other_words {
+            self.clear_card();
         }
         self.begin_mint(node).map(Some)
     }

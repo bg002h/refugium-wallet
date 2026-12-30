@@ -12,6 +12,7 @@ use refugium_node::identity::Identity;
 use refugium_node::job::{JobEnd, JobRun};
 use refugium_node::node::{Clock, Ticket, Tip};
 
+use super::{Consent, set_end_words};
 use crate::mr_panel::Panel;
 
 /// Default network used by the standalone Signet examples.
@@ -468,6 +469,42 @@ pub(super) fn mint_at_tip(
     Ok(call(api, request, Some(tip), &inputs.stdin()))
 }
 
+/// A Mint at `tip` as the holder ticked it. A ticked `accept_set_end` covers only the words
+/// its box showed (`shown`), so `mr` is asked without it first. Only a refusal with those
+/// very words is answered with the tick; any other refusal is the result. A card `mr` makes
+/// without it is returned as made without it. With the call, the consents it was made with:
+/// for a refusal, the ticked ones.
+fn mint_as_ticked(
+    inputs: &Inputs,
+    tip: Tip,
+    api: &dyn CreateApi,
+    shown: Option<&str>,
+) -> Result<(Called, [bool; 6]), String> {
+    let set_end = Consent::AcceptSetEnd.index();
+    if !inputs.consents[set_end] {
+        return Ok((mint_at_tip(inputs, tip, api)?, inputs.consents));
+    }
+    let mut without = inputs.clone();
+    without.consents[set_end] = false;
+    let asked = mint_at_tip(&without, tip, api)?;
+    if asked.code == 0 {
+        return Ok((asked, without.consents));
+    }
+    let words = set_end_words(&asked.panel);
+    if words.is_some() && words.as_deref() == shown {
+        return Ok((mint_at_tip(inputs, tip, api)?, inputs.consents));
+    }
+    Ok((asked, inputs.consents))
+}
+
+/// The words `mr` has for the set ending early at `tip`, asked without the consent for it.
+pub(super) fn set_end_asked(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Option<String> {
+    let mut without = inputs.clone();
+    without.consents[Consent::AcceptSetEnd.index()] = false;
+    let asked = mint_at_tip(&without, tip, api).ok()?;
+    set_end_words(&asked.panel)
+}
+
 /// W2-11 item 2: the Mint's request again at `tip` with `root_label_set_id`; `Err` is the
 /// refusal text when a working file could not be written (no call is made).
 pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Result<Called, String> {
@@ -515,6 +552,8 @@ pub struct MintCall {
     pub(crate) generation: Identity,
     /// The model's clock when the job started (the replay record's).
     pub(crate) now: u64,
+    /// The words the set-end box showed ([`mint_as_ticked`]).
+    pub(crate) set_end: Option<String>,
 }
 
 impl MintCall {
@@ -566,16 +605,20 @@ pub fn run_mint(
         wallet,
         generation,
         now,
+        set_end,
     } = c;
-    let consents = inputs.consents;
+    let mut consents = inputs.consents;
     let creator_letters = inputs.creator_letters;
     let mut refusal = None;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let result = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => match mint_at_tip(&inputs, tip, api) {
-                Ok(result) => Some(result),
+            (Ok(_), Some(tip)) => match mint_as_ticked(&inputs, tip, api, set_end.as_deref()) {
+                Ok((result, made_with)) => {
+                    consents = made_with;
+                    Some(result)
+                }
                 Err(reason) => {
                     refusal = Some(reason);
                     None
