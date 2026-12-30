@@ -7,7 +7,7 @@ use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, Tip, epoch_numeral, epoch_title};
 use crate::dashboard::grid::lead_blocks;
 use crate::epoch::Kind;
-use crate::wallet::label::{Passed, Reading, read_label};
+use crate::wallet::label::{Passed, Reading, date_can_come_first, read_label};
 
 use super::ActionKind;
 
@@ -283,7 +283,16 @@ fn before_wait(r: &Reading, f: &Facts) -> Option<(TileView, String, Option<u64>)
     let caption = if amber {
         NEARLY_OVER.to_owned()
     } else {
-        format!("Opens in {}", wait_in(l).unwrap_or_default())
+        let mut s = format!("Opens in {}", wait_in(l).unwrap_or_default());
+        if let Some(d) = r
+            .calendar_date
+            .as_ref()
+            .filter(|d| date_can_come_first(d, h, (f.blocks, f.mediantime)))
+        {
+            s.push_str(", ");
+            s.push_str(&refugium_words::variants::or_on_if_that_comes_first(d));
+        }
+        s
     };
     let arc = Some(
         u32::try_from((u128::from(l) * 1000 / u128::from(full.max(1))).min(1000)).unwrap_or(1000),
@@ -541,6 +550,12 @@ pub(crate) fn name_the_wait(
     }
 }
 
+/// Whether the After `line` gives every condition of a wait wallet that also has an heir's own block:
+/// that block alone would name the coins' opening too late.
+fn conditions_only(r: &Reading, line: &str, open: Option<u64>) -> bool {
+    open.is_none() && line != OPEN_NOW && r.is_wait && r.epoch_date.is_some()
+}
+
 /// The Details table.
 pub fn details(f: &Facts) -> Vec<DetailRow> {
     let deposits = if f.deposits == 1 {
@@ -629,11 +644,13 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             let [fee, arrives] = fee_rows(f, crate::variants::ARRIVES_LABEL.to_owned());
             rows.extend([fee, arrives]);
             if let Some(rt) = f.tgt_label.and_then(read_label) {
-                let (_, open) = after_line(&rt, f, f.e);
+                let (line, open) = after_line(&rt, f, f.e);
                 let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
                 let k4 = crate::variants::opening_of(Some(&rt), rt.coin_open_height(f.blocks + 1))
                     == crate::variants::Opening::K4;
-                if let (Some(h), false) = (h, k4) {
+                if !k4 && conditions_only(&rt, &line, open) {
+                    rows.push(row(OPENS_ROW, line));
+                } else if let (Some(h), false) = (h, k4) {
                     let mut value = match about(h, f) {
                         Some(a) => format!("{} · {a}", format::block(h as i64)),
                         None => format::block(h as i64),
@@ -659,9 +676,11 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                 fee_rows(f, refugium_words::variants::arrives_in(epoch_title(f.t)));
             rows.extend([fee, arrives]);
             if let Some(rt) = f.tgt_label.and_then(read_label) {
-                let (_, open) = after_line(&rt, f, f.t);
+                let (line, open) = after_line(&rt, f, f.t);
                 let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
-                if let Some(h) = h {
+                if conditions_only(&rt, &line, open) {
+                    rows.push(row(OPENS_ROW, line));
+                } else if let Some(h) = h {
                     let mut value = match about(h, f) {
                         Some(a) => format!("{} · {a}", format::block(h as i64)),
                         None => format::block(h as i64),

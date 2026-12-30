@@ -4043,8 +4043,9 @@ fn scp_label_parts_both_dates() {
     let past = format!(
         "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 300,000 {BAND}; @1 from 2033-05-18"
     );
+    // Both come before a wait that starts now ends.
     let ahead = format!(
-        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 {BAND}; @1 from 2033-05-18"
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,020,000 {BAND}; @1 from 2027-03-18"
     );
     let e0 = fmt::epoch_title(0);
     let e1 = fmt::epoch_title(1);
@@ -4090,26 +4091,26 @@ fn scp_label_parts_both_dates() {
         ActionKind::Refresh,
     );
     let block = f.view().block.expect("the inside-the-lead block");
-    let when = at(1_260_000);
+    let when = at(1_020_000);
     let wait = wallet::read_label(&fb_label(&ahead))
         .unwrap()
         .wait_words
         .unwrap();
     assert_eq!(
         block.heading.as_deref(),
-        Some(format!("{e1} opens to your heirs at {when} or on 2033-05-18, whichever comes first, before this new wait ends").as_str()),
+        Some(format!("{e1} opens to your heirs at {when} or on 2027-03-18, whichever comes first, before this new wait ends").as_str()),
         "T-AC-40"
     );
     assert_eq!(
         block.lines[0],
         format!(
-            "{e1} opens to your heirs at {when} or on 2033-05-18, whichever comes first, whatever the wait. A refresh starts each coin's wait of {wait} again, but from then your heirs can spend these coins, before that wait ends."
+            "{e1} opens to your heirs at {when} or on 2027-03-18, whichever comes first, whatever the wait. A refresh starts each coin's wait of {wait} again, but from then your heirs can spend these coins, before that wait ends."
         ),
         "T-AC-41"
     );
     assert_eq!(
         block.tick.unwrap().label,
-        "I know my heir can spend this from block 1,260,000 or 2033-05-18, whichever comes first.",
+        "I know my heir can spend this from block 1,020,000 or 2027-03-18, whichever comes first.",
         "T-AC-42"
     );
     let t = fb(&ahead, 1, FallbackKind::InsideLead);
@@ -4147,7 +4148,7 @@ fn scpp_ack_texts_calendar() {
         "no height with a calendar date"
     );
     assert_eq!(block.sentence.unwrap().sentence, T_AC_22);
-    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18";
+    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2027-03-18";
     let f = act(
         &[(0, 1, cal)],
         (0, 1),
@@ -4163,19 +4164,19 @@ fn scpp_ack_texts_calendar() {
         .unwrap();
     assert_eq!(
         block.heading.as_deref(),
-        Some(format!("{e1} opens to your heirs on 2033-05-18, before this new wait ends").as_str()),
+        Some(format!("{e1} opens to your heirs on 2027-03-18, before this new wait ends").as_str()),
         "T-AC-36"
     );
     assert_eq!(
         block.lines[0],
         format!(
-            "{e1} opens to your heirs on 2033-05-18, whatever the wait. A refresh starts each coin's wait of {wait} again, but from that date your heirs can spend these coins, before that wait ends."
+            "{e1} opens to your heirs on 2027-03-18, whatever the wait. A refresh starts each coin's wait of {wait} again, but from that date your heirs can spend these coins, before that wait ends."
         ),
         "T-AC-37"
     );
     assert_eq!(
         block.tick.unwrap().label,
-        "I know my heir can spend this from 2033-05-18.",
+        "I know my heir can spend this from 2027-03-18.",
         "T-AC-38"
     );
 }

@@ -553,6 +553,40 @@ impl Reading {
         self.coin_open_height_reached(confirmation, Passed::own_day(mediantime))
     }
 
+    /// Whether an heir with a wait can spend a coin confirmed in the next block sooner than every heir
+    /// who has a block or a date and no wait, a block counted as 600 seconds. No such block or date
+    /// is then the coin's first opening, and it does not come before the wait ends.
+    pub(crate) fn wait_ends_first(&self, blocks: u64, mediantime: u64) -> bool {
+        let left = |p: &Part| {
+            p.locks.iter().try_fold(0u64, |most, l| {
+                let left = match l {
+                    Lock::AnyTime => 0,
+                    Lock::Wait { n, seconds: true } => *n,
+                    Lock::Wait { n, .. } => n.saturating_add(1).saturating_mul(600),
+                    Lock::FromHeight(h) => u64::try_from(*h)
+                        .ok()?
+                        .saturating_sub(blocks)
+                        .saturating_mul(600),
+                    Lock::FromDate(d) => u64::try_from(crate::dashboard::grid::date_unix(d)?)
+                        .ok()?
+                        .saturating_sub(mediantime),
+                    Lock::FromNever => return None,
+                };
+                Some(most.max(left))
+            })
+        };
+        let first = |waits: bool| {
+            self.parts
+                .iter()
+                .filter(|p| p.kind != PartKind::Open && (p.kind != PartKind::Date) == waits)
+                .filter_map(left)
+                .min()
+        };
+        first(true)
+            .zip(first(false))
+            .is_some_and(|(wait, own)| wait < own)
+    }
+
     /// Preserve conjunctions and separate paths when there is no single opening height.
     pub(crate) fn spending_conditions(&self) -> String {
         let paths = self

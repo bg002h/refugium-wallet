@@ -53,7 +53,10 @@ pub fn block_text(
     if matches!(&r.floor, Floor::Calendar(_)) && !open && dates == Dates::None {
         return None;
     }
-    if !r.independent_path_open(blocks, mediantime) && (open || dates == Dates::None) {
+    // A block or date that comes after another heir's wait is not the refreshed coins' first opening.
+    if !r.independent_path_open(blocks, mediantime)
+        && (open || dates == Dates::None || r.wait_ends_first(blocks, mediantime))
+    {
         return Some(BlockText {
             heading: Some(refugium_words::variants::review_the_spending_conditions_for(&e_title)),
             body: Some(if open && dates == Dates::None && r.is_wait {

@@ -363,6 +363,20 @@ struct Left {
     name: String,
 }
 
+/// Whether two lists of card strings are one card: the size of the letters, the separators and the
+/// order of the parts say nothing.
+fn same_card(a: &[String], b: &[String]) -> bool {
+    let plain = |card: &[String]| {
+        let mut rows: Vec<String> = card
+            .iter()
+            .map(|r| mr_codec::codex32::strip_separators(r).to_ascii_lowercase())
+            .collect();
+        rows.sort();
+        rows
+    };
+    plain(a) == plain(b)
+}
+
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
 #[derive(Debug, Default)]
 struct Parked {
@@ -861,12 +875,9 @@ impl RestoreModel {
         let before = self.card_values();
         let refused = self.edit_with(|m| m.card.edit(raw));
         let after = self.card_values();
-        if after != before {
-            if let Some(left) = self.left.take_if(|l| l.card == after) {
-                self.wallet_state = Some(left.wallet_state);
-                self.birth_line = left.birth_line;
-                self.catch_up_done = left.catch_up_done;
-                self.device = None;
+        if !same_card(&after, &before) {
+            if self.bring_back(None) {
+                // The state is the card's in the field again.
             } else if let Some(state) = self.wallet_state.take() {
                 // The state (birth, name, scan start, devices) is the card's before the edit.
                 // Code 1 read before a first card is kept: no state is held then.
@@ -889,6 +900,20 @@ impl RestoreModel {
             }
         }
         refused
+    }
+
+    /// Give the card in the field its state back, when it is the one the state left with, whether it
+    /// was typed or scanned. `birth` is a code 1 read with it, for a state that had none.
+    fn bring_back(&mut self, birth: Option<String>) -> bool {
+        let card = self.card_values();
+        let Some(left) = self.left.take_if(|l| same_card(&l.card, &card)) else {
+            return false;
+        };
+        self.wallet_state = Some(left.wallet_state);
+        self.birth_line = left.birth_line.or(birth);
+        self.catch_up_done = left.catch_up_done;
+        self.device = None;
+        true
     }
 
     /// The name of the wallet whose state went when another card was typed over its own (empty

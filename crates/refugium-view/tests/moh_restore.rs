@@ -2322,6 +2322,36 @@ fn deep_read_card_typed_back_brings_its_state_back() {
     assert_eq!(back, (None, m.wallet_state_record()), "before it");
 }
 
+/// The card field was cleared, or holds the same card in capitals: the card scanned again is the
+/// opened wallet's own, and its state comes back as it does when the card is typed.
+#[test]
+fn card_scanned_back_brings_its_state_back() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    sc.clear();
+    run_first_obs(
+        &mut m,
+        &mut node,
+        &sc,
+        || {
+            script_h(&sc, TIP, utc(2026, 12, 14));
+            script_block(&sc, 301_099 - 144);
+        },
+        || observe(&sc, 301_300, Some(&[]), None),
+    );
+    let (node, _sc, mut r) = reopen(&m);
+    r.edit_card("");
+    assert_eq!(r.left_name(), Some("Owner and Heir"));
+    r.scan_public_records(&node, CARD).unwrap();
+    assert_eq!(r.left_name(), None, "it is the same card");
+    assert_eq!(r.wallet_state_record(), m.wallet_state_record());
+    // Letters of another size are the same card: nothing goes.
+    let card = r.card_field().text().to_owned();
+    r.edit_card(&card.to_uppercase());
+    assert_eq!(r.left_name(), None, "capitals");
+    assert_eq!(r.wallet_state_record(), m.wallet_state_record());
+}
+
 /// A wallet's file from one computer, opened on another whose Bitcoin Core holds the same wallet
 /// from a later time only: the start the file knows is the first computer's. An empty list there
 /// says nothing of the blocks before, so the birth stays, and the offer tells from when it looked.

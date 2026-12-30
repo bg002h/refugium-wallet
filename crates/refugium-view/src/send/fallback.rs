@@ -117,7 +117,8 @@ pub fn fallback_text(
                 ack: Ack::Nothing,
             };
         }
-        Floor::Height(_) if r.ordered => {
+        // Another heir's own block, reached, opens the change at once: nothing holds it.
+        Floor::Height(_) if r.ordered && !r.independent_path_open(blocks, mediantime) => {
             if let Some(h) = wallet_open_height(&r, blocks, None) {
                 let h = i64::try_from(h).unwrap_or(i64::MAX);
                 lines.push(
@@ -134,6 +135,12 @@ pub fn fallback_text(
             }
         }
         _ => {}
+    }
+    // An heir's wait ends before the block or date of the others: that is not the change's first
+    // opening, so every condition is given and the sentence is asked.
+    if !r.independent_path_open(blocks, mediantime) && r.wait_ends_first(blocks, mediantime) {
+        lines.push(r.spending_conditions());
+        return sentence(lines);
     }
     let height_reached = |h: i64| u64::try_from(h).is_ok_and(|h| h <= blocks);
     // Open by an anchor-only axis, the label's date still ahead: the dated texts and tick below.

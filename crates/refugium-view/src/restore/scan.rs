@@ -676,6 +676,7 @@ impl Kit {
             }
             m.digest.edit(&self.digest.unwrap_or_default());
             m.birth_line = self.birth;
+            m.bring_back(m.birth_line.clone());
             m.plates = entries(keys);
             m.seat_checks = entries(self.checks.values().map(check_text).collect());
             false
