@@ -341,7 +341,7 @@ def scan_window(text, window):
         if not line.startswith("printf "):
             continue
         words = shlex.split(line)
-        # The first form is printed by mr up to the pinned 4123588e; the one with
+        # The first form is printed by mr up to 4123588e; the one with
         # -rpcclienttimeout=0 by mr from mnemonic-refugium ffb0c39 (master ba9e527f).
         require(
             words[:2] == ["printf", "%s\\n"]

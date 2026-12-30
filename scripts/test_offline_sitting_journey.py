@@ -25,7 +25,7 @@ gui_spec.loader.exec_module(gui)
 
 PREV = "Alice's kit, key D · part 1 of 2"
 LABEL = "Alice's kit, key D · part 2 of 2"
-VALUE = "mk1qpkkk6pp58fjelawj52lhtwzgauuxnqrfal8vu33"
+VALUE = "mk1ppwh20pp36slxcz3j9hdrd5scw0p9288qcpm9q9axr8972ql9yv225mr4f6af738rhal2ncejetd2"
 PROMPT = [
     "Make and check every backup",
     "✓  RECORD PART MATCHED",

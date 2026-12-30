@@ -4560,19 +4560,20 @@ fn step5_kit_cards_example() {
         "Heir · heir1 in mr's text\nSEALED\n3 plates: the Refugium plate; seed plate C; key plate for Ann's seed"
     );
     let other: Vec<&str> = s.other_lines.iter().map(String::as_str).collect();
-    assert_eq!(other.len(), 8, "{other:?}");
+    assert_eq!(other.len(), 9, "{other:?}");
     assert_eq!(other[0], "2 kit mk1 plates + 0 extra plates");
     assert!(
         other[1].starts_with("never store an mk1 plate"),
         "{other:?}"
     );
+    assert_eq!(other[2], mr_codec::ties::SHORTER_PLATE);
     assert!(
-        other[2].starts_with("if this set replaces another"),
+        other[3].starts_with("if this set replaces another"),
         "{other:?}"
     );
-    assert_eq!(other[3], "spending cost of member (0, 0):");
-    assert!(other[4..7].iter().all(|l| l.starts_with("  ")), "{other:?}");
-    assert_eq!(other[7], "the policy has 2 keys");
+    assert_eq!(other[4], "spending cost of member (0, 0):");
+    assert!(other[5..8].iter().all(|l| l.starts_with("  ")), "{other:?}");
+    assert_eq!(other[8], "the policy has 2 keys");
     assert_eq!(s.checklist[0], "closing checklist:");
     assert!(s.checklist.len() > 1);
     assert_eq!(s.mk_note, create::MK_ENCODE_NOTE);
@@ -4712,7 +4713,7 @@ fn create_request_fields_exhaustive() {
             min_lead,
             accept_deadline,
             small_delta,
-            accept_stub_mismatch,
+            accept_tie_mismatch,
             accept_tip,
             slots,
             preset: _,
@@ -4793,7 +4794,7 @@ fn create_request_fields_exhaustive() {
         assert_eq!(*min_lead, 30, "{case}");
         assert_eq!(*accept_deadline, d.accept_deadline, "{case}");
         assert_eq!(*small_delta, d.small_delta, "{case}");
-        assert_eq!(*accept_stub_mismatch, d.accept_stub_mismatch, "{case}");
+        assert_eq!(*accept_tie_mismatch, d.accept_tie_mismatch, "{case}");
         assert_eq!(*accept_tip, d.accept_tip, "{case}");
         assert_eq!(*slots, d.slots, "{case}");
         assert_eq!(*anchor_height, d.anchor_height, "{case}");

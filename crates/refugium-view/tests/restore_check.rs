@@ -70,21 +70,21 @@ const MISTYPED: &str =
 /// card's declared fingerprint for seat @1 (`5d388376`): bacon's key at
 /// m/270028'/1'/1' (`m15_offline::record("bacon", 1)`, mnemonic-refugium
 /// 922027fe, `crates/mr-cli/tests/m15_offline.rs`: the word's 24-word seed,
-/// no passphrase, `xpub_at(m/270028'/1'/1')` on Signet), made with mk 0.13.0:
+/// no passphrase, `xpub_at(m/270028'/1'/1')` on Signet), made with mk 0.24.0:
 /// `mk encode --xpub tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn
 /// --origin-fingerprint 5d388376 --origin-path "m/270028'/1'/1'"
-/// --policy-id-stub 0aeaa2ea` (the stub the restore set's kit notes give;
-/// the same command with zebra's key and fingerprint gives `PLATE1`). Its
+/// --untied` (`PLATE1` is zebra's key and fingerprint with `--tie 55269b14`,
+/// as the restore set's kit notes give it). Its
 /// seat check at seat @1 is sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c, not
 /// `SC1`'s. FOLLOWUPS `gui-plan-d23-r1-deferred-minors` tests M-5; D23-4
 /// STOP 1.
-const OTHER1: &str = "mk1qprfa3pqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhkyd0z33446cxucfnk mk1qprfa3pp3x8puyujf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y7357cjp5lh95ldlsnp50npu";
+const OTHER1: &str = "mk1ppx6gcpqp3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhk9zvwrcfey3zxzkzr9dnl2c9x mk1ppx6gcppf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y7ndyv8eu92qvwm4kasksp66";
 
 /// The same key as an mk1 plate with its own fingerprint (`9a6a2580`):
 /// the same command with `--origin-fingerprint 9a6a2580`. The restore set's
 /// card declares fingerprints, so mr refuses it at seat @1 with or without
 /// a seat check (D23-4 STOP 1).
-const FOREIGN1: &str = "mk1qpt3f2pqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhkyutt8feeqj84hfe7 mk1qpt3f2pp3x8puyujf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y74c548wv2e5q3x8q4hjwa53";
+const FOREIGN1: &str = "mk1ppufxrpqpjdx5fvqlcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhk9zvwrcfeys3kwu3ft0tplurz mk1ppufxrppf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y77ynpnxgnkl9p4n6fj9m9cc";
 
 /// Seat @0's key record (API spec §8.2's `REC0` without its `@0=` label).
 const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
@@ -1084,24 +1084,44 @@ fn check_plate_of_another_wallet() {
     check(&mut m, &mut node, &sc, &api);
     let s = m.step5(&node);
     assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    // Plate 1 names the wallet that it makes with the right plate of seat @1.
+    assert_eq!(s.lead[0], refugium_words::restore::KEY_PLATES_NOT_OF_ONE);
     assert!(
-        s.lead[0]
+        s.lead[1]
             .starts_with("mr: seat @1: plate 2 has sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c"),
         "{:?}",
         s.lead
     );
     assert!(api.exports().is_empty());
-    // Without one: verify's last line says the seat is only filled (amber).
+    // Without one: the plates alone show it.
     let mut m = model(
         CARD,
         &[&format!("@0={PLATE0}"), &format!("@1={OTHER1}")],
         &[],
     );
     check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    assert_eq!(s.lead[0], refugium_words::restore::KEY_PLATES_NOT_OF_ONE);
+    assert!(api.exports().is_empty());
+    // With a key record at seat @0 no plate names a wallet: verify's last line says the
+    // seat is only filled (amber).
+    let mut m = model(
+        CARD,
+        &[&format!("@0={RECORD0}"), &format!("@1={OTHER1}")],
+        &[],
+    );
+    check(&mut m, &mut node, &sc, &api);
     let last = verify_last_line(&m, &node);
     assert!(last.starts_with("verify: passed, but "), "{last}");
     assert!(last.contains("@1"), "{last}");
-    not_tied(&m, &node, NOT_TIED, &[], "another key at seat @1");
+    not_tied(
+        &m,
+        &node,
+        refugium_words::restore::NO_WALLET_NOT_TIED_TEXT,
+        &[],
+        "another key at seat @1",
+    );
     // The same key under its own fingerprint: the card declares 5d388376 for
     // seat @1, so mr refuses it even without a seat check (STOP 1).
     let mut m = model(
@@ -2502,17 +2522,17 @@ const MR1_CONTENT_V2: [&str; 2] = [
 const MR1_SINGLE: &str = "mr1pqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuqdlnd53qja4rke";
 /// The data part of the md1 vector `md1-field-4-single`, without its checksum.
 const MD1_FIELD_4: &str = "md1pqpm6j8pqqxqz9sg2vsrdu5ptfqxpqw8";
-const MK1_V1: [&str; 2] = [
-    "mk1ppswajpqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3ksdxwtzd4yrv5mdn",
-    "mk1ppswajppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3d87vrnaet6rvj7",
+const MK1_V0: [&str; 2] = [
+    "mk1qpr5kdpqpcq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kdy653fpz7dw3u3k",
+    "mk1qpr5kdppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83uwje5l468g7gzd5g0gtc",
 ];
 const MK1_CONTENT_V2: [&str; 2] = [
-    "mk1qpx7pcpqzsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kfjn6aduvrwemthv",
-    "mk1qpx7pcppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83umc8pshv3rzwhht602mh",
+    "mk1ppf8q4pqzcq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3k30h60xh48dudjwp",
+    "mk1ppf8q4ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83ayuz5nzkneng5hmhcwax",
 ];
 const MK1_RESERVED: [&str; 2] = [
-    "mk1qp72aupqq5q3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kftv4a8ac0eyw7tj",
-    "mk1qp72auppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83lethjxlhkmtjyyurrrfq",
+    "mk1pplwgcpqpuq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kv9dazk9mha2xmn7",
+    "mk1pplwgcppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83laerqt4gnrxj707k3pjl",
 ];
 
 /// `mr1-ok-single`'s header, with the path convention off (so the md1 keeps
@@ -2557,14 +2577,14 @@ fn versioning_rw_restore_names_it() {
         ),
         ("md1 field in an mr1", carried, T3.into()),
         (
-            "mk1 version 1",
-            MK1_V1.join("\n"),
-            "mk1 version 1 is not one this release reads (it reads 0)".into(),
+            "mk1 version 0",
+            MK1_V0.join("\n"),
+            "mk1 version 0 is not one this release reads (it reads 1)".into(),
         ),
         (
             "mk1 content version 2",
             MK1_CONTENT_V2.join("\n"),
-            "mk1: the strings say version 0 and their content says version 2".into(),
+            "mk1: the strings say version 1 and their content says version 2".into(),
         ),
     ];
     let mut wrong = Vec::new();
@@ -2601,13 +2621,13 @@ fn versioning_rw_restore_names_it() {
     // A key typed into Restore's own field, then a scan.
     let mut m = RestoreModel::new();
     let at = m.add_plate();
-    let _ = m.edit_plate(at, &MK1_V1.join(" "));
+    let _ = m.edit_plate(at, &MK1_V0.join(" "));
     let got = m.scan_public_records(&node, "card digest: 0123456789abcdef");
     let want = "An existing manual entry could not be read. Correct or clear that field before \
-                scanning. mk1 version 1 is not one this release reads (it reads 0)"
+                scanning. mk1 version 0 is not one this release reads (it reads 1)"
         .to_owned();
     if got.as_ref().err() != Some(&want) {
-        wrong.push(format!("scan over a typed version 1 key: {got:?}"));
+        wrong.push(format!("scan over a typed version 0 key: {got:?}"));
     }
     // A complete typed card that joins and then is not read (T2, T3): the
     // same beginning, so the fault is not laid on the scanned record.
@@ -2699,8 +2719,8 @@ const ADDENDUM_CHECKS: [&str; 2] = [
     "40ca06694f00706b:@3=sc:6852-91fb-3b64-cec8-71d8-1bbc-e6de-7d02",
 ];
 /// Seat @1's right plate, and one with another seed's key under the same fingerprint.
-const PARENT_PLATE: &str = "mk1qpmpwlpqqsq6yd0wwk63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ha0rgl5vp4kmep93fdzsfzupp0pa922lfswpka706238h446z4 mk1qpmpwlppgxhuu6hjm5vcuapvy8s525sr0f8e5u3qx4dd59pqu8lnplvnvnkkvv762e3acrl0xma2rd0dmw0dsh036vxdtnqu4sjncjpmk";
-const WRONG_PARENT_PLATE: &str = "mk1qp8fwcpqqsq6yd0wwk63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ahmdvsnjp4u9jwq9zk2c4509y7xjzn77me6rtaud9q08dm532c mk1qp8fwcppwtwjud3m927cz5d0xw264zgrjf0st59e0sagu3zgp6dsyd2zlzw2yk4f6zd770e5nrx66tnfvjfr5hvzwgrdlu6hslmqnmy6v";
+const PARENT_PLATE: &str = "mk1pppv8zpqpj63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ha0rgl5vp4kmep93fdzsfzupp0pa922lfswsd0ee40ymmtqfuyxz3n36z4 mk1pppv8zppm5vcuapvy8s525sr0f8e5u3qx4dd59pqu8lnplvnvnkkvv762e3acrl0xma2rd0dmw0qkr3xls7ute3ppzxd6j38s";
+const WRONG_PARENT_PLATE: &str = "mk1ppmpw0pqpj63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ahmdvsnjp4u9jwq9zk2c4509y7xjzn77me6uka9cmrkdhy9nn745av7ahx mk1ppmpw0pp927cz5d0xw264zgrjf0st59e0sagu3zgp6dsyd2zlzw2yk4f6zd770e5nrx66tnfvjfdsh8anuceh56zyfppxahn3";
 const KEYED_CARD: [&str; 6] = [
     "mr1p7maa3gqy9qqsyzqppyh6hkvsqyzpqqxppsgsc97vgmrx43fk5fqxdaspzh993tc0qnp7g8qr5kcvgyeltt",
     "mr1p7maa3gxstu2g6s5k0utaksw7zlq8kkfgld0ltjkgga7j3h6g25xffsza9sstn7zcy4nase45nt98vuh0zy",
@@ -2906,9 +2926,9 @@ fn check_one_plate_of_a_card_without_keys_is_never_checked() {
 }
 
 /// Seat @2's plate, which only the parent uses too, and a plate at a path of
-/// no seat (both carry the addendum's stub).
-const SECOND_PARENT_PLATE: &str = "mk1qpvw7spqqsq6yd0wwhqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2xd8x2w4j2fva8tl mk1qpvw7sppyheamfks3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x80gx8g5fl8xncqdmxfw6f";
-const NO_SEAT_PLATE: &str = "mk1qp3e4cpqqsq6yd0ww4tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatgne0z9847vsxpht8 mk1qp3e4cppe83pgyraz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hcu6u2gc43u6pdvkfu80uku";
+/// no seat (both name no wallet).
+const SECOND_PARENT_PLATE: &str = "mk1ppd54vpqpnqz9w2tlcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7vrn6776guj40ak0435pj8c6v7zy8sjdfqc2f0nmkndqw75nslz6fq92683 mk1ppd54vpp3sprnsmzy0w2jwszhvzzk77pngwvw5j5rqytlx4pk5ew6622kw4vjz350n4z972qkh7x62kvz5kv243f33vvw48yj";
+const NO_SEAT_PLATE: &str = "mk1ppds00pqp3tp7z68lcpue0vssqygrqyqsqyg0qyqsqyqgdv8e7wxpa5au3eaeugs0waqcrd50lyxp58eduatfj0zzsg867ms8gxmhkj6ux4x mk1ppds00ppz5y8ekmzs23zpqqzy7j28l7j60vcemq9sz6yygq3pt3tdhnqanxnu8wm7hcs744aj9hkc8h5fq9dky7aj7635570w";
 const UNUSED_SEAT_1: &str = "seat @1: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it";
 const UNUSED_SEAT_2: &str = "seat @2: in no shape of this card, which needs no key there; check this seat's seed or plate with a card that uses it";
 const FOREIGN_CHECK: &str = "0000000000000000:@1=sc:1535-1c29-55a4-1356-e4c9-f3ab-e9cb-9313";

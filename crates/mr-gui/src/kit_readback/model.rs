@@ -273,7 +273,7 @@ mod tests {
     /// cx1205 rwb-4: the same for an mk1 key part (Restore's decode_string refuses mixed case).
     #[test]
     fn cx1205_rwb4_mixed_case_mk1_not_matched() {
-        const MK1: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx";
+        const MK1: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7rpmzutcucy57627";
         let mut check = Checklist::new([("Key", MK1)].into_iter());
         assert_eq!(
             read(&mut check, &alternate(MK1)),

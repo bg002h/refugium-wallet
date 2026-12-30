@@ -9,9 +9,9 @@ build=$(cd "$build" && pwd)
 mode=${1:---pinned}
 case "$mode" in --head|--pinned) ;; *) echo "Usage: $0 [--pinned|--head]" >&2; exit 2;; esac
 repos=(descriptor-mnemonic mnemonic-key mnemonic-secret mnemonic-toolkit mnemonic-refugium refugium-wallet mnemonic-transaction)
-revs=(e78bfdbb50288506172292af3376ddee7e6c244b d8c38089ee0d1557861a99926d1e7fec7e64c5ab
-      4c4f4040ab6f768fdd9867dc1890dd55eb770087 392c8f7dc1ce32df61ab17356392d9041289923c
-      4123588e7fe4e7bc4f22b8cf89516f93ee497113 176e22ddd86037ab767a6bee8f2f455d21de049b
+revs=(cac1b41d7e904607e70e4c236f6bc24d9f83c30c f91f77ecbe674a1fd39ccdc295d49d49d0559682
+      4c4f4040ab6f768fdd9867dc1890dd55eb770087 7ea8fb28df285323432e6b977dfdad01270e3a72
+      ebb553d17469d92b7f900f2aec49eb3456036ae6 176e22ddd86037ab767a6bee8f2f455d21de049b
       49686ff38818c4e93dae484d8ec3ac7d8dd71053)
 src=$(mktemp -d "${DRILL_PREP_PARENT:-$build}/five-tool-checkouts.XXXXXXXX")
 manifest=$src/environment.sh
