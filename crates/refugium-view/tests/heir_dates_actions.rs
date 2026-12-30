@@ -202,6 +202,43 @@ fn details_of_a_move_do_not_name_the_last_heirs_block_alone() {
     assert!(rows[0].contains("+ 38788 blocks"), "{rows:?}");
 }
 
+/// A move into a main wallet that heir 2's date has opened, while the block of heir 1 is years off:
+/// Details does not give that block as the opening.
+#[test]
+fn details_of_a_move_in_say_that_the_wallet_is_open() {
+    let block = Heir {
+        height: Some(1_123_225),
+        ..Heir::default()
+    };
+    let dated = Heir {
+        date: Some(TODAY - 189 * DAY),
+        ..Heir::default()
+    };
+    let wait = Heir {
+        wait: Some(52_560),
+        ..Heir::default()
+    };
+    for heirs in [vec![block, dated], vec![wait, block, dated]] {
+        let (src, tgt) = (label(&[wait]), label(&heirs));
+        let f = facts(ActionKind::MoveIn { slot: 1 }, &src, &tgt, 100, TODAY);
+        let rows: Vec<(String, String)> = details(&f)
+            .into_iter()
+            .map(|r| (r.label, r.value))
+            .collect();
+        assert!(
+            !rows.iter().any(|(_, v)| v.contains("1,123,225")),
+            "{rows:?}"
+        );
+        assert_eq!(
+            rows.last().unwrap(),
+            &(
+                "Your heirs can spend them".to_owned(),
+                "now: Origin opened on 2026-06-19".to_owned()
+            )
+        );
+    }
+}
+
 /// Refresh and Send: heir 1 can spend from their date after a short wait, long before the date of heir
 /// 2. "Before that wait ends" and "from that date" would both be false.
 #[test]

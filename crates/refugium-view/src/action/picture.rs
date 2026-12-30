@@ -648,8 +648,18 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                 let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
                 let k4 = crate::variants::opening_of(Some(&rt), rt.coin_open_height(f.blocks + 1))
                     == crate::variants::Opening::K4;
+                // Open by an heir's date while another heir's own block is ahead: that block opens nothing.
+                let opened = rt.calendar_date.as_ref().filter(|_| {
+                    rt.independent_path_open(f.blocks, f.mediantime)
+                        && h.is_some_and(|h| h > f.blocks)
+                });
                 if !k4 && conditions_only(&rt, &line, open) {
                     rows.push(row(OPENS_ROW, line));
+                } else if let (Some(date), false) = (opened, k4) {
+                    rows.push(row(
+                        "Your heirs can spend them",
+                        refugium_words::variants::now_opened_on(epoch_title(f.e), date),
+                    ));
                 } else if let (Some(h), false) = (h, k4) {
                     let mut value = match about(h, f) {
                         Some(a) => format!("{} · {a}", format::block(h as i64)),
