@@ -120,6 +120,7 @@ impl RestoreModel {
         self.plates = plates;
         self.seat_checks = seat_checks;
         self.birth_line = None;
+        self.birth_card = None;
         self.generation += 1;
         self.results = None;
         self.interrupted = None;
@@ -187,6 +188,7 @@ impl RestoreModel {
         // MOH: a reopened restored wallet keeps its state; code 1 is the state's birth.
         self.wallet_state = wallet_state;
         self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.keep_code_1_with_its_card();
         self.catch_up_done = false;
         true
     }
@@ -227,6 +229,7 @@ impl RestoreModel {
         // MOH: a finished setup carries the wallet state (rw#327 C1), as `from_draft` reads it.
         self.wallet_state = wallet_state;
         self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.keep_code_1_with_its_card();
         self.catch_up_done = false;
         true
     }

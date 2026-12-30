@@ -336,6 +336,9 @@ pub struct RestoreModel {
     r2: r2::R2State,
     /// MOH code 1 as read at R3, whole.
     birth_line: Option<String>,
+    /// The card `birth_line` goes with: its whole strings, as [`plain`] writes them. `None`
+    /// while no whole card has been beside that code 1.
+    birth_card: Option<Vec<String>>,
     /// MOH R4's month (1 to 12, 0 for none) and year, as typed.
     month: (u8, String),
     /// MOH the wallet's `0x0012` state: read from a reopened file, or written at Watch.
@@ -363,18 +366,38 @@ struct Left {
     name: String,
 }
 
+/// A card string as it is compared: without separators, in small letters.
+fn plain(row: &str) -> String {
+    mr_codec::codex32::strip_separators(row).to_ascii_lowercase()
+}
+
 /// Whether two lists of card strings are one card: the size of the letters, the separators and the
 /// order of the parts say nothing.
 fn same_card(a: &[String], b: &[String]) -> bool {
-    let plain = |card: &[String]| {
-        let mut rows: Vec<String> = card
-            .iter()
-            .map(|r| mr_codec::codex32::strip_separators(r).to_ascii_lowercase())
-            .collect();
+    let sorted = |card: &[String]| {
+        let mut rows: Vec<String> = card.iter().map(|r| plain(r)).collect();
         rows.sort();
         rows
     };
-    plain(a) == plain(b)
+    sorted(a) == sorted(b)
+}
+
+/// The whole card strings of the field, as [`plain`] writes them: not one still being typed.
+fn whole_strings(card: &[String]) -> Vec<String> {
+    card.iter()
+        .filter(|r| mr_codec::codex32::unwrap(&mr_codec::codex32::strip_separators(r)).is_ok())
+        .map(|r| plain(r))
+        .collect()
+}
+
+/// Whether two whole card strings belong to one card: one string, or two of one set.
+fn of_one_card(a: &str, b: &str) -> bool {
+    let set = |s| {
+        mr_codec::chunked::read_chunk(s)
+            .ok()
+            .map(|c| c.header.set_id)
+    };
+    a == b || set(a).is_some_and(|id| set(b) == Some(id))
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
@@ -388,6 +411,7 @@ struct Parked {
     plates: Vec<Entry>,
     seat_checks: Vec<Entry>,
     birth_line: Option<String>,
+    birth_card: Option<Vec<String>>,
     month: (u8, String),
     wallet_state: Option<state::WalletState>,
     catch_up_done: bool,
@@ -775,6 +799,7 @@ impl RestoreModel {
                 plates: std::mem::take(&mut self.plates),
                 seat_checks: std::mem::take(&mut self.seat_checks),
                 birth_line: self.birth_line.take(),
+                birth_card: self.birth_card.take(),
                 month: std::mem::take(&mut self.month),
                 wallet_state: self.wallet_state.take(),
                 catch_up_done: std::mem::take(&mut self.catch_up_done),
@@ -819,6 +844,7 @@ impl RestoreModel {
             self.plates = p.plates;
             self.seat_checks = p.seat_checks;
             self.birth_line = p.birth_line;
+            self.birth_card = p.birth_card;
             self.month = p.month;
             self.wallet_state = p.wallet_state;
             self.catch_up_done = p.catch_up_done;
@@ -882,6 +908,7 @@ impl RestoreModel {
                 // The state (birth, name, scan start, devices) is the card's before the edit.
                 // Code 1 read before a first card is kept: no state is held then.
                 let birth_line = self.birth_line.take();
+                self.birth_card = None;
                 let catch_up_done = std::mem::take(&mut self.catch_up_done);
                 self.device = None;
                 // What was left first is the opened wallet's: a state made for a card typed since
@@ -899,7 +926,34 @@ impl RestoreModel {
                 });
             }
         }
+        self.keep_code_1_with_its_card();
         refused
+    }
+
+    /// A code 1 stays with the card it was read with: it goes when the field is emptied or holds a
+    /// whole card that has none of that card's strings. A string still being typed changes
+    /// nothing. Called after each change of the card field or of the code 1.
+    fn keep_code_1_with_its_card(&mut self) {
+        let whole = whole_strings(&self.card_values());
+        if let Some(card) = &self.birth_card
+            && (self.card.text().trim().is_empty()
+                || !whole.is_empty() && !whole.iter().any(|s| card.contains(s)))
+        {
+            self.birth_line = None;
+            self.birth_card = None;
+        }
+        if self.birth_line.is_some()
+            && let Some(first) = whole.first()
+        {
+            // Only further strings of the same card join it: another card's string set beside
+            // them does not.
+            let card = self.birth_card.get_or_insert_with(|| vec![first.clone()]);
+            for s in whole {
+                if !card.contains(&s) && of_one_card(&card[0], &s) {
+                    card.push(s);
+                }
+            }
+        }
     }
 
     /// Give the card in the field its state back, when it is the one the state left with, whether it
@@ -911,6 +965,8 @@ impl RestoreModel {
         };
         self.wallet_state = Some(left.wallet_state);
         self.birth_line = left.birth_line.or(birth);
+        // The code 1 is now this card's, whichever of the two it is.
+        self.birth_card = None;
         self.catch_up_done = left.catch_up_done;
         self.device = None;
         true

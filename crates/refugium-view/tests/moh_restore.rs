@@ -2442,3 +2442,420 @@ fn deep_read_a_start_above_the_nodes_tip_asks_for_no_block() {
     );
     assert!(r.offer_note(&node).is_some());
 }
+
+/// A wallet's file that knows no code 1. Its card is cleared, another wallet's code 1 and card are
+/// scanned and cleared again, and then its own card is scanned: the other wallet's birth is not its own.
+#[test]
+fn card_scanned_back_takes_no_other_wallets_code_1() {
+    // Another wallet's card over the same two keys (scan_public_kit.rs, `OTHER_CARD`).
+    const OTHER: &str =
+        "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+    let (_, _, m) = late_first_scan();
+    assert_eq!(state(&m)["birth"], Value::Null);
+    let (node, _sc, mut r) = reopen(&m);
+    r.edit_card("");
+    r.edit_digest("");
+    for i in 0..r.plates().len() {
+        r.edit_plate(i, "");
+    }
+    for i in 0..r.seat_checks().len() {
+        r.edit_seat_check(i, "");
+    }
+    r.scan_public_records(&node, BIRTH).unwrap();
+    r.scan_public_records(&node, OTHER).unwrap();
+    r.edit_card("");
+    r.scan_public_records(&node, CARD).unwrap();
+    assert_eq!(r.left_name(), None, "it is the same card");
+    assert_eq!(r.birth_code(), None, "the other wallet's code 1");
+    assert!(r.month_prompt().is_some(), "the scan's start is asked for");
+    // A code 1 read with the card itself is the card's.
+    r.edit_card("");
+    r.scan_public_records(&node, &format!("{BIRTH_B}\n{CARD}"))
+        .unwrap();
+    assert_eq!(r.birth_code(), Some(BIRTH_B));
+}
+
+/// The same with no wallet opened: a code 1 read with one card is not the next card's, whether the
+/// first card is cleared or written over. One read before the card is typed stays.
+#[test]
+fn a_code_1_read_with_one_card_is_not_the_next_cards() {
+    const OTHER: &str =
+        "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+    let (node, _sc) = node_at(TIP);
+    for cleared in [true, false] {
+        let mut m = RestoreModel::new();
+        m.scan_public_records(&node, BIRTH).unwrap();
+        m.scan_public_records(&node, OTHER).unwrap();
+        if cleared {
+            m.edit_card("");
+            m.scan_public_records(&node, CARD).unwrap();
+        } else {
+            m.edit_card(CARD);
+        }
+        assert_eq!(m.birth_code(), None, "cleared {cleared}");
+    }
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&node, BIRTH).unwrap();
+    for n in 1..=CARD.len() {
+        m.edit_card(&CARD[..n]);
+    }
+    m.edit_card(&format!("{CARD}q"));
+    m.edit_card(CARD);
+    assert_eq!(m.birth_code(), Some(BIRTH), "typed after its code 1");
+}
+
+/// Another wallet's card over the same two keys (scan_public_kit.rs, `OTHER_CARD`).
+const OTHER_CARD: &str =
+    "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
+
+/// No wallet opened, or one opened from a file that knows no code 1, with every field emptied.
+fn empty_fields(opened: bool) -> (Node, ScriptedCore, RestoreModel) {
+    if !opened {
+        let (node, sc) = node_at(TIP);
+        return (node, sc, RestoreModel::new());
+    }
+    let (_, _, file) = late_first_scan();
+    assert_eq!(state(&file)["birth"], Value::Null);
+    let (node, sc, mut m) = reopen(&file);
+    m.edit_card("");
+    m.edit_digest("");
+    for i in 0..m.plates().len() {
+        m.edit_plate(i, "");
+    }
+    for i in 0..m.seat_checks().len() {
+        m.edit_seat_check(i, "");
+    }
+    (node, sc, m)
+}
+
+/// Take letters off the end of the card field until `keep` are left, one edit for each, as the
+/// screen reports each keystroke.
+fn delete_card_to(m: &mut RestoreModel, keep: usize) {
+    let text = m.card_field().text().to_owned();
+    for n in (keep..text.len()).rev() {
+        m.edit_card(&text[..n]);
+    }
+}
+
+/// A card deleted letter by letter passes through cut strings before the field is empty: its code 1
+/// goes all the same.
+#[test]
+fn a_code_1_goes_when_its_card_is_deleted_letter_by_letter() {
+    let got = [false, true].map(|opened| {
+        let (node, _sc, mut m) = empty_fields(opened);
+        m.scan_public_records(&node, BIRTH_B).unwrap();
+        m.scan_public_records(&node, OTHER_CARD).unwrap();
+        delete_card_to(&mut m, 0);
+        assert_eq!(m.card_field().text(), "");
+        m.scan_public_records(&node, CARD).unwrap();
+        (
+            m.birth_code().map(str::to_owned),
+            m.month_prompt().is_some(),
+        )
+    });
+    assert_eq!(got, [(None, true), (None, true)], "[no wallet, a file's]");
+}
+
+/// A cut rest of one card with another written over it, and a card added below with the first
+/// one's line then taken away: the code 1 is the first card's alone.
+#[test]
+fn a_code_1_goes_when_its_card_is_written_over() {
+    let got = [false, true].map(|opened| {
+        [false, true].map(|below| {
+            let (node, _sc, mut m) = empty_fields(opened);
+            m.scan_public_records(&node, BIRTH_B).unwrap();
+            m.scan_public_records(&node, OTHER_CARD).unwrap();
+            if below {
+                m.edit_card(&format!("{OTHER_CARD}\n{CARD}"));
+            } else {
+                delete_card_to(&mut m, OTHER_CARD.len() / 2);
+            }
+            m.edit_card(CARD);
+            m.birth_code().map(str::to_owned)
+        })
+    });
+    assert_eq!(
+        got,
+        [[None, None], [None, None]],
+        "[no wallet, a file's] of [cut, below]"
+    );
+}
+
+/// A letter off and on again, or the end of the card deleted and typed again, keeps the code 1;
+/// the card it goes with is still this one.
+#[test]
+fn a_slip_in_the_card_keeps_its_code_1() {
+    let (node, _sc) = node_at(TIP);
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&node, &format!("{BIRTH}\n{CARD}"))
+        .unwrap();
+    let off = format!("{}q", &CARD[..CARD.len() - 1]);
+    assert_ne!(off, CARD);
+    m.edit_card(&off);
+    assert_eq!(m.birth_code(), Some(BIRTH), "a letter off");
+    m.edit_card(CARD);
+    delete_card_to(&mut m, CARD.len() / 2);
+    assert_eq!(m.birth_code(), Some(BIRTH), "half deleted");
+    for n in CARD.len() / 2..=CARD.len() {
+        m.edit_card(&CARD[..n]);
+    }
+    assert_eq!(m.birth_code(), Some(BIRTH), "typed again");
+    m.edit_card("");
+    assert_eq!(m.birth_code(), None, "the card taken away");
+}
+
+/// A card of two strings is one card: a slip in one, or one taken out, keeps the code 1. Another
+/// card written over it string by string takes the code with it.
+#[test]
+fn a_code_1_goes_with_both_strings_of_its_card() {
+    let strings = |card: &str| {
+        let card = mr_codec::card::decode_string(card, mr_codec::Network::Signet).unwrap();
+        mr_codec::chunked::encode_card_chunked(
+            &card.header,
+            card.descriptor(),
+            mr_codec::Network::Signet,
+            Some(2),
+        )
+        .unwrap()
+    };
+    let (a, b) = (strings(CARD), strings(OTHER_CARD));
+    let both = format!("{}\n{}", a[0], a[1]);
+    let (node, _sc) = node_at(TIP);
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&node, BIRTH).unwrap();
+    m.edit_card(&a[0]);
+    m.edit_card(&both);
+    for (field, what) in [
+        (format!("{}q\n{}", a[0], a[1]), "a slip in the first string"),
+        (a[1].clone(), "the first string taken out"),
+        (both.clone(), "both again"),
+    ] {
+        m.edit_card(&field);
+        assert_eq!(m.birth_code(), Some(BIRTH), "{what}");
+    }
+    m.edit_card(&format!("{}\n{}", a[0], b[1]));
+    m.edit_card(&format!("{}\n{}", b[0], b[1]));
+    assert_eq!(m.birth_code(), None, "the other card");
+}
+
+/// A wallet's state that holds a code 1 comes back with its card while another code 1 is offered:
+/// its own wins.
+#[test]
+fn a_state_with_a_code_1_keeps_it_over_one_offered() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    sc.clear();
+    run_first_obs(
+        &mut m,
+        &mut node,
+        &sc,
+        || {
+            script_h(&sc, TIP, utc(2026, 12, 14));
+            script_block(&sc, 301_099 - 144);
+        },
+        || observe(&sc, 301_300, Some(&[]), None),
+    );
+    let (node, _sc, mut r) = reopen(&m);
+    let own = r.birth_code().map(str::to_owned);
+    assert!(own.is_some());
+    assert_ne!(own.as_deref(), Some(BIRTH_B));
+    r.edit_card("");
+    r.scan_public_records(&node, BIRTH_B).unwrap();
+    r.scan_public_records(&node, CARD).unwrap();
+    assert_eq!(r.left_name(), None, "it is the same card");
+    assert_eq!(r.birth_code().map(str::to_owned), own);
+}
+
+/// A seeded walk over two wallets' cards and codes: scans and typing, cards cleared at once and
+/// letter by letter, written over, slipped in, and files opened again. The walk keeps its own
+/// record of the card each code 1 was read with: a code 1 held beside a whole card is never one
+/// read with the other card.
+#[test]
+fn walk_a_code_1_is_never_held_beside_another_card() {
+    use refugium_view::saveload::format::Record;
+
+    const CARDS: [&str; 2] = [CARD, OTHER_CARD];
+    const STEPS: usize = 12_000;
+
+    /// The wallet whose card is whole in the field, when exactly one is.
+    fn whole(field: &str) -> Option<usize> {
+        let rows: Vec<String> = field
+            .lines()
+            .map(|l| {
+                l.chars()
+                    .filter(|c| !c.is_whitespace() && *c != '-')
+                    .collect::<String>()
+                    .to_ascii_lowercase()
+            })
+            .collect();
+        let held = [0, 1].map(|w| rows.iter().any(|r| r == CARDS[w]));
+        match held {
+            [true, false] => Some(0),
+            [false, true] => Some(1),
+            _ => None,
+        }
+    }
+
+    #[derive(Default)]
+    struct Oracle {
+        /// The card each code 1 was read with.
+        read_with: HashMap<String, usize>,
+        /// The last code 1 read that no whole card has been beside yet.
+        unmet: Option<String>,
+        looks: usize,
+        with_a_code: usize,
+        faults: Vec<String>,
+    }
+
+    impl Oracle {
+        fn look(&mut self, m: &RestoreModel, step: usize) {
+            let Some(w) = whole(m.card_field().text()) else {
+                return;
+            };
+            if let Some(code) = self.unmet.take() {
+                self.read_with.insert(code, w);
+            }
+            self.looks += 1;
+            if let Some(code) = m.birth_code() {
+                self.with_a_code += 1;
+                if self.read_with.get(code) != Some(&w) {
+                    self.faults
+                        .push(format!("step {step}: {code} beside card {w}"));
+                }
+            }
+        }
+
+        fn edit(&mut self, m: &mut RestoreModel, text: &str, step: usize) {
+            m.edit_card(text);
+            self.look(m, step);
+        }
+    }
+
+    let born = |name: &str| {
+        let approval = json!({
+            "network": "signet", "height": 301_234, "tip_source": "node",
+            "median_time": mt(301_234),
+        });
+        refugium_view::create::a8::wallet_state_record(&approval, name, ws::NOW).unwrap()
+    };
+    let unborn = late_first_scan().2.wallet_state_record().unwrap();
+    let file = |w: usize, data: Vec<u8>| -> Vec<Record> {
+        let mut m = RestoreModel::new();
+        m.edit_card(CARDS[w]);
+        let mut records = m.to_draft();
+        records.retain(|r| r.kind != KIND_WALLET_STATE);
+        records.push(Record {
+            kind: KIND_WALLET_STATE,
+            tier: 2,
+            data,
+        });
+        records
+    };
+
+    let mut seen = Oracle::default();
+    let mut files = Vec::new();
+    for w in 0..2 {
+        let own = file(w, born(&format!("file {w}")));
+        let mut m = RestoreModel::new();
+        assert!(m.from_setup(&own));
+        seen.read_with.insert(m.birth_code().unwrap().to_owned(), w);
+        files.push(own);
+        files.push(file(w, unborn.clone()));
+    }
+
+    // xorshift64, so that every run walks the same way.
+    let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut pick = move |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed % n as u64).unwrap()
+    };
+
+    let (node, _sc) = node_at(TIP);
+    let mut m = RestoreModel::new();
+    let mut reads = 0;
+    let mut brought_back = 0;
+    for step in 0..STEPS {
+        let w = pick(2);
+        let text = m.card_field().text().to_owned();
+        let left = m.left_name().is_some();
+        let mut reopened = false;
+        match pick(10) {
+            // A scan of a code 1, of a card, or of both.
+            0..=2 => {
+                let what = pick(3);
+                reads += 1;
+                let code = format!("wallet birth: signet 301234 2026-12-14 read {reads}");
+                let records = match what {
+                    0 => code.clone(),
+                    1 => CARDS[w].to_owned(),
+                    _ => format!("{code}\n{}", CARDS[w]),
+                };
+                if m.scan_public_records(&node, &records).is_ok() && what != 1 {
+                    seen.unmet = Some(code);
+                }
+                seen.look(&m, step);
+            }
+            // The card cleared, or written over, at once.
+            3 => seen.edit(&mut m, "", step),
+            4 => seen.edit(&mut m, CARDS[w], step),
+            // A card typed from its first letter over whatever is there.
+            5 => {
+                for n in 1..=CARDS[w].len() {
+                    seen.edit(&mut m, &CARDS[w][..n], step);
+                }
+            }
+            // Letters taken off the end: all of them, or some.
+            6 => {
+                let keep = if pick(2) == 0 {
+                    0
+                } else {
+                    pick(text.len() + 1)
+                };
+                for n in (keep..text.len()).rev() {
+                    seen.edit(&mut m, &text[..n], step);
+                }
+            }
+            // A slip, mended.
+            7 => {
+                if !text.is_empty() {
+                    let at = pick(text.len());
+                    let off = format!("{}b{}", &text[..at], &text[at + 1..]);
+                    seen.edit(&mut m, &off, step);
+                    seen.edit(&mut m, &text, step);
+                }
+            }
+            // A card added below, and the lines above it taken away.
+            8 => {
+                seen.edit(&mut m, &format!("{text}\n{}", CARDS[w]), step);
+                seen.edit(&mut m, CARDS[w], step);
+            }
+            // A file opened, or the wallet saved and opened again.
+            _ => {
+                let own = m.to_draft();
+                let which = pick(files.len() + 1);
+                assert!(m.from_setup(files.get(which).unwrap_or(&own)));
+                seen.unmet = None;
+                reopened = true;
+                seen.look(&m, step);
+            }
+        }
+        brought_back += usize::from(!reopened && left && m.left_name().is_none());
+    }
+    assert!(
+        seen.faults.is_empty(),
+        "{} faults in {} looks, the first: {:?}",
+        seen.faults.len(),
+        seen.looks,
+        seen.faults.first()
+    );
+    println!(
+        "looks {}, with a code 1 {}, states brought back {brought_back}",
+        seen.looks, seen.with_a_code
+    );
+    // The walk does reach what it is for.
+    assert!(seen.looks > 500, "{}", seen.looks);
+    assert!(seen.with_a_code > 100, "{}", seen.with_a_code);
+    assert!(brought_back > 20, "{brought_back}");
+}

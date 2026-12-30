@@ -63,6 +63,8 @@ struct Kit {
     checks: BTreeMap<u32, seatcheck::SeatCheckArg>,
     /// MOH code 1 as scanned, kept whole (the session's chain is `chain`).
     birth: Option<String>,
+    /// This scan read a code 1, the one held before or another.
+    read_birth: bool,
     chain: &'static str,
 }
 
@@ -191,6 +193,7 @@ impl Kit {
             }
         }
         self.last_label = refugium_words::restore::WALLET_BIRTH_2.into();
+        self.read_birth = true;
         // A later code 1 replaces the earlier one, silently (Brian 2026-12-14).
         if self.birth.as_deref() == Some(line) {
             return Ok(false);
@@ -676,7 +679,10 @@ impl Kit {
             }
             m.digest.edit(&self.digest.unwrap_or_default());
             m.birth_line = self.birth;
+            // A code 1 held from before does not come along to another card.
+            m.keep_code_1_with_its_card();
             m.bring_back(m.birth_line.clone());
+            m.keep_code_1_with_its_card();
             m.plates = entries(keys);
             m.seat_checks = entries(self.checks.values().map(check_text).collect());
             false
@@ -845,8 +851,14 @@ impl RestoreModel {
         } else {
             String::new()
         };
+        // A code 1 read by this scan is new, also when it is the one held: no card is its yet.
+        if kit.read_birth {
+            self.birth_card = None;
+        }
         if accepted > 0 {
             kit.commit(self);
+        } else {
+            self.keep_code_1_with_its_card();
         }
         Ok(refugium_words::restore::added_already_entered(
             &label, accepted, repeats, &summary,
