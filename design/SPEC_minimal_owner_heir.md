@@ -1144,7 +1144,8 @@ one: Watch stays off, and under it stands
 
 > Shows: That month has not come yet. Type the month in which the wallet was made, or leave it empty.
 
-"Current" is the month of the node's median time while a node is synced, else of this computer's clock. A scan never starts
+"Current" is the month of the node's median time while a node is synced, else of this computer's clock, and the next month from a
+day before it begins (the holder's own calendar can be ahead of UTC, and the median time runs behind). A scan never starts
 from such a month: a run that is started again with one typed since starts at the floor. Brian's floors
 (RW-7: "1,000,000 for main net, 300,000 for signet"; the mainnet floor is above today's tip, which he accepted) and the architect's
 testnet4 floor (about the same chain age as signet's, with margin for its uneven block rate).

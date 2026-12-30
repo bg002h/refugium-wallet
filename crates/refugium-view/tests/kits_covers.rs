@@ -752,7 +752,7 @@ fn kits_no_notes_steps() {
         );
         assert_eq!(
             para(&p, "TO SPEND."),
-            "TO SPEND. Put plate 1's seed into a signing device. Use a new or empty device, and no other unless its own seed is backed up: the seed you put in replaces the one the device holds. If it can scan a seed code, \
+            "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Put plate 1's seed into a signing device. If it can scan a seed code, \
              scan the square code on the plate. If not, it needs words. Get them with the \
              program ms on a computer that never goes online: type ms decode - and press Enter, \
              type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words \

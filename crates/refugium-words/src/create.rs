@@ -2253,10 +2253,10 @@ pub fn only_the_first_address_is_shown(name: impl std::fmt::Display) -> String {
 pub const THIS_REFUGE: &str = "this refuge";
 pub const CONNECT_YOUR_NODE: &str = "Connect your node";
 pub const PRESS_CREATE_THE_WALLET_TO_WATCH: &str = "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.";
-pub const TO_SPEND_LOAD_EACH_SEED_INTO: &str = "To spend, load each seed into a signing device and register this Refugium on it. Use new or empty devices, and no other unless its own seed is backed up: loading a seed replaces the one the device holds now. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
+pub const TO_SPEND_LOAD_EACH_SEED_INTO: &str = "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
 pub fn backups_were_skipped_in_the_sitting(rest: impl std::fmt::Display) -> String {
     format!(
-        "Backups were skipped in the sitting (test network): load each seed from the words written down there. {rest}"
+        "Backups were skipped in the sitting (test network): the only copy of each seed is the words written down there. {rest}"
     )
 }
 pub fn your_seeds_are_on_the_backups(rest: impl std::fmt::Display) -> String {
@@ -2296,7 +2296,7 @@ pub fn load_seed_into_s_signing_device(
     person: impl std::fmt::Display,
 ) -> String {
     format!(
-        "Load seed {l} into {person}'s signing device from the words written down at the sitting (shown once there, never checked). Loading a seed replaces the one the device holds now: use a new or empty device, and no other unless its own seed is backed up. If seed {l} has a passphrase, set it on the device too. Type the words only on the device."
+        "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed {l} into {person}'s signing device from the words written down at the sitting (shown once there, never checked). If seed {l} has a passphrase, set it on the device too. Type the words only on the device."
     )
 }
 pub fn load_seed_into_s_signing_device_2(
@@ -2305,7 +2305,7 @@ pub fn load_seed_into_s_signing_device_2(
     label: impl std::fmt::Display,
 ) -> String {
     format!(
-        "Load seed {l} into {person}'s signing device from its backup {label}. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed {l} has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+        "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed {l} into {person}'s signing device from its backup {label}. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed {l} has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
     )
 }
 pub fn on_the_device_show_its_master(fp: impl std::fmt::Display) -> String {

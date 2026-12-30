@@ -140,3 +140,7 @@ required-features = ["test-regtest"]
 [[test]]
 name = "regtest_prerelease_random"
 required-features = ["test-regtest"]
+
+[[test]]
+name = "regtest_heir_dates"
+required-features = ["test-regtest"]

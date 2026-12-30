@@ -236,11 +236,10 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         refugium_words::wallet::epoch_in_mr_3(input.e, &e),
         texts::MAIN_WALLET.to_owned(),
     ];
-    let Some(r) = reading else {
+    let Some(mut r) = reading else {
         s.subtitle = subtitle.join(" · ");
         return s;
     };
-    let c = classes(&r);
     let wait = r.wait_words.clone().unwrap_or_default();
     // Somebody else can spend now: the sentences on the wait and its dates name whose they are.
     let others = others(input.label, input.roles_known);
@@ -249,7 +248,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         Some(o) => named(&t, &who(o)),
         None => t,
     };
-    match c.subtitle {
+    match classes(&r).subtitle {
         Subtitle::WaitDated => subtitle.push(texts::kind_wait_dated(&wait)),
         Subtitle::Wait => subtitle.push(texts::kind_wait(&wait)),
         Subtitle::Date => subtitle.push(texts::KIND_DATE.to_owned()),
@@ -259,22 +258,6 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     s.subtitle = subtitle.join(" · ");
 
     let blocks = input.blocks;
-    // A calendar date is passed when the epoch is open and the date itself is below the median time
-    // past (SP-2): an anchor-only axis can open the epoch first, and each heir can have a date of
-    // their own, so the date named and the floor are judged one by one.
-    let height_reached = r
-        .epoch_date
-        .is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
-    let passed = r.passed(
-        input.kind == Some(Kind::Open) && input.date_passed,
-        input.mediantime,
-    );
-    let calendar_reached = r.calendar_date.as_deref().is_some_and(|d| passed.date(d));
-    // Only a reached date says the wallet opened; the epoch's kind alone never does
-    // (rw-open-kind-claims-anchor-only).
-    let opened = height_reached || calendar_reached;
-    // A floor holds the coins only while no path without a wait has opened.
-    let floor_ahead = !opened && matches!(&r.floor, Floor::Calendar(d) if !passed.date(d));
     let confirmed: Vec<u64> = input
         .coins
         .iter()
@@ -283,6 +266,46 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         .collect();
     let oldest = confirmed.iter().copied().max();
     let has_confirmed = oldest.is_some();
+    let oldest_at = oldest.map_or(blocks + 1, |c| blocks.saturating_sub(c) + 1);
+    let epoch_passed = input.kind == Some(Kind::Open) && input.date_passed;
+    // The date a deposit made now is open from: the epoch's own.
+    let deposits_date = r.calendar_date.clone();
+    // An heir whose wait ends before the opening a coin is given here can spend it from a date of his
+    // own: it stands on the page as the epoch's date does.
+    let sooner = confirmed
+        .iter()
+        .filter_map(|c| {
+            let at = blocks.saturating_sub(*c).saturating_add(1);
+            r.date_before_height(
+                at,
+                (blocks, input.mediantime),
+                r.passed(epoch_passed, input.mediantime)
+                    .at_tip(blocks, input.mediantime),
+            )
+        })
+        .min()
+        .filter(|d| r.calendar_date.as_ref().is_none_or(|own| d < own));
+    let has_sooner = sooner.is_some();
+    let undated = matches!(classes(&r).dates, Dates::None);
+    if has_sooner {
+        r.calendar_date = sooner;
+    }
+    let c = classes(&r);
+    // A calendar date is passed when the epoch is open and the date itself is below the median time
+    // past (SP-2): an anchor-only axis can open the epoch first, and each heir can have a date of
+    // their own, so the date named and the floor are judged one by one.
+    let height_reached = r
+        .epoch_date
+        .is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
+    let passed = r
+        .passed(epoch_passed, input.mediantime)
+        .at_tip(blocks, input.mediantime);
+    let calendar_reached = r.calendar_date.as_deref().is_some_and(|d| passed.date(d));
+    // Only a reached date says the wallet opened; the epoch's kind alone never does
+    // (rw-open-kind-claims-anchor-only).
+    let opened = height_reached || calendar_reached;
+    // A floor holds the coins only while no path without a wait has opened.
+    let floor_unpassed = !opened && matches!(&r.floor, Floor::Calendar(d) if !passed.date(d));
     let has_coins = !input.coins.is_empty();
     let advise_move = has_confirmed && input.move_target && matches!(input.d, FirstEpoch::Epoch(_));
     let open_note = |body| Note {
@@ -297,8 +320,10 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         }),
         passed,
     );
+    // Beside a block of another heir's own, the floor is not when the coins open.
+    let floor_ahead = floor_unpassed && wallet_open.is_none();
+    let opens_later = |open: Option<u64>| open.is_none_or(|open| open > blocks);
 
-    let oldest_at = oldest.map_or(blocks + 1, |c| blocks.saturating_sub(c) + 1);
     let due_text = |t: &str| of(t.to_owned(), &|o: &Others| o.first(oldest_at, passed));
 
     // Item 2: one note.
@@ -316,6 +341,17 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             }))
         };
         match (input.kind, &c.dates) {
+            // The epoch's kind is not counted from this heir's date, so the lead is counted here.
+            (Some(Kind::Open | Kind::InsideLead), Dates::Calendar(d)) if has_sooner => {
+                let lead = i64::from(crate::epoch::LEAD_DAYS) * 86_400;
+                crate::dashboard::grid::date_unix(d)
+                    .is_some_and(|at| at - tip.time <= lead)
+                    .then(|| {
+                        lead_note(of(texts::lead_calendar(&e, d, advise_move), &|o| {
+                            o.calendar(d)
+                        }))
+                    })
+            }
             (Some(Kind::Open), Dates::Epoch(h)) if !opened => {
                 ahead(texts::card_at(&when(*h as u64)))
             }
@@ -349,7 +385,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             }
             (Some(Kind::InsideLead), Dates::Calendar(d)) => Some(lead_note(of(
                 texts::lead_calendar(&e, d, advise_move),
-                &Others::calendar,
+                &|o| o.calendar(d),
             ))),
             (Some(Kind::InsideLead), Dates::Both(h, d)) => Some(lead_note(texts::lead_both(
                 &e,
@@ -386,9 +422,9 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             // Another heir's own date can come before the floor.
             if let Some(d) = &r.calendar_date {
                 s.card
-                    .push(of(texts::card_wait_calendar(&e, d), &Others::calendar));
+                    .push(of(texts::card_wait_calendar(&e, d), &|o| o.calendar(d)));
             }
-        } else if input.kind == Some(Kind::Open) && (opened || matches!(c.dates, Dates::None)) {
+        } else if input.kind == Some(Kind::Open) && (opened || undated) {
             // S-9: the epoch is open ("Your heirs can spend these coins now"): no future heir block under it.
             // G3-N18 (board R5): what is left of the oldest coin's own wait (its confirming block plus the
             // wait, less the tip; none once it has ended), and the epoch's own opening in the short form.
@@ -469,6 +505,10 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 (None, b) => b,
             };
             s.card.extend(line);
+            if let (Some(d), true) = (&r.calendar_date, has_sooner) {
+                s.card
+                    .push(of(texts::card_wait_calendar(&e, d), &|o| o.calendar(d)));
+            }
         } else if let Some(open) = wallet_open {
             // No confirmed coin and the wait path opens it: its height is not known yet, so the
             // card names the wait counted from confirmation (W-E5, T-WS-35).
@@ -482,9 +522,11 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 s.card
                     .push(of(texts::card_wait(&when(open)), &|o| o.first(h, passed)));
             }
-            if let (Some(d), false) = (&r.calendar_date, calendar_reached) {
+            if let (Some(d), false) = (&r.calendar_date, calendar_reached)
+                && opens_later(wallet_open)
+            {
                 s.card
-                    .push(of(texts::card_wait_calendar(&e, d), &Others::calendar));
+                    .push(of(texts::card_wait_calendar(&e, d), &|o| o.calendar(d)));
             }
         }
     } else {
@@ -533,7 +575,9 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 })),
             _ => {
                 let lead = match &r.floor {
-                    Floor::Calendar(d) if floor_ahead => texts::deposits_calendar_floor(&wait, d),
+                    Floor::Calendar(d) if floor_unpassed => {
+                        texts::deposits_calendar_floor(&wait, d)
+                    }
                     _ => texts::lead_deposits(&wait),
                 };
                 s.deposits.push(of(lead, &Others::wait));
@@ -543,9 +587,9 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                         &Others::height,
                     ));
                 }
-                if let Some(d) = &r.calendar_date {
+                if let Some(d) = &deposits_date {
                     s.deposits
-                        .push(of(texts::deposits_calendar_date(d), &Others::calendar));
+                        .push(of(texts::deposits_calendar_date(d), &|o| o.calendar(d)));
                 }
             }
         }
@@ -743,12 +787,12 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                     // SP-2 Unordered locks: the reached date opened the coin (board D4's "open").
                     texts::ACTIVITY_OPEN.to_owned()
                 } else {
-                    let at = r
-                        .coin_open_height_reached(h, passed)
-                        .map(w)
-                        .unwrap_or_default();
+                    let open = r.coin_open_height_reached(h, passed);
+                    let at = open.map(w).unwrap_or_default();
                     match (&r.calendar_date, calendar_reached) {
-                        (Some(d), false) if !at.is_empty() => texts::opens_wait_calendar(&at, d),
+                        (Some(d), false) if !at.is_empty() && opens_later(open) => {
+                            texts::opens_wait_calendar(&at, d)
+                        }
                         _ => at,
                     }
                 }

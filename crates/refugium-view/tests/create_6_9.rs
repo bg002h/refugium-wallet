@@ -196,11 +196,11 @@ fn rv_open_load_texts_after_skip() {
     let w = Walk::new(input);
     assert_eq!(
         w.seed_text(SeedScreen::Load('A')),
-        "Load seed A into Ann's signing device from the words written down at the sitting (shown once there, never checked). Loading a seed replaces the one the device holds now: use a new or empty device, and no other unless its own seed is backed up. If seed A has a passphrase, set it on the device too. Type the words only on the device."
+        "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed A into Ann's signing device from the words written down at the sitting (shown once there, never checked). If seed A has a passphrase, set it on the device too. Type the words only on the device."
     );
     assert!(!w.seed_text(SeedScreen::Load('A')).contains("backup"));
     assert!(w.devices_intro().starts_with(
-        "Backups were skipped in the sitting (test network): load each seed from the words written down there."
+        "Backups were skipped in the sitting (test network): the only copy of each seed is the words written down there."
     ));
 }
 
@@ -376,7 +376,7 @@ fn rv_open_load_and_register_texts() {
     assert_eq!(
         w.seed_more(SeedScreen::Load('A')).as_deref(),
         Some(
-            "Load seed A into Ann's signing device from its backup SEED A. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed A has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+            "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. Load seed A into Ann's signing device from its backup SEED A. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed A has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
         )
     );
     assert_eq!(

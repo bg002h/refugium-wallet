@@ -2,8 +2,7 @@
 //! the sentence T-AC-22 to T-AC-24, the tick boxes T-AC-28, T-AC-38 and T-AC-42). Pure.
 
 use crate::dashboard::format::{self, Dating, Tip, epoch_title};
-use crate::wallet::label::{Dates, Floor, Lock, classes, days_to_date, read_label};
-use crate::wallet::texts::block_date;
+use crate::wallet::label::{Dates, Floor, Passed, classes, days_to_date, read_label};
 use crate::wallet::{texts as wallet_texts, wallet_open_height};
 
 /// T-SD-13: the field label.
@@ -96,16 +95,12 @@ pub fn fallback_text(
     let block = format::block;
     let open = kind == FallbackKind::Open;
     // Only a reached date says the epoch opened; its kind alone never does (an anchor-only axis
-    // opens it first). A calendar date is reached when the epoch is open, the date is not after
-    // the tip's own day and every `from height` lock is ahead (the wallet screen's rule).
-    let today = block_date(mediantime);
+    // opens it first). A calendar date is judged by itself, its own day counted as reached: another
+    // heir's block says nothing about it.
     let calendar_reached = open
-        && r.calendar_date.as_ref().is_some_and(|d| *d <= today)
-        && !r.parts.iter().any(|p| {
-            p.locks.iter().any(
-            |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
-        )
-        });
+        && r.calendar_date
+            .as_ref()
+            .is_some_and(|d| Passed::own_day(mediantime).date(d));
     let floor_ahead = matches!(&r.floor, Floor::Calendar(_)) && !calendar_reached;
     let dates = classes(&r).dates;
     // T-SD-20 and T-SD-21: a floor holds the change; nothing to acknowledge, unless another heir's

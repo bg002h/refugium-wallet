@@ -108,8 +108,12 @@ fn every_step_that_loads_a_seed_says_which_device() {
         refugium_words::kits_page::TO_SPEND_BARE.to_owned(),
     ));
     for (what, line) in &lines {
-        // The Load step's older sentence says it as "one whose own seed is backed up".
-        assert!(line.contains("own seed is backed up"), "{what}: {line}");
+        let condition = line.find(BACKED_UP);
+        assert!(condition.is_some(), "{what}: {line}");
+        // A person who acts on each sentence as it is read has the condition before the load.
+        let loads = ["Load seed", "load each seed", "<first>"];
+        let load = loads.iter().filter_map(|l| line.find(l)).min();
+        assert!(load.is_none_or(|at| condition < Some(at)), "{what}: {line}");
     }
     let page = refugium_view::restore::device::W1S_LINE;
     assert!(
@@ -189,16 +193,28 @@ fn a_matched_fingerprint_does_not_say_that_the_seed_is_right() {
     );
 }
 
-/// The condition, or a "do not", stands before every "wipe" of the text: a person who acts on each
-/// sentence as it is read has lost nothing yet.
+/// The words that tell to empty a device.
+const EMPTY_IT: [&str; 3] = ["wipe", "reset", "erase"];
+
+/// Whether the text has one of [`EMPTY_IT`] as a word, alone or behind a hyphen ("factory-reset").
+fn says_to_empty(text: &str) -> bool {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .any(|w| EMPTY_IT.iter().any(|x| w.eq_ignore_ascii_case(x)))
+}
+
+/// The condition, or a "do not", stands before every word of [`EMPTY_IT`]: a person who acts on
+/// each sentence as it is read has lost nothing yet.
 fn condition_comes_first(text: &str) -> bool {
     let l = text.to_lowercase();
-    l.match_indices("wipe").all(|(at, _)| {
-        let before = &l[..at];
-        before.ends_with("do not ")
-            || before.contains(BACKED_UP)
-            || before.contains("are written down elsewhere")
-    })
+    EMPTY_IT
+        .iter()
+        .flat_map(|x| l.match_indices(x))
+        .all(|(at, _)| {
+            let before = &l[..at];
+            before.ends_with("do not ")
+                || before.contains(BACKED_UP)
+                || before.contains("are written down elsewhere")
+        })
 }
 
 #[test]
@@ -214,8 +230,10 @@ fn the_order_of_a_text_about_wiping_is_judged() {
         "Wipe it and load again.",
         "Wipe the device now. If it also holds another seed, do not wipe it unless its own seed is backed up.",
         "Wipe it, but not unless its own seed is backed up.",
+        "Reset it, but not unless its own seed is backed up.",
+        "Do a factory-reset of it, but not unless its own seed is backed up.",
     ] {
-        assert!(!condition_comes_first(bad), "{bad}");
+        assert!(says_to_empty(bad) && !condition_comes_first(bad), "{bad}");
     }
 }
 
@@ -223,18 +241,13 @@ fn the_order_of_a_text_about_wiping_is_judged() {
 /// fails here.
 #[test]
 fn no_text_says_to_wipe_a_device_without_its_condition() {
-    let mut found = texts_that(|l| {
-        l.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
-            .any(|w| {
-                ["wipe", "reset", "erase"]
-                    .iter()
-                    .any(|x| w.eq_ignore_ascii_case(x))
-            })
-    });
+    let mut found = texts_that(says_to_empty);
     // Not of a signing device: a call in the code, the SeedHammer's payload, a sitting's sticks,
     // freed memory.
     let other = [
         "KitReadbackBridge.reset()",
+        "mr-sitting erase-sealed",
+        "mr-sitting kit-wipe",
         "wipe payload",
         "wipe rule",
         "wipe them in a sitting",

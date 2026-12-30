@@ -111,9 +111,9 @@ pub const ENOUGH_OF: &str = "enough of";
 /// Added when the lines differ.
 pub const AS_ITS_LINES_SAY: &str = ", as its lines say";
 /// The rest of TO SPEND.
-pub const TO_SPEND: &str = "TO SPEND. <first> Use a new or empty device, and no other unless its own seed is backed up: the seed you put in replaces the one the device holds. If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow \"to put a seed on a signer\" in the notes behind this page. Never type the ms1 line into the device.";
+pub const TO_SPEND: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow \"to put a seed on a signer\" in the notes behind this page. Never type the ms1 line into the device.";
 /// The rest of TO SPEND on a page without notes (CV-20).
-pub const TO_SPEND_BARE: &str = "TO SPEND. <first> Use a new or empty device, and no other unless its own seed is backed up: the seed you put in replaces the one the device holds. If it can scan a seed code, scan the square code on the plate. If not, it needs words. Get them with the program ms on a computer that never goes online: type ms decode - and press Enter, type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words it shows into the device. Never type the ms1 line into the device.";
+pub const TO_SPEND_BARE: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words. Get them with the program ms on a computer that never goes online: type ms decode - and press Enter, type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words it shows into the device. Never type the ms1 line into the device.";
 /// Losing the page.
 pub const IF_YOU_LOSE: &str = "IF YOU LOSE THIS PAGE. You can still look and spend, but you need your signing device first: it gives your own public key.";
 /// A lost plate.

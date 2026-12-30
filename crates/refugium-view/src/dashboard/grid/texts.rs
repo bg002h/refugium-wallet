@@ -11,7 +11,7 @@ use super::{Axis, Cell, CellWho, Grid, Path, Row, Tag};
 use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, block, epoch_a11y, epoch_title, wait_text, when};
 use crate::wallet::who::named;
-use crate::wallet::{Floor, texts as ws};
+use crate::wallet::{Floor, Lock, PartKind, texts as ws};
 
 /// The texts of GR-18 (and the parent's T-DB-04 to T-DB-06 the grid places), with their
 /// placeholders: `(id, text)`.
@@ -482,11 +482,28 @@ fn reading_lines(row: &Row, c: &Cell, blocks: u64, dating: Dating) -> Vec<String
         if let Some(h) = r.epoch_date {
             lines.push(about_line("T-GR-95", h));
         }
-        if let Some(d) = &r.calendar_date {
-            let id = if open { "T-GR-104" } else { "T-GR-105" };
-            lines.push(fill(id, &[("<DATE>", d)]));
+        // The date of an heir who waits too opens nothing before that wait has ended.
+        let alone = |d: &String| {
+            r.parts.iter().any(|p| {
+                p.kind == PartKind::Date
+                    && p.locks
+                        .iter()
+                        .any(|l| matches!(l, Lock::FromDate(x) if x == d))
+            })
+        };
+        let floor = match (&r.floor, c.floor_reached) {
+            (Floor::Calendar(d), false) => Some(d),
+            _ => None,
+        };
+        if let Some(d) = r.calendar_date.as_ref().filter(|d| Some(*d) != floor) {
+            let id = match (open, alone(d)) {
+                (true, _) => "T-GR-104",
+                (false, true) => "T-GR-105",
+                (false, false) => "T-GR-113",
+            };
+            lines.push(fill(id, &[("<DATE>", d), ("<FLOOR>", d)]));
         }
-        if let (Floor::Calendar(d), false) = (&r.floor, c.floor_reached) {
+        if let Some(d) = floor {
             lines.push(fill("T-GR-113", &[("<FLOOR>", d)]));
         }
     } else {

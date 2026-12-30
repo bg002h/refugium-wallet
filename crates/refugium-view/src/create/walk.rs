@@ -353,14 +353,20 @@ impl WalkRecord {
                 counts,
             });
         }
-        Some(WalkRecord {
+        let w = WalkRecord {
             node,
             devices,
             phone,
             test,
             screen,
-        })
+        };
+        keeps(&w.to_bytes(), &v).then_some(w)
     }
+}
+
+/// The bytes the next save writes hold all of the record read.
+fn keeps(written: &[u8], read: &serde_json::Value) -> bool {
+    serde_json::from_slice(written).is_ok_and(|w| crate::saveload::format::holds_all(&w, read))
 }
 
 fn quorum_json(q: &Quorum) -> serde_json::Value {
@@ -502,7 +508,7 @@ impl WalkInput {
             serde_json::Value::Null => None,
             c => Some(c.as_str()?.to_owned()),
         };
-        Some(WalkInput {
+        let w = WalkInput {
             seeds,
             refuges,
             hot,
@@ -518,7 +524,8 @@ impl WalkInput {
                 .get("unchecked_warn")
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
-        })
+        };
+        keeps(&w.to_bytes(), &v).then_some(w)
     }
 }
 

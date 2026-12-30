@@ -7,7 +7,7 @@ use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, Tip, epoch_numeral, epoch_title};
 use crate::dashboard::grid::lead_blocks;
 use crate::epoch::Kind;
-use crate::wallet::label::{Reading, read_label};
+use crate::wallet::label::{Passed, Reading, read_label};
 
 use super::ActionKind;
 
@@ -245,7 +245,19 @@ fn calendar(e: u64, amber: bool) -> TileView {
 /// The coins' opening height now (`None`: no confirmed coin or no height answer).
 fn open_now(r: &Reading, f: &Facts) -> Option<u64> {
     let confirmation = f.blocks.saturating_add(1).saturating_sub(f.oldest?);
-    r.opening_at_tip(confirmation, f.mediantime)
+    one_opening(r, f, confirmation)
+}
+
+/// The opening height of a coin first confirmed at `confirmation`; none when an heir's date still
+/// ahead can open it sooner (the caption then gives every condition).
+fn one_opening(r: &Reading, f: &Facts, confirmation: u64) -> Option<u64> {
+    let passed = Passed::own_day(f.mediantime).at_tip(f.blocks, f.mediantime);
+    if r.date_before_height(confirmation, (f.blocks, f.mediantime), passed)
+        .is_some()
+    {
+        return None;
+    }
+    r.coin_open_height_reached(confirmation, passed)
 }
 
 /// The Before tile and caption of a wait wallet's coins.
@@ -294,7 +306,7 @@ fn after_line(r: &Reading, f: &Facts, e: u64) -> (String, Option<u64>) {
     if r.independent_path_open(f.blocks, f.mediantime) {
         return (OPEN_NOW.to_owned(), None);
     }
-    let Some(h) = r.opening_at_tip(f.blocks.saturating_add(1), f.mediantime) else {
+    let Some(h) = one_opening(r, f, f.blocks.saturating_add(1)) else {
         return (r.spending_conditions(), None);
     };
     let Some(wait) = wait_in(h.saturating_sub(f.blocks)) else {
@@ -519,7 +531,7 @@ pub(crate) fn name_the_wait(
     let Some(o) = crate::wallet::others(label, roles_known) else {
         return;
     };
-    let passed = crate::wallet::Passed::own_day(f.mediantime);
+    let passed = Passed::own_day(f.mediantime).at_tip(f.blocks, f.mediantime);
     let who = o.first(f.blocks.saturating_add(1), passed);
     if let Some(p) = picture {
         p.after_caption = named(&p.after_caption, &who);

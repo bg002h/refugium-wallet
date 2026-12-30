@@ -54,12 +54,16 @@ impl WalletState {
                 _ => return None,
             },
         };
-        Some(WalletState {
+        let state = WalletState {
             birth,
             scan_from: v.get("scan_from")?.as_u64(),
             missing,
             seats: v.get("seats")?.as_array()?.clone(),
-        })
+        };
+        // What the next save would drop is a form this release does not know.
+        serde_json::from_slice(&state.to_record())
+            .is_ok_and(|w| crate::saveload::format::holds_all(&w, &v))
+            .then_some(state)
     }
 
     /// The record's bytes.
@@ -171,11 +175,13 @@ impl RestoreModel {
         (y >= 1970).then_some((y, *m))
     }
 
-    /// Whether the month typed begins after `now` (Unix seconds).
+    /// Whether the month typed begins more than a day after `now` (Unix seconds): the holder's own
+    /// calendar can be 14 hours ahead of UTC, and the median time runs behind the clock. The scan
+    /// starts a month before the one typed, so a day costs nothing.
     fn month_after(&self, now: u64) -> bool {
         self.month_input()
             .and_then(|(y, m)| first_of_month(y, m))
-            .is_some_and(|first| first > now)
+            .is_some_and(|first| first > now.saturating_add(86_400))
     }
 
     /// The refusal of a month that has not come yet, while the month is asked: by the node's
@@ -524,6 +530,19 @@ mod tests {
         fn now(&self) -> u64 {
             NOW
         }
+    }
+
+    /// 2026-10-31 11:00 UTC: on Kiritimati it is 1 November, and a wallet made that morning was made
+    /// in November.
+    #[test]
+    fn the_month_of_the_holders_own_calendar_is_taken() {
+        let evening = 1_793_444_400;
+        let mut m = RestoreModel::new();
+        m.set_month(11, "2026");
+        assert!(!m.month_after(evening));
+        assert!(m.month_after(evening - 86_400));
+        m.set_month(12, "2026");
+        assert!(m.month_after(evening));
     }
 
     /// A run started again with a month typed since that has not come: the floor, never that month.

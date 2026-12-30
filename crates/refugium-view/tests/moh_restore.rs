@@ -847,10 +847,10 @@ fn a_birth_month_that_has_not_come_is_refused() {
     let mut known = read_and_check_in_may(Some(BIRTH), &mut node, &sc);
     known.set_month(5, "2072");
     accepted(&known, &node);
-    // No synced node: the computer's clock says which month it is.
+    // No synced node: the computer's clock says which month it is, a day of leeway before it.
     let off = Node::new(Network::signet(), resolve());
     m.set_month(3, "2027");
-    assert_eq!(m.month_refusal(&off, utc(2027, 2, 28)), Some(NOT_YET));
+    assert_eq!(m.month_refusal(&off, utc(2027, 2, 27)), Some(NOT_YET));
     assert_eq!(m.month_refusal(&off, utc(2027, 3, 1)), None);
 }
 

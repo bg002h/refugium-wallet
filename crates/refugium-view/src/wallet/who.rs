@@ -184,14 +184,20 @@ impl Others {
         })
     }
 
-    /// Who the epoch's calendar date is for.
-    pub(crate) fn calendar(&self) -> String {
-        self.names(|p| {
-            p.kind == PartKind::Date
-                && p.locks.iter().any(
-                    |l| matches!(l, Lock::FromDate(d) if Some(d) == self.reading.calendar_date.as_ref()),
-                )
-        })
+    /// Who the calendar date `date` is for: the heirs who wait for nothing else, else those whose
+    /// own wait has it.
+    pub(crate) fn calendar(&self, date: &str) -> String {
+        let has = |p: &Part| {
+            p.locks
+                .iter()
+                .any(|l| matches!(l, Lock::FromDate(d) if d == date))
+        };
+        let alone = |p: &Part| p.kind == PartKind::Date && has(p);
+        if self.reading.parts.iter().any(alone) {
+            self.names(alone)
+        } else {
+            self.names(has)
+        }
     }
 
     /// Everyone who has to wait, for a sentence on the wait and the dates together.

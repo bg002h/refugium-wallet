@@ -113,7 +113,12 @@ fn a_wallet_state_of_a_later_release_is_never_dropped() {
     let schema: fn(&mut Value) = |v| v["schema"] = json!(2);
     let word: fn(&mut Value) = |v| v["missing"] = json!("later");
     let mut lost = Vec::new();
-    for (what, change) in [("schema 2", schema), ("a new word", word)] {
+    let member: fn(&mut Value) = |v| v["later"] = json!(1);
+    for (what, change) in [
+        ("schema 2", schema),
+        ("a new word", word),
+        ("a new member", member),
+    ] {
         let (records, data) = saved_with(change);
         if let Some(after) = open_and_save(what, &records)
             && after.as_deref() != Some(&data[..])
@@ -168,11 +173,16 @@ fn a_later_walk_or_kit_status_is_not_lost_when_the_wallet_is_continued() {
         ("walk input", KIND_WALK_INPUT, "v"),
         ("walk record", KIND_WALK_RECORD, "v"),
         ("kit status", KIND_BACKUP_STATUS, "schema"),
+        ("walk input with a new member", KIND_WALK_INPUT, "later"),
+        ("walk record with a new member", KIND_WALK_RECORD, "later"),
+        ("kit status with a new member", KIND_BACKUP_STATUS, "later"),
     ] {
         let mut records = records.clone();
         for r in records.iter_mut().filter(|r| r.kind == kind) {
             let mut v: Value = serde_json::from_slice(&r.data).unwrap();
-            assert_eq!(v[member], 1, "{what}");
+            if member != "later" {
+                assert_eq!(v[member], 1, "{what}");
+            }
             v[member] = json!(2);
             r.data = serde_json::to_vec(&v).unwrap();
         }
@@ -234,6 +244,40 @@ fn two_seed_walk() -> Walk {
         words_qr: false,
         unchecked_warn: false,
     })
+}
+
+/// A member that a later release put inside a seed or a device is not read over either; one that an
+/// earlier release did not write yet is no reason to refuse.
+#[test]
+fn a_walk_is_read_whole_or_not_at_all() {
+    let mut w = two_seed_walk();
+    assert!(w.answer_fp('A', true).is_none());
+    assert!(w.answer_addr('A', 0, true).is_some());
+    let input: Value = serde_json::from_slice(&w.input().to_bytes()).unwrap();
+    let record: Value = serde_json::from_slice(&w.record().to_bytes()).unwrap();
+    let reads = |i: &Value, r: &Value| {
+        (
+            WalkInput::from_bytes(&serde_json::to_vec(i).unwrap()).is_some(),
+            WalkRecord::from_bytes(&serde_json::to_vec(r).unwrap()).is_some(),
+        )
+    };
+    assert_eq!(reads(&input, &record), (true, true));
+    let (mut i, mut r) = (input.clone(), record.clone());
+    i["seeds"][0]["later"] = json!("x");
+    r["devices"][0]["counts"][0]["later"] = json!("x");
+    assert_eq!(reads(&i, &r), (false, false));
+    let mut early = input.clone();
+    for k in ["words_qr", "unchecked_warn"] {
+        assert!(early.as_object_mut().unwrap().remove(k).is_some());
+    }
+    assert!(
+        early["seeds"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("device")
+            .is_some()
+    );
+    assert!(reads(&early, &record).0, "a file of an earlier release");
 }
 
 /// The walk as the saved file gives it back.
