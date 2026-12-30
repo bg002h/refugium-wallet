@@ -13,6 +13,13 @@
 >
 > The source is public so that it can be read, not so that it can be used. If you are looking for a wallet, please choose another one.
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Timelocked cold storage. A desktop wallet (`mr-gui`) for the `mr1` wallet-set format
 from [mnemonic-refugium](https://github.com/bg002h/mnemonic-refugium): one engraved
 bundle backs up every epoch of a wallet set, and the app shows where your coins rest
@@ -142,3 +149,9 @@ worktree`, use a clone or `path:` (Nix's libgit2 cannot read worktree objects).
 `nix develop` gives a shell with the pinned toolchain, pkg-config, fontconfig,
 cargo-nextest, cargo-deny and the mingw cross compiler (CI's Linux jobs run in it);
 `nix develop .#xvfb` adds Xvfb, the X11 set, Mesa and a private fontconfig.
+
+## Licence
+
+At your option, the [MIT License](LICENSE) or the [Unlicense](UNLICENSE): SPDX `MIT OR Unlicense`. This covers this repository's
+own code and text. Other people's work in it keeps its own terms: the fonts in `crates/mr-gui-ui/ui/fonts/` (see the
+licence files beside them) and `third_party/accesskit_atspi_common/` (`MIT OR Apache-2.0`).

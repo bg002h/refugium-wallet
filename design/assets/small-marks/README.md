@@ -1,5 +1,8 @@
 # Refugium artwork inventory
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 Edit the SVG originals in this directory for future revisions. PNG exports are grouped by shield height or wordmark width.
 
 | SVG original | Use |

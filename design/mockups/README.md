@@ -1,5 +1,8 @@
 # mr-gui design mockups
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 Pictures of looks Brian chose in the design consult of 2026-11-25. They are
 drawings, not screenshots of the build, and nothing in the build reads them.
 A later GUI plan decides whether and how each one is built.
