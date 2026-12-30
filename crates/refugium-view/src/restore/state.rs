@@ -2,6 +2,17 @@
 //! network floors, the month field and the restored wallet restore page (spec 5.1 R4, 5.3).
 use super::RestoreModel;
 
+/// Every member that a writer of a seat entry has written (`device.rs`). A new member goes in
+/// here with its writer.
+const SEAT_MEMBERS: [&str; 6] = [
+    "letter",
+    "fp",
+    "fp_at",
+    "registered_at",
+    "address_at",
+    "epoch",
+];
+
 /// Code 1's fields and `fixed` (spec: A10's wallet-state record).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StateBirth {
@@ -54,11 +65,18 @@ impl WalletState {
                 _ => return None,
             },
         };
+        let seats = v.get("seats")?.as_array()?.clone();
+        // A seat entry is kept whole, so the comparison below cannot see a member of a later
+        // release in it.
+        let mut members = seats.iter().filter_map(|s| s.as_object()).flatten();
+        if members.any(|(k, _)| !SEAT_MEMBERS.contains(&k.as_str())) {
+            return None;
+        }
         let state = WalletState {
             birth,
             scan_from: v.get("scan_from")?.as_u64(),
             missing,
-            seats: v.get("seats")?.as_array()?.clone(),
+            seats,
         };
         // What the next save would drop is a form this release does not know.
         serde_json::from_slice(&state.to_record())

@@ -20,7 +20,7 @@ use super::texts::{
     FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
     T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
     T24, T25, T26, T27, T28, T28M, T28S, T30, T31, T32, T32M, T33, T33_RESTORE, T34, T34_RESTORE,
-    T35, T36, T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T42, T42M, T43,
+    T35, T36, T36_RESTORE, T37, T37_RESTORE, T38, T39, T39_RESTORE, T40, T41, T41H, T42, T42M, T43,
     T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B, T47C, T48A, T48B, T48C, T48D, T48E, T48F,
     T48G, T51, fill,
 };
@@ -796,6 +796,8 @@ impl OpenDialog {
         let text = match done {
             Ok(file) => {
                 let rows = items::rows(file.body(), file.clock());
+                // An item with no row is one this version cannot read; it is still an item.
+                let hidden = file.body().items.len() > rows.len();
                 match rows.as_slice() {
                     // T14: the file is dropped, so its lock is released.
                     [] => items::foreign_network(file.body()).map_or_else(
@@ -809,7 +811,7 @@ impl OpenDialog {
                         refugium_words::saveload::this_file_contains_work_open_a,
                     ),
                     // An old finished setup is not continued: RF-G9b, and Open in Restore (DS-23).
-                    [row] if !forced && items::old_setup(file.body(), row.id) => {
+                    [row] if !hidden && !forced && items::old_setup(file.body(), row.id) => {
                         // R57 first: a card this release does not read does not open in Restore either.
                         file.body()
                             .items
@@ -818,8 +820,8 @@ impl OpenDialog {
                             .and_then(|i| RestoreModel::unread_card(&i.records))
                             .unwrap_or_else(|| super::texts::RF_G9B.to_owned())
                     }
-                    // One item opens directly (SL-9).
-                    [row] => match load_item(&file, row.id, create, restore) {
+                    // One item, alone in the file, opens directly (SL-9).
+                    [row] if !hidden => match load_item(&file, row.id, create, restore) {
                         Some(Loaded::Item(shape, bytes)) => {
                             session.install(file, Some(row.id), bytes, shape);
                             session.land_on_overview();
@@ -843,7 +845,7 @@ impl OpenDialog {
                         Some(Loaded::Unread(text)) => text,
                         None => T14.to_owned(),
                     },
-                    // Two or more: the list, Create untouched.
+                    // Two or more items, listed or not: the list, Create untouched.
                     _ => {
                         session.install(
                             file,
@@ -854,6 +856,7 @@ impl OpenDialog {
                         session.list = Some(rows);
                         // D8: a file that holds several items is read only in this window.
                         session.several = true;
+                        session.hidden = hidden;
                         self.message = None;
                         return true;
                     }
@@ -1025,6 +1028,8 @@ pub struct SaveSession {
     question: Option<Reopen>,
     /// The open file holds several items: it is read only in this window (D8).
     several: bool,
+    /// One of them has no row: this version cannot read it, and the line above the list says so.
+    hidden: bool,
     /// What the holder is editing (session state, never saved): `Overview` writes nothing.
     focus: Focus,
     /// An overview action changed the draft and its write has not landed: the change is due.
@@ -1071,6 +1076,7 @@ impl SaveSession {
             mint_offer: false,
             question: None,
             several: false,
+            hidden: false,
             focus: Focus::All,
             overview_dirty: false,
             overview_more: false,
@@ -1097,6 +1103,7 @@ impl SaveSession {
             old.close();
         }
         self.several = false;
+        self.hidden = false;
         self.item = item;
         self.shape = shape;
         self.file_name = file_name_of(file.path());
@@ -1722,6 +1729,7 @@ impl SaveSession {
         self.question = None;
         self.open_q = None;
         self.several = false;
+        self.hidden = false;
         self.reset_focus();
     }
 
@@ -1943,11 +1951,12 @@ impl SaveSession {
         Some(what)
     }
 
-    /// T41 above the list of a file that holds several items (FIX D8), while the list shows.
+    /// T41 above the list of a file that holds several items (FIX D8), while the list shows; T41H
+    /// in its place when one of them is saved work that this version cannot read.
     pub fn list_intro(&self) -> Option<String> {
         (self.several && self.list.is_some()).then(|| {
             fill(
-                T41,
+                if self.hidden { T41H } else { T41 },
                 &[(refugium_words::saveload::FILE_NAME_7, &self.file_name)],
             )
         })

@@ -2427,6 +2427,43 @@ fn w2_receive_warns_of_a_saved_setup_it_cannot_read() {
     assert!(receive_warnings(&body(vec![bare]), &card).is_empty());
 }
 
+/// A saved setup with two card text records, one of them this card's: this version does not say
+/// which card the setup is, so Receive says that it cannot read it, once for the item.
+#[test]
+fn w2_receive_warns_of_a_saved_setup_with_two_card_texts() {
+    use refugium_view::balance::receive_warnings;
+    use refugium_view::saveload::format::{Body, KIND_CREATE_DRAFT};
+    const UNREAD: &str = "This version of Refugium Wallet cannot read the saved setup of this card, so it cannot say whether its plates were checked. A newer version may have made it.";
+    let card: Vec<String> = vec!["mk1 first string".into(), "mk1 second string".into()];
+    let other: Vec<String> = vec!["mk1 another set's string".into()];
+    let third: Vec<String> = vec!["mk1 a third set's string".into()];
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _b, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, &handback_with(|h| h.keys[2].verified = false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    // The item's first and second card text, in that order.
+    let item = |first: &[String], second: &[String]| {
+        let mut item = minted_item(first, ex.m.to_draft());
+        let added = minted_item(second, Vec::new()).records[0].clone();
+        item.records.push(added);
+        item
+    };
+    let warns = |items: Vec<_>, card: &[String]| receive_warnings(&Body { items }, card);
+    assert_eq!(warns(vec![item(&card, &other)], &card), [UNREAD]);
+    assert_eq!(warns(vec![item(&other, &card)], &card), [UNREAD]);
+    assert_eq!(warns(vec![item(&card, &card)], &card), [UNREAD]);
+    assert!(warns(vec![item(&other, &other)], &card).is_empty());
+    assert!(warns(vec![item(&card, &other)], &third).is_empty());
+    assert_eq!(
+        warns(vec![item(&card, &other), item(&other, &card)], &card),
+        [UNREAD, UNREAD]
+    );
+    // With no draft record either.
+    let mut bare = item(&other, &card);
+    bare.records.retain(|r| r.kind != KIND_CREATE_DRAFT);
+    assert_eq!(warns(vec![bare], &card), [UNREAD]);
+}
+
 /// An heir who joined after the export takes the letter the sitting gave: the hand-back is
 /// refused, and no two seeds share a letter.
 #[test]

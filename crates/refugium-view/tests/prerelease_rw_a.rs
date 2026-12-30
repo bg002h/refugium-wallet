@@ -409,6 +409,55 @@ fn a_draft_with_a_member_of_a_later_release_is_refused_whole() {
     assert!(read.is_empty(), "read without the new member: {read:?}");
 }
 
+/// Every member that a writer of the wallet state's seat entries has ever written.
+const SEAT_MEMBERS: [&str; 6] = [
+    "letter",
+    "fp",
+    "fp_at",
+    "registered_at",
+    "address_at",
+    "epoch",
+];
+
+/// A seat entry with a member that this version does not know is refused as the other objects
+/// are, as a draft and as a finished setup. Every member that the writers use still reads, and is
+/// kept by the next save.
+#[test]
+fn a_seat_entry_with_a_member_of_a_later_release_is_refused() {
+    let (records, data) = saved_with(|_| {});
+    let plain: Value = serde_json::from_slice(&data).unwrap();
+    let mut held: Vec<&str> = plain["seats"][0]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    held.sort_unstable();
+    let mut want = SEAT_MEMBERS.to_vec();
+    want.sort_unstable();
+    assert_eq!(held, want, "the entry holds every member");
+    assert_eq!(
+        open_and_save("seat-all", &records),
+        Some(Some(data.clone()))
+    );
+    // Each member alone, and an entry written before "epoch" was.
+    for m in SEAT_MEMBERS {
+        let value = plain["seats"][0][m].clone();
+        let (records, data) = saved_with(|v| v["seats"] = json!([{ m: value }]));
+        assert_eq!(open_and_save(m, &records), Some(Some(data)), "{m}");
+    }
+    assert!(RestoreModel::new().from_setup(&records), "as a setup");
+    for change in [
+        (|v: &mut Value| v["seats"][0]["later"] = json!(1)) as fn(&mut Value),
+        |v| v["seats"][0]["later"] = json!(null),
+        |v| v["seats"] = json!([v["seats"][0].clone(), { "later": 1 }]),
+    ] {
+        let (records, _) = saved_with(change);
+        assert!(!RestoreModel::new().from_draft(&records), "as a draft");
+        assert!(!RestoreModel::new().from_setup(&records), "as a setup");
+    }
+}
+
 /// The one record of a Restore draft with objects of its own is the wallet state. A member that a
 /// later release wrote at any of them is never dropped: the draft is refused, or the next save
 /// keeps the member.

@@ -182,6 +182,9 @@ pub const T40: &str = "Not saved: <file name> holds more than one Refugium, so t
 /// T41: above the list of a file that holds more than one Refugium.
 pub const T41: &str = "<file name> was saved by an earlier version and holds more than one Refugium. This version keeps one Refugium in each file: open one, then Save puts it in a file of its own. Only Delete changes <file name>.";
 
+/// T41H: in T41's place when the file holds saved work that this version cannot read.
+pub const T41H: &str = "<file name> also holds saved work that this version of Refugium Wallet cannot read, so it is not in this list. A newer version may have made it. It stays in the file. This version keeps one Refugium in each file: open one, then Save puts it in a file of its own. Only Delete changes <file name>.";
+
 /// T42: the New question, everything saved.
 pub const T42: &str = "Close <file name> and start a new Refugium? All your work is saved in it: there is no unsaved work.";
 
