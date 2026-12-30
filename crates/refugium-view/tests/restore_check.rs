@@ -2753,12 +2753,12 @@ const ADDENDUM_CHECKS: [&str; 2] = [
 const PARENT_PLATE: &str = "mk1pppv8zpqpj63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ha0rgl5vp4kmep93fdzsfzupp0pa922lfswsd0ee40ymmtqfuyxz3n36z4 mk1pppv8zppm5vcuapvy8s525sr0f8e5u3qx4dd59pqu8lnplvnvnkkvv762e3acrl0xma2rd0dmw0qkr3xls7ute3ppzxd6j38s";
 const WRONG_PARENT_PLATE: &str = "mk1ppmpw0pqpj63yqehlcpue0vssqygrqyqsqygrqyqsqyqgdv8e7ahmdvsnjp4u9jwq9zk2c4509y7xjzn77me6uka9cmrkdhy9nn745av7ahx mk1ppmpw0pp927cz5d0xw264zgrjf0st59e0sagu3zgp6dsyd2zlzw2yk4f6zd770e5nrx66tnfvjfdsh8anuceh56zyfppxahn3";
 const KEYED_CARD: [&str; 6] = [
-    "mr1p7maa3gqy9qqsyzqppyh6hkvsqyzpqqxppsgsc97vgmrx43fk5fqxdaspzh993tc0qnp7g8qr5kcvgyeltt",
-    "mr1p7maa3gxstu2g6s5k0utaksw7zlq8kkfgld0ltjkgga7j3h6g25xffsza9sstn7zcy4nase45nt98vuh0zy",
-    "mr1p7maa3gfwk2u6mtzqhhmesjqe3fvs4lr2v2tf7gy38rz56xq6mdusjc5k3gy3wqshs7j495phsxjjujtgud",
-    "mr1p7maa3gd7nqaq6lnn27tw3nrn59ss7z32jqdaylxnjyq644ks5yrsl7v8ajdjw6e3nmftxs9wzna8tnyxll",
-    "mr1p7maa3gs7uplhnd74pkhkah8453e92lmvltrgry035euyg0py6jps5jl8hdx6zxqywwrvgy4648atvwdnep",
-    "mr1p7maa3gk8h9f8gptkppt00qe58x82f2psz9ln2sm2vhdd99t82kfpg68e63zl9qttlqnw988fgt2v5np",
+    "mr1p6mvgpgqy9qqsyzqppyh6hkvsqyzpqqxppsgsc97vgmrx43fk5fqxdaspzh99ntelqqqqqqqyshd3359cgj60at",
+    "mr1p6mvgpgxru3g979ydg2t8797mg80p0srmty50khl4etyywlfgmay92ry5cpwjcg9elpvz2e7cq3zdkga43fpmkv",
+    "mr1p6mvgpgfwk2u6mtzqhhmesjqe3fvs4lr2v2tf7gy38rz5sqqqqqz3sxkm0yyk9952pytsy9u8sfwzrmkdcwmm5a",
+    "mr1p6mvgpgd922lfswsd0ee409hge3e6zcg0pg4fqx7j0nfezqd26mg2zpc0lxr7exe8dvcea54nq7slvywz5nn4zx",
+    "mr1p6mvgpgs7uplhnd74pkhkah85qqqqqqdywf2h7m86c6qerudx0pzrcfx5sv9yheamfks3sprns58laqfc5qw27t",
+    "mr1p6mvgpg5xc3rmj5n5q4mqs4hhsv6rnr4y4qcpzle4gd4xtkkjj4n4tys5druag30js94lslawdc9hevu465",
 ];
 
 /// Step 5 after a Check that passed without comparing everything: amber, mr's
@@ -2831,13 +2831,13 @@ fn check_not_everything_compared() {
 }
 
 /// [`KEYED_CARD`]'s digest, its three seats' key records, and seat @0's check.
-const KEYED_DIGEST: &str = "5224367b3a733b98";
+const KEYED_DIGEST: &str = "c915607e26b717b7";
 const KEYED_RECORDS: [&str; 3] = [
     "@0=[8d8cd58a/270028'/1'/0']tpubDC2Q4xK4XH72GJowD4aqmp7XH2veN5Wg9VReAgPN4n4MjgxG9uwCahiSEASH3ZnyKm3Za58x5uoFvDXGPxYR92e4DH2GXS2YYTm73cQUgHK",
     "@1=[b5120337/270028'/1'/1']tpubDC2Q4xK4XH72L6kncD4wjDaRceDLkK3aysV6cx1jC9wSMmkMxrPQSuesURtVd87LYLVtCnUPdqGg5SYT7BRbt5B7JVxNmiRy3xqz8c6pUK2",
     "@2=[c022b94b/270028'/1'/2']tpubDC2Q4xK4XH72P7qvtRBYDyUyBcQfT457oK5PRfqLhQFA9FzWgkhAdQU2zb3SReRRdMYhSsRN4bz6RUjYdNi1t44Zh1Z3KrbyN3PPcoJT32p",
 ];
-const KEYED_CHECK_0: &str = "8f0fe3ff156aca05:@0=sc:ff01-fce7-8902-2529-b537-9628-926d-7860";
+const KEYED_CHECK_0: &str = "a4cfb7df4c2a0789:@0=sc:a327-b975-b498-6595-9717-5267-4cbd-3480";
 
 /// On the real mr: a card that carries its keys passes with a bare "verify:
 /// passed" whatever is given with it. Checked stands only when a key plate or

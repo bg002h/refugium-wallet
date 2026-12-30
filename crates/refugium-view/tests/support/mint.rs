@@ -59,6 +59,7 @@ fn create_from(mut req: CreateRequest, time: u64, letters: Vec<char>, roles: &[&
     req.height = Some(331_300);
     req.time = u32::try_from(time).ok();
     req.accept_deadline = true;
+    req.accept_set_end = true;
     req.no_other_cards_on_these_paths = true;
     req.same_seed = true;
     req.seat_map = Some(

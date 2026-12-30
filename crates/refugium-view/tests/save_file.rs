@@ -12335,7 +12335,7 @@ fn ordinary_texts_are_not_refused() {
         "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
         "2NBFNJTktNa7GZusGbDbGKRZTxdK9VVez3n",
         "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr",
-        "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq",
+        "md1p33ceqsqyq802gggqpsq95zdx5fvqx4zsqqqqqq99tzyzyzdv7xh9v9l9l6g8we7mqk",
         "md1zqqgqpss0ua5xjffut5cg",
     ]
     .map(str::to_owned)

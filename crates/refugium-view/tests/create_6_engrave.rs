@@ -146,12 +146,12 @@ fn c6ep_payload_counts() {
 /// The unsealed systemwide vectors of mnemonic-engrave at ef553168
 /// (`crates/me-cli/testdata/sysw_vectors.json`): the records and the digest of S-A, S-I, S-J,
 /// copied from that file.
-const S_I: &str = "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq";
+const S_I: &str = "md1p33ceqsqyq802gggqpsq95zdx5fvqx4zsqqqqqq99tzyzyzdv7xh9v9l9l6g8we7mqk";
 const S_J: [&str; 8] = [
-    "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq",
-    "md1pesneqs8pusqatalqfsc7nhxk93d94t27rwdzt8rvqjkkeg9pdvc7zkehdh4cklu",
-    "md1pesneqsgq9fat27l2sc9n3pdxa5hc4ggerjvn0dl5ag9ktn2k4g26xfap6qtaefe",
-    "md1p6d0h3gqyz80tcggqpsgwzyxp0nzdx5fvq25xmtjfzgnpx0g27rck0vf5y4ydhf5fwltsu3f2m867ctprk",
+    "md1p33ceqsqyq802gggqpsq95zdx5fvqx4zsqqqqqq99tzyzyzdv7xh9v9l9l6g8we7mqk",
+    "md1p33ceqsy94ms7gqw47lsycv0fmntzckj6440phx39n3kqfttv5zskkjr2r6y45lcqax",
+    "md1p33ceqsgq9fat27l2sc9n3pdxa5hc4ggerjvn0dl5ag9ktn2k4gm4h5tt04rh7yd",
+    "md1pukxvpgqyz80tcggqpsgwzyxp0nzdx5fvq25xmtjfzgnpx0g670cqqqqqq9nmzdp9frd6dzgrc4d9ljkmuaul",
     "md1pqqgqpsqw3qj3kpgceney",
     "mk1ppzg69pqpcqes5vwzw4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kpcs7kp2sgck9u5j",
     "mk1ppzg69ppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83a0vn07txc3pmnyyd52jd",
@@ -181,12 +181,12 @@ fn c6e_payload_digest() {
     );
     assert_eq!(
         payload_digest(&[S_I.to_owned()]),
-        "4fc5 c004 2bc6 6ae9 3fe1 edc3 f3db 2e23"
+        "69d6 6138 56b8 8455 d137 a2f1 9350 fc36"
     );
     let sj: Vec<String> = S_J.iter().map(|s| (*s).to_owned()).collect();
     assert_eq!(
         payload_digest(&sj),
-        "2ffa 93db 2ea5 47ff ac9d 2268 e8d4 4934"
+        "1389 2f6f b27c aa1e ba8a d467 e0c4 2ad9"
     );
 }
 
