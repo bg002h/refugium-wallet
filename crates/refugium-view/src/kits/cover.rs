@@ -642,44 +642,130 @@ pub(super) struct Holder<'a> {
     pub(super) notes: Option<String>,
 }
 
-/// One paragraph of a date or rest block: the parts every cover with them shares.
+use crate::send::{schedule::Choice, timing::TIME_FLAG};
+
+#[derive(Default)]
+struct Instructions {
+    together: BTreeSet<usize>,
+    dated: BTreeSet<usize>,
+    clock: bool,
+}
+impl Instructions {
+    fn intro(
+        &self,
+        facts: &Facts<'_>,
+        head: String,
+        waits: &[Choice],
+        joint: &mut Vec<String>,
+    ) -> String {
+        let mut intro = head.clone();
+        if !waits.is_empty() {
+            let days = waits.iter().any(|c| c.sequence & TIME_FLAG != 0);
+            let blocks = waits.iter().any(|c| c.sequence & TIME_FLAG == 0);
+            let units = match (days, blocks) {
+                (true, true) => "blocks or days",
+                (true, false) => "days",
+                _ => "blocks",
+            };
+            intro.push_str(&words::EACH_SUM.replace("<units>", units));
+            if !self.dated.is_empty() {
+                intro.push_str(&words::REST_DATE.replace(
+                    "<w>",
+                    &wallet_names(facts, &self.dated.iter().copied().collect::<Vec<_>>()),
+                ));
+            }
+        }
+        if self.clock {
+            intro.push_str(words::DATE_CLOCK);
+        }
+        if !self.together.is_empty() {
+            joint.push(head.trim_end_matches('.').to_owned());
+            intro.push_str(&words::TOGETHER_HERE.replace(
+                "<w>",
+                &wallet_names(facts, &self.together.iter().copied().collect::<Vec<_>>()),
+            ));
+        }
+        intro
+    }
+}
 struct Blocks {
     date: Vec<usize>,
     rest: Vec<usize>,
-    /// Smallest first.
-    waits: Vec<u32>,
+    waits: Vec<Choice>,
+    dates: Instructions,
+    rests: Instructions,
+    shared: Vec<usize>,
+    uncovered: bool,
 }
-
 fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
     let date = facts.with_kind(own, Kind::Date);
     let rest = facts.with_kind(own, Kind::Rest);
-    let kinds = facts.kinds(own);
-    let mut waits: BTreeSet<u32> = BTreeSet::new();
-    for (wallet, kinds) in facts.wallets.iter().zip(&kinds) {
-        for (i, kind) in kinds {
-            if *kind != Kind::Rest {
+    let mut dates = Instructions::default();
+    let mut rests = Instructions::default();
+    let mut choices = BTreeSet::new();
+    let mut shared = Vec::new();
+    let mut uncovered = false;
+    for (k, (wallet, kinds)) in facts.wallets.iter().zip(facts.kinds(own)).enumerate() {
+        let mut joint = false;
+        let open = wallet.ways.iter().any(|w| w.spend.locks.is_empty());
+        for (i, way) in wallet.ways.iter().enumerate() {
+            if way.spend.seats.is_disjoint(own) {
                 continue;
             }
-            let wait = wallet.ways.get(*i).and_then(|w| w.wait);
-            waits.extend(wait.and_then(|(_, w)| u32::try_from(w).ok()));
+            let kind = kinds.iter().find(|(j, _)| *j == i).map(|(_, kind)| *kind);
+            if !way.spend.alone(own) {
+                if wallet.taproot || !open || kind.is_none() || kind == Some(Kind::Unwritten) {
+                    uncovered = true;
+                } else {
+                    joint = true;
+                }
+            }
+            let Some(kind) = kind else { continue };
+            let info = match kind.base() {
+                Kind::Date => &mut dates,
+                Kind::Rest => &mut rests,
+                _ => continue,
+            };
+            if kind.together() {
+                info.together.insert(k);
+            }
+            if let Some((l, _)) = way.until {
+                info.dated.insert(k);
+                info.clock |= l == LockKind::Time;
+            }
+            if let Some((unit, n)) = way.wait {
+                let sequence = u32::try_from(n).unwrap_or_default()
+                    | if unit == LockKind::Seconds {
+                        TIME_FLAG
+                    } else {
+                        0
+                    };
+                choices.insert(Choice {
+                    sequence,
+                    together: kind.together(),
+                    dated: way.until.is_some(),
+                });
+            }
+        }
+        if joint {
+            shared.push(k);
         }
     }
+    let mut waits: Vec<_> = choices.into_iter().collect();
+    waits.sort_by_key(|c| c.order());
     Blocks {
         date,
         rest,
-        waits: waits.into_iter().collect(),
+        waits,
+        dates,
+        rests,
+        shared,
+        uncovered,
     }
 }
 
-/// The answers in Send that step 5 of the rest block quotes, one for each of `waits`.
-fn rest_choices(waits: &[u32]) -> String {
-    let quoted: Vec<String> = waits
-        .iter()
-        .map(|w| {
-            let wait = crate::dashboard::format::wait_text(*w);
-            format!("\"{}\"", crate::send::an_heir_whose_money_must_rest(wait))
-        })
-        .collect();
+fn rest_choices(waits: &[Choice]) -> String {
+    let quoted: Vec<_> = waits.iter().map(|c| format!("\"{}\"", c.label())).collect();
     let mut out = quoted.join(" or ");
     if quoted.len() > 1 {
         out.push_str(words::AS_YOUR_LINE_SAYS);
@@ -806,6 +892,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     let cards = words::THE_CARDS.to_owned();
     let open = refugium_words::shell::OPEN_FROM_PLATES;
     let look = words::TO_LOOK
+        .replace("<address>", &holder.address)
         .replace("<open>", open)
         .replace("<plate>", plate);
     let to_spend = if holder.notes.is_none() {
@@ -826,6 +913,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     // The date block and the rest block; `alone` when they are the only parts with a wallet.
     let both = !blocks.date.is_empty() && !blocks.rest.is_empty();
     let with_others = in_open || both;
+    let mut joint = Vec::new();
     let mut money: Vec<String> = Vec::new();
     let sign = words::SIGN_AND_SEND
         .replace("<fee>", crate::send::FEE_LABEL)
@@ -839,6 +927,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         } else {
             words::DATE_HEAD.to_owned()
         };
+        let head = blocks.dates.intro(facts, head, &[], &mut joint);
         let eight = if with_others {
             words::STEP_EIGHT_DATES.replace("<w>", &names)
         } else {
@@ -849,7 +938,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
             steps(facts, &blocks.date, words::DATE_STEPS)
                 .replace("<open>", open)
                 .replace("<everything>", crate::send::EVERYTHING_LABEL)
-                .replace("<address>", &holder.address),
+                .replace("<plate>", plate),
             words::STEP_EIGHT_END
         ));
     }
@@ -860,6 +949,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         } else {
             words::REST_HEAD.to_owned()
         };
+        let head = blocks.rests.intro(facts, head, &blocks.waits, &mut joint);
         let five = words::REST_STEP_FIVE
             .replace("<who>", crate::send::WHO_WILL_SIGN)
             .replace("<everything>", crate::send::EVERYTHING_RESTED_LABEL)
@@ -868,7 +958,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
             "{head}{}{five}{sign}{}",
             steps(facts, &blocks.rest, words::REST_STEPS)
                 .replace("<open>", open)
-                .replace("<address>", &holder.address),
+                .replace("<plate>", plate),
             words::REST_STEP_EIGHT
         ));
     }
@@ -954,55 +1044,23 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         .map(|l| line(l))
         .chain(said.cannot.map(str::to_owned))
         .collect();
-    if in_open {
-        out.push(words::WHAT_YOU_CAN_DO.replace("<lines>", &mine.join(" ")));
-        if !said.others.is_empty() {
-            let head = if said.now_others {
-                words::NOW_OTHERS
-            } else {
-                words::LATER_OTHERS
-            };
-            out.push(head.replace("<lines>", &said.others.join(" ")));
-        }
-        out.extend(secret);
-        out.extend([cards, look, spend]);
-        if locked {
-            out.push(before_move);
-            out.extend(money);
-            if !owners_page {
-                out.push(died);
-            }
-            out.push(check);
-        }
-        out.push(words::IF_YOU_LOSE.to_owned());
-        if owners_page {
-            out.push(words::OWNER_PLATE_LOST.to_owned());
+    let has_date = !blocks.date.is_empty() || !blocks.rests.dated.is_empty();
+    let mut when = mine.join(" ");
+    if has_date {
+        let moved = if owners_page {
+            words::OWNER_MOVED_LATER
         } else {
-            let mut lost = words::PLATE_LOST.replace("<owner>", &owner);
-            if !co_signers.is_empty() {
-                lost.push_str(
-                    &words::IF_DIED_TELL
-                        .replace("<owner>", &owner)
-                        .replace("<names>", &or_list(&co_signers)),
-                );
-            }
-            out.push(lost);
-            out.extend(last_lines(&owner, &seeds, &holder.brought));
-        }
+            words::MOVED_LATER
+        };
+        when.push(' ');
+        when.push_str(&moved.replace("<owner>", &owner));
+    }
+    if in_open {
+        out.push(words::WHAT_YOU_CAN_DO.replace("<lines>", &when));
     } else {
-        let mut when = mine.join(" ");
-        if !blocks.date.is_empty() {
-            let moved = if owners_page {
-                words::OWNER_MOVED_LATER
-            } else {
-                words::MOVED_LATER
-            };
-            when.push(' ');
-            when.push_str(&moved.replace("<owner>", &owner));
-        }
         out.push(words::WHEN_YOU_CAN.replace("<lines>", &when));
         if !any_today {
-            let template = match (blocks.date.is_empty(), owners_page) {
+            let template = match (!has_date, owners_page) {
                 (true, false) => words::BEFORE_THAT,
                 (false, false) => words::BEFORE_THEN,
                 (true, true) => words::OWNER_BEFORE_THAT,
@@ -1020,26 +1078,64 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
                     .replace("<owner>", &owner),
             );
         }
-        out.extend(secret);
-        out.extend([cards, look, spend]);
-        if !owners_page {
-            out.push(died);
-        }
+    }
+    if !said.others.is_empty() {
+        let head = if said.now_others {
+            words::NOW_OTHERS
+        } else {
+            words::LATER_OTHERS
+        };
+        out.push(head.replace("<lines>", &said.others.join(" ")));
+    }
+    out.extend(secret);
+    out.extend([cards, look, spend, words::PLATE_DAMAGED.to_owned()]);
+    if !owners_page {
+        out.push(died);
+    }
+    if !owners_page || !in_open {
         let stranger = if owners_page {
             words::OWNER_NO_STRANGER
         } else {
             words::NO_STRANGER
         };
+        let warning = if !in_open {
+            words::HEAD_STRANGER
+        } else if several {
+            words::HEAD_PLATES
+        } else {
+            words::HEAD_PLATE
+        };
         out.push(
             stranger
+                .replace("<warning>", warning)
+                .replace("<whose>", if several { "their" } else { "its" })
                 .replace("<plate>", plate)
                 .replace("<owner>", &owner),
         );
-        if locked {
-            out.push(before_move);
-        }
+    }
+    if locked {
+        out.push(before_move);
         out.extend(money);
+    }
+    if locked || !in_open {
         out.push(check);
+    }
+    if in_open {
+        out.push(words::IF_YOU_LOSE.to_owned());
+        if owners_page {
+            out.push(words::OWNER_PLATE_LOST.to_owned());
+        } else {
+            let mut lost = words::PLATE_LOST.replace("<owner>", &owner);
+            if !co_signers.is_empty() {
+                lost.push_str(
+                    &words::IF_DIED_TELL
+                        .replace("<owner>", &owner)
+                        .replace("<names>", &or_list(&co_signers)),
+                );
+            }
+            out.push(lost);
+            out.extend(last_lines(&owner, &seeds, &holder.brought));
+        }
     }
     if holder.notes.is_none() {
         out.push(words::CV_20.to_owned());
@@ -1424,13 +1520,18 @@ mod seeds_said_tests {
     /// Step 5 of the rest block with one waiting time and with two (heir spec K2).
     #[test]
     fn kits_rest_step_quotes_every_wait() {
+        let choice = |sequence| super::Choice {
+            sequence,
+            dated: false,
+            together: false,
+        };
         let of = |w| {
             let wait = crate::dashboard::format::wait_text(w);
             format!("\"An heir whose money must rest {wait}, alone\"")
         };
-        assert_eq!(super::rest_choices(&[65_535]), of(65_535));
+        assert_eq!(super::rest_choices(&[choice(65_535)]), of(65_535));
         assert_eq!(
-            super::rest_choices(&[9, 20]),
+            super::rest_choices(&[choice(9), choice(20)]),
             format!(
                 "{} or {}, as your line for that wallet above says",
                 of(9),

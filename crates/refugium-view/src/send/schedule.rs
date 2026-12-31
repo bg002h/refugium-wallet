@@ -8,6 +8,15 @@ pub(crate) struct Choice {
     pub dated: bool,
 }
 impl Choice {
+    pub(crate) fn order(self) -> (u32, bool, bool, bool) {
+        let days = self.sequence & timing::TIME_FLAG != 0;
+        (
+            (self.sequence & 0xffff) * if days { 512 } else { 600 },
+            days,
+            self.together,
+            self.dated,
+        )
+    }
     pub fn label(self) -> String {
         let w = timing::wait_text(self.sequence);
         match (self.together, self.dated) {
@@ -184,15 +193,7 @@ fn read(desc: &str) -> Option<Schedule> {
         }
     }
     schedule.answers = answers.into_iter().collect();
-    schedule.answers.sort_by_key(|(a, _)| {
-        let days = a.sequence & timing::TIME_FLAG != 0;
-        (
-            (a.sequence & 0xffff) * if days { 512 } else { 600 },
-            days,
-            a.together,
-            a.dated,
-        )
-    });
+    schedule.answers.sort_by_key(|(a, _)| a.order());
     Some(schedule)
 }
 

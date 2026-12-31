@@ -97,7 +97,7 @@ pub const ANY_PLATE: &str = "any of your seed plates";
 pub const EXECUTOR_CARD: &str =
     "This page includes the card even if the original notes say it is with an executor.";
 /// Looking.
-pub const TO_LOOK: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Install Refugium Wallet, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+pub const TO_LOOK: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. Never take it from a search, an advertisement or a link somebody sends you. Install it, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
 /// The first sentence of TO SPEND with one seed.
 pub const PUT_SEED: &str = "Put plate 1's seed into a signing device.";
 /// The first sentence of TO SPEND with several.
@@ -111,9 +111,9 @@ pub const ENOUGH_OF: &str = "enough of";
 /// Added when the lines differ.
 pub const AS_ITS_LINES_SAY: &str = ", as its lines say";
 /// The rest of TO SPEND.
-pub const TO_SPEND: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow \"to put a seed on a signer\" in the notes behind this page. Never type the ms1 line into the device.";
+pub const TO_SPEND: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow \"to put a seed on a signer\" in the notes behind this page. Never type the ms1 line into the device. If you wrote words from a plate on paper, burn that paper when the device has them.";
 /// The rest of TO SPEND on a page without notes (CV-20).
-pub const TO_SPEND_BARE: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words. Get them with the program ms on a computer that never goes online: type ms decode - and press Enter, type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words it shows into the device. Never type the ms1 line into the device.";
+pub const TO_SPEND_BARE: &str = "TO SPEND. Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. <first> If it can scan a seed code, scan the square code on the plate. If not, it needs words. Get them with the program ms on a computer that never goes online: type ms decode - and press Enter, type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words it shows into the device. Never type the ms1 line into the device. If you wrote words from a plate on paper, burn that paper when the device has them.";
 /// Losing the page.
 pub const IF_YOU_LOSE: &str = "IF YOU LOSE THIS PAGE. You can still look and spend, but you need your signing device first: it gives your own public key.";
 /// A lost plate.
@@ -151,16 +151,16 @@ pub const TALK_TO_THEM: &str = "Talk to them.";
 /// The co-signer who is also an heir.
 pub const TALK_TO: &str = "Talk to <names>.";
 /// No stranger.
-pub const NO_STRANGER: &str = "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out <plate> to anybody. The same holds for its words. Whoever calls, writes or visits and asks for the words is a thief, even if they say they are from a bank, the police, a court or the makers of this program. Only <owner>, in person, may ever need you to bring <plate>.";
+pub const NO_STRANGER: &str = "<warning> Never give, send, photograph or read out <plate> to anybody. The same holds for <whose> words. Whoever asks for them, by phone, by letter or at your door, is a thief, even one who says the bank, the police, a court or the makers of this program sent them. Only <owner>, in person, may ever need you to bring <plate>.";
 /// Before the money moves.
-pub const BEFORE_MOVE: &str = "BEFORE YOU MOVE THE MONEY. These coins use the address type of the year this kit was made. Ask whether Bitcoin has a newer address type that is already active. If it has, make your own new wallet with that type, and use that one as your own new wallet below. If it has not, and there is no public warning about Bitcoin's keys, move the money to a wallet of your own, as below. If there is such a warning, get expert help before you sign: signing shows your keys. Never give the expert <plate> or its words, and never let the expert type them.";
+pub const BEFORE_MOVE: &str = "BEFORE YOU MOVE THE MONEY. These coins use the address type of the year this kit was made. Ask whether Bitcoin has a newer address type that is already active. If it has, make your own new wallet with that type, and use that one as your own new wallet below. If it has not, and there is no public warning about Bitcoin's keys, move the money to a wallet of your own, as below. If there is such a warning, get expert help before you sign: signing shows your keys. Never give the expert <plate> or the words from it, and never let the expert type them.";
 /// The date block's first words alone.
 pub const DATE_HEAD: &str = "WHEN THE DATE HAS COME.";
 /// Its first words when the cover also has other parts.
 pub const DATE_HEAD_IN: &str = "WHEN THE DATE HAS COME, in <w>.";
 /// The date block after its first words, up to step 5. `<open>` is the label of Start's button,
 /// `<everything>` Send's tick box.
-pub const DATE_STEPS: &str = " 1. Get a signing device and a new wallet that is only yours. <device>2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
+pub const DATE_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. Get Refugium Wallet as TO LOOK says above. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
 /// Steps 6 and 7 of both blocks: the policy, the signature and the sending. `<card>` is the heading
 /// of the policy card, `<fee>`, `<build>` and `<save>` are Send's field and buttons. The names on a Coldcard and in Bitcoin Core's window are theirs.
 pub const SIGN_AND_SEND: &str = "6. Under \"<fee>\" type how many satoshis you pay for each vB: websites about Bitcoin show the number for today. Press \"<build>\" and read what it shows, then press \"<save>\". Refugium Wallet saves the payment as a file. It does not sign it or send it. On the page of the same wallet, under \"<card>\", save the policy as a file and import it on your signing device. If that device is a Coldcard, it needs EDGE firmware. Then sign the payment there: on a Coldcard, choose Settings, Multisig/Miniscript, the name of that policy, Sign PSBT. 7. Send the signed payment with the program Bitcoin Core: in its File menu choose \"Load PSBT from file…\", then press \"Broadcast Tx\". ";
@@ -176,7 +176,7 @@ pub const REST_HEAD: &str = "WHEN THE MONEY HAS RESTED LONG ENOUGH.";
 /// Its first words when the cover also has other parts.
 pub const REST_HEAD_IN: &str = "FOR MONEY THAT MUST REST, in <w>.";
 /// Steps 1 to 4 of the rest block.
-pub const REST_STEPS: &str = " Each sum counts its own blocks from the day it came in. If anyone moves it, its count starts again. 1. Get a signing device and a new wallet that is only yours. <device>2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
+pub const REST_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. Get Refugium Wallet as TO LOOK says above. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
 /// Step 5 of the rest block. `<who>` is the question in Send, `<choice>` the answers of
 /// [`crate::send::an_heir_whose_money_must_rest`] in quotes, `<everything>` the tick box.
 pub const REST_STEP_FIVE: &str = "5. In Refugium Wallet open the wallet and choose Send. Under \"<who>\" choose <choice>. Tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind starts to rest again. ";
@@ -269,7 +269,7 @@ pub const OWNER_BEFORE_THEN: &str = "BEFORE THEN you can see the money, but your
 /// The owner's [`BEFORE_THAT`].
 pub const OWNER_BEFORE_THAT: &str = "BEFORE THAT you can see the money, but your kit cannot move it. If you opened this bag early, the money has not moved. Hide <plate> <where>.";
 /// The owner's [`NO_STRANGER`].
-pub const OWNER_NO_STRANGER: &str = "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out <plate> to anybody.";
+pub const OWNER_NO_STRANGER: &str = "<warning> Never give, send, photograph or read out <plate> to anybody. The same holds for <whose> words. Whoever asks for them, by phone, by letter or at your door, is a thief, even one who says the bank, the police, a court or the makers of this program sent them.";
 /// The owner's [`MOVED_LATER`].
 pub const OWNER_MOVED_LATER: &str = "You may have moved a date later. Refugium Wallet shows it.";
 /// The owner's [`CHECK_EVERY`].
@@ -292,3 +292,19 @@ pub const EVERY_WALLET: &str = "every wallet";
 
 /// Additional step for a taproot heir.
 pub const TAPROOT_STEP: &str = "For <w> the device must be able to sign a taproot script. Take a Coldcard with the newest EDGE firmware: the steps below are for it. A Ledger, a BitBox02, a Specter DIY or a Krux, each with its newest firmware, can sign such a script too, but none of them can read the policy file of step 6. A Jade cannot sign it. ";
+/// Kit cover, head stranger.
+pub const HEAD_STRANGER: &str = "NO STRANGER CAN MAKE YOUR KIT WORK SOONER.";
+/// Kit cover, head plate.
+pub const HEAD_PLATE: &str = "NOBODY NEEDS YOUR PLATE BUT YOU.";
+/// Kit cover, head plates.
+pub const HEAD_PLATES: &str = "NOBODY NEEDS YOUR PLATES BUT YOU.";
+/// Kit cover, plate damaged.
+pub const PLATE_DAMAGED: &str = "IF YOU CANNOT READ ALL OF A SEED PLATE. Do not throw it away, and give it to nobody to repair. If the plate has a square code, that code holds the same seed as the ms1 line: one of the two is enough. If a few characters of the ms1 line cannot be read, use the program ms on a computer that never goes online: type ms repair --ms1 - and press Enter, type the line with a ? for each character you cannot read, at most 8, press Enter, then press Ctrl and D. All other characters must be right. Use the line it shows in place of the one on the plate. It warns that the line is not verified: if it is wrong, your device cannot sign, and no money moves.";
+/// Kit cover, each sum.
+pub const EACH_SUM: &str = " Each sum counts its own <units> from the day it came in. If anyone moves it, its count starts again.";
+/// Kit cover, rest date.
+pub const REST_DATE: &str = " For <w> the date in your line must have come too.";
+/// Kit cover, date clock.
+pub const DATE_CLOCK: &str = " If your line gives a day of the month, begin on the day after it: Bitcoin's own clock runs an hour or more behind.";
+/// Kit cover, together here.
+pub const TOGETHER_HERE: &str = " For <w> you need the others that your line names. Agree with them first which new wallet the money goes to: that is your own new wallet in these steps. One of you does steps 5 and 6 as far as the saved file. Then all of you follow TO SPEND TOGETHER above from its step 2, in place of signing alone.";
