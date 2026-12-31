@@ -1301,3 +1301,43 @@ fn cover_names_the_node_needed_to_restore() {
     let p = page(&records, &model, "Hal", 331_300);
     assert!(para(&p, "TO LOOK.").contains("unpruned Bitcoin Core"));
 }
+
+/// The words made from a plate are the plate's secret: the page says so once beside the plate,
+/// says it of the caller who asks only for the words, and of the expert.
+#[test]
+fn paper_walk_heir_h6_seed_words_not_named() {
+    // One seed.
+    let records = real_family();
+    let model = model_of(&records);
+    let fay = page(&records, &model, "fay", 331_300);
+    let secret = para(&fay, "PLATE 1 (SEED ");
+    assert!(
+        secret.contains("Anyone who has it can sign as you. The 12 to 24 words you get from it are the same secret. Never photograph it."),
+        "{secret}"
+    );
+    assert_eq!(
+        para(&fay, "NO STRANGER"),
+        "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out plate 1 to anybody. The same holds for its words. Whoever calls, writes or visits and asks for the words is a thief, even if they say they are from a bank, the police, a court or the makers of this program. Only Alice, in person, may ever need you to bring plate 1."
+    );
+    let before = para(&fay, "BEFORE YOU MOVE THE MONEY");
+    assert!(
+        before.ends_with(
+            " Never give the expert plate 1 or its words, and never let the expert type them."
+        ),
+        "{before}"
+    );
+    // Several seeds.
+    let records = variant!("two");
+    let model = model_of(&records);
+    let bob = page(&records, &model, "Bob", 331_300);
+    let secret = para(&bob, "PLATES 1 (SEED ");
+    assert!(
+        secret.contains("Anyone who has one of them can sign as you. The 12 to 24 words you get from any of them are the same secret as that plate. Never photograph them."),
+        "{secret}"
+    );
+    let before = para(&bob, "BEFORE YOU MOVE THE MONEY");
+    assert!(
+        before.ends_with(" Never give the expert any of your seed plates or its words, and never let the expert type them."),
+        "{before}"
+    );
+}

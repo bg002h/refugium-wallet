@@ -80,9 +80,9 @@ pub const WHEN_YOU_CAN: &str = "WHEN YOU CAN SPEND. <lines>";
 /// Said after the heir's date lines.
 pub const MOVED_LATER: &str = "<owner> may have moved a date later. Refugium Wallet shows it.";
 /// One secret plate.
-pub const PLATE_SECRET: &str = "PLATE 1 (SEED <L>) IS YOUR SECRET. Anyone who has it can sign as you. Never photograph it. Never type it into a phone, a website or a computer that goes online. Refugium Wallet will never ask for it. If a program or website does, it is a fake: stop.";
+pub const PLATE_SECRET: &str = "PLATE 1 (SEED <L>) IS YOUR SECRET. Anyone who has it can sign as you. The 12 to 24 words you get from it are the same secret. Never photograph it. Never type it into a phone, a website or a computer that goes online. Refugium Wallet will never ask for it. If a program or website does, it is a fake: stop.";
 /// Several secret plates.
-pub const PLATES_SECRET: &str = "PLATES <list> ARE YOUR SECRETS. Anyone who has one of them can sign as you. Never photograph them. Never type them into a phone, a website or a computer that goes online. Refugium Wallet will never ask for them. If a program or website does, it is a fake: stop.";
+pub const PLATES_SECRET: &str = "PLATES <list> ARE YOUR SECRETS. Anyone who has one of them can sign as you. The 12 to 24 words you get from any of them are the same secret as that plate. Never photograph them. Never type them into a phone, a website or a computer that goes online. Refugium Wallet will never ask for them. If a program or website does, it is a fake: stop.";
 /// One plate of [`PLATES_SECRET`]'s list.
 pub const PLATE_AND_SEED: &str = "<n> (SEED <L>)";
 /// CV-10.
@@ -151,9 +151,9 @@ pub const TALK_TO_THEM: &str = "Talk to them.";
 /// The co-signer who is also an heir.
 pub const TALK_TO: &str = "Talk to <names>.";
 /// No stranger.
-pub const NO_STRANGER: &str = "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out <plate> to anybody. Only <owner>, in person, may ever need you to bring it.";
+pub const NO_STRANGER: &str = "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out <plate> to anybody. The same holds for its words. Whoever calls, writes or visits and asks for the words is a thief, even if they say they are from a bank, the police, a court or the makers of this program. Only <owner>, in person, may ever need you to bring <plate>.";
 /// Before the money moves.
-pub const BEFORE_MOVE: &str = "BEFORE YOU MOVE THE MONEY. These coins use the address type of the year this kit was made. Ask whether Bitcoin has a newer address type that is already active. If it has, make your own new wallet with that type, and use that one as your own new wallet below. If it has not, and there is no public warning about Bitcoin's keys, move the money to a wallet of your own, as below. If there is such a warning, get expert help before you sign: signing shows your keys. Never give the expert <plate>.";
+pub const BEFORE_MOVE: &str = "BEFORE YOU MOVE THE MONEY. These coins use the address type of the year this kit was made. Ask whether Bitcoin has a newer address type that is already active. If it has, make your own new wallet with that type, and use that one as your own new wallet below. If it has not, and there is no public warning about Bitcoin's keys, move the money to a wallet of your own, as below. If there is such a warning, get expert help before you sign: signing shows your keys. Never give the expert <plate> or its words, and never let the expert type them.";
 /// The date block's first words alone.
 pub const DATE_HEAD: &str = "WHEN THE DATE HAS COME.";
 /// Its first words when the cover also has other parts.
