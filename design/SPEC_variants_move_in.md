@@ -309,7 +309,7 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | F9 | a PSBT is built twice and both are signed | only one can confirm (same inputs); T-VM-37 says so once SP-12 lands | vm_note_texts (owed-to SP-12) |
 | F10 | a signer cannot sign (variant policy not registered) and the holder thinks the coins moved | T-VM-21 says the signer needs the variant's policy; T-VM-22 and T-AC-16 say nothing moves until it is sent and confirms; the notice stays until a read sees the spend; the fold shows the variant's descriptor to register | vm_box_lines, vm_policy_fold_shown, vm_policy_fold_equals_export |
 | F11 | the holder is led to type seed phrases into this computer | no move-in step asks for or reads a seed phrase, plate or key; the descriptors are already watched (VM-2, VM-8) | vm_no_seed_prompt |
-| F12 | wrong fee for a taproot variant | use the variant slot for weights before hand-out | ts_variant_slot, regtest_tr_sweeps |
+| F12 | a variant selected without a usable path | require an any-time path on WSH and taproot. For the latter require weights for this slot before hand-out (also tested by `ts_variant_slot` and `regtest_tr_sweeps`) | vm_button_off_no_anytime |
 | F13 | the notice names a wrong amount or wait | amounts come from the read's counted outputs by descriptor; waits from the variant's own label; the T-VM-11 clause "before any coins here" only when it is true (VM-4 case (c)); the Before caption is never "Open to your heirs now" by epoch e's kind (VM-6 item 3) | vm_step1_picture, vm_notice_board_text, vm_notice_main_opens_first |
 
 ## VM-11 Texts (every new holder-visible text)

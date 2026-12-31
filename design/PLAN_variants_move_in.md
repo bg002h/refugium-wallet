@@ -132,7 +132,7 @@ One row per spec TRACE row; the test function carries the row name. The spec row
 | `vm_cannot_tell_block` | E | refugium-view / variants_move_in | 8b442e41 | skeleton `todo!()` panics | button turned off or a block naming a date/height for K4; After caption 'Full wait again'; T-VM-29 row shown; accept_deadline wrong in the inside-lead case |
 | `vm_build_d_refused` | D | refugium-view / variants_move_in | 9c52eb30 | skeleton `todo!()` panics | d(k) refusal ignored: api::address still called; button left on |
 | `vm_button_off_o_refused` | B | refugium-view / variants_move_in | 352c3e90 | skeleton `todo!()` panics | o(k) refusal ignored when e < d(k); a block drawn |
-| `vm_button_off_taproot` | B | refugium-view / variants_move_in | 81ea6487 | skeleton `todo!()` panics | tr( descriptor allowed; no-any-time text shown for tr( |
+| `vm_button_off_no_anytime` | B | refugium-view / variants_move_in | 81ea6487 | skeleton `todo!()` panics | tr( refused despite an any-time path, or a locked variant allowed |
 | `vm_button_order` | B | refugium-view / variants_move_in | e7cab258 | skeleton `todo!()` panics | a later reason wins over the running job's line |
 | `vm_step1_picture` | C | refugium-view / variants_move_in | f88555c3 | skeleton `todo!()` panics | Before caption 'Open to your heirs now' taken from epoch e's kind (src_kind Some(Open)); Into amount_pair uses the unconfirmed sum |
 | `vm_step1_details` | C | refugium-view / variants_move_in | 067aae5c | skeleton `todo!()` panics | rows in the wrong order; the fee not subtracted in 'Arrives'; '·' replaced by ',' |
@@ -221,8 +221,8 @@ COV VM-5/order1 :: vm_button_order
 COV VM-5/order2 :: vmp_button_off_d_refused_no_target, vm_build_d_refused
 COV VM-5/order3 :: vm_button_off_o_refused, vm_build_d_refused
 COV VM-5/order4 :: vm_notice_unconfirmed_only
-COV VM-5/order5 :: vm_button_off_taproot
-COV VM-5/order6 :: vm_button_off_taproot
+COV VM-5/order5 :: vm_button_off_no_anytime
+COV VM-5/order6 :: vm_button_off_no_anytime
 COV VM-5/order7 :: vmp_button_off_d_refused_no_target
 COV VM-5/not-gated :: vm_open_epoch_typed_confirm, vm_dk_none_kinds, vm_cannot_tell_block
 COV VM-5/pressing :: vm_gui_button_opens_step1, vmp_button_main_conditions_ignored
@@ -330,7 +330,7 @@ COV F8 :: vm_notice_unconfirmed_line, vm_after_partial_move
 COV F9 :: vm_note_texts
 COV F10 :: vm_box_lines, vm_policy_fold_shown, vm_policy_fold_equals_export
 COV F11 :: vm_no_seed_prompt
-COV F12 :: vm_button_off_taproot
+COV F12 :: vm_button_off_no_anytime
 COV F13 :: vm_step1_picture, vm_notice_board_text, vm_notice_main_opens_first
 
 ## Gate
