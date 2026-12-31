@@ -29,6 +29,8 @@ pub(super) struct Way {
     pub(super) months: Option<(String, String)>,
     /// The tip has reached [`Way::until`].
     pub(super) reached: bool,
+    /// CV-08 uses the raw lock, even when Send waits for midnight.
+    pub(super) raw_reached: bool,
     /// The highest block or date over the epochs that count, with its months, when it is not
     /// [`Way::until`] and the tip has not reached it.
     pub(super) newer: Option<Newer>,
@@ -45,6 +47,7 @@ impl Way {
             until: Some(until),
             months,
             reached: false,
+            raw_reached: false,
             newer: None,
             ..self.clone()
         })
@@ -218,9 +221,16 @@ pub(super) struct Line {
 
 /// The lock of a path as CV-04 to CV-08 say it; `there` is CV-05's "rested there".
 fn lock_text(way: &Way, there: bool) -> String {
+    let day = |v| {
+        if there {
+            crate::send::timing::calendar(u64::try_from(v).unwrap_or_default())
+        } else {
+            date_of(v)
+        }
+    };
     let until = way.until.map(|(kind, value)| {
         if kind == LockKind::Time {
-            words::FROM_DATE.replace("<date>", &date_of(value))
+            words::FROM_DATE.replace("<date>", &day(value))
         } else {
             let block = mr_codec::tip::fmt_int(i128::from(value));
             match &way.months {
@@ -237,6 +247,9 @@ fn lock_text(way: &Way, there: bool) -> String {
     };
     let wait = match kind {
         LockKind::Blocks => mr_codec::hot::blocks_wait_text(i128::from(value)),
+        _ if there => refugium_words::send::about_days(crate::send::timing::days(
+            u32::try_from(value).unwrap_or_default(),
+        )),
         _ => words::ABOUT_DAYS.replace("<D>", &(i128::from(value) * 512 / 86_400).to_string()),
     };
     let mut text = if there {
@@ -245,11 +258,11 @@ fn lock_text(way: &Way, there: bool) -> String {
         words::RESTED
     }
     .replace("<wait>", &wait);
-    if !way.reached
+    if !(if there { way.reached } else { way.raw_reached })
         && let Some((kind, value)) = way.until
     {
         if kind == LockKind::Time {
-            text.push_str(&words::NOT_BEFORE_DATE.replace("<date>", &date_of(value)));
+            text.push_str(&words::NOT_BEFORE_DATE.replace("<date>", &day(value)));
         } else {
             let block = mr_codec::tip::fmt_int(i128::from(value));
             text.push_str(&match &way.months {
@@ -481,7 +494,7 @@ pub(super) fn said(facts: &Facts<'_>, own: &BTreeSet<u8>, plate_of: &BTreeMap<u8
             if way.spend.seats.is_disjoint(own) {
                 if way.locked() {
                     let names = facts.names(&way.spend.seats);
-                    let line = if way.unlocked() {
+                    let line = if way.wait.is_none() && way.raw_reached {
                         now_others = true;
                         words::CV_08_NOW
                     } else {
@@ -1283,6 +1296,7 @@ mod tests {
                 until: (seat == 1 && !rest).then_some(lock),
                 months: None,
                 reached: false,
+                raw_reached: false,
                 newer: None,
             };
             let wallet = |name: &str, taproot| WalletFacts {
@@ -1364,6 +1378,7 @@ mod tests {
                 until: None,
                 months: None,
                 reached: false,
+                raw_reached: false,
                 newer: None,
             };
             own_line(&facts, 0, &way, &BTreeSet::from([2]), &BTreeMap::new())

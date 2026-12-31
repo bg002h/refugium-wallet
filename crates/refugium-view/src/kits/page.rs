@@ -608,7 +608,7 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
             .max_by_key(|(_, v)| *v)
     });
     let until = each.clone().min_by_key(|(_, v)| *v);
-    let reached = |(kind, value): (LockKind, i64)| {
+    let raw_reached = |(kind, value): (LockKind, i64)| {
         tip.is_some_and(|t| {
             let now = if kind == LockKind::Time {
                 t.mediantime
@@ -623,6 +623,16 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
                 }
             })
         })
+    };
+    let reached = |(kind, value): (LockKind, i64)| {
+        if kind == LockKind::Time {
+            tip.is_some_and(|t| {
+                t.mediantime
+                    > crate::send::timing::midnight(u64::try_from(value).unwrap_or_default())
+            })
+        } else {
+            raw_reached((kind, value))
+        }
     };
     let months = |until: Option<(LockKind, i64)>| match (until, tip) {
         (Some((LockKind::Height, height)), Some(t)) => {
@@ -645,6 +655,7 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
         until,
         months: months(until),
         reached: until.is_some_and(reached),
+        raw_reached: until.is_some_and(raw_reached),
         newer,
     }
 }
