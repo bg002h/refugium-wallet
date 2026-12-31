@@ -155,7 +155,7 @@ pub enum Kind {
     Open,
     /// The person's key alone, on the wallet's heir's path.
     Date,
-    /// One key of the person alone, one waiting time in blocks the only lock, in a wallet with an
+    /// One key of the person alone after a wait, with or without a date, in a wallet with an
     /// open path: Send has an answer for it (`SPEC_heir_send_restore` 3.1).
     Rest,
     /// A dated path signed with others.
@@ -186,7 +186,7 @@ fn heir_height(wallet: &[Spend]) -> Option<i64> {
 
 /// The kinds of the person's paths in one wallet: (path's place, kind). A path the person has no
 /// line for by kind is left out; with an open path the person opens alone, so is every locked one,
-/// and of one key's waiting times the first is the one that counts.
+/// and redundant waits on the same key are left out.
 pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>) -> Vec<(usize, Kind)> {
     for_wallet(wallet, own, false)
 }

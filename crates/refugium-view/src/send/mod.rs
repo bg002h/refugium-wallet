@@ -97,7 +97,7 @@ pub struct FromCard {
 pub struct Signers {
     /// T-RP-01.
     pub heading: &'static str,
-    /// Today's payment, then one choice for each waiting time, smallest first.
+    /// Today's payment, then waiting choices in duration, group and date order.
     pub choices: Vec<SignerChoice>,
 }
 
@@ -280,7 +280,7 @@ pub struct SendModel {
     pay_to: GuardedText,
     amount: GuardedText,
     everything: bool,
-    /// The answer to "Who will sign?": the heir whose money must rest this many blocks, or today's
+    /// The answer to "Who will sign?": the selected wait, group and date choice, or today's
     /// payment. Only the holder changes it, and another From wallet takes it back (heir spec 3.3).
     rest: Option<schedule::Choice>,
     fee: GuardedText,
@@ -559,7 +559,7 @@ impl SendModel {
             .find(|(_, f)| f.label == label && f.selectable)
     }
 
-    /// The waiting times of the chosen From member for one key alone, and what each has at
+    /// The waiting times of the chosen From member for solo and joint paths, and what each has at
     /// Balance's latest read; today's payment is the first answer. `None` with no such time.
     fn signers(
         &self,
@@ -653,7 +653,7 @@ impl SendModel {
     }
 
     /// T-RP-14: a Balance read that ended after its Build counts fewer confirmations than the rest
-    /// choice for a coin the PSBT spends, or a tip below the reached height the PSBT is signed at.
+    /// choice for a coin the PSBT spends, or a tip before its absolute lock.
     /// `read` is the count the Build started at.
     fn undone(
         &self,

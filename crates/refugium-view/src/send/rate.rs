@@ -22,7 +22,7 @@ fn varint(n: usize) -> u64 {
 }
 
 /// The witness weight one input adds, signed by its cheapest path that can sign at `lock_height`
-/// and at age `rest` in blocks (0 and `None`: an any-time path): the plan's stack
+/// and at BIP68 age `rest` (blocks or 512-second units) (0 and `None`: an any-time path): the plan's stack
 /// (72-byte signatures, the stack's item count included) plus the witness script's length prefix
 /// and bytes. This counts only native WSH. Other forms can have a scriptSig
 /// or a different witness layout. Return `None` for a non-WSH descriptor.

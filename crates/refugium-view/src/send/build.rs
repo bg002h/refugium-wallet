@@ -128,14 +128,13 @@ pub(crate) struct Built {
     pub(crate) bytes_agree: bool,
     /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
     pub(crate) change_name: Option<String>,
-    /// The `locktime` the PSBT was funded with: the From member's reached heir height
-    /// ([`reached_height`]), else 0.
+    /// The exact consensus locktime selected for this payment (height, Unix time or zero).
     pub(crate) lock_height: u32,
     /// With a `lock_height` and change: the block, with its dates, before which the heir cannot
     /// spend the change alone. `None` when the change is open to the heir too.
     pub(crate) relock: Option<String>,
     pub(crate) custom: bool,
-    /// The waiting time every input's sequence was asked for and has, in blocks (heir spec 3.4).
+    /// The exact relative lock encoded in every input (including its BIP68 unit bit).
     pub(crate) rest: Option<u32>,
     pub(crate) choice: Option<schedule::Choice>,
     pub(crate) plan: schedule::Schedule,
@@ -481,7 +480,7 @@ fn same_address(a: &str, b: &str) -> bool {
 }
 
 /// The locks a PSBT is asked for, and then checked for: its `locktime` (0 for none) and the
-/// waiting time of every input, in blocks.
+/// BIP68 sequence of every input, if a waiting answer is selected.
 #[derive(Clone, Copy, Debug, Default)]
 struct Locks {
     height: u32,
@@ -489,7 +488,7 @@ struct Locks {
 }
 
 impl Locks {
-    /// Every input's sequence: the rest choice's blocks, else 0xfffffffd.
+    /// Every input's sequence: the chosen BIP68 value, else 0xfffffffd.
     fn sequence(self) -> miniscript::bitcoin::Sequence {
         self.rest.map_or(
             miniscript::bitcoin::Sequence::ENABLE_RBF_NO_LOCKTIME,
@@ -502,11 +501,11 @@ impl Locks {
 /// `walletcreatefundedpsbt` returned (kept, saved and handed to the signer), are the
 /// transaction `decodepsbt` described in `raw` and `outputs`, so that no check reads only the
 /// node's account of them. The bytes must parse as a PSBT whose unsigned transaction has
-/// the exact requested lock height (`locks.height`, 0 for no lock) and spends `decodepsbt`'s
+/// the exact requested locktime (`locks.height`, 0 for no lock) and spends `decodepsbt`'s
 /// `tx.vin` in order; every input's sequence is the one asked for ([`Locks::sequence`]:
 /// 0xfffffffd, replaceable, no relative lock, so no `older()` path is satisfiable; or exactly the
-/// rest choice's blocks, and then the transaction's version is 2, since in version 1 no waiting
-/// time counts; a reached height can satisfy `after()`, never a timestamp); each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
+/// chosen BIP68 sequence with transaction version 2, since version 1 ignores relative locks).
+/// Each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
 /// which is `listunspent`'s for that output among `mine`, and whose script is `listunspent`'s
 /// `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the
 /// transaction it spends (its txid), whose output at the input's vout is exactly `witness_utxo`
@@ -647,9 +646,8 @@ fn change_step(
     }
 }
 
-/// The block, with its dates, before which the heir of wallet `at` cannot spend it alone; `None`
-/// when the tip has reached it or the wallet has no such height ([`heir_height`]).
-// A later epoch advances every date of a shape in the same order.
+/// Dates opened by this payment that have not come in the change wallet.
+/// A later epoch advances every date of a shape in the same order.
 fn next_dates(
     source: &schedule::Schedule,
     target: &schedule::Schedule,
@@ -1325,10 +1323,10 @@ mod reached_tests {
         }
     }
 
-    /// Forms the text "the heir's path" would be false for keep locktime 0.
+    /// The single-height description stays off. The full schedule can still offer a lock.
     #[test]
     fn heir_height_leaves_other_forms() {
-        for d in [
+        for (row, d) in [
             // a co-signer's own key after the date
             two_of_three(&format!("and_v(v:pkh({}),after(101))", K[0])),
             // two heirs together
@@ -1348,12 +1346,27 @@ mod reached_tests {
                 "or_i(and_v(v:pkh({}),after(101)),and_v(v:pkh({}),after(102)))",
                 K[3], K[4]
             )),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             assert!(
                 Descriptor::<DescriptorPublicKey>::from_str(&d).is_ok(),
                 "{d}"
             );
             assert_eq!(reached_height(std::slice::from_ref(&d), 200), 0, "{d}");
+            let plan = super::schedule::of(&[d]);
+            match row {
+                1 => assert_eq!(plan.today, [101]),
+                2 => assert!(
+                    plan.answers
+                        .iter()
+                        .any(|(a, dates)| a.sequence == 5 && dates == &[101])
+                ),
+                3 => assert!(plan.today.is_empty() && plan.answers.is_empty()),
+                4 => assert_eq!(plan.today, [101, 102]),
+                _ => {}
+            }
         }
     }
 

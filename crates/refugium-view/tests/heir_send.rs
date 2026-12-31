@@ -1259,10 +1259,10 @@ fn headers(sc: &ScriptedCore, variant: u8) {
             Method::GetBlockHash,
             json!(format!("{:064x}", i + if variant == 2 { 3 } else { 1 })),
         );
-        if (variant == 1 && i == 1) || variant == 3 {
+        if (variant == 1 && i == 1) || variant == 3 || (variant == 5 && i == 0) {
             sc.fail(
                 Method::GetBlockHeader,
-                if variant == 1 {
+                if variant == 1 || variant == 5 {
                     Failure::Rpc {
                         code: -5,
                         message: "not found".into(),
@@ -1271,11 +1271,14 @@ fn headers(sc: &ScriptedCore, variant: u8) {
                     Failure::NoReply
                 },
             );
+            if variant == 5 {
+                continue;
+            }
             return;
         }
         sc.reply(
             Method::GetBlockHeader,
-            json!({"mediantime":TIP_TIME-30_720_000+i*600}),
+            json!({"mediantime":TIP_TIME-30_720_000+i*600+if variant==4{1}else{0}}),
         );
     }
 }
@@ -1510,5 +1513,35 @@ fn pw_change_lines() {
                 .iter()
                 .any(|s| s.contains("If you sign because your date has come"))
         );
+    }
+}
+
+#[test]
+fn pw_recheck_time_after_build() {
+    let mut r = day_build(0);
+    let (_, coins) = day();
+    for variant in [4, 5, 0] {
+        r.sc.clear();
+        script_read(
+            &r.sc,
+            r.tip,
+            &unspent(&coins),
+            &balances("0.00000000", "0.00000000"),
+        );
+        headers(&r.sc, variant);
+        read(&mut r.b, &r.m, &mut r.node, &r.sc).unwrap();
+        let view = r.view();
+        let above = view.review.unwrap().above;
+        match variant {
+            4 => assert!(
+                above
+                    .unwrap()
+                    .starts_with("Bitcoin Core undid blocks after this PSBT was built")
+            ),
+            5 => assert_eq!(above.as_deref(), Some(UNREADABLE)),
+            _ => assert_eq!(above, None),
+        }
+        assert_eq!(view.save_label.is_some(), variant != 5);
+        assert_eq!(r.s.psbt(&r.b, &r.m, &r.node).is_some(), variant != 5);
     }
 }
