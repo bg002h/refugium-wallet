@@ -23,6 +23,7 @@ use serde_json::{Map, Value, json};
 
 use super::amounts::{amount_string, fee_string};
 use super::fallback::{Ack, FallbackKind, FallbackText, fallback_text};
+use super::taproot::{Weights, weights};
 use crate::balance::receive::LAST_INDEX;
 use crate::balance::{AddressApi, FirstEpoch, first_epoch, sats};
 use crate::dashboard::format::{Dating, when};
@@ -199,6 +200,8 @@ impl Built {
 /// How a Build ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
+    /// No open path with a known weight.
+    NoWeight(String),
     /// `decodepsbt` returned: the PSBT and its Review.
     Built(Box<Built>),
     /// Core rejected the address or it does not parse on the selected network.
@@ -380,7 +383,7 @@ pub(crate) struct Unspent {
     pub(crate) sats: u64,
     pub(crate) confirmations: u64,
     pub(crate) parents: Vec<String>,
-    /// The output's definite descriptor (display only: the paid fee rate).
+    /// The output's definite descriptor (also binds the Taproot leaf proofs).
     pub(crate) desc: Option<String>,
     /// `listunspent`'s `scriptPubKey`: the bytes check compares each input's `witness_utxo` script with it.
     pub(crate) spk: ScriptBuf,
@@ -509,8 +512,9 @@ fn bytes_agree(
     outputs: &[ReviewOutput],
     mine: &[&Unspent],
     locks: Locks,
+    tap: Option<Weights>,
 ) -> bool {
-    bytes_agree_at(psbt, raw, outputs, mine, locks).is_some()
+    bytes_agree_at(psbt, raw, outputs, mine, locks, tap).is_some()
 }
 
 fn bytes_agree_at(
@@ -519,6 +523,7 @@ fn bytes_agree_at(
     outputs: &[ReviewOutput],
     mine: &[&Unspent],
     locks: Locks,
+    tap: Option<Weights>,
 ) -> Option<()> {
     let p = Psbt::deserialize(psbt).ok()?;
     let tx = &p.unsigned_tx;
@@ -549,6 +554,16 @@ fn bytes_agree_at(
         let coin = mine.iter().find(|o| o.txid == *txid && o.vout == *vout)?;
         (utxo.value.to_sat() == *amount && *amount == coin.sats).then_some(())?;
         (utxo.script_pubkey == coin.spk).then_some(())?;
+        if let Some(t) = tap {
+            t.agrees(
+                input,
+                coin.desc.as_deref(),
+                &coin.spk,
+                locks.height,
+                locks.rest.unwrap_or(0),
+            )
+            .then_some(())?;
+        }
         (txin.sequence == locks.sequence()).then_some(())?;
         if let Some(prev) = &input.non_witness_utxo {
             (prev.compute_txid() == at.txid).then_some(())?;
@@ -683,6 +698,24 @@ fn calls(
             .ok_or(unreadable(Method::GetAddressInfo))?,
     );
 
+    let locks = Locks {
+        height: if call.rest.is_some() {
+            0
+        } else {
+            reached_height(&call.from, tip.blocks)
+        },
+        rest: call.rest,
+    };
+    let tap = weights(
+        api,
+        &call.inputs.card,
+        &call.descriptors,
+        &call.from,
+        mr_network(call.ticket.network()),
+        locks.height,
+        locks.rest.unwrap_or(0),
+    )
+    .map_err(|e| Stop::Outcome(Outcome::NoWeight(e)))?;
     // The change step: only a Build that sends an amount makes change (SP-10).
     let (change, change_name, change_at) = match call.amount {
         Some(_) => {
@@ -730,14 +763,8 @@ fn calls(
         call.fee,
         change.as_deref(),
         call.amount.is_none(),
-        Locks {
-            // A sequence of W opens no date, so a rest choice has no height (heir spec 3.4).
-            height: match call.rest {
-                Some(_) => 0,
-                None => reached_height(&call.from, tip.blocks),
-            },
-            rest: call.rest,
-        },
+        locks,
+        tap,
     )
     .map(|mut b| {
         // The paid output is bound to the Pay to typed, by script (a bech32 address typed in
@@ -758,6 +785,7 @@ fn calls(
 
 /// Why [`sweep`] stopped.
 pub(crate) enum SweepStop {
+    Mismatch,
     /// A reply ended the job (it is in the job's end).
     Reply,
     /// A result the job cannot use.
@@ -773,9 +801,11 @@ pub(crate) fn sweep(
     from: &[String],
     pay_to: &str,
     fee_rate: u64,
+    tap: Option<Weights>,
 ) -> Result<Built, SweepStop> {
     let part = |s: Stop| match s {
         Stop::Reply => SweepStop::Reply,
+        Stop::Outcome(Outcome::Mismatch) => SweepStop::Mismatch,
         Stop::Outcome(Outcome::Unreadable(m)) => SweepStop::Unreadable(m),
         Stop::Outcome(_) => SweepStop::Unreadable(Method::ListUnspent),
     };
@@ -802,6 +832,7 @@ pub(crate) fn sweep(
         None,
         true,
         Locks::default(),
+        tap,
     )
     .map_err(part)
 }
@@ -831,9 +862,11 @@ pub(crate) fn fund_set(
     mine: &[Unspent],
     pay_to: &str,
     fee_rate: u64,
+    tap: Option<Weights>,
 ) -> Result<Built, SweepStop> {
     let part = |s: Stop| match s {
         Stop::Reply => SweepStop::Reply,
+        Stop::Outcome(Outcome::Mismatch) => SweepStop::Mismatch,
         Stop::Outcome(Outcome::Unreadable(m)) => SweepStop::Unreadable(m),
         Stop::Outcome(_) => SweepStop::Unreadable(Method::WalletCreateFundedPsbt),
     };
@@ -852,8 +885,20 @@ pub(crate) fn fund_set(
         None,
         true,
         Locks::default(),
+        tap,
     )
     .map_err(part)
+}
+
+pub(super) fn funding_input(o: &Unspent, rest: Option<u32>, tap: Option<Weights>) -> Value {
+    let mut input = json!({"txid":o.txid,"vout":o.vout});
+    if let Some(w) = rest {
+        input["sequence"] = json!(w);
+    }
+    if let Some(t) = tap {
+        input["weight"] = json!(t.largest);
+    }
+    input
 }
 
 /// `walletcreatefundedpsbt` over exactly `mine` as inputs (with `add_inputs` false), one output of
@@ -870,6 +915,7 @@ fn fund(
     change: Option<&str>,
     subtract_fee: bool,
     locks: Locks,
+    tap: Option<Weights>,
 ) -> Result<Built, Stop> {
     let n = wallet;
     let mut options = Map::new();
@@ -887,10 +933,7 @@ fn fund(
         "inputs".into(),
         Value::Array(
             mine.iter()
-                .map(|o| match locks.rest {
-                    Some(w) => json!({ "txid": o.txid, "vout": o.vout, "sequence": w }),
-                    None => json!({ "txid": o.txid, "vout": o.vout }),
-                })
+                .map(|o| funding_input(o, locks.rest, tap))
                 .collect(),
         ),
     );
@@ -914,6 +957,16 @@ fn fund(
         .decode(b64.as_bytes())
         .map_err(|_| unreadable(Method::WalletCreateFundedPsbt))?;
 
+    let (psbt, b64) = if let Some(t) = tap {
+        let mut p = Psbt::deserialize(&psbt).map_err(|_| Stop::Outcome(Outcome::Mismatch))?;
+        t.trim(&mut p, mine, locks.height, locks.rest.unwrap_or(0))
+            .ok_or(Stop::Outcome(Outcome::Mismatch))?;
+        let bytes = p.serialize();
+        let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        (bytes, encoded)
+    } else {
+        (psbt, b64)
+    };
     let raw = job
         .call(None, Method::DecodePsbt, vec![json!(b64)])
         .map_err(|_| Stop::Reply)?;
@@ -945,8 +998,11 @@ fn fund(
     let local_weight = Psbt::deserialize(&psbt)
         .ok()
         .map(|p| p.unsigned_tx.weight().to_wu());
-    let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs, locks.height, locks.rest));
-    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, locks);
+    let vsize = local_weight.and_then(|w| match tap {
+        Some(t) => t.vsize(w, mine.len()),
+        None => super::rate::vsize(w, &descs, locks.height, locks.rest),
+    });
+    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, locks, tap);
     Ok(Built {
         psbt,
         outputs,

@@ -714,6 +714,9 @@ impl ActionModel {
                 };
                 self.result = vec![crate::variants::empty_set_text(slot)];
             }
+            (job::Outcome::NoWeight(msg), None) => {
+                self.result = vec![crate::send::texts::no_weight(&msg)];
+            }
             (job::Outcome::Mismatch, None) => {
                 self.result = vec![crate::variants::PSBT_CHECK_FAILED.to_owned()];
             }

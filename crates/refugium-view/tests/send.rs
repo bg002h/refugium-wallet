@@ -410,8 +410,73 @@ fn assert_greyed(desc01: &str, paths: &str, text: &str, case: &str) {
 }
 
 #[test]
-fn send_from_taproot_greyed() {
-    assert_greyed("tr(K01,pk(B01))#aaaaaaac", ANY, TAPROOT, "taproot");
+fn ts_from_taproot_on() {
+    let (mut s, b, m, node) = one_member("tr(K01,pk(B01))#aaaaaaac", ANY);
+    let v = view(&s, &b, &m, &node);
+    assert!(v.from[0].selectable);
+    assert_eq!(v.from[0].reason, None);
+    assert!(s.choose_from(&b, &m, &node, 0));
+}
+
+#[test]
+fn ts_no_weight() {
+    struct Refuse;
+    impl refugium_view::balance::AddressApi for Refuse {
+        fn address(
+            &self,
+            _: mr_codec::api::AddressRequest,
+            _: mr_codec::api::Network,
+            _: &mut dyn mr_codec::api::Io,
+        ) -> mr_codec::api::Outcome<Option<String>> {
+            panic!("must not request change")
+        }
+        fn input_weights(
+            &self,
+            _: Vec<String>,
+            shape: usize,
+            epoch: u64,
+            slot: usize,
+            _: mr_codec::api::Network,
+        ) -> Result<Vec<mr_codec::api::InputWeight>, String> {
+            assert_eq!((shape, epoch, slot), (0, 0, 0));
+            Err("boom".into())
+        }
+    }
+    let default = change_api();
+    let api: &dyn refugium_view::balance::AddressApi = &default;
+    let label = member(0, ANY);
+    for (label, api, suffix) in [
+        (label.as_str(), api, ""),
+        (&label, &Refuse, " mr says: boom"),
+        (label.split_once("; shape").unwrap().0, &Refuse, ""),
+    ] {
+        let tr = "tr(K01,pk(B01))#aaaaaaac";
+        let (mut s, b, m, mut node, sc) = watching_set(
+            vec![wd(label, tr, false)],
+            &[send_support::out(1, 0, "0.01000000", 1, &[tr])],
+        );
+        fill(&mut s, &b, &m, &node, PAY);
+        let n = sc.events().len();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        build(&mut s, &b, &m, &mut node, &sc, api).unwrap();
+        assert_eq!(
+            calls_after(&sc, n),
+            vec![
+                Method::GetBlockchainInfo,
+                Method::ValidateAddress,
+                Method::GetAddressInfo
+            ]
+        );
+        assert_eq!(
+            view(&s, &b, &m, &node).result,
+            [format!(
+                "The size of a payment from this wallet could not be worked out, so no PSBT was built.{suffix}"
+            )]
+        );
+    }
+    assert_eq!(*default.calls.lock().unwrap(), 0);
 }
 
 #[test]
@@ -432,8 +497,13 @@ fn send_from_no_anytime_greyed() {
 }
 
 #[test]
-fn send_from_both_failing() {
-    assert_greyed("tr(K01,pk(B01))#aaaaaaac", LOCKED, TAPROOT, "taproot first");
+fn send_from_taproot_locked() {
+    assert_greyed(
+        "tr(K01,pk(B01))#aaaaaaac",
+        LOCKED,
+        NO_ANYTIME,
+        "no open path",
+    );
 }
 
 // ---- SND-4 ---------------------------------------------------------------------------

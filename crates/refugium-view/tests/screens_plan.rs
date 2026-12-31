@@ -608,6 +608,8 @@ type Leg = (
 /// A stand-in for `api::first_receivable_epoch` that records each request and answers from a script.
 #[derive(Clone)]
 struct FakeEpochs {
+    weight_refusal: Option<String>,
+    weighted: Arc<Mutex<Vec<(usize, u64, usize)>>>,
     log: EpochLog,
     answer: Arc<dyn Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync>,
     core: Option<refugium_node::fake::ScriptedCore>,
@@ -625,6 +627,8 @@ struct FakeEpochs {
 impl FakeEpochs {
     fn new(answer: impl Fn(Option<usize>, u32) -> FirstEpoch + Send + Sync + 'static) -> Self {
         FakeEpochs {
+            weight_refusal: None,
+            weighted: Arc::default(),
             log: Arc::default(),
             answer: Arc::new(answer),
             core: None,
@@ -643,6 +647,17 @@ impl FakeEpochs {
 }
 
 impl AddressApi for FakeEpochs {
+    fn input_weights(
+        &self,
+        _: Vec<String>,
+        shape: usize,
+        epoch: u64,
+        slot: usize,
+        _: Network,
+    ) -> Result<Vec<mr_codec::api::InputWeight>, String> {
+        self.weighted.lock().unwrap().push((shape, epoch, slot));
+        Err(self.weight_refusal.clone().unwrap_or_default())
+    }
     fn address(
         &self,
         req: mr_codec::api::AddressRequest,
@@ -1631,7 +1646,7 @@ fn scp_coin_opening_no_confirmed() {
 
 // ---- B3b: the actions card -------------------------------------------------------------
 
-use refugium_view::send::{NO_ANYTIME_TEXT, TAPROOT_TEXT};
+use refugium_view::send::NO_ANYTIME_TEXT;
 use refugium_view::wallet::{Actions, ActionsInput, actions, read_label};
 
 const NO_READ: &str = "Press Recheck balance to read this Refugium's amounts.";
@@ -1676,7 +1691,6 @@ impl<'a> Act<'a> {
             kind: self.kind,
             target_listed: self.target_listed,
             target_pending: false,
-            taproot_text: TAPROOT_TEXT,
             no_any_time_text: NO_ANYTIME_TEXT,
         })
     }
@@ -1798,9 +1812,9 @@ fn scpp_actions_table() {
     }
     assert!(v[0].1, "Receive does not need coins");
     // A taproot descriptor and a label with no any-time part: the built texts.
-    let mut a = Act::on(WAIT_ONLY);
+    let mut a = Act::on("@1 each UTXO's confirmation + 52,560 blocks");
     a.descriptor = "tr(A)#aaaaaaaa";
-    assert_eq!(on(&a)[1].2, TAPROOT_TEXT);
+    assert_eq!(on(&a)[1].2, NO_ANYTIME_TEXT);
     let a = Act::on("@0 each UTXO's confirmation + 52,560 blocks");
     assert_eq!(on(&a)[1].2, NO_ANYTIME_TEXT);
     // The foot.
@@ -6067,16 +6081,16 @@ fn scp_due_note_target_must_be_listed() {
 }
 
 /// W-A1 (architect ruling): Send's reasons come before the target check: a `tr(` wallet with
-/// a `from ` lock and an unlisted target shows the taproot text, not T-AC-43.
+/// a `from ` lock and an unlisted target shows the no-any-time text, not T-AC-43.
 #[test]
 fn scp_move_forward_send_reason_before_target() {
-    let mut a = Act::on(DATE_H);
+    let mut a = Act::on("@1 from height 1,300,000");
     a.target_listed = false;
     a.descriptor = "tr(A)#aaaaaaaa";
     let v = lines(&a.card());
     assert_eq!(
         (v[3].1, v[3].2.as_str()),
-        (false, TAPROOT_TEXT),
+        (false, NO_ANYTIME_TEXT),
         "Send's reason first"
     );
 }
@@ -7767,5 +7781,70 @@ fn wv_state_word_never_plenty_of_time_beside_a_wait_counted_in_time() {
         assert_eq!(v.tag, Some(tag), "{age} days: {}", v.state());
         assert!(v.amber && v.arc.is_none(), "{age} days");
         assert_ne!(v.state(), "Plenty of time", "{age} days");
+    }
+}
+
+#[test]
+fn ts_actions_taproot_on() {
+    for paths in [WAIT_ONLY, DATE_H] {
+        let mut a = Act::on(paths);
+        let expected = lines(&a.card());
+        a.descriptor = "tr(A)#aaaaaaaa";
+        assert_eq!(lines(&a.card()), expected);
+    }
+}
+
+#[test]
+fn ts_no_weight_refresh() {
+    for (missing, reason, suffix) in [
+        (false, None, ""),
+        (false, Some("boom"), " mr says: boom"),
+        (true, Some("boom"), ""),
+    ] {
+        let mut descs = send_descs_paths(0, 0, &wait_dated());
+        descs[0].descriptor = "tr(k0e0)#aaaaaaaa".into();
+        descs[1].descriptor = "tr(k0e0c)#aaaaaaab".into();
+        if missing {
+            let at = descs[0].label.find("; shape").unwrap();
+            descs[0].label.truncate(at);
+        }
+        let outs = [send_support::out(
+            1,
+            0,
+            "0.00150000",
+            3,
+            &[&descs[0].descriptor],
+        )];
+        let mut f = act_outs(
+            &[],
+            descs,
+            &outs,
+            (0, 0),
+            FirstEpoch::Epoch(0),
+            FirstEpoch::Epoch(0),
+            ActionKind::Refresh,
+        );
+        f.a.edit_fee("2");
+        f.script_continue(None);
+        let before = f.sc.calls().len();
+        let mut fake = FakeEpochs::new(|_, _| FirstEpoch::Epoch(0));
+        fake.weight_refusal = reason.map(str::to_owned);
+        if missing {
+            assert!(f.go(&fake).is_err());
+            assert_eq!(f.sc.calls().len(), before);
+            assert!(fake.sent().is_empty());
+            assert!(fake.weighted.lock().unwrap().is_empty());
+            continue;
+        }
+        f.go(&fake).unwrap();
+        assert_eq!(
+            f.view().result,
+            [format!(
+                "The size of a payment from this wallet could not be worked out, so no PSBT was built.{suffix}"
+            )]
+        );
+        assert!(fake.sent().is_empty());
+        assert_eq!(fake.weighted.lock().unwrap().len(), usize::from(!missing));
+        assert_eq!(f.sc.calls()[before..], [Method::GetBlockchainInfo]);
     }
 }

@@ -24,7 +24,7 @@ pub(crate) mod build;
 pub mod fallback;
 pub(crate) mod rate;
 pub(crate) mod rest;
-mod taproot;
+pub(crate) mod taproot;
 pub mod texts;
 
 use std::path::{Path, PathBuf};
@@ -462,9 +462,7 @@ impl SendModel {
 
     /// From's members, from Balance's latest read: each member with at
     /// least one output of 1 or more confirmations, selectable when its
-    /// receive descriptor begins `wsh(` and its label has a part that ends
-    /// ` any time`; otherwise greyed with the taproot text (a `tr(`
-    /// descriptor, PMD-7g: first) or the any-time text.
+    /// receive descriptor begins `wsh(` or `tr(` and the label has an any-time path.
     fn listed(&self, balance: &BalanceModel, restore: &RestoreModel, node: &Node) -> Vec<FromItem> {
         let (Some(counted), Some(kept)) =
             (balance.latest_counted(restore, node), restore.kept(node))
@@ -483,14 +481,15 @@ impl SendModel {
                 .find(|w| of.get(&w.descriptor) == Some(&i))
                 .map_or("", |w| w.descriptor.as_str());
             let any_time = !any_time_parts(&row.label).is_empty();
-            let (selectable, reason) = if receive.starts_with("tr(") {
-                (false, Some(TAPROOT_TEXT))
-            } else if !any_time {
+            let (selectable, reason) = if !any_time {
                 (false, Some(NO_ANYTIME_TEXT))
             } else {
                 // A descriptor that begins neither `wsh(` nor `tr(` fails
                 // From's first test with no text of its own (mr makes none).
-                (receive.starts_with("wsh("), None)
+                (
+                    receive.starts_with("wsh(") || receive.starts_with("tr("),
+                    None,
+                )
             };
             let (title, spoken) = title_of(&counted.refuges, &row.label).unwrap_or_default();
             out.push(FromItem {
@@ -1333,6 +1332,7 @@ impl SendModel {
                 }
                 Shows::Text(lines)
             }
+            (build::Outcome::NoWeight(msg), None) => Shows::Text(vec![texts::no_weight(&msg)]),
             (build::Outcome::Mismatch, None) => {
                 Shows::Text(vec![crate::variants::PSBT_CHECK_FAILED.to_owned()])
             }

@@ -33,8 +33,6 @@ pub struct ActionsInput<'a> {
     pub target_listed: bool,
     /// Whether t lies within what mr hands out but the kept export does not list it yet (W-A2-3).
     pub target_pending: bool,
-    /// The built taproot text (Q-12).
-    pub taproot_text: &'a str,
     /// The built no-any-time text (Q-13).
     pub no_any_time_text: &'a str,
 }
@@ -81,8 +79,6 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         .is_some_and(|r| r.parts.iter().any(|p| p.text.ends_with(" any time")));
     let send_off: Option<String> = if !input.confirmed_coins {
         Some(texts::NO_CONFIRMED_COINS.to_owned())
-    } else if input.descriptor.starts_with("tr(") {
-        Some(input.taproot_text.to_owned())
     } else if !any_time {
         Some(input.no_any_time_text.to_owned())
     } else {

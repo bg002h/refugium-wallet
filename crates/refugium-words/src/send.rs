@@ -36,9 +36,16 @@ pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
 /// From, when no member is listed.
 pub const FROM_NONE_TEXT: &str = "No refuge has confirmed funds yet.";
 
-/// From: a greyed `tr(` member (MD23-17).
-pub const TAPROOT_TEXT: &str = "This version cannot build a PSBT for a taproot refuge: Bitcoin \
-Core would under-count its size and fee, and mr's library gives no input weight to correct it.";
+/// No input weight available before a payment or sweep.
+pub fn no_weight(message: &str) -> String {
+    let text =
+        "The size of a payment from this wallet could not be worked out, so no PSBT was built.";
+    if message.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{text} mr says: {message}")
+    }
+}
 
 /// From: a greyed member whose label has no ` any time` part.
 pub const NO_ANYTIME_TEXT: &str = "No spending path of these coins spends at any time; this version builds PSBTs for that path only.";

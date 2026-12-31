@@ -107,9 +107,9 @@ pub struct ButtonInput<'a> {
 
 /// VM-5 orders 5 and 6 apply both at entry and on Continue.
 pub(crate) fn source_refusal(descriptor: &str, label: &str) -> Option<&'static str> {
-    if descriptor.starts_with("tr(") {
-        Some(crate::send::texts::TAPROOT_TEXT)
-    } else if !descriptor.starts_with("wsh(") || crate::send::any_time_parts(label).is_empty() {
+    if !(descriptor.starts_with("wsh(") || descriptor.starts_with("tr("))
+        || crate::send::any_time_parts(label).is_empty()
+    {
         Some(crate::send::texts::NO_ANYTIME_TEXT)
     } else {
         None
