@@ -424,8 +424,9 @@ pub const PW_02: &str = "An heir whose money must rest {w} and whose date must h
 pub const PW_03: &str = "Several together, once the money has rested {w}";
 pub const PW_04: &str = "Several together, once the money has rested {w} and their date has come";
 pub const NO_SUCH_LINE: &str = " If there is no such line, this version cannot build your payment.";
-pub fn about_days(n: u64) -> String {
-    if n == 1 {
+pub fn about_days(n: impl std::fmt::Display) -> String {
+    let n = n.to_string();
+    if n == "1" {
         "about 1 day".to_owned()
     } else {
         format!("about {n} days")
