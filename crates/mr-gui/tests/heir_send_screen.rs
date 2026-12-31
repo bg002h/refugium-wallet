@@ -293,6 +293,14 @@ fn pw_screen() {
         );
         let s = w.app.global::<SendBridge>();
         assert_eq!(s.get_signers_heading(), "Who will sign?");
+        if shape == 1 {
+            assert!(
+                s.get_card_plain()
+                    .contains("about 356 days after each deposit"),
+                "{}",
+                s.get_card_plain()
+            );
+        }
         let choices = s.get_signers();
         assert_eq!(choices.row_count(), 2);
         let line = choices.row_data(1).unwrap().lines;

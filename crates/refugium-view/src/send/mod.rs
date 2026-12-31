@@ -541,7 +541,7 @@ impl SendModel {
                 label: row.label.clone(),
                 title,
                 spoken,
-                plain: crate::balance::plain::plain_conditions(&row.label, counted.roles_known),
+                plain: crate::balance::plain::conditions(&row.label, counted.roles_known, true),
                 confirmed: row.confirmed,
                 selectable,
                 reason,
@@ -1103,7 +1103,7 @@ impl SendModel {
             .collect();
         Some(FromCard {
             line: from_line(&crate::balance::wallet_name(refuge, e), row.confirmed),
-            plain: crate::balance::plain::plain_conditions(&row.label, counted.roles_known),
+            plain: crate::balance::plain::conditions(&row.label, counted.roles_known, true),
             label: row.label.clone(),
             note: FROM_NOTE,
             stays,

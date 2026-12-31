@@ -67,6 +67,10 @@ fn seconds_after_deposit(seconds: i128) -> String {
 
 /// One lock of mr's (`member_unlocks`, mr-codec export.rs) in words.
 fn lock_words(w: &str) -> Option<String> {
+    lock_words_for(w, false)
+}
+
+fn lock_words_for(w: &str, send: bool) -> Option<String> {
     if w == "any time" {
         return Some(ANY_TIME.to_owned());
     }
@@ -88,6 +92,13 @@ fn lock_words(w: &str) -> Option<String> {
                 if (1..=65_535 * 512).contains(&n)
                     && rest == mr_codec::tip::count_noun(n, "second") =>
             {
+                // Send must quote the same wait as the signer choice and the holder's page.
+                if send && n % 512 == 0 {
+                    let units = u32::try_from(n / 512).ok()?;
+                    let wait =
+                        crate::send::timing::wait_text(crate::send::timing::TIME_FLAG | units);
+                    return Some(refugium_words::balance::after_each_deposit_2(wait));
+                }
                 return Some(seconds_after_deposit(n));
             }
             _ => return None,
@@ -144,13 +155,23 @@ pub(crate) fn locks(w: &str) -> Vec<&str> {
 }
 
 /// One path part, `<keys> <when>`: its keys (count, quorum) and its words.
-fn path_part(p: &str) -> Option<((usize, usize), String)> {
+fn path_part(p: &str, send: bool) -> Option<((usize, usize), String)> {
     let cut = p.match_indices(' ').map(|(i, _)| i).find(|&i| {
         let r = &p[i + 1..];
         r == "any time" || r.starts_with("from ") || r.starts_with("each UTXO's confirmation + ")
     })?;
     let keys = keys_of(&p[..cut])?;
-    Some((keys, when_words(&p[cut + 1..])?))
+    let w = &p[cut + 1..];
+    let when = if send {
+        locks(w)
+            .into_iter()
+            .map(|l| lock_words_for(l, true))
+            .collect::<Option<Vec<_>>>()?
+            .join(" and ")
+    } else {
+        when_words(w)?
+    };
+    Some((keys, when))
 }
 
 /// mr's locks of one path in words.
@@ -162,7 +183,10 @@ pub(crate) fn when_words(w: &str) -> Option<String> {
 /// mr's member label in plain words (see the module's doc). `roles_known`:
 /// a later one-key path is an heir's (as the title line's words).
 pub fn plain_conditions(label: &str, roles_known: bool) -> Option<String> {
-    let lines: Vec<String> = plain_paths(label, roles_known)?
+    conditions(label, roles_known, false)
+}
+pub(crate) fn conditions(label: &str, roles_known: bool, send: bool) -> Option<String> {
+    let lines: Vec<String> = paths_for(label, roles_known, send)?
         .into_iter()
         .map(|(who, when, _)| format!("{who}: {when}"))
         .collect();
@@ -184,6 +208,9 @@ pub fn any_time_who(label: &str, roles_known: bool) -> Option<Vec<String>> {
 
 /// Each path as (who, when, whether the path is an any-time one).
 pub(crate) fn plain_paths(label: &str, roles_known: bool) -> Option<Vec<(String, String, bool)>> {
+    paths_for(label, roles_known, false)
+}
+fn paths_for(label: &str, roles_known: bool, send: bool) -> Option<Vec<(String, String, bool)>> {
     let parts: Vec<&str> = label.split("; ").collect();
     let (head, rest) = parts.split_first()?;
     let (shape, paths) = rest.split_last()?;
@@ -195,7 +222,7 @@ pub(crate) fn plain_paths(label: &str, roles_known: bool) -> Option<Vec<(String,
     }
     let mut out: Vec<(String, String, bool)> = Vec::new();
     for (i, p) in paths.iter().enumerate() {
-        let ((m, n), when) = path_part(p)?;
+        let ((m, n), when) = path_part(p, send)?;
         let who = match (i, n) {
             (_, 0) => NO_KEY.to_owned(),
             (0, 1) => LEAD_ONE.to_owned(),
