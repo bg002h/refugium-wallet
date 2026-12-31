@@ -24,6 +24,7 @@ pub(crate) mod build;
 pub mod fallback;
 pub(crate) mod rate;
 pub(crate) mod rest;
+mod taproot;
 pub mod texts;
 
 use std::path::{Path, PathBuf};

@@ -53,7 +53,7 @@ fn waits(p: &Policy) -> Vec<u32> {
 
 /// The rest paths of one descriptor (spec 3.1, conditions 1 to 4).
 fn waits_of(desc: &str) -> Option<Vec<u32>> {
-    if !desc.starts_with("wsh(") {
+    if !desc.starts_with("wsh(") && !desc.starts_with("tr(") {
         return None;
     }
     let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
@@ -365,7 +365,7 @@ mod tests {
         // Taproot.
         let x = |i: usize| K[i][2..].to_owned();
         let tr = format!("tr({},and_v(v:pk({}),older(9)))", x(0), x(1));
-        assert!(waits(&tr).is_empty());
+        assert_eq!(waits(&tr), vec![9]);
         // Two heirs with two waits; one heir with both: the first is hers.
         let two = |second: &str| {
             solo(&format!(
