@@ -313,7 +313,17 @@ fn kits_page_quotes_the_screens() {
         all
     };
     let set = |v: &[&str]| -> BTreeSet<String> { v.iter().map(|q| (*q).to_owned()).collect() };
-    assert_eq!(quoted("bob"), set(&[OPEN]));
+    assert_eq!(
+        quoted("bob"),
+        set(&[
+            OPEN,
+            send::BUILD_LABEL,
+            send::SAVE_LABEL,
+            POLICY_HEADING,
+            outside[0],
+            outside[1]
+        ])
+    );
     let both = [
         OPEN,
         send::FEE_LABEL,
@@ -333,6 +343,32 @@ fn kits_page_quotes_the_screens() {
         send::EVERYTHING_RESTED_LABEL,
     ]));
     assert_eq!(quoted("hal"), hal);
+    let extras = [
+        "An heir whose money must rest 52,560 blocks (328 to 402 days) and whose date must have come, alone",
+        "An heir whose money must rest about 356 days, alone",
+        "An heir whose money must rest 26,280 blocks (164 to 201 days), alone",
+        "An heir whose money must rest 65,535 blocks (409 to 501 days) and whose date must have come, alone",
+        "An heir whose money must rest about 355 days and whose date must have come, alone",
+        "Several together, once the money has rested 52,560 blocks (328 to 402 days)",
+        "Several together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come",
+    ];
+    for r in [variant!("v4"), variant!("v6")] {
+        let m = model_of(&r);
+        for person in m.people() {
+            for para in page(&r, &m, &person.name, 331300).cover {
+                if !para.starts_with("TO SPEND.") {
+                    for label in para.split('"').skip(1).step_by(2) {
+                        assert!(
+                            ours.contains(&label)
+                                || outside.contains(&label)
+                                || extras.contains(&label),
+                            "{label}"
+                        );
+                    }
+                }
+            }
+        }
+    }
     // "save the policy as a file": the card's button.
     assert_eq!(POLICY_SAVE, "Save as a file…");
 }
@@ -364,7 +400,8 @@ fn heir_and_co_signer() {
             .iter()
             .position(|c| c.starts_with("WHEN THE DATE HAS COME, in Solo with heir."))
             .expect("the date block names the heir's wallet only");
-        assert!(spend < date);
+        let died = p.cover.iter().position(|s| s.starts_with(DIED)).unwrap();
+        assert!(spend < died && died < date);
         assert_eq!(count(&text(&p), DIED), 1);
         assert_eq!(count(&text(&p), CHECK), 1);
         let no = made(&records, &model, "Bob", &synced(331_300), true);
@@ -372,22 +409,68 @@ fn heir_and_co_signer() {
     }
 }
 
-/// Locks the page does not write: KP-54 and no page; a co-signer reads the line as CV-08.
 fn other_locks() {
     let records = variant!("v4");
+    let bob = page(&records, &model_of(&records), "Bob", 331300);
+    assert_eq!(text(&bob), include_str!("goldens/kits/cover_v4_bob.txt"));
+}
+
+#[test]
+fn kits_two_kinds_of_date() {
+    let records = variant!("v7");
     let model = model_of(&records);
-    let node = synced(331_300);
+    let node = synced(331300);
     let mut said = String::new();
-    for name in ["Fay", "Hal", "Eve", "Gus", "Dan"] {
+    for name in ["Fay", "Hal"] {
         let lines = unwritten(&records, &model, who(&model, name), &node);
-        assert!(!lines.is_empty(), "{name}");
-        let got = made(&records, &model, name, &node, false);
-        assert_eq!(got.err(), Some(NoPage::Unwritten(lines.clone())), "{name}");
+        assert!(!lines.is_empty());
+        assert_eq!(
+            made(&records, &model, name, &node, false).err(),
+            Some(NoPage::Unwritten(lines.clone()))
+        );
         said.push_str(&format!("{name}: {}\n", lines.join(" | ")));
     }
-    assert_eq!(said, include_str!("goldens/kits/unwritten_v4.txt"));
-    let bob = page(&records, &model, "Bob", 331_300);
-    assert_eq!(text(&bob), include_str!("goldens/kits/cover_v4_bob.txt"));
+    assert_eq!(said, include_str!("goldens/kits/unwritten_v7.txt"));
+}
+
+#[test]
+fn kits_taproot_no_together() {
+    let r = variant!("v8");
+    let m = model_of(&r);
+    for name in ["Bob", "Hal"] {
+        let p = text(&page(&r, &m, name, 331300));
+        assert!(!p.contains("TO SPEND TOGETHER"));
+        if name == "Hal" {
+            assert!(p.contains("WHEN THE DATE HAS COME") && p.contains("sign a taproot script"));
+        }
+    }
+}
+
+#[test]
+fn kits_new_paths_covers() {
+    for (card, r, names) in [
+        (
+            "v4",
+            variant!("v4"),
+            &["Fay", "Hal", "Eve", "Gus", "Dan"][..],
+        ),
+        (
+            "v6",
+            variant!("v6"),
+            &["Fay", "Hal", "Gus", "Bob", "Eve"][..],
+        ),
+        ("v3", variant!("v3"), &["Fay"][..]),
+    ] {
+        let m = model_of(&r);
+        for &name in names {
+            let actual = text(&page(&r, &m, name, 331300));
+            let file = format!(
+                "tests/goldens/kits/cover_{card}_{}.txt",
+                name.to_lowercase()
+            );
+            assert_eq!(actual, std::fs::read_to_string(&file).unwrap(), "{file}");
+        }
+    }
 }
 
 /// The owner's second key after a wait, in a wallet she opens alone: her page says nothing of it.
@@ -439,16 +522,6 @@ fn heir_seed_unlocked() {
             assert!(!line.contains("read out plate 1 to"), "{line}");
         }
     }
-    let records = variant!("v3");
-    let model = model_of(&records);
-    let got = made(&records, &model, "Fay", &synced(331_300), false);
-    let Err(NoPage::Unwritten(lines)) = got else {
-        panic!("{got:?}");
-    };
-    assert_eq!(
-        format!("{}\n", lines.join("\n")),
-        include_str!("goldens/kits/unwritten_v3.txt")
-    );
 }
 
 fn box_pages() {
@@ -761,7 +834,7 @@ fn kits_no_notes_steps() {
              scan the square code on the plate. If not, it needs words. Get them with the \
              program ms on a computer that never goes online: type ms decode - and press Enter, \
              type the ms1 line of the plate, press Enter, then press Ctrl and D. Type the words \
-             it shows into the device. Never type the ms1 line into the device.",
+             it shows into the device. Never type the ms1 line into the device. If you wrote words from a plate on paper, burn that paper when the device has them.",
             "{name}"
         );
     }
@@ -910,7 +983,7 @@ fn kits_owner_page() {
         assert_eq!(
             para(&p, "NO STRANGER"),
             "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out \
-             plate 1 to anybody."
+             plate 1 to anybody. The same holds for its words. Whoever asks for them, by phone, by letter or at your door, is a thief, even one who says the bank, the police, a court or the makers of this program sent them."
         );
         assert_eq!(
             para(&p, "CHECK EVERY"),
@@ -1317,12 +1390,12 @@ fn paper_walk_heir_h6_seed_words_not_named() {
     );
     assert_eq!(
         para(&fay, "NO STRANGER"),
-        "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out plate 1 to anybody. The same holds for its words. Whoever calls, writes or visits and asks for the words is a thief, even if they say they are from a bank, the police, a court or the makers of this program. Only Alice, in person, may ever need you to bring plate 1."
+        "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out plate 1 to anybody. The same holds for its words. Whoever asks for them, by phone, by letter or at your door, is a thief, even one who says the bank, the police, a court or the makers of this program sent them. Only Alice, in person, may ever need you to bring plate 1."
     );
     let before = para(&fay, "BEFORE YOU MOVE THE MONEY");
     assert!(
         before.ends_with(
-            " Never give the expert plate 1 or its words, and never let the expert type them."
+            " Never give the expert plate 1 or the words from it, and never let the expert type them."
         ),
         "{before}"
     );
@@ -1337,7 +1410,50 @@ fn paper_walk_heir_h6_seed_words_not_named() {
     );
     let before = para(&bob, "BEFORE YOU MOVE THE MONEY");
     assert!(
-        before.ends_with(" Never give the expert any of your seed plates or its words, and never let the expert type them."),
+        before.ends_with(" Never give the expert any of your seed plates or the words from it, and never let the expert type them."),
         "{before}"
     );
+}
+
+#[test]
+fn kits_every_page_says() {
+    for r in [
+        real_family(),
+        variant!("v1c"),
+        variant!("v1h"),
+        variant!("v2"),
+        variant!("v4"),
+        variant!("v6"),
+    ] {
+        let m = model_of(&r);
+        for person in m.people() {
+            let p = page(&r, &m, &person.name, 331300);
+            let s = text(&p);
+            let owner = person.name.eq_ignore_ascii_case("alice");
+            assert_eq!(count(&s, "IF YOU CANNOT READ ALL OF A SEED PLATE."), 1);
+            assert_eq!(count(&s, DIED), usize::from(!owner), "{}", person.name);
+            let joint = p
+                .cover
+                .iter()
+                .any(|para| para.starts_with("TO SPEND TOGETHER"));
+            assert_eq!(joint, s.contains("together with "), "{}", person.name);
+            assert_eq!(
+                s.contains("begin with "),
+                s.contains("you need the others that your line names")
+            );
+            if let Some((_, rest)) = s.split_once("do not begin here: begin with ") {
+                for h in rest.split_once(", below.").unwrap().0.split(" or ") {
+                    assert!(
+                        p.cover
+                            .iter()
+                            .any(|line| line.starts_with(&format!("{h}."))),
+                        "{h}"
+                    );
+                }
+            }
+            if owner && s.contains("WHAT YOU CAN DO.") {
+                assert!(!s.contains("NO STRANGER"));
+            }
+        }
+    }
 }

@@ -23,21 +23,27 @@ fn coin(n: u64, amount: &str, confirmations: u64, parent: &str) -> String {
 /// The family's Refugium, watched, with `coins` (amount, confirmations) in Estate's wallet of
 /// epoch 0, and that wallet's Send open. Gives the coins as `listunspent` lists them.
 fn estate_send(name: &str, coins: &[(&str, u64)]) -> (Win, ScriptedCore, String) {
+    member_send(name, coins, family_with_notes(), 2, "Estate 3of5")
+}
+fn member_send(
+    name: &str,
+    coins: &[(&str, u64)],
+    records: Vec<Record>,
+    shape: i32,
+    title: &str,
+) -> (Win, ScriptedCore, String) {
     const BLOCKS: u32 = 331_300;
-    let set = support::model_of(&support::family_setup())
-        .record()
-        .set
-        .clone();
+    let set = support::model_of(&records).record().set.clone();
     let wallet = format!("watch-{}", &set[..8]);
     let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": 1,
         "lastprocessedblock": { "hash": format!("{BLOCKS:064x}"), "height": BLOCKS } });
-    let listed = family_descriptors(BLOCKS, u32::try_from(now() - 600).unwrap());
+    let listed = descriptors_for(&records, BLOCKS, u32::try_from(now() - 600).unwrap());
     let parent = listed
         .iter()
         .find(|d| {
             let label = d["label"].as_str().unwrap_or_default();
-            label.starts_with("member (0, 0) ") && label.contains("; shape 2 (id ")
+            label.starts_with("member (0, 0) ") && label.contains(&format!("; shape {shape} (id "))
         })
         .and_then(|d| d["desc"].as_str())
         .unwrap()
@@ -63,10 +69,17 @@ fn estate_send(name: &str, coins: &[(&str, u64)]) -> (Win, ScriptedCore, String)
             json!({ "blocktime": now() - 9_000 }),
         );
     }
-    let w = kits_page_on(name, family_with_notes(), &sc);
+    if title == "Days" {
+        sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 9)));
+        sc.reply(
+            Method::GetBlockHeader,
+            json!({"mediantime":now()-32_000_000}),
+        );
+    }
+    let w = kits_page_on(name, records, &sc);
     w.app
         .global::<ShellBridge>()
-        .invoke_open_wallet(2, 0, "Estate 3of5".into());
+        .invoke_open_wallet(shape, 0, title.into());
     settle(&w.app);
     press(&w, "Send");
     assert!(route(&w) == Route::RoundSend);
@@ -250,4 +263,41 @@ fn rp_screen_keyboard_keeps_its_place() {
         }
     }
     panic!("Tab never reaches the answer");
+}
+
+#[test]
+fn pw_screen() {
+    for (shape, title, answer, summary) in [
+        (
+            0,
+            "Block and wait",
+            "An heir whose money must rest 52,560 blocks (328 to 402 days) and whose date must have come, alone",
+            "The date has not come yet. Nothing can be paid before block 1,260,000",
+        ),
+        (
+            1,
+            "Days",
+            "An heir whose money must rest about 356 days, alone",
+            "Rested long enough: 1 of 1 sums, 0.40000000 sBTC.",
+        ),
+    ] {
+        let records = minted(include_str!(
+            "../../refugium-view/tests/goldens/kits/v4.create.txt"
+        ));
+        let (w, _, _) = member_send(
+            &format!("pw-{shape}"),
+            &[("0.40000000", 65535)],
+            records,
+            shape,
+            title,
+        );
+        let s = w.app.global::<SendBridge>();
+        assert_eq!(s.get_signers_heading(), "Who will sign?");
+        let choices = s.get_signers();
+        assert_eq!(choices.row_count(), 2);
+        let line = choices.row_data(1).unwrap().lines;
+        assert!(line.starts_with(summary), "{line}");
+        assert!(!checked(&w, answer));
+        assert_eq!(radio(&w, answer).accessible_enabled(), Some(shape == 1));
+    }
 }

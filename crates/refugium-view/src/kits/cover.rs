@@ -1434,7 +1434,7 @@ mod tests {
                 } else {
                     String::new()
                 };
-                assert!(page.contains(&format!("1. Get a signing device and a new wallet that is only yours. {insert}2. Get Refugium Wallet")),"{page}");
+                assert!(page.contains(&format!("without them the money is gone when the device breaks. {insert}2. Get Refugium Wallet as TO LOOK says above.")),"{page}");
                 assert_eq!(
                     page.matches("the device must be able to sign a taproot script")
                         .count(),
