@@ -151,7 +151,7 @@ fn kits_paths_kinds() {
     assert_eq!(kinds(&wallet, &own), [(1, Kind::Date)]);
     for (locks, kind) in [
         (vec![height, (LockKind::Blocks, 52560)], Rest),
-        (vec![(LockKind::Seconds, 59907)], Rest),
+        (vec![(LockKind::Seconds, 60_000)], Rest),
         (vec![(LockKind::Time, 2000000000)], Date),
         (vec![(LockKind::Seconds, 5184000)], Kind::Unwritten),
     ] {

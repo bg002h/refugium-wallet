@@ -1545,3 +1545,20 @@ fn pw_recheck_time_after_build() {
         assert_eq!(r.s.psbt(&r.b, &r.m, &r.node).is_some(), variant != 5);
     }
 }
+
+#[test]
+fn pw_hidden_wait_warns_without_a_chooser() {
+    let (mut r, d) =
+        custom("or_i(and_v(v:pkh(@1),older(4254210)),and_v(v:pkh(@2),older(4254211)))");
+    let coins = outs(&d, &[(1, "0.30000000", 12)]);
+    r.read(&coins);
+    r.from(0);
+    assert!(r.view().signers.is_none());
+    r.fill();
+    r.build(&coins, &one(TODAY), false);
+    let lines = r.view().review.unwrap().lines;
+    assert_eq!(
+        lines[lines.len() - 2],
+        format!("{CANNOT_SIGN} If there is no such line, this version cannot build your payment.")
+    );
+}
