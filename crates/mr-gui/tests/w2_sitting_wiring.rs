@@ -3755,3 +3755,73 @@ fn w2_wire_set_end_box_comes_before_the_approval() {
         serde_json::from_slice(&std::fs::read(d.0.join(&written[0])).unwrap()).unwrap();
     assert_eq!(approval["consents"][5], true);
 }
+
+/// The same box by the keyboard alone, in the smallest window: Space ticks it, the box keeps the
+/// focus, and Tab goes on to Approve, not to the step behind the guide.
+#[test]
+fn w2_wire_set_end_box_by_the_keyboard() {
+    use refugium_view::create::menu::path::{Field, NbMode, date_text};
+    use slint::platform::Key;
+    let r = rig_with_example(Platform::Other);
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    let today = i64::try_from(now() / 86_400).unwrap();
+    r.create.with_model(&r.app, |m| {
+        let vault = m.refuges()[0];
+        let d = person(m, "Dave", &[Role::Heir]);
+        add_path(m, vault, &[d], PathKind::SecondaryHeir);
+        common::grow_non_cosigners(m);
+        let paths = m.paths(vault);
+        for (p, days) in paths[paths.len() - 2..]
+            .iter()
+            .zip([today + 200, today + 565])
+        {
+            m.set_nb_on(*p, true);
+            m.set_nb_mode(*p, NbMode::Date);
+            m.set_field(*p, Field::NotBefore, &date_text(days));
+        }
+    });
+    r.app
+        .window()
+        .set_size(slint::LogicalSize::new(960.0, 560.0));
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    settle(&r.app);
+    let _sf = save_to_file(&r);
+    let key = |k: slint::SharedString| {
+        common::press(r.app.window(), k);
+        settle(&r.app);
+    };
+    let ticked = || {
+        b.get_consents()
+            .iter()
+            .map(|c| c.ticked)
+            .collect::<Vec<_>>()
+    };
+    // Shift+Tab from the guide's first control goes to its last, Approve.
+    key(Key::Backtab.into());
+    key(Key::Return.into());
+    assert_eq!(ticked(), [false], "{}", b.get_offline_message());
+    for _ in 0..12 {
+        if ticked() == [true] {
+            break;
+        }
+        key(Key::Tab.into());
+        key(" ".into());
+    }
+    assert_eq!(ticked(), [true], "Tab reaches the box");
+    key(" ".into());
+    assert_eq!(ticked(), [false], "the box keeps the focus");
+    key(" ".into());
+    assert_eq!(ticked(), [true]);
+    // "Back to seeds", then Approve.
+    key(Key::Tab.into());
+    key(Key::Tab.into());
+    key(Key::Return.into());
+    let approvals = plan_files(&d.0)
+        .into_iter()
+        .filter(|p| p.starts_with("refugium-approval-"))
+        .count();
+    assert_eq!(approvals, 1, "{}", b.get_offline_message());
+}

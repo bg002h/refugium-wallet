@@ -2865,7 +2865,23 @@ fn draw(app: &AppWindow, c: &Shared) {
                 reason: o.gate.reason.unwrap_or_default().into(),
             })
             .collect();
-        b.set_consents(ModelRc::new(VecModel::from(consents)));
+        // The same boxes stay the same elements, so a box pressed by a key keeps the focus: a
+        // fresh model dropped it to the window's start, behind the sitting guide.
+        let shown = b.get_consents();
+        let same = shown.row_count() == consents.len()
+            && consents
+                .iter()
+                .enumerate()
+                .all(|(i, c)| shown.row_data(i).is_some_and(|o| o.label == c.label));
+        if same {
+            for (i, c) in consents.into_iter().enumerate() {
+                if shown.row_data(i).as_ref() != Some(&c) {
+                    shown.set_row_data(i, c);
+                }
+            }
+        } else {
+            b.set_consents(ModelRc::new(VecModel::from(consents)));
+        }
         b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
         // "What Mint makes" (D24-E25): from the inputs only, at the session
         // tip; none while Minted.
