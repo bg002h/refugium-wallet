@@ -1236,10 +1236,9 @@ const UNREADABLE: &str = "Refugium Wallet could not read when these coins came i
 fn custom(path: &str) -> (Rig, String) {
     let key = |i: usize| LINES[21 + i].split_once('=').unwrap().1;
     let desc = |chain: u32| {
-        let policy = (0..4).fold(format!("wsh(or_d(pk(@0),{path}))"), |s, i| {
+        (0..4).fold(format!("wsh(or_d(pk(@0),{path}))"), |s, i| {
             s.replace(&format!("@{i}"), &format!("{}/{chain}/*", key(i)))
-        });
-        policy
+        })
     };
     let label = "member (0, 0) [card 0af3092e]: chain 0, change chain 1; @0 any time; shape 0 (id 41a87051)";
     let r = Rig::new(
@@ -1362,6 +1361,24 @@ fn pw_build_days() {
         r.s.save_dialog_path(std::path::Path::new("."))
             .ends_with("unsigned-rested-356-days.psbt")
     );
+}
+/// A date that has come when Send reads the money, and has not when it builds (blocks undone in
+/// between): no payment.
+#[test]
+fn pw_build_date_undone() {
+    let (mut r, d) = custom("and_v(v:pkh(@1),and_v(v:older(52560),after(1260000)))");
+    let coins = outs(&d, &[(1, "0.30000000", 52560)]);
+    r.tip = 1260000;
+    r.read(&coins);
+    r.from(0);
+    assert!(r.choose(1));
+    r.fill();
+    r.tip = 1259999;
+    r.build(&coins, &one(52560), false);
+    assert!(!r.funded());
+    assert!(r.view().result[0].starts_with(
+        "The date has not come yet. Nothing can be paid before block 1,260,000, estimated between"
+    ));
 }
 #[test]
 fn pw_build_rest_and_date() {

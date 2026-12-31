@@ -7,8 +7,9 @@ use crate::balance::{
 };
 use miniscript::bitcoin::{
     Psbt, Script, ScriptBuf,
+    key::UntweakedPublicKey,
     psbt::Input,
-    taproot::{ControlBlock, LeafVersion},
+    taproot::{ControlBlock, LeafVersion, TapNodeHash},
 };
 use miniscript::{
     DefiniteDescriptorKey, Descriptor, MiniscriptKey,
@@ -95,10 +96,12 @@ pub(crate) fn weights(
 }
 
 type Leaves = BTreeMap<ControlBlock, (ScriptBuf, LeafVersion)>;
+/// A coin's internal key and merkle root (none for a key alone).
+type Root = (UntweakedPublicKey, Option<TapNodeHash>);
 
 /// Bind each leaf to this coin, including the control block. Core's order
 /// need not match the card's. Never infer membership from a leaf index.
-fn leaves(desc: Option<&str>, spk: &Script, h: u32, w: u32) -> Option<(Leaves, Leaves)> {
+fn leaves(desc: Option<&str>, spk: &Script, h: u32, w: u32) -> Option<(Leaves, Leaves, Root)> {
     let d = desc?.parse::<Descriptor<DefiniteDescriptorKey>>().ok()?;
     let Descriptor::Tr(tr) = &d else { return None };
     if d.script_pubkey().as_script() != spk {
@@ -106,7 +109,8 @@ fn leaves(desc: Option<&str>, spk: &Script, h: u32, w: u32) -> Option<(Leaves, L
     }
     let mut allowed = Leaves::new();
     let mut closed = Leaves::new();
-    for leaf in tr.spend_info().leaves() {
+    let info = tr.spend_info();
+    for leaf in info.leaves() {
         let set = if open(&leaf.miniscript().lift().ok()?, h, w) {
             &mut allowed
         } else {
@@ -117,7 +121,7 @@ fn leaves(desc: Option<&str>, spk: &Script, h: u32, w: u32) -> Option<(Leaves, L
             (leaf.script().to_owned(), leaf.leaf_version()),
         );
     }
-    Some((allowed, closed))
+    Some((allowed, closed, (info.internal_key(), info.merkle_root())))
 }
 
 impl Weights {
@@ -135,7 +139,7 @@ impl Weights {
             let coin = coins
                 .iter()
                 .find(|c| c.txid == txid && c.vout == u64::from(at.vout))?;
-            let (allowed, closed) = leaves(coin.desc.as_deref(), &coin.spk, h, w)?;
+            let (allowed, closed, _) = leaves(coin.desc.as_deref(), &coin.spk, h, w)?;
             // Remove only a known closed script with its exact proof and version.
             // An unexpected entry, even with a familiar script, must fail the check.
             input.tap_scripts.retain(|k, v| closed.get(k) != Some(v));
@@ -153,8 +157,13 @@ impl Weights {
         h: u32,
         w: u32,
     ) -> bool {
-        leaves(desc, spk, h, w).is_some_and(|(allowed, _)| {
-            (self.key_path || !allowed.is_empty()) && i.tap_scripts == allowed
+        // A signer takes the internal key and the merkle root from the PSBT (BIP 371): with
+        // another one its key path signature is for another output key, and Core refuses it.
+        leaves(desc, spk, h, w).is_some_and(|(allowed, _, (key, root))| {
+            (self.key_path || !allowed.is_empty())
+                && i.tap_scripts == allowed
+                && i.tap_internal_key == Some(key)
+                && i.tap_merkle_root == root
         })
     }
 }
@@ -288,6 +297,20 @@ mod tests {
         let mut bad = p.clone();
         bad.inputs[0].tap_scripts.clear();
         assert!(!check(&bad, d));
+        // Another internal key or merkle root makes a control block or a tweak the network
+        // refuses: BIP 371 signers take both from the PSBT.
+        let mut bad = p.clone();
+        bad.inputs[0].tap_internal_key = k.inputs[0].tap_internal_key;
+        assert_ne!(bad.inputs[0].tap_internal_key, p.inputs[0].tap_internal_key);
+        assert!(!check(&bad, d), "internal key changed");
+        bad.inputs[0].tap_internal_key = None;
+        assert!(!check(&bad, d), "internal key gone");
+        let mut bad = p.clone();
+        bad.inputs[0].tap_merkle_root = k.inputs[0].tap_merkle_root;
+        assert_ne!(bad.inputs[0].tap_merkle_root, p.inputs[0].tap_merkle_root);
+        assert!(!check(&bad, d), "merkle root changed");
+        bad.inputs[0].tap_merkle_root = None;
+        assert!(!check(&bad, d), "merkle root gone");
         let leaf = p.inputs[0].tap_scripts.values_mut().next().unwrap();
         let mut raw = leaf.0.to_bytes();
         raw[1] ^= 1;
@@ -302,6 +325,8 @@ mod tests {
         assert!(k.inputs[0].tap_scripts.is_empty());
         assert!(usable.agrees(&k.inputs[0], other.desc.as_deref(), &other.spk, 0, 0));
         assert!(!TODAY.agrees(&k.inputs[0], other.desc.as_deref(), &other.spk, 0, 0));
+        // Core's own descriptor and PSBT agree, but they are not this coin's.
+        assert!(!usable.agrees(&k.inputs[0], other.desc.as_deref(), &c.spk, 0, 0));
     }
     #[test]
     fn ts_fee_lines() {

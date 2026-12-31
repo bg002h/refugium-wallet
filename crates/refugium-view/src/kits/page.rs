@@ -1207,3 +1207,39 @@ fn refusal_with_no_diagnostic_reports_the_exit_code() {
     };
     assert_eq!(refusal(&outcome).as_deref(), Some("exit code 7"));
 }
+
+/// A calendar date: the person's own line says it has come only after midnight UTC at or after it,
+/// as Send does; a line about others as soon as Core takes it.
+#[test]
+fn a_date_has_come_on_the_page_when_send_says_so() {
+    use mr_codec::paths::LockKind;
+    // 18 May 2033, 03:33:20 UTC; the midnight after it is 2,000,073,600.
+    for (lock, now, own, others) in [
+        ((LockKind::Time, 2_000_000_000), 2_000_000_000, false, false),
+        ((LockKind::Time, 2_000_000_000), 2_000_000_001, false, true),
+        ((LockKind::Time, 2_000_000_000), 2_000_073_600, false, true),
+        ((LockKind::Time, 2_000_000_000), 2_000_073_601, true, true),
+        ((LockKind::Time, 2_000_073_600), 2_000_073_600, false, false),
+        ((LockKind::Time, 2_000_073_600), 2_000_073_601, true, true),
+        ((LockKind::Height, 900), 0, false, false),
+        ((LockKind::Height, 800), 0, true, true),
+    ] {
+        let spend = Spend {
+            seats: Default::default(),
+            locks: vec![lock],
+            sets: Vec::new(),
+            groups: None,
+            known: Vec::new(),
+        };
+        let tip = Tip {
+            blocks: 800,
+            mediantime: now,
+        };
+        let w = way(&spend, 0, &[vec![spend.clone()]], Some(tip));
+        assert_eq!(
+            (w.reached, w.raw_reached),
+            (own, others),
+            "{lock:?} at {now}"
+        );
+    }
+}

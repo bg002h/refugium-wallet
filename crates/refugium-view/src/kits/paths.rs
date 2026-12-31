@@ -293,6 +293,9 @@ pub(super) fn for_wallet(
         }
         let writable = locks.filter(|&(d, w)| {
             open && one_required(p, own)
+                // Two keys of the person that open it without anyone else: no steps are written for
+                // that, and those for several people would name others that her line does not.
+                && (key.is_some() || !p.alone(own))
                 && (!mixed || d == 0)
                 && (w & TIME_FLAG == 0
                     || times

@@ -130,12 +130,9 @@ fn read(desc: &str) -> Option<Schedule> {
     if !d.for_each_key(|k| keys.insert(k)) {
         return None;
     }
-    let mut dates = p.absolute_timelocks();
+    let dates = p.absolute_timelocks();
     let mixed = dates.iter().any(|h| *h < timing::TIME_THRESHOLD)
         && dates.iter().any(|h| *h >= timing::TIME_THRESHOLD);
-    if mixed {
-        dates.clear();
-    }
     let mut waits = BTreeSet::new();
     ages(&p, &mut waits);
     let mut schedule = Schedule::default();
@@ -157,7 +154,12 @@ fn read(desc: &str) -> Option<Schedule> {
         }
         let mut found = false;
         for h in std::iter::once(0).chain(dates.iter().copied()) {
+            // Two kinds of date: no answer with a date, and no date of today's payment.
+            let unanswered = mixed && h > 0;
             if w == 0 {
+                if unanswered {
+                    continue;
+                }
                 if h > 0 && outcomes(&p, &BTreeSet::new(), h, 0).contains(&[true, false, false]) {
                     schedule.today.push(h);
                 }
@@ -174,6 +176,10 @@ fn read(desc: &str) -> Option<Schedule> {
             let group = outcomes(&p, &alone, h, w).contains(&[true, false, false]);
             for together in [false, true] {
                 if if together { group } else { single } {
+                    if unanswered {
+                        schedule.hidden = true;
+                        continue;
+                    }
                     found = true;
                     let entry = answers
                         .entry(Choice {
@@ -226,6 +232,20 @@ pub(crate) fn of(descs: &[String]) -> Schedule {
             )
         })
         .collect();
+    // A waiting time that has no answer here: several keys together, or days.
+    let mut waits = BTreeSet::new();
+    for d in descs {
+        if let Ok(p) = d
+            .parse::<Descriptor<DescriptorPublicKey>>()
+            .map_err(|_| ())
+            .and_then(|d| d.lift().map_err(|_| ()))
+        {
+            ages(&p, &mut waits);
+        }
+    }
+    schedule.hidden = waits
+        .iter()
+        .any(|w| schedule.answers.iter().all(|(a, _)| a.sequence != *w));
     schedule
 }
 

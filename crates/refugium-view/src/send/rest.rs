@@ -455,6 +455,48 @@ mod tests {
             ]
         );
     }
+    /// Every waiting path without an answer of its own is said (T-RP-12's last sentence), also
+    /// where another path of the same wait has one, and in a taproot wallet.
+    #[test]
+    fn pw_a_wait_without_an_answer_is_said() {
+        let of = |t: &str| super::super::schedule::of(&[d(t)]);
+        let dated = "or_i(and_v(v:pkh(@2),and_v(v:older(9),after(150))),and_v(v:pkh(@3),after(2000000000)))";
+        for (t, answers, hidden) in [
+            (
+                format!("wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older(9)),{dated})))"),
+                1,
+                true,
+            ),
+            (format!("wsh(or_d(pk(@0),{dated}))"), 0, true),
+            (
+                "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older(9)),or_i(and_v(v:pkh(@2),after(150)),and_v(v:pkh(@3),after(2000000000))))))".to_owned(),
+                1,
+                false,
+            ),
+            (
+                "wsh(or_d(pk(@0),and_v(v:pkh(@1),older(9))))".to_owned(),
+                1,
+                false,
+            ),
+            // Blocks and days are two clocks: @1's 9 blocks do not stand for the pair's days.
+            (
+                "wsh(or_d(pk(@0),and_v(v:pkh(@1),or_i(older(9),and_v(v:pkh(@2),older(4254304))))))".to_owned(),
+                2,
+                false,
+            ),
+            ("tr(@0,and_v(v:pk(@1),older(9)))".to_owned(), 1, false),
+            (
+                "tr(@0,and_v(v:multi_a(2,@1,@2),older(9)))".to_owned(),
+                0,
+                true,
+            ),
+            ("tr(@0,and_v(v:pk(@1),older(4254304)))".to_owned(), 0, true),
+            ("tr(@0,and_v(v:pk(@1),after(150)))".to_owned(), 0, false),
+        ] {
+            let s = of(&t);
+            assert_eq!((s.answers.len(), s.hidden), (answers, hidden), "{t}");
+        }
+    }
     #[test]
     fn pw_no_answer() {
         let s = schedule("or_i(and_v(v:pkh(@2),older(4254210)),and_v(v:pkh(@3),older(4254211)))");

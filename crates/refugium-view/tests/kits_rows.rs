@@ -207,6 +207,38 @@ fn kits_paths_more_kinds() {
     ] {
         assert_eq!(kinds(&[open.clone(), p], &own), [(1, Unwritten)]);
     }
+    // Two day waits that read the same have no answer in Send, so no steps; two that differ do.
+    let days = |units: i64| (LockKind::Seconds, units);
+    for (other, kind) in [(59907, Unwritten), (59400, Rest)] {
+        let wallet = [
+            open.clone(),
+            path(&[1], vec![days(59906)]),
+            path(&[3], vec![days(other)]),
+        ];
+        assert_eq!(kinds(&wallet, &own), [(1, kind)], "{other}");
+    }
+    // Blocks and days are two clocks: neither line of one key hides the other.
+    let wallet = [
+        open.clone(),
+        path(&[1], vec![w]),
+        path(&[1], vec![days(60000)]),
+    ];
+    assert_eq!(kinds(&wallet, &own), [(1, Rest), (2, Rest)]);
+    // Two of three, and the person holds two of them: she needs nobody, so steps that speak of
+    // "the others that your line names" are not hers. With one of the three she needs them.
+    let seats = |s: &[u8]| s.iter().copied().collect::<BTreeSet<u8>>();
+    for (lock, kind) in [(w, RestTogether), (h, DateTogether), (t, DateTogether)] {
+        let two_of_three = Spend {
+            seats: seats(&[1, 2, 3]),
+            locks: vec![lock],
+            sets: vec![seats(&[1, 2]), seats(&[1, 3]), seats(&[2, 3])],
+            groups: None,
+            known: vec![],
+        };
+        let wallet = [open.clone(), two_of_three];
+        assert_eq!(kinds(&wallet, &own), [(1, Unwritten)]);
+        assert_eq!(kinds(&wallet, &seats(&[3])), [(1, kind)]);
+    }
 }
 
 /// The page promises only what Send does (`SPEC_heir_send_restore` K6): a rest path is one key
