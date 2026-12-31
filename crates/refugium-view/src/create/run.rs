@@ -581,7 +581,7 @@ pub(super) fn policy_call(inputs: &Inputs, seats: usize, tip: Tip) -> Result<Cal
             })
             .map_err(|e| e.to_string())?
             .join()
-            .map_err(|_| "mr did not finish".to_owned())
+            .map_err(|_| refugium_words::create::MR_DID_NOT_FINISH.to_owned())
     })
 }
 
