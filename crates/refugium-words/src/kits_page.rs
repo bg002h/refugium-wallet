@@ -308,3 +308,13 @@ pub const REST_DATE: &str = " For <w> the date in your line must have come too."
 pub const DATE_CLOCK: &str = " If your line gives a day of the month, begin on the day after it: Bitcoin's own clock runs an hour or more behind.";
 /// Kit cover, together here.
 pub const TOGETHER_HERE: &str = " For <w> you need the others that your line names. Agree with them first which new wallet the money goes to: that is your own new wallet in these steps. One of you does steps 5 and 6 as far as the saved file. Then all of you follow TO SPEND TOGETHER above from its step 2, in place of signing alone.";
+/// Kit cover, sign all.
+pub const SIGN_ALL: &str = "TO SPEND TOGETHER.";
+/// Kit cover, sign in.
+pub const SIGN_IN: &str = "TO SPEND TOGETHER, in <w>.";
+/// Kit cover, sign start.
+pub const SIGN_START: &str = " This is for every line above that needs another person.";
+/// Kit cover, sign locked.
+pub const SIGN_LOCKED: &str = " If that line has a date or a waiting time, do not begin here: begin with <blocks>, below. It sends you back to step 2.";
+/// Kit cover, sign together.
+pub const SIGN_TOGETHER: &str = " Each of you keeps your own plate and signs on your own device. Nobody needs the plate or the words of another. 1. One of you opens the wallet in Refugium Wallet, chooses Send, says where the money goes and how much, presses \"<build>\", reads what it shows and presses \"<save>\". 2. Each of you, on the page of the same wallet, under \"<card>\", saves the policy as a file and imports it on your own device. If that device is a Coldcard, it needs EDGE firmware. 3. The one who made the payment tells the others the address and the sum, in person or on a number they already had. Each of you compares them with what your own device shows. If they differ, do not sign. 4. The first signs the file on the device and sends the signed file to the next, who signs it too. E-mail will do: nobody can change where a signed payment goes, but whoever reads it sees the payment. 5. When as many have signed as your line says, the last one sends the payment with the program Bitcoin Core: in its File menu choose \"Load PSBT from file…\", then press \"Broadcast Tx\".";

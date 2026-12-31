@@ -1089,6 +1089,24 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     }
     out.extend(secret);
     out.extend([cards, look, spend, words::PLATE_DAMAGED.to_owned()]);
+    if !blocks.shared.is_empty() {
+        let mut para = if blocks.uncovered {
+            words::SIGN_IN.replace("<w>", &wallet_names(facts, &blocks.shared))
+        } else {
+            words::SIGN_ALL.to_owned()
+        };
+        para.push_str(words::SIGN_START);
+        if !joint.is_empty() {
+            para.push_str(&words::SIGN_LOCKED.replace("<blocks>", &joint.join(" or ")));
+        }
+        para.push_str(
+            &words::SIGN_TOGETHER
+                .replace("<build>", crate::send::BUILD_LABEL)
+                .replace("<save>", crate::send::SAVE_LABEL)
+                .replace("<card>", crate::restore::policy::POLICY_HEADING),
+        );
+        out.push(para);
+    }
     if !owners_page {
         out.push(died);
     }
