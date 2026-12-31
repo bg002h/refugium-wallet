@@ -46,11 +46,12 @@ fn input_weight_of(
         .collect();
     let mut assets = Assets::new().add(keys);
     if lock_height > 0 {
-        assets =
-            assets.after(miniscript::bitcoin::absolute::LockTime::from_height(lock_height).ok()?);
+        assets = assets.after(miniscript::bitcoin::absolute::LockTime::from_consensus(
+            lock_height,
+        ));
     }
     if let Some(w) = rest {
-        let age = miniscript::bitcoin::relative::LockTime::from_height(u16::try_from(w).ok()?);
+        let age = miniscript::bitcoin::relative::LockTime::from_consensus(w).ok()?;
         assets = assets.older(age);
     }
     let plan = d.into_plan(&assets).ok()?;

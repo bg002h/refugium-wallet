@@ -175,7 +175,12 @@ impl Fx {
             .unwrap_or_else(|| panic!("{v:#?}"));
         assert!(send.choose_from(&self.b, &self.s.m, &self.s.node, i));
         if signer > 0 {
-            assert!(send.choose_signer(&self.b, &self.s.m, &self.s.node, signer));
+            assert!(
+                send.choose_signer(&self.b, &self.s.m, &self.s.node, signer),
+                "{:?}, tip {}",
+                self.view(&send).signers,
+                self.tip()
+            );
         }
         self.to = self.r.cli(&["-rpcwallet=funder", "getnewaddress"]);
         send.edit_pay_to(&self.to);

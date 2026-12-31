@@ -29,10 +29,32 @@ pub(crate) fn wait_text(sequence: u32) -> String {
         return crate::dashboard::format::wait_text(sequence);
     }
     let n = days(sequence & 0xffff);
-    if n == 1 {
-        "about 1 day".to_owned()
+    super::texts::about_days(n)
+}
+
+pub(crate) type Times = std::collections::BTreeMap<u64, Option<(String, u64)>>;
+
+pub(crate) fn opens_at(times: &Times, tip: u64, confirmations: u64, sequence: u32) -> Option<u64> {
+    if confirmations == 0 {
+        return None;
+    }
+    let at = tip.checked_sub(confirmations)?;
+    let (_, start) = times.get(&at)?.as_ref()?;
+    start.checked_add(u64::from(sequence & 0xffff) * 512)
+}
+
+pub(crate) fn lock_label(lock: u32) -> String {
+    if lock < TIME_THRESHOLD {
+        crate::dashboard::format::block(i64::from(lock))
     } else {
-        format!("about {n} days")
+        calendar(u64::from(lock))
+    }
+}
+pub(crate) fn when(lock: u32, height: u64, median: u64) -> String {
+    if lock < TIME_THRESHOLD {
+        super::rest::when_at(u64::from(lock), height, median)
+    } else {
+        calendar(u64::from(lock))
     }
 }
 

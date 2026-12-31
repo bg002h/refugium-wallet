@@ -9,6 +9,7 @@
 //! (the change step calls `api::address`, §4.1.1); the model takes the
 //! result back ([`super::SendModel::finish_build`]).
 
+use super::{schedule, timing};
 use std::collections::HashMap;
 use std::str::FromStr;
 
@@ -63,6 +64,9 @@ pub struct BuildCall {
     /// The rest choice W the holder made (heir spec 3.4): only coins with W or more confirmations,
     /// each with sequence W. `None` is today's payment.
     pub(crate) rest: Option<u32>,
+    pub(crate) choice: Option<schedule::Choice>,
+    pub(crate) plan: schedule::Schedule,
+    pub(crate) parent_times: timing::Times,
     /// The From member's waiting times for one key alone ([`super::rest::rest_waits`]).
     pub(crate) waits: Vec<u32>,
     /// Its waiting times for several keys together ([`super::rest::group_waits`]).
@@ -130,8 +134,11 @@ pub(crate) struct Built {
     /// With a `lock_height` and change: the block, with its dates, before which the heir cannot
     /// spend the change alone. `None` when the change is open to the heir too.
     pub(crate) relock: Option<String>,
+    pub(crate) custom: bool,
     /// The waiting time every input's sequence was asked for and has, in blocks (heir spec 3.4).
     pub(crate) rest: Option<u32>,
+    pub(crate) choice: Option<schedule::Choice>,
+    pub(crate) plan: schedule::Schedule,
     /// [`BuildCall`]'s `waits`; empty for a sweep.
     pub(crate) waits: Vec<u32>,
     /// [`BuildCall`]'s `groups`; empty for a sweep.
@@ -527,7 +534,7 @@ fn bytes_agree_at(
 ) -> Option<()> {
     let p = Psbt::deserialize(psbt).ok()?;
     let tx = &p.unsigned_tx;
-    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::from_height(locks.height).ok()?)
+    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::from_consensus(locks.height))
         .then_some(())?;
     (locks.rest.is_none() || tx.version == miniscript::bitcoin::transaction::Version::TWO)
         .then_some(())?;
@@ -642,6 +649,48 @@ fn change_step(
 
 /// The block, with its dates, before which the heir of wallet `at` cannot spend it alone; `None`
 /// when the tip has reached it or the wallet has no such height ([`heir_height`]).
+// A later epoch advances every date of a shape in the same order.
+fn next_dates(
+    source: &schedule::Schedule,
+    target: &schedule::Schedule,
+    lock: u32,
+    wait: Option<u32>,
+    tip: Tip,
+) -> Option<String> {
+    let mut later = std::collections::BTreeSet::new();
+    let mut compare = |before: &[u32], after: &[u32]| {
+        for (&a, &b) in before.iter().zip(after) {
+            if a <= lock && !timing::reached(b, tip.blocks, tip.mediantime) {
+                later.insert(b);
+            }
+        }
+    };
+    compare(&source.today, &target.today);
+    if let Some(w) = wait {
+        for (c, dates) in &source.answers {
+            if c.dated
+                && c.sequence <= w
+                && (c.sequence ^ w) & timing::TIME_FLAG == 0
+                && let Some((_, next)) = target.answers.iter().find(|(a, _)| a == c)
+            {
+                compare(dates, next);
+            }
+        }
+    }
+    if later.is_empty() {
+        return None;
+    }
+    let mut line = later
+        .iter()
+        .map(|&d| timing::when(d, tip.blocks, tip.mediantime))
+        .collect::<Vec<_>>()
+        .join(" or ");
+    if later.len() > 1 {
+        line.push_str(super::texts::WHICHEVER_DATE);
+    }
+    Some(line)
+}
+
 fn relock(descriptors: &[WatchDescriptor], at: (usize, u64), tip: Tip) -> Option<String> {
     let descs: Vec<String> = descriptors
         .iter()
@@ -698,12 +747,23 @@ fn calls(
             .ok_or(unreadable(Method::GetAddressInfo))?,
     );
 
+    let dates = match call.choice {
+        None => &call.plan.today,
+        Some(c) => {
+            let Some((_, dates)) = call.plan.answers.iter().find(|(a, _)| *a == c) else {
+                return Ok(Outcome::Mismatch);
+            };
+            if let Some(line) = schedule::date_off(dates, c.sequence, tip.blocks, tip.mediantime) {
+                return Ok(Outcome::NothingRested(line));
+            }
+            dates
+        }
+    };
     let locks = Locks {
-        height: if call.rest.is_some() {
-            0
-        } else {
-            reached_height(&call.from, tip.blocks)
-        },
+        height: schedule::reached(dates, tip.blocks, tip.mediantime)
+            .last()
+            .copied()
+            .unwrap_or(0),
         rest: call.rest,
     };
     let tap = weights(
@@ -736,7 +796,32 @@ fn calls(
     if let Some(w) = call.rest {
         let coins: Vec<super::rest::Coin> =
             mine.iter().map(|o| (o.sats, o.confirmations)).collect();
-        mine.retain(|o| super::rest::rested(o.confirmations, w));
+        if w & timing::TIME_FLAG != 0 {
+            let mut current = timing::Times::new();
+            let missing = || Outcome::NothingRested(super::texts::MISSING_TIMES.to_owned());
+            for o in &mine {
+                let Some(h) = tip.blocks.checked_sub(o.confirmations) else {
+                    return Ok(missing());
+                };
+                let now = current.entry(h).or_insert_with(|| job.parent_time(h));
+                if now.is_none() || call.parent_times.get(&h) != Some(now) {
+                    return Ok(missing());
+                }
+            }
+            mine.retain(|o| {
+                timing::opens_at(&current, tip.blocks, o.confirmations, w)
+                    .is_some_and(|t| t <= tip.mediantime)
+            });
+            if mine.is_empty() {
+                let r =
+                    super::rest::Rested::by_time(&coins, w, tip.blocks, tip.mediantime, &current);
+                return Ok(Outcome::NothingRested(r.none.unwrap_or_else(|| {
+                    super::texts::NO_CONFIRMED_MONEY_NOW.to_owned()
+                })));
+            }
+        } else {
+            mine.retain(|o| super::rest::rested(o.confirmations, w));
+        }
         if mine.is_empty() {
             let line = super::rest::none_rested(&coins, w, tip.blocks, tip.mediantime)
                 .unwrap_or_else(|| super::texts::NO_CONFIRMED_MONEY_NOW.to_owned());
@@ -774,10 +859,28 @@ fn calls(
             return Outcome::Mismatch;
         }
         b.change_name = change_name;
+        b.choice = call.choice;
+        b.plan.clone_from(&call.plan);
+        b.custom = if call.choice.is_some() {
+            call.from.iter().all(|s| s.starts_with("wsh("))
+        } else {
+            b.lock_height > 0 && reached_height(&call.from, tip.blocks) != b.lock_height
+        };
         b.waits.clone_from(&call.waits);
         b.groups.clone_from(&call.groups);
         if b.lock_height > 0 && b.outputs.iter().any(|o| o.change) {
-            b.relock = change_at.and_then(|at| relock(&call.descriptors, at, tip));
+            b.relock = change_at.filter(|&at| Some(at) != call.at).and_then(|at| {
+                if !b.custom {
+                    return relock(&call.descriptors, at, tip);
+                }
+                let ds = call
+                    .descriptors
+                    .iter()
+                    .filter(|d| super::is_wallet_member(&d.label, at.0, at.1))
+                    .map(|d| d.descriptor.clone())
+                    .collect::<Vec<_>>();
+                next_dates(&call.plan, &schedule::of(&ds), b.lock_height, b.rest, tip)
+            });
         }
         Outcome::Built(Box::new(b))
     })
@@ -1023,6 +1126,9 @@ fn fund(
         change_name: None,
         lock_height: locks.height,
         relock: None,
+        choice: None,
+        plan: Default::default(),
+        custom: false,
         rest: locks.rest,
         waits: Vec::new(),
         groups: Vec::new(),
@@ -1275,4 +1381,35 @@ mod reached_tests {
         assert_eq!(super::relock(&all, (0, 1), tip(52_661)), None);
         assert_eq!(super::relock(&all, (0, 2), tip(101)), None);
     }
+}
+
+#[test]
+fn pw_change_two_dates() {
+    let plan = |today| schedule::Schedule {
+        today,
+        ..Default::default()
+    };
+    let a = plan(vec![1260000, 1300000]);
+    let b = plan(vec![1312560, 1352560]);
+    let tip = Tip {
+        blocks: 1300000,
+        mediantime: 1790000000,
+    };
+    let line = next_dates(&a, &b, 1300000, None, tip).unwrap();
+    assert!(line.starts_with("block 1,312,560, estimated between"));
+    assert!(line.contains(" or block 1,352,560, estimated between"));
+    assert!(line.ends_with(", whichever is your date"));
+    assert_eq!(
+        next_dates(
+            &a,
+            &a,
+            1260000,
+            None,
+            Tip {
+                blocks: 1260000,
+                ..tip
+            }
+        ),
+        None
+    );
 }

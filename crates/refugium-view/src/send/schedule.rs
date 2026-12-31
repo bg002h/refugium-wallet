@@ -12,13 +12,9 @@ impl Choice {
         let w = timing::wait_text(self.sequence);
         match (self.together, self.dated) {
             (false, false) => super::texts::an_heir_whose_money_must_rest(w),
-            (false, true) => {
-                format!("An heir whose money must rest {w} and whose date must have come, alone")
-            }
-            (true, false) => format!("Several together, once the money has rested {w}"),
-            (true, true) => {
-                format!("Several together, once the money has rested {w} and their date has come")
-            }
+            (false, true) => super::texts::PW_02.replace("{w}", &w),
+            (true, false) => super::texts::PW_03.replace("{w}", &w),
+            (true, true) => super::texts::PW_04.replace("{w}", &w),
         }
     }
 }
@@ -230,4 +226,67 @@ pub(crate) fn of(descs: &[String]) -> Schedule {
         })
         .collect();
     schedule
+}
+
+pub(crate) fn list(dates: &[u32]) -> String {
+    let mut names = dates
+        .iter()
+        .copied()
+        .map(timing::lock_label)
+        .collect::<Vec<_>>();
+    names.dedup();
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.join(""),
+    }
+}
+
+pub(crate) fn reached(dates: &[u32], height: u64, time: u64) -> &[u32] {
+    &dates[..dates.partition_point(|&n| timing::reached(n, height, time))]
+}
+
+pub(crate) fn date_off(dates: &[u32], seq: u32, height: u64, median: u64) -> Option<String> {
+    let first = *dates.first()?;
+    (!timing::reached(first, height, median)).then(|| {
+        super::texts::PW_05
+            .replace("{lock}", &timing::when(first, height, median))
+            .replace("{wait}", &timing::wait_text(seq))
+    })
+}
+
+impl Schedule {
+    pub fn signing_line(&self, choice: Choice, h: u32, parts: &[String]) -> String {
+        use super::texts;
+        let mut lines = Vec::new();
+        for dated in [false, true] {
+            for together in [false, true] {
+                for (a, dates) in &self.answers {
+                    if a.dated != dated
+                        || a.together != together
+                        || !compatible(a.sequence, choice.sequence)
+                        || a.sequence > choice.sequence
+                    {
+                        continue;
+                    }
+                    let w = timing::wait_text(a.sequence);
+                    if dated {
+                        let active = &dates[..dates.partition_point(|&d| d <= h)];
+                        if !active.is_empty() {
+                            let template = if together { texts::PW_09 } else { texts::PW_08 };
+                            lines.push(
+                                template
+                                    .replace("{wait}", &w)
+                                    .replace("{locks}", &list(active)),
+                            );
+                        }
+                    } else if together {
+                        lines.push(texts::by_several_together_after_the_money(w));
+                    } else {
+                        lines.push(texts::by_an_heir_whose_money_must_rest(w));
+                    }
+                }
+            }
+        }
+        texts::not_signed_this_psbt_can_be_3(lines.join(", or "), parts.join(" or "))
+    }
 }

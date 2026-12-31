@@ -45,8 +45,9 @@ fn regtest_rest_heir_is_told_the_truth() {
     );
     let lines = &v.review.as_ref().unwrap().lines;
     assert!(
-        lines[lines.len() - 2]
-            .starts_with("An heir whose money must rest cannot sign this PSBT alone. "),
+        lines[lines.len() - 2].starts_with(
+            "Whoever can spend only after the money has rested cannot sign this PSBT. "
+        ),
         "{lines:#?}"
     );
     let psbt = f.save(&mut send, "rest");
@@ -691,5 +692,158 @@ fn regtest_rest_random_wallets() {
     eprintln!("judged: {judged}");
     if std::env::var_os("RW_BITCOIN_BIN").is_some() {
         assert!(judged >= 300, "{judged}");
+    }
+}
+
+/// Real signed payments on either side of a height or median-time boundary.
+/// The clock and all keys belong only to this disposable regtest.
+#[test]
+#[ignore = "needs Bitcoin Core"]
+fn regtest_pw_every_shape() {
+    let mut rng = Rng(1219);
+    let midnight = (unix() / 86400 + 2) * 86400;
+    for row in [11, 4, 5, 6, 7, 8, 9, 10] {
+        let w = 12 + rng.below(35);
+        let units = 2 + rng.below(20);
+        let raw = 4194304 + units;
+        let (template, seats, keys, seq, lock) = match row {
+            4 => (
+                format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),older({raw}))))"),
+                2,
+                vec![1],
+                raw,
+                0,
+            ),
+            5 => (
+                format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:older({w}),after(321)))))"),
+                2,
+                vec![1],
+                w,
+                321,
+            ),
+            6 => (
+                format!(
+                    "wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:older({raw}),after({midnight})))))"
+                ),
+                2,
+                vec![1],
+                raw,
+                midnight,
+            ),
+            7 => (
+                format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),after({midnight}))))"),
+                2,
+                vec![1],
+                0,
+                midnight,
+            ),
+            8 => (
+                "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),after(321)),and_v(v:pkh(@2),after(333)))))"
+                    .into(),
+                3,
+                vec![2],
+                0,
+                333,
+            ),
+            9 => (
+                "wsh(or_i(pk(@0),and_v(v:multi(2,@1,@2),after(321))))".into(),
+                3,
+                vec![1, 2],
+                0,
+                321,
+            ),
+            10 => (
+                format!("wsh(or_i(pk(@0),and_v(v:multi(2,@1,@2),older({raw}))))"),
+                3,
+                vec![1, 2],
+                raw,
+                0,
+            ),
+            _ => (
+                format!("wsh(thresh(3,pk(@0),s:pk(@1),s:pk(@2),sln:older({w})))"),
+                3,
+                vec![0, 1],
+                w,
+                0,
+            ),
+        };
+        eprintln!("seed 1219 row {row}: {template}");
+        let delta = match lock {
+            0 => Delta::None,
+            1..500000000 => Delta::Blocks(DELTA),
+            _ => Delta::Seconds(31536000),
+        };
+        let Some(mut f) = Fx::new(&format!("pw-{row}"), &template, seats, delta) else {
+            return;
+        };
+        let median = || -> u64 {
+            let v: Value = serde_json::from_str(&f.r.cli(&["getblockchaininfo"])).unwrap();
+            v["mediantime"].as_u64().unwrap()
+        };
+        let start = median();
+        f.fund("0.00100000");
+        let time = if lock == midnight {
+            Some(midnight + 1)
+        } else if seq == raw {
+            Some(start + 512 * units)
+        } else {
+            None
+        };
+        if let Some(t) = time {
+            for s in [t - 1, t] {
+                f.r.cli(&["setmocktime", &s.to_string()]);
+                f.mine(6);
+            }
+        } else {
+            f.mine_to(if lock > 0 { lock } else { f.tip() + w - 1 });
+        }
+        f.read();
+        let (mut send, v) = f.send_as(
+            "member (0, 0)",
+            usize::from(seq > 0),
+            if rng.below(2) == 1 {
+                Some("0.00050000")
+            } else {
+                None
+            },
+        );
+        let review = v
+            .review
+            .unwrap_or_else(|| panic!("row {row} {:?}", v.result));
+        let psbt = f.save(&mut send, &format!("pw-{row}"));
+        f.signer_for(&keys, "heir", 1);
+        let hex = f.signed_by("heir", &psbt).unwrap();
+        let tx: bitcoin::Transaction = bitcoin::consensus::encode::deserialize_hex(&hex).unwrap();
+        assert_eq!(u64::from(tx.lock_time.to_consensus_u32()), lock);
+        if seq > 0 {
+            assert_eq!(u64::from(tx.input[0].sequence.0), seq);
+        }
+        let rows: Value =
+            serde_json::from_str(&f.r.cli(&["testmempoolaccept", &json!([hex]).to_string()]))
+                .unwrap();
+        let result = &rows[0];
+        assert_eq!(result["allowed"], true, "{result}");
+        let fee = 100000 - tx.output.iter().map(|o| o.value.to_sat()).sum::<u64>();
+        assert_eq!(review.fee, fee);
+        assert_eq!(
+            result["fees"]["base"],
+            json!(bitcoin::Amount::from_sat(fee).to_btc())
+        );
+        assert_eq!(result["vsize"], json!(tx.vsize()));
+        assert!(fee >= 2 * tx.vsize() as u64);
+        let tip = f.r.cli(&["getbestblockhash"]);
+        f.r.cli(&["invalidateblock", &tip]);
+        if let Some(t) = time {
+            let info: Value = serde_json::from_str(&f.r.cli(&["getblockchaininfo"])).unwrap();
+            assert_eq!(info["mediantime"], t - 1);
+        }
+        assert_eq!(
+            f.refused(&hex).as_deref(),
+            Some(if lock == 0 {
+                "non-BIP68-final"
+            } else {
+                "non-final"
+            })
+        );
     }
 }

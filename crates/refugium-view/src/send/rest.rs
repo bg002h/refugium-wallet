@@ -8,9 +8,9 @@ use std::str::FromStr;
 use miniscript::policy::{Liftable, Semantic};
 use miniscript::{Descriptor, DescriptorPublicKey, ForEachKey, RelLockTime};
 
-use super::texts;
+use super::{texts, timing};
 use crate::balance::sbtc;
-use crate::dashboard::format::{Dating, Tip, wait_text, when};
+use crate::dashboard::format::{Dating, Tip, when};
 
 type Policy = Semantic<DescriptorPublicKey>;
 
@@ -227,7 +227,7 @@ impl Rested {
         } else {
             None
         };
-        let mut lines = vec![
+        let lines = vec![
             none.clone()
                 .unwrap_or_else(|| texts::rested_long_enough(old.len(), coins.len(), sbtc(sum))),
         ];
@@ -238,6 +238,59 @@ impl Rested {
             *at = (at.0 + 1, add(at.1, c));
         }
         let when = |h: u64| when_at(h, tip, mediantime);
+        Self::summarize(ahead, when, lines, sum, none)
+    }
+    pub(crate) fn off(line: String) -> Self {
+        Self {
+            sum: 0,
+            none: Some(line.clone()),
+            lines: vec![line],
+        }
+    }
+    pub(crate) fn by_time(
+        coins: &[Coin],
+        wait: u32,
+        tip: u64,
+        median: u64,
+        times: &timing::Times,
+    ) -> Self {
+        let mut ahead = BTreeMap::<u64, (usize, u64)>::new();
+        let mut sum = 0u64;
+        let mut count = 0;
+        for &(sats, conf) in coins {
+            let Some(time) = timing::opens_at(times, tip, conf, wait) else {
+                return Self::off(texts::MISSING_TIMES.to_owned());
+            };
+            if time <= median {
+                sum = sum.saturating_add(sats);
+                count += 1;
+            } else {
+                let entry = ahead.entry(timing::midnight(time)).or_default();
+                entry.0 += 1;
+                entry.1 = entry.1.saturating_add(sats);
+            }
+        }
+        let none = if count == 0 {
+            ahead
+                .keys()
+                .next()
+                .map(|t| texts::no_sum_has_rested(timing::calendar(*t)))
+        } else {
+            None
+        };
+        let lines = vec![
+            none.clone()
+                .unwrap_or_else(|| texts::rested_long_enough(count, coins.len(), sbtc(sum))),
+        ];
+        Self::summarize(ahead, timing::calendar, lines, sum, none)
+    }
+    fn summarize(
+        ahead: BTreeMap<u64, (usize, u64)>,
+        when: impl Fn(u64) -> String,
+        mut lines: Vec<String>,
+        sum: u64,
+        none: Option<String>,
+    ) -> Self {
         let named = if ahead.len() == NAMED + 1 {
             NAMED + 1
         } else {
@@ -271,7 +324,7 @@ fn signing(waits: &[u32], wait: u32) -> impl Iterator<Item = String> + '_ {
         .iter()
         .copied()
         .filter(move |w| *w <= wait)
-        .map(wait_text)
+        .map(timing::wait_text)
 }
 
 /// T-RP-10 of the heirs' `waits` and the `groups` of [`group_waits`], `parts` as in
@@ -527,8 +580,8 @@ mod tests {
             super::not_signed(&[20], &[9, 21], 20, &owner),
             format!(
                 "Not signed. This PSBT can be signed by an heir whose money must rest {}, alone, or by several together, after the money has rested {}, or by a path that spends at any time: Owner. Refugium Wallet cannot sign or broadcast in this version.",
-                super::wait_text(20),
-                super::wait_text(9)
+                super::timing::wait_text(20),
+                super::timing::wait_text(9)
             )
         );
         // The set must be the same in every descriptor of the wallet, and each must be readable.
@@ -537,5 +590,38 @@ mod tests {
         assert!(rest_waits(&[w(9), w(20)]).is_empty());
         assert!(rest_waits(&[w(9), "unreadable".to_owned()]).is_empty());
         assert!(rest_waits(&[]).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod day_tests {
+    use super::*;
+    fn at(when: u64, coins: &[Coin]) -> Rested {
+        let times = [
+            (8, Some(("a".into(), 1800000000))),
+            (9, Some(("b".into(), 1800000600))),
+        ]
+        .into();
+        Rested::by_time(coins, 4254304, 10, when, &times)
+    }
+    #[test]
+    fn pw_day_wait_has_rested() {
+        let before = at(1830719999, &[(100, 2)]);
+        assert_eq!(
+            before.none.as_deref(),
+            Some(
+                "No sum has rested long enough yet. The first one can be paid from 6 January 2028."
+            )
+        );
+        let now = at(1830720000, &[(100, 2)]);
+        assert_eq!(now.sum, 100);
+        assert!(now.lines[0].starts_with("Rested long enough: 1 of 1 sums,"));
+    }
+    #[test]
+    fn pw_one_line_a_day() {
+        let r = at(1800100000, &[(100, 2), (200, 1)]);
+        assert_eq!(r.lines.len(), 2);
+        assert!(r.lines.iter().all(|l| l.contains("6 January 2028")));
+        assert!(r.lines[1].contains(&sbtc(300)));
     }
 }
