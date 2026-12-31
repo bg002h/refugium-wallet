@@ -149,19 +149,16 @@ fn kits_paths_kinds() {
     // The heir's key alone on the wallet's one height: a date, whatever the tip.
     let wallet = [open.clone(), spend(&[1], &[height], &[&[1]])];
     assert_eq!(kinds(&wallet, &own), [(1, Kind::Date)]);
-    // A block lock and a waiting time together: no steps.
-    let wallet = [
-        open.clone(),
-        spend(&[1], &[height, (LockKind::Blocks, 100)], &[&[1]]),
-    ];
-    assert_eq!(kinds(&wallet, &own), [(1, Kind::Unwritten)]);
-    // A waiting time in days, and a calendar date.
-    for lock in [
-        (LockKind::Seconds, 5_184_000),
-        (LockKind::Time, 1_900_000_000),
+    for (locks, kind) in [
+        (vec![height, (LockKind::Blocks, 52560)], Rest),
+        (vec![(LockKind::Seconds, 59907)], Rest),
+        (vec![(LockKind::Time, 2000000000)], Date),
+        (vec![(LockKind::Seconds, 5184000)], Kind::Unwritten),
     ] {
-        let wallet = [open.clone(), spend(&[1], &[lock], &[&[1]])];
-        assert_eq!(kinds(&wallet, &own), [(1, Kind::Unwritten)], "{lock:?}");
+        assert_eq!(
+            kinds(&[open.clone(), spend(&[1], &locks, &[&[1]])], &own),
+            [(1, kind)]
+        );
     }
     // A waiting time in blocks alone: rest.
     let wallet = [
@@ -169,9 +166,47 @@ fn kits_paths_kinds() {
         spend(&[1], &[(LockKind::Blocks, 65_535)], &[&[1]]),
     ];
     assert_eq!(kinds(&wallet, &own), [(1, Kind::Rest)]);
-    // A group of two heirs: neither alone, so no steps.
     let wallet = [open, spend(&[1, 2], &[height], &[&[1, 2]])];
-    assert_eq!(kinds(&wallet, &own), [(1, Kind::Unwritten)]);
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::DateTogether)]);
+}
+
+#[test]
+fn kits_paths_more_kinds() {
+    use Kind::*;
+    let path = |keys: &[u8], locks: Vec<_>| Spend {
+        seats: keys.iter().copied().collect(),
+        locks,
+        sets: vec![keys.iter().copied().collect()],
+        groups: None,
+        known: vec![],
+    };
+    let own = BTreeSet::from([1, 2]);
+    let w = (LockKind::Blocks, 52560);
+    let h = (LockKind::Height, 1260000);
+    let t = (LockKind::Time, 2000000000);
+    let group = path(&[1, 3], vec![w]);
+    let open = path(&[0], vec![]);
+    assert_eq!(
+        kinds(&[open.clone(), group.clone()], &own),
+        [(1, RestTogether)]
+    );
+    assert_eq!(
+        kinds(&[path(&[1, 4], vec![]), group], &own),
+        [(0, Open), (1, RestTogether)]
+    );
+    let mixed = [
+        open.clone(),
+        path(&[1], vec![h]),
+        path(&[3], vec![t]),
+        path(&[2], vec![w]),
+    ];
+    assert_eq!(kinds(&mixed, &own), [(1, Unwritten), (3, Rest)]);
+    for p in [
+        path(&[1], vec![w, (LockKind::Seconds, 1)]),
+        path(&[1, 2], vec![h]),
+    ] {
+        assert_eq!(kinds(&[open.clone(), p], &own), [(1, Unwritten)]);
+    }
 }
 
 /// The page promises only what Send does (`SPEC_heir_send_restore` K6): a rest path is one key

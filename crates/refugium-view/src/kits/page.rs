@@ -615,7 +615,13 @@ fn way(spend: &Spend, i: usize, at: &[Vec<Spend>], tip: Option<Tip>) -> Way {
             } else {
                 t.blocks
             };
-            i64::try_from(now).is_ok_and(|now| now >= value)
+            i64::try_from(now).is_ok_and(|now| {
+                if kind == LockKind::Time {
+                    now > value
+                } else {
+                    now >= value
+                }
+            })
         })
     };
     let months = |until: Option<(LockKind, i64)>| match (until, tip) {
@@ -927,10 +933,7 @@ fn parts(
     {
         return refused(k, line);
     }
-    let own = person.seats();
-    let locked = !facts.with_kind(&own, Kind::Date).is_empty()
-        || !facts.with_kind(&own, Kind::Rest).is_empty();
-    if locked && press.release && press.address.is_none() {
+    if press.release && press.address.is_none() {
         return Some(Err(NoPage::NoAddress(
             words::KP_53.replace("<name>", &person.name),
         )));

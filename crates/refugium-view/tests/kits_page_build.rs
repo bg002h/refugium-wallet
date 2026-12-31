@@ -157,7 +157,7 @@ fn kits_missing_plate_named() {
 }
 
 #[test]
-fn kits_no_address_no_heir_page() {
+fn kits_no_address_no_page() {
     let records = real_family();
     let model = model_of(&records);
     let node = synced(331_300);
@@ -166,7 +166,7 @@ fn kits_no_address_no_heir_page() {
         address: None,
         release: true,
     };
-    let dir = scratch("kits_no_address_no_heir_page");
+    let dir = scratch("kits_no_address_no_page");
     let mut refused = Vec::new();
     for i in 0..model.people().len() {
         let name = model.people()[i].name.clone();
@@ -189,14 +189,8 @@ fn kits_no_address_no_heir_page() {
             Err(e) => panic!("{name}: {e:?}"),
         }
     }
-    assert_eq!(refused, ["Fay", "Hal"]);
-    let files: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
-    assert_eq!(files.len(), 6, "the other six pages, Bob's among them");
-    for f in files {
-        let text = std::fs::read_to_string(f.unwrap().path()).unwrap();
-        assert!(!text.contains("<address>"), "{text}");
-        assert!(!text.contains("&lt;address&gt;"), "{text}");
-    }
+    assert_eq!(refused.len(), model.people().len());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
 }
 
 /// The page of `name` as a release build of this program makes it.
@@ -248,6 +242,11 @@ fn kits_program_address_on_heir_pages() {
         let model = model_of(records);
         for name in names(&model) {
             let page = released(records, &name).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            assert!(
+                page.cover
+                    .iter()
+                    .any(|line| line.starts_with("TO LOOK.") && line.contains(ADDRESS))
+            );
             assert!(!page.html.contains("<address>"), "{name}");
             assert!(!page.html.contains("&lt;address&gt;"), "{name}");
         }

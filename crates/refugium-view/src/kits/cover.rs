@@ -144,7 +144,7 @@ impl Facts<'_> {
     pub(super) fn kinds(&self, own: &BTreeSet<u8>) -> Vec<Vec<(usize, Kind)>> {
         self.wallets
             .iter()
-            .map(|w| paths::kinds(&w.spends(), own))
+            .map(|w| paths::for_wallet(&w.spends(), own, w.taproot))
             .collect()
     }
 
@@ -153,7 +153,7 @@ impl Facts<'_> {
         self.kinds(own)
             .iter()
             .enumerate()
-            .filter(|(_, k)| k.iter().any(|(_, k)| *k == kind))
+            .filter(|(_, k)| k.iter().any(|(_, k)| k.base() == kind))
             .map(|(i, _)| i)
             .collect()
     }
