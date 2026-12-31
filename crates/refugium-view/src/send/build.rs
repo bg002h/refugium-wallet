@@ -1129,6 +1129,26 @@ mod reached_tests {
     use miniscript::{Descriptor, DescriptorPublicKey, policy::Liftable};
     use std::str::FromStr;
     #[test]
+    fn ts_unusable_key_is_nobody() {
+        use crate::send::{any_time_parts, rest, texts};
+        let p1 = include_str!("../../tests/support/taproot-coins.txt")
+            .lines()
+            .next()
+            .unwrap()
+            .to_owned();
+        let from = [p1];
+        assert_eq!(super::heir_height(&from), Some(300));
+        assert!(rest::rest_waits(&from).is_empty());
+        let parts = any_time_parts(
+            "member (0, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height 300; shape 0 (id 01020300)",
+        );
+        assert_eq!(parts, ["@0 any time"]);
+        assert_eq!(
+            texts::not_signed(&parts),
+            "Not signed. This PSBT can be signed only by a path that spends at any time: @0 any time. Refugium Wallet cannot sign or broadcast in this version."
+        );
+    }
+    #[test]
     fn send_selects_only_a_common_reached_height() {
         let owner = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
         let heir = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";

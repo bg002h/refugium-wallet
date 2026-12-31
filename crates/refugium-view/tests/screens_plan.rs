@@ -7830,7 +7830,15 @@ fn ts_no_weight_refresh() {
         let mut fake = FakeEpochs::new(|_, _| FirstEpoch::Epoch(0));
         fake.weight_refusal = reason.map(str::to_owned);
         if missing {
-            assert!(f.go(&fake).is_err());
+            for kind in [
+                ActionKind::Refresh,
+                ActionKind::Move,
+                ActionKind::MoveIn { slot: 1 },
+            ] {
+                f.a.open(kind, 0, 0);
+                f.a.edit_fee("2");
+                assert!(f.go(&fake).is_err());
+            }
             assert_eq!(f.sc.calls().len(), before);
             assert!(fake.sent().is_empty());
             assert!(fake.weighted.lock().unwrap().is_empty());
@@ -7847,4 +7855,43 @@ fn ts_no_weight_refresh() {
         assert_eq!(fake.weighted.lock().unwrap().len(), usize::from(!missing));
         assert_eq!(f.sc.calls()[before..], [Method::GetBlockchainInfo]);
     }
+}
+
+#[test]
+fn ts_variant_slot() {
+    let mut extra = variant_descs(0, 2, 1);
+    for d in &mut extra {
+        d.descriptor = d.descriptor.replace("wsh(", "tr(");
+    }
+    let outs = [send_support::out(
+        1,
+        0,
+        "0.00150000",
+        3,
+        &[&extra[0].descriptor],
+    )];
+    let mut f = act_outs(
+        &[(0, 2, &wait_dated())],
+        extra,
+        &outs,
+        (0, 2),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(2),
+        ActionKind::MoveIn { slot: 1 },
+    );
+    f.a.edit_fee("2");
+    if let Some(block) = f.view().block {
+        if block.tick.is_some() {
+            f.a.set_tick(true);
+        }
+        if let Some(sentence) = block.sentence {
+            f.a.edit_sentence(sentence.sentence);
+        }
+    }
+    f.script_continue(None);
+    send_support::script_unspent(&f.sc, &outs);
+    let fake = FakeEpochs::new(|_, _| FirstEpoch::Epoch(2));
+    f.go(&fake).unwrap();
+    assert_eq!(*fake.weighted.lock().unwrap(), [(0, 2, 1)]);
+    assert!(fake.sent().is_empty());
 }

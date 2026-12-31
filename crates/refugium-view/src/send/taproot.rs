@@ -1,6 +1,24 @@
 //! Taproot leaf eligibility at the exact locktime and sequence of a payment.
 
-use miniscript::{MiniscriptKey, policy::Semantic};
+use super::build::Unspent;
+use crate::balance::{
+    AddressApi,
+    title::{member_of, shape_of},
+};
+use miniscript::bitcoin::{
+    Psbt, Script, ScriptBuf,
+    psbt::Input,
+    taproot::{ControlBlock, LeafVersion},
+};
+use miniscript::{
+    DefiniteDescriptorKey, Descriptor, MiniscriptKey,
+    policy::{Liftable, Semantic},
+};
+use mr_codec::{
+    api::{Network, WatchDescriptor},
+    paths::LockKind,
+};
+use std::collections::BTreeMap;
 
 /// A signer may supply any key here. Neither calendar time nor possession
 /// of a hash preimage is implied by choosing a height or a block wait.
@@ -16,23 +34,6 @@ pub(super) fn open<K: MiniscriptKey>(policy: &Semantic<K>, height: u32, wait: u3
         _ => false,
     }
 }
-
-use super::build::Unspent;
-use crate::balance::{
-    AddressApi,
-    title::{member_of, shape_of},
-};
-use miniscript::bitcoin::{
-    Psbt, Script, ScriptBuf,
-    psbt::Input,
-    taproot::{ControlBlock, LeafVersion},
-};
-use miniscript::{DefiniteDescriptorKey, Descriptor, policy::Liftable};
-use mr_codec::{
-    api::{Network, WatchDescriptor},
-    paths::LockKind,
-};
-use std::collections::BTreeMap;
 
 /// A payment may use any open path. Fund for the heaviest, show the rate
 /// for the lightest, and allow no open leaves only for a real key path.
@@ -213,6 +214,20 @@ mod tests {
             change: false,
             discovery: false,
         };
+        let mut missing = d.clone();
+        missing.label = "member (0, 0) [card 0011aabb]".into();
+        assert!(
+            weights(
+                &RealAddressApi,
+                &card,
+                &[missing],
+                std::slice::from_ref(&d.descriptor),
+                Network::Regtest,
+                0,
+                0
+            )
+            .is_err()
+        );
         for rest in [None, Some(20)] {
             let w = weights(
                 &RealAddressApi,

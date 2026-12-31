@@ -335,6 +335,21 @@ mod tests {
     }
 
     #[test]
+    fn ts_rest_answers() {
+        let p3 = include_str!("../../tests/support/taproot-coins.txt")
+            .lines()
+            .nth(2)
+            .unwrap();
+        let tr = waits(p3);
+        let wsh = waits(&estate(20, 300));
+        assert_eq!(tr, [20]);
+        assert_eq!(tr, wsh);
+        assert_eq!(
+            super::not_signed(&tr, &[], 20, &["3-of-5".into()]),
+            super::not_signed(&wsh, &[], 20, &["3-of-5".into()])
+        );
+    }
+    #[test]
     fn rp_rest_paths() {
         // The tests' Estate in two epochs (the date moves, the wait does not), and the real one.
         assert_eq!(waits(&estate(144, 1_260_000)), [144]);
