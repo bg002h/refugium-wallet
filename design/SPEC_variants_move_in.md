@@ -139,8 +139,8 @@ is always there: VM-4 shows no notice, so no button, without one.)
 | 2 | d(k) refused | T-WS-19 and mr's panel (as SP-8) |
 | 3 | o(k) refused while e < d(k) (`kind_of` classifies e as Open but the refused o(k) still prevents a move) | mr's panel (as SP-8) |
 | 4 | the variant has no confirmed counted output | T-VM-18 |
-| 5 | the variant's receive descriptor begins `tr(` | the built taproot text (`crates/refugium-view/src/send/texts.rs@df590a4a:L38`) |
-| 6 | the variant's receive descriptor does not begin `wsh(`, or V's label has no part ending ` any time` | the built no-any-time text (`send/texts.rs@df590a4a:L41`) |
+| 5 | reserved | taproot and WSH use the same entry rules |
+| 6 | the variant's receive descriptor begins neither `wsh(` nor `tr(`, or V's label has no part ending ` any time` | the built no-any-time text (`send/texts.rs@df590a4a:L41`) |
 | 7 | wallet (k, e)'s receive descriptor is not in the kept export (no target) | T-RH-06 (as SP-8's Move forward) |
 
 The button is NOT turned off by epoch e's kind (STOP-VM-1 RULED (b), VM-1): an open epoch, an epoch inside the lead and
@@ -309,7 +309,7 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | F9 | a PSBT is built twice and both are signed | only one can confirm (same inputs); T-VM-37 says so once SP-12 lands | vm_note_texts (owed-to SP-12) |
 | F10 | a signer cannot sign (variant policy not registered) and the holder thinks the coins moved | T-VM-21 says the signer needs the variant's policy; T-VM-22 and T-AC-16 say nothing moves until it is sent and confirms; the notice stays until a read sees the spend; the fold shows the variant's descriptor to register | vm_box_lines, vm_policy_fold_shown, vm_policy_fold_equals_export |
 | F11 | the holder is led to type seed phrases into this computer | no move-in step asks for or reads a seed phrase, plate or key; the descriptors are already watched (VM-2, VM-8) | vm_no_seed_prompt |
-| F12 | a taproot or non-`wsh` variant built with a wrong fee | the button is off with the built taproot or no-any-time text | vm_button_off_taproot |
+| F12 | wrong fee for a taproot variant | use the variant slot for weights before hand-out | ts_variant_slot, regtest_tr_sweeps |
 | F13 | the notice names a wrong amount or wait | amounts come from the read's counted outputs by descriptor; waits from the variant's own label; the T-VM-11 clause "before any coins here" only when it is true (VM-4 case (c)); the Before caption is never "Open to your heirs now" by epoch e's kind (VM-6 item 3) | vm_step1_picture, vm_notice_board_text, vm_notice_main_opens_first |
 
 ## VM-11 Texts (every new holder-visible text)
@@ -481,7 +481,7 @@ df590a4a -- crates` prints nothing). `regtest_variants` fails to build the same 
 | vm_cannot_tell_block | VM-2 K4, VM-5, VM-6 items 1 and 8, T-VM-53, T-VM-54, T-VM-55, F5 (STOP-VM-4) | e = d(k); variant wait 26,280, coin of 2 confirmations; wallet (0, 1) label (1) `@0 any time; @1 each UTXO's confirmation + 172,800 seconds`; (2) `@0 any time; @1 each UTXO's confirmation + 172,800 seconds; @1 from height <tip+30,000>`; (3) `@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks`; (4) a label `read_label` does not read; (5) case (1) with e = 1 inside the lead, d(k) = 2; (6) case (1) with a no-wait variant | (1)-(4): button on (no VM-5 reason); lead T-VM-19c ((3): T-VM-19b) ending in a full stop; block T-VM-53, T-VM-54, T-VM-40, T-AC-22, the field, tick "I know my heir may be able to spend this as soon as the move confirms."; no text of the block names a block or a date; Continue off with T-AC-25, then T-AC-29; both: on; `accept_deadline` false; the After caption is T-VM-56, never `Full wait again` or a block; no T-VM-29 row; (5) T-VM-53, T-VM-54, the tick T-VM-55 and no field; Continue off with T-AC-29 until ticked; `accept_deadline` true; (6) lead T-VM-19c then T-VM-19d; no block |
 | vm_build_d_refused | VM-7 step 2, VM-5 orders 2, 3 | at Continue d(k) is refused; then o(k) refused with e < d(k) | no `api::address` call; wallet (k, e) shows with the button off and T-WS-19 (then mr's panel) |
 | vm_button_off_o_refused | VM-5 order 3 | e < d(k), o(k) refused | off with mr's panel's text; no block drawn |
-| vm_button_off_taproot | VM-5 orders 5, 6 | variant receive descriptor `tr(`; then `wsh(` with no any-time part | off with the built taproot text; then with the built no-any-time text |
+| vm_button_off_no_anytime | VM-5 orders 5, 6 | taproot variant with an any-time path, then WSH without one | on, then off with the no-any-time text |
 | vm_button_order | VM-5 | a job runs and a `tr(` variant | off with the running job's line (order 1 wins) |
 | vm_step1_picture | VM-6 item 3 | as row 1, fee not typed; plus a second case: epoch e open, variant label with the wait and no `from height` part, coin with 2 confirmations | Before head "Before, in Variant 1", caption "Opens in <wait_text(hv - blocks)>"; Into "Into" / "Main wallet" / "Epoch I" / "0.35000000 + 0.02000000 sBTC"; After head "After, in the Main wallet", caption the built after_line for wallet (0, 1); second case: caption "Opens in <wait_text(hv - blocks)>", not "Open to your heirs now" (`src_kind` None) |
 | vm_step1_details | VM-6 item 5 | as row 1, fee estimate 1,000 sat | rows in order: "Coins moved, from Variant 1, 26,280-block wait (164 to 201 days)" 0.02000000 sBTC; "Network fee, paid from these coins" "about 0.00001000 sBTC"; "Arrives in the Main wallet" "0.02000000 sBTC minus about 0.00001000 sBTC"; "Their new wait ends" "block <h> · about <date>"; "After this, the Epoch I cell" "follows the Main wallet: <LEFT> left, no stack marks" |
@@ -514,7 +514,7 @@ df590a4a -- crates` prints nothing). `regtest_variants` fails to build the same 
 | VM-4 when and order | vm_notice_order, vm_no_notice_without_coins, vm_gui_notice_shown |
 | VM-4 body cases (a) to (d) | vm_notice_no_wait, vm_notice_wait_ended, vm_notice_unconfirmed_only, vm_notice_board_text, vm_notice_main_empty, vm_notice_main_opens_first, vm_notice_other_variant |
 | VM-4 item 3 (T-VM-15) | vm_notice_unconfirmed_line |
-| VM-5 orders 1 to 7 | vm_button_order, vm_build_d_refused, vm_button_off_o_refused, vm_notice_unconfirmed_only, vm_button_off_taproot; orders 1, 2 and 7 also by the built rows of SP-8 (the same predicates); the K4 case keeps it on: vm_cannot_tell_block |
+| VM-5 orders 1 to 7 | vm_button_order, vm_build_d_refused, vm_button_off_o_refused, vm_notice_unconfirmed_only, vm_button_off_no_anytime; orders 1, 2 and 7 also by the built rows of SP-8 (the same predicates); the K4 case keeps it on: vm_cannot_tell_block |
 | VM-6 item 8, the acknowledgement blocks | vm_open_epoch_typed_confirm, vm_inside_lead_tick_names_after_height, vm_dk_none_kinds, vm_deposits_no_block, vm_sooner_all_tick_names_after_height, vm_sooner_some_tick_names_after_height, vm_unknown_label_confirm, vm_unknown_label_no_epoch_date_confirm, vm_unknown_date_confirm, vm_later_no_block, vm_inside_lead_calendar_forms, vm_calendar_wallet_unknown_block, vm_variant_calendar_hv_none, vm_open_no_date_text, vm_inside_lead_no_date_text, vm_cannot_tell_block |
 | VM-6 item 7, the policy fold | vm_policy_fold_shown, vm_policy_fold_equals_export |
 | VM-13 E-VM-5, VM-14 | the changed grid rows listed in VM-14 |

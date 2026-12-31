@@ -79,7 +79,7 @@ them for both kinds of heir.
 ### 3.1 Which wallets have a rest path
 
 A From wallet has the **rest path W** when all of this holds:
-1. every one of its `descriptor`s begins `wsh(`;
+1. every one of its `descriptor`s begins `wsh(` or `tr(`;
 2. a path of it spends at any time;
 3. one key alone satisfies the policy at age W, with every absolute lock, every time-based wait and every hash counted
    as closed;
@@ -91,7 +91,7 @@ waiting time counts. Work it out from the miniscript (`at_age`, `relative_timelo
 heir.
 
 Not a rest path, and so not offered: a wait in time units; a wait together with a height (Create's secondary heir); a
-group of heirs; a taproot wallet, for which Send is off already.
+group of heirs.
 
 Why time units stay out: whether such a coin has rested depends on the median time of the block before it, which
 `listunspent` does not give. No preset makes one. The page is not made for such an heir (KP-54).
@@ -325,9 +325,8 @@ print:" The parts about the notes and "or ask" go, on a page with CV-20 too.
 
 **K6. Kinds of path.** The page may promise only what Send does:
 - **rest path**: one key of this person alone, its only lock one waiting time in blocks, in a wallet with an open path.
-- In a taproot wallet a locked path is neither a date path nor a rest path. It is unwritten, and KP-54 stands: Send is
-  off for taproot. Today's page would promise such an heir a Send that is greyed. Create at the Advanced level offers three
-  such presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`), so this refusal is one a holder can meet.
+- Taproot uses the same date and rest rules. Insert T4 of `SPEC_taproot_send` after step 1
+  of each applicable block, naming only the taproot wallets in that block.
 
 **K7.** The paragraph "Send does not work for this person in this version" in kit spec 8.4, and the paragraph on the
 number in "sequence", go.
@@ -363,7 +362,7 @@ W 65,535) at tip 331,300 unless they say otherwise.
 
 | Row | Expected | Mutant |
 |---|---|---|
-| `rp_rest_paths` | ESTATE `[144]` in epoch 0 and 1; REAL ESTATE `[65535]`; solo and 2-of-3 with a date heir only `[]`; `and_v(v:pkh(@1),and_v(v:older(9),after(100)))` `[]`; `older(4194305)` `[]`; a group of two heirs `[]`; no any-time path `[]`; `tr(` `[]`; two heirs with 9 and 20 `[9,20]`; two descriptors that differ `[]` | after-lock counted as open; time wait counted; condition 5 dropped |
+| `rp_rest_paths` | ESTATE `[144]` in epoch 0 and 1; REAL ESTATE `[65535]`; solo and 2-of-3 with a date heir only `[]`; `and_v(v:pkh(@1),and_v(v:older(9),after(100)))` `[]`; `older(4194305)` `[]`; a group of two heirs `[]`; no any-time path `[]`; `tr(` with a nine-block wait `[9]`; two heirs with 9 and 20 `[9,20]`; two descriptors that differ `[]` | after-lock counted as open; time wait counted; condition 5 dropped |
 | `rp_chooser_shown_only_with_rest_path` | Estate: T-RP-01, two choices, choice 1 chosen; Family 2of3: no chooser | chooser on every wallet |
 | `rp_chooser_lines` | coins of 65,535, 65,534 and 10 confirmations: "Rested long enough: 1 of 3 sums, ...", then opening blocks 331,302 and 396,826 in that order | `>` for `>=`; opening block without + 1 |
 | `rp_chooser_many` | 12 opening blocks ahead: ten T-RP-07, one T-RP-08 "2 more sums"; 11 ahead: eleven T-RP-07 | limit of 10 left out |
@@ -386,7 +385,7 @@ W 65,535) at tip 331,300 unless they say otherwise.
 | `dp_epoch` | epoch 1: another file name and another date in the template, the same `older(65535)` | epoch 0 always |
 | `dp_off` | each row of 4.5 | file made without a fingerprint |
 | `dp_no_secret` | text and file hold no `ms1`, `xprv` or `tprv` | (guard) |
-| `kits_rest_needs_open_path_and_one_key` | no open path: Unwritten; two own keys needed: Unwritten; `tr(`: Unwritten for a date and for a wait | the old rule |
+| `kits_rest_needs_open_path_and_one_key` | no open path: Unwritten; two own keys needed: Unwritten; `ts_kit_steps` covers taproot dates and waits | the old rule |
 | `kits_page_quotes_the_screens` | every text in quotes in the date and rest blocks equals the constant its screen uses; the Bitcoin Core and Coldcard names are listed as outside words | a label changed on one side |
 | `rp_screen`, `dp_screen` (mr-gui) | the chooser and the card in the window: choose, build, save; show, copy, save; at the three widths | (screen) |
 
@@ -480,7 +479,7 @@ step 8 that the payment and the policy are two different files?
 
 ## 12. Not in this spec
 
-Signing or sending inside Refugium Wallet; waits in time units; groups of heirs; taproot; policy files for other
+Signing or sending inside Refugium Wallet; waits in time units; groups of heirs; policy files for other
 devices; a test on a real Coldcard, which is owed before the release (it signs on the waiting-time path, and Bitcoin
 Core's window finishes and sends the result).
 
