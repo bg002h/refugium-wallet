@@ -16,6 +16,7 @@ use support::kits::*;
 
 /// What `mr upgrade` printed for a shared path (public test seeds, signet).
 const KEYED: &str = include_str!("fixtures/kits_gaps/keyed_no_fp.txt");
+/// A kit of an older `mr`, with a holder name that `mr` refuses today: it must stay readable.
 const SHARED_LETTER: &str = include_str!("fixtures/kits_gaps/shared_letter.txt");
 const KEYS: &str = include_str!("fixtures/kits_gaps/keys.txt");
 
