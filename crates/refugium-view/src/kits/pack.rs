@@ -94,6 +94,8 @@ pub enum Screen {
 struct Ask {
     seat: u8,
     letter: char,
+    /// Whether the seed grows from a root plate.
+    root: bool,
     title: String,
     /// KP-58a and KP-58c, as they apply, asked one after the other.
     envelope: Vec<String>,
@@ -244,21 +246,51 @@ impl Packing {
 
     /// KP-61.
     fn put_back(&self) -> String {
+        let mut unsure = Vec::new();
         let text = if self.asks.len() > 1 {
-            // A letter that two seeds of the kit have is named with its seat.
-            let names: Vec<String> = self
-                .lacking
-                .iter()
-                .map(|&(l, seat)| {
-                    let same = self.seats.values().filter(|x| **x == l).count();
-                    super::seed_label(l, seat, same)
-                })
-                .collect();
+            // A letter that two seeds of the kit have is named with its seat, but only where the
+            // answers say which seed lacks: a plate shows its title and words, no seat.
+            let mut names = Vec::new();
+            for &(letter, seat) in &self.lacking {
+                let root = self.asks.iter().any(|a| a.seat == seat && a.root);
+                // The seeds whose plates one question could not tell from this one's.
+                let alike: Vec<u8> = self
+                    .asks
+                    .iter()
+                    .filter(|a| a.letter == letter && a.root == root)
+                    .map(|a| a.seat)
+                    .collect();
+                let short = alike
+                    .iter()
+                    .filter(|&&s| self.lacking.contains(&(letter, s)))
+                    .count();
+                let same = self.seats.values().filter(|x| **x == letter).count();
+                if short == alike.len() {
+                    names.push(super::seed_label(letter, seat, same));
+                } else if !unsure.contains(&(letter, root)) {
+                    unsure.push((letter, root));
+                    let of = if alike.len() == same {
+                        words::KP_61_OF
+                    } else if root {
+                        words::KP_61_OF_ROOTED
+                    } else {
+                        words::KP_61_OF_OWN
+                    };
+                    names.push(
+                        of.replace("<k>", &super::cover::count_word(short))
+                            .replace("<L>", &letter.to_string()),
+                    );
+                }
+            }
             words::KP_61_SEVERAL.replace("<seeds>", &super::join_and(&names))
         } else {
             words::KP_61.to_owned()
         };
-        text.replace("<name>", &self.name)
+        let mut text = text.replace("<name>", &self.name);
+        if !unsure.is_empty() {
+            text.push_str(words::KP_61_COMPARE);
+        }
+        text
     }
 
     /// [I cannot find it].
@@ -502,8 +534,27 @@ impl KitsModel {
         } else {
             words::KP_58
         };
-        let second = if entry.is_some_and(|e| e.from == "root") {
+        // The kit's seeds with this title, and those of them that grow from a root plate. The
+        // question of a root-grown seed is about the root, so it rules out none of the plates.
+        let same: Vec<u8> = self
+            .kit_seeds(i)
+            .iter()
+            .filter(|s| s.letter == seed.letter)
+            .map(Seed::seat)
+            .collect();
+        let rooted = same
+            .iter()
+            .filter(|&&s| self.entry(i, s).is_some_and(|e| e.from == "root"))
+            .count();
+        let root = entry.is_some_and(|e| e.from == "root");
+        let second = if root && rooted > 1 {
+            words::KP_60F
+        } else if root {
             words::KP_60A
+        } else if rooted > 0 && same.len() - rooted > 1 {
+            words::KP_60E
+        } else if rooted > 0 {
+            words::KP_60D
         } else if twin {
             words::KP_60C
         } else if self.same_letter(seed, None).is_some() {
@@ -529,24 +580,23 @@ impl KitsModel {
                     .replace("<L>", &seed.letter.to_string()),
             );
         }
-        // Two seeds of one letter that grow from a root (KP-60a) are told apart by their seats.
-        let label = if second == words::KP_60A {
-            let same = self
-                .kit_seeds(i)
-                .iter()
-                .filter(|s| s.letter == seed.letter)
-                .count();
-            super::seed_label(seed.letter, seed.seat(), same)
+        // A seat is on no plate: it names a seed only where the question's other words (the one
+        // that grows from a root, or the one that does not) fit that seed alone.
+        let seat = super::seed_label(seed.letter, seed.seat(), same.len());
+        let grown = if second == words::KP_60A {
+            seat.clone()
         } else {
             format!("SEED {}", seed.letter)
         };
         Ask {
             seat: seed.seat(),
             letter: seed.letter,
+            root,
             title: title.replace("<name>", &person.name),
             envelope,
             second: second
-                .replace("SEED <L>", &label)
+                .replace("SEED <L>", &grown)
+                .replace("<seed>", &seat)
                 .replace("<name>", &person.name),
         }
     }

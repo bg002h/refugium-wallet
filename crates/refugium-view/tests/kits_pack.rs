@@ -1198,3 +1198,270 @@ fn kits_pack_two_of_a_letter_show_seats() {
         )
     );
 }
+
+/// Two or three seeds of one letter of one person, each grown from a root or from its own plate, in
+/// every order: each question's exact text, no two questions can be answered with one plate, and
+/// the plate that lacks is named by its seat only where the question and the answer say which it is.
+#[test]
+fn rw388_kits_kp60_root_and_plate_twins() {
+    // None grows from a root: the question for the first plate, and for a later one.
+    const FIRST: &str = "Look in your backup box. More than one seed has the title SEED A, so compare the words. Is a plate with the same words as the plate you just read still there too? [Yes, two plates exist] [No, this is the only one]";
+    const NEXT: &str = "Take the next SEED A plate of al, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]";
+    // Several grow from a root: nothing says which of them is at which seat.
+    const ROOTS: &str = "In the kit sittings of al you typed a root plate for more than one SEED A, and each may have no plate of its own in your box. Choose one of those whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]";
+    // One does, or several do, and several have a plate of their own.
+    const OWN_NEXT: &str = "Take a SEED A plate of al for which you typed a SEED A plate in the kit sitting, not a root plate, one whose words you have not looked for yet. A SEED A plate for which you typed a root plate does not count here. If you cannot tell which plates those are, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]";
+    let (first, next) = (|| FIRST.to_owned(), || NEXT.to_owned());
+    let (roots, more) = (|| ROOTS.to_owned(), || OWN_NEXT.to_owned());
+    // The only one that grows from a root.
+    let root = |s: u8| {
+        format!(
+            "SEED A, seat @{s} grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]"
+        )
+    };
+    // The only one with a plate of its own, beside one that grows from a root.
+    let own = |s: u8| {
+        format!(
+            "Take al's plate of SEED A, seat @{s}: the one for which you typed a SEED A plate in the kit sitting, not a root plate. A SEED A plate for which you typed a root plate does not count here. If you cannot tell which plate that is, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]"
+        )
+    };
+    // `R`: grown from a root; `P`: its own plate. The letter in place `n` is the seed at seat @n.
+    let table: [(&str, Vec<String>); 12] = [
+        ("PP", vec![first(), next()]),
+        ("RP", vec![root(0), own(1)]),
+        ("PR", vec![own(0), root(1)]),
+        ("RR", vec![roots(), roots()]),
+        ("PPP", vec![first(), next(), next()]),
+        ("RPP", vec![root(0), more(), more()]),
+        ("PRP", vec![more(), root(1), more()]),
+        ("PPR", vec![more(), more(), root(2)]),
+        ("RRP", vec![roots(), roots(), own(2)]),
+        ("RPR", vec![roots(), own(1), roots()]),
+        ("PRR", vec![own(0), roots(), roots()]),
+        ("RRR", vec![roots(), roots(), roots()]),
+    ];
+
+    /// The seats whose plate, or root plate, a truthful holder may take for `question`, after
+    /// `taken`.
+    fn fits(question: &str, origins: &str, taken: &[u8]) -> Vec<u8> {
+        let named = |rest: &str| -> u8 {
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().unwrap()
+        };
+        let free = (0u8..)
+            .zip(origins.chars())
+            .filter(|(s, _)| !taken.contains(s));
+        let of = |kind: char| -> Vec<u8> {
+            free.clone()
+                .filter(|(_, o)| *o == kind)
+                .map(|(s, _)| s)
+                .collect()
+        };
+        if let Some(rest) = question.strip_prefix("SEED A, seat @") {
+            assert!(question.contains("grows from a root plate and may have"));
+            of('R').into_iter().filter(|s| *s == named(rest)).collect()
+        } else if question.contains("whose root plate you have not looked for yet") {
+            of('R')
+        } else if let Some(rest) = question.strip_prefix("Take al's plate of SEED A, seat @") {
+            // Told by what it is not, so the seat must be the only one that is so.
+            let may = of('P');
+            assert_eq!(may, [named(rest)], "{origins}: {question}");
+            may
+        } else if question
+            .starts_with("Take a SEED A plate of al for which you typed a SEED A plate")
+        {
+            of('P')
+        } else {
+            assert!(
+                question.contains("the plate you just read")
+                    || question.contains("one whose words you have not looked for yet"),
+                "{question}"
+            );
+            assert!(!origins.contains('R'), "{origins}: {question}");
+            of('P')
+        }
+    }
+
+    /// Every way a truthful holder can choose plates: the seed taken for each question.
+    fn choices(questions: &[String], origins: &str, taken: &mut Vec<u8>, out: &mut Vec<Vec<u8>>) {
+        let Some(question) = questions.get(taken.len()) else {
+            out.push(taken.clone());
+            return;
+        };
+        let may = fits(question, origins, taken);
+        assert!(!may.is_empty(), "{origins}: nothing left for {question}");
+        for seat in may {
+            taken.push(seat);
+            choices(questions, origins, taken, out);
+            taken.pop();
+        }
+    }
+
+    fn opened(seats: &[(u8, char)], origins: &str) -> (KitsModel, usize) {
+        let mut m = if seats.len() == 2 {
+            shared_people(["al", "al", "cara"], 2)
+        } else if seats.iter().any(|(_, l)| *l == 'C') {
+            shared_people(["al", "al", "al"], 2)
+        } else {
+            people_of_print(THREE_A, ["al", "al", "al"], 0)
+        };
+        let al = who(&m, "al");
+        for (&(seat, letter), origin) in seats.iter().zip(origins.chars()) {
+            let from = if origin == 'R' { "root" } else { "plate" };
+            read_check(
+                &mut m,
+                al,
+                SeedEntry {
+                    from: from.into(),
+                    ..entry(seat, letter)
+                },
+            );
+        }
+        tick(&mut m, al, 0);
+        do_move(&mut m, Move::PageMade { person: al });
+        (m, al)
+    }
+
+    /// Pack, answering the second-plate questions with `yes` in turn: the questions, and the end.
+    fn run(m: &KitsModel, al: usize, seats: &[(u8, char)], yes: &[bool]) -> (Vec<String>, Screen) {
+        let mut p = m.start_pack(al).unwrap();
+        let mut asked = Vec::new();
+        let mut at = 0;
+        loop {
+            match p.screen().clone() {
+                Screen::Title { .. } => {
+                    let letter = seats[at].1;
+                    p.type_title(&format!("SEED {letter}")).unwrap();
+                }
+                Screen::Envelope(_) => p.answer(true),
+                Screen::SecondPlate(text) => {
+                    asked.push(text);
+                    p.answer(yes[at]);
+                    at += 1;
+                }
+                end => return (asked, end),
+            }
+        }
+    }
+
+    for (origins, want) in &table {
+        // The record knows what was typed in the sitting, not whether a seed grows from a root.
+        for q in want
+            .iter()
+            .filter(|q| q.starts_with("Take") && origins.contains('R'))
+        {
+            assert!(!q.contains("grow"), "{origins}: {q}");
+            assert!(
+                q.contains("choose No.") && q.ends_with("[No, or not sure]"),
+                "{q}"
+            );
+        }
+        let n = origins.len();
+        let seats: Vec<(u8, char)> = (0..n as u8).map(|s| (s, 'A')).collect();
+        let (m, al) = opened(&seats, origins);
+        let (asked, end) = run(&m, al, &seats, &vec![true; n]);
+        assert_eq!(&asked, want, "{origins}");
+        assert!(matches!(end, Screen::Close { .. }), "{origins}: {end:?}");
+        let mut paths = Vec::new();
+        choices(&asked, origins, &mut Vec::new(), &mut paths);
+        assert!(!paths.is_empty(), "{origins}");
+        // Every box (bit `s`: the second plate, or the root, of the seed at seat @s is there) and
+        // every choice: a seat that is named as lacking does lack.
+        for held in 0u8..1 << n {
+            for path in &paths {
+                let yes: Vec<bool> = path.iter().map(|s| held & (1 << s) != 0).collect();
+                let (_, end) = run(&m, al, &seats, &yes);
+                match end {
+                    Screen::Close { .. } => assert!(yes.iter().all(|y| *y), "{origins}"),
+                    Screen::PutBack(text) => {
+                        assert!(yes.iter().any(|y| !*y), "{origins}");
+                        for s in 0..n as u8 {
+                            if text.contains(&format!("seat @{s}")) {
+                                assert_eq!(held & (1 << s), 0, "{origins} {path:?}: {text}");
+                            }
+                        }
+                    }
+                    end => panic!("{origins}: {end:?}"),
+                }
+            }
+        }
+    }
+
+    // What is said when something lacks: the answers in the order of the questions.
+    const WHICH: &str = " Compare the words to find which your box has none for.";
+    let lacks = |seeds: &str| {
+        format!("Put them back in your backup box. al's kit needs a second plate of {seeds}.")
+    };
+    let unsure = |seeds: &str| lacks(seeds) + WHICH;
+    let two = [(0, 'A'), (1, 'A')];
+    let three = [(0, 'A'), (1, 'A'), (2, 'A')];
+    let with_c = [(0, 'A'), (1, 'A'), (2, 'C')];
+    let (y, n) = (true, false);
+    type Case<'a> = (&'a str, &'a [(u8, char)], &'a [bool], String);
+    let cases: [Case; 11] = [
+        ("PP", &two, &[y, n], unsure("one of the SEED A plates")),
+        (
+            "PP",
+            &two,
+            &[n, n],
+            lacks("SEED A, seat @0 and SEED A, seat @1"),
+        ),
+        ("RP", &two, &[n, y], lacks("SEED A, seat @0")),
+        ("RP", &two, &[y, n], lacks("SEED A, seat @1")),
+        ("PR", &two, &[n, y], lacks("SEED A, seat @0")),
+        ("RR", &two, &[y, n], unsure("one of the SEED A plates")),
+        (
+            "PPP",
+            &three,
+            &[n, y, n],
+            unsure("two of the SEED A plates"),
+        ),
+        (
+            "RPP",
+            &three,
+            &[n, y, n],
+            unsure(
+                "SEED A, seat @0 and one of the SEED A plates for which you typed no root plate",
+            ),
+        ),
+        (
+            "RRP",
+            &three,
+            &[y, n, n],
+            unsure("one of the SEED A plates for which you typed a root plate and SEED A, seat @2"),
+        ),
+        (
+            "RRR",
+            &three,
+            &[n, y, n],
+            unsure("two of the SEED A plates"),
+        ),
+        (
+            "PPP",
+            &with_c,
+            &[y, n, n],
+            unsure("one of the SEED A plates and SEED C"),
+        ),
+    ];
+    for (origins, seats, yes, want) in cases {
+        let (m, al) = opened(seats, origins);
+        let (_, end) = run(&m, al, seats, yes);
+        assert_eq!(end, Screen::PutBack(want), "{origins} {yes:?}");
+    }
+
+    // Seeds of two letters grow from a root: a question counts only those of its plate's letter.
+    let root_c = || {
+        "SEED C grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]"
+            .to_owned()
+    };
+    for (origins, want) in [
+        ("RPR", [root(0), own(1), root_c()]),
+        ("PRR", [own(0), root(1), root_c()]),
+        ("RRR", [roots(), roots(), root_c()]),
+    ] {
+        let (m, al) = opened(&with_c, origins);
+        let (asked, end) = run(&m, al, &with_c, &[y, y, y]);
+        assert_eq!(asked, want, "{origins} with SEED C");
+        assert!(matches!(end, Screen::Close { .. }), "{origins}: {end:?}");
+    }
+}

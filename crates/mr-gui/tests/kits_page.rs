@@ -536,6 +536,31 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         "Take the next SEED <L> plate of <name>, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]",
     ),
     (
+        care::KP_60D,
+        "Take <name>'s plate of <seed>: the one for which you typed a SEED <L> plate in the kit sitting, not a root plate. A SEED <L> plate for which you typed a root plate does not count here. If you cannot tell which plate that is, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]",
+    ),
+    (
+        care::KP_60E,
+        "Take a SEED <L> plate of <name> for which you typed a SEED <L> plate in the kit sitting, not a root plate, one whose words you have not looked for yet. A SEED <L> plate for which you typed a root plate does not count here. If you cannot tell which plates those are, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]",
+    ),
+    (
+        care::KP_60F,
+        "In the kit sittings of <name> you typed a root plate for more than one SEED <L>, and each may have no plate of its own in your box. Choose one of those whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]",
+    ),
+    (care::KP_61_OF, "<k> of the SEED <L> plates"),
+    (
+        care::KP_61_OF_ROOTED,
+        "<k> of the SEED <L> plates for which you typed a root plate",
+    ),
+    (
+        care::KP_61_OF_OWN,
+        "<k> of the SEED <L> plates for which you typed no root plate",
+    ),
+    (
+        care::KP_61_COMPARE,
+        " Compare the words to find which your box has none for.",
+    ),
+    (
         care::KP_60A,
         "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]",
     ),

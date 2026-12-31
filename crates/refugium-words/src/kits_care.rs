@@ -39,13 +39,29 @@ pub const KP_60: &str = "Look in your backup box. Is a SEED <L> plate still ther
 pub const KP_60B: &str = "Look in your backup box. More than one seed has the title SEED <L>, so compare the words. Is a plate with the same words as the plate you just read still there too? [Yes, two plates exist] [No, this is the only one]";
 /// KP-60B at the next seed of the same person with that title.
 pub const KP_60C: &str = "Take the next SEED <L> plate of <name>, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]";
+/// KP-60 for the only seed of a title whose own plate was typed in the kit sitting, beside one
+/// whose root plate was. The record knows only what was typed: a seed with a plate of its own
+/// can grow from a root too, and nothing on a plate says so.
+pub const KP_60D: &str = "Take <name>'s plate of <seed>: the one for which you typed a SEED <L> plate in the kit sitting, not a root plate. A SEED <L> plate for which you typed a root plate does not count here. If you cannot tell which plate that is, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]";
+/// KP_60D where the own plates of several seeds of the title were typed.
+pub const KP_60E: &str = "Take a SEED <L> plate of <name> for which you typed a SEED <L> plate in the kit sitting, not a root plate, one whose words you have not looked for yet. A SEED <L> plate for which you typed a root plate does not count here. If you cannot tell which plates those are, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]";
 /// KP-60 for a seed that grows from a root plate.
 pub const KP_60A: &str = "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]";
+/// KP_60A where several seeds of the title grow from a root: nothing says which is which.
+pub const KP_60F: &str = "In the kit sittings of <name> you typed a root plate for more than one SEED <L>, and each may have no plate of its own in your box. Choose one of those whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]";
 /// The holder's own plate is not in the box.
 pub const KP_61: &str = "Put it back in your backup box. <name>'s kit needs a second plate.";
 /// KP-61 for a kit of several seeds; `<seeds>` as `SEED F and SEED G`.
 pub const KP_61_SEVERAL: &str =
     "Put them back in your backup box. <name>'s kit needs a second plate of <seeds>.";
+/// In `<seeds>`, where the answers do not say which plates of a title lack.
+pub const KP_61_OF: &str = "<k> of the SEED <L> plates";
+/// KP_61_OF for root-grown seeds beside seeds with plates of their own.
+pub const KP_61_OF_ROOTED: &str = "<k> of the SEED <L> plates for which you typed a root plate";
+/// KP_61_OF for the others.
+pub const KP_61_OF_OWN: &str = "<k> of the SEED <L> plates for which you typed no root plate";
+/// Added to KP_61_SEVERAL after a KP_61_OF.
+pub const KP_61_COMPARE: &str = " Compare the words to find which your box has none for.";
 /// A co-signer's pouch.
 pub const KP_62: &str = "Put the plates, the cards and the page in a pouch. Outside, write only <NAME>. Pack one kit, close it, then start the next.";
 /// KP-62 for a co-signer's page with a date block or a rest block.
