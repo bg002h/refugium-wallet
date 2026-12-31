@@ -7769,6 +7769,44 @@ fn offline_kept_approval_shows_the_words_it_covers() {
     assert_eq!(offers[0].label, first);
 }
 
+/// The same for the seeds: an approval taken back shows the seeds it covers, not the ones a
+/// later look named.
+#[test]
+fn offline_kept_approval_shows_the_seeds_it_covers() {
+    let mut ex = example();
+    let second = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, second, &[ex.a], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    ex.m.set_needs_tick(second, true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    export_again(&mut ex.m);
+    assert!(ex.m.preview_offline_sitting(SET_END_TIP).is_err());
+    let one = ex.m.consent_offers(&idle_node())[0].label.to_string();
+    offline_tick(&mut ex.m, Consent::HotColdSeed);
+    approval(&mut ex.m, SET_END_TIP);
+    ex.m.discard_offline_approval().unwrap();
+
+    let third = ex.m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut ex.m, third, &[ex.b], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_needs_tick(third, true);
+    export_again(&mut ex.m);
+    assert!(ex.m.preview_offline_sitting(SET_END_TIP).is_err());
+    assert_ne!(ex.m.consent_offers(&idle_node())[0].label, one);
+    // Ticked, but no approval made with it.
+    offline_tick(&mut ex.m, Consent::HotColdSeed);
+
+    ex.m.remove_refuge(third);
+    all_to(&mut ex.m, Make::Draws);
+    export_again(&mut ex.m);
+    assert!(ex.m.keep_earlier_offline_approval(), "the same plan again");
+    let offers = ex.m.consent_offers(&idle_node());
+    assert!(offers[0].ticked);
+    assert_eq!(offers[0].label, one);
+}
+
 /// With two refuges `mr` names the shape in its refusal. The box keeps those words over the
 /// import, so a later Mint of the same wallet asks nothing new.
 #[test]

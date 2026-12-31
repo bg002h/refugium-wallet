@@ -732,7 +732,9 @@ impl CreateModel {
         let at = chain_ref_of(old).map(|r| r.tip);
         e.approval = self.sitting.superseded.take();
         self.consents = consents;
-        // The box says what this approval covers, not what a later look refused.
+        // The box says what this approval covers, not what a later look refused: its seeds are
+        // read again from the plan, which is the approval's.
+        self.hot_cold = None;
         let set_end = Consent::AcceptSetEnd.index();
         if let Some(tip) = at.filter(|_| consents[set_end]) {
             let mut without = self.inputs();
