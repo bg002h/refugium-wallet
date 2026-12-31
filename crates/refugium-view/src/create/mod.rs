@@ -4539,8 +4539,10 @@ impl CreateModel {
     /// minted under runs no job and gives `None` (STOP 2, Brian 2026-10-20,
     /// A′ [D24-E3]): the inputs are then the card's again.
     pub fn begin_consent(&mut self, c: Consent, node: &mut Node) -> Result<Option<MintCall>, Gate> {
+        // Before the hand-back a tick is for the approval: no card is made now.
+        let for_approval = self.ticks_for_approval();
         let gate = self.mint_gate(node);
-        if !gate.enabled {
+        if !gate.enabled && !for_approval {
             return Err(gate);
         }
         let i = c.index();
@@ -4557,7 +4559,7 @@ impl CreateModel {
         });
         let retick = !self.consents[i] && kept.is_some() && !other_words;
         self.consents[i] = true;
-        if retick {
+        if retick || for_approval {
             return Ok(None);
         }
         if other_words {
@@ -4598,7 +4600,11 @@ impl CreateModel {
     /// The consent ticks shown: each consent a refusal named this session, or ticked.
     /// Guided shows only `hot_cold_seed` and `accept_set_end`.
     pub fn consent_offers(&self, node: &Node) -> Vec<ConsentOffer> {
-        let gate = self.mint_gate(node);
+        let gate = if self.ticks_for_approval() {
+            Gate::on()
+        } else {
+            self.mint_gate(node)
+        };
         Consent::EVERY
             .into_iter()
             .filter(|c| self.level == Level::Advanced || !Consent::ALL.contains(c))

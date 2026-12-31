@@ -3670,3 +3670,88 @@ fn handback_picker_uses_the_default_folder_on_first_pick() {
         [Some(home.0.join("sitting"))]
     );
 }
+
+/// Two Not before dates a year apart: the approval page shows `mr`'s refusal and its box, and
+/// the sitting is approved once the box is ticked there.
+#[test]
+fn w2_wire_set_end_box_comes_before_the_approval() {
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    use refugium_view::create::menu::path::{Field, NbMode, date_text};
+    let r = rig_with_example(Platform::Other);
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    let today = i64::try_from(now() / 86_400).unwrap();
+    r.create.with_model(&r.app, |m| {
+        let vault = m.refuges()[0];
+        let d = person(m, "Dave", &[Role::Heir]);
+        add_path(m, vault, &[d], PathKind::SecondaryHeir);
+        common::grow_non_cosigners(m);
+        let paths = m.paths(vault);
+        for (p, days) in paths[paths.len() - 2..]
+            .iter()
+            .zip([today + 200, today + 565])
+        {
+            m.set_nb_on(*p, true);
+            m.set_nb_mode(*p, NbMode::Date);
+            m.set_field(*p, Field::NotBefore, &date_text(days));
+        }
+    });
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    settle(&r.app);
+    assert!(
+        b.get_sitting_guide_open(),
+        "{:?}",
+        strs(b.get_sitting_refusal())
+    );
+    assert!(b.get_a6_route() && b.get_a6_node() && b.get_a6_approvable());
+    let _sf = save_to_file(&r);
+    let approvals = || {
+        plan_files(&d.0)
+            .into_iter()
+            .filter(|p| p.starts_with("refugium-approval-"))
+            .collect::<Vec<_>>()
+    };
+    let approve = || {
+        common::by_label(&r.app, "Approve and start the sitting")
+            .invoke_accessible_default_action();
+        settle(&r.app);
+    };
+    let boxes = |label: &str| {
+        ElementHandle::find_by_accessible_label(&r.app, label)
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::Checkbox))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(b.get_consents().iter().count(), 0, "no box before mr asks");
+    approve();
+    assert!(approvals().is_empty(), "no approval without the tick");
+    assert!(b.get_sitting_guide_open());
+    let consents: Vec<_> = b.get_consents().iter().collect();
+    assert_eq!(consents.len(), 1, "{}", b.get_offline_message());
+    let label = consents[0].label.to_string();
+    let why = b.get_offline_message().to_string();
+    assert!(why.contains("override: --accept-set-end"), "{why}");
+    assert!(
+        label.starts_with("I accept: slot 0 ends at epoch "),
+        "{label}"
+    );
+    // The box on the step behind and the box on this page.
+    let on_screen = boxes(&label);
+    let tick = on_screen.last().expect("the box on screen");
+    assert_eq!(tick.accessible_enabled(), Some(true));
+    assert_eq!(tick.accessible_checked(), Some(false));
+    tick.invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(approvals().is_empty(), "a tick alone approves nothing");
+    assert_eq!(
+        boxes(&label).last().unwrap().accessible_checked(),
+        Some(true)
+    );
+    approve();
+    let written = approvals();
+    assert_eq!(written.len(), 1, "{}", b.get_offline_message());
+    let approval: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.0.join(&written[0])).unwrap()).unwrap();
+    assert_eq!(approval["consents"][5], true);
+}

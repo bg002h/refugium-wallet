@@ -370,7 +370,7 @@ fn moh_w_unix_1_sweep_texts_show_dates() {
     use refugium_node::node::Tip;
     use refugium_view::create::sitting::ChainRef;
     use refugium_view::create::texts::FIRST_ADDRESS_TOO_CLOSE;
-    let m = refugium_view::create::CreateModel::new();
+    let mut m = refugium_view::create::CreateModel::new();
     let err = m
         .preview_offline_chain(&ChainRef {
             tip: Tip {

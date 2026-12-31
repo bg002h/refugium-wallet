@@ -1,6 +1,6 @@
 //! Public wallet authorization and deterministic, node-free finalization.
 use super::*;
-use crate::create::RealApi;
+use crate::create::{Consent, RealApi, set_end_words};
 use std::collections::BTreeMap;
 use std::io::Write;
 
@@ -556,7 +556,7 @@ impl CreateModel {
 
     /// The approval the desktop would make at `tip` as it holds the plan now, typed with no node.
     /// Prepare the complete public settings for the creator to review.
-    pub fn preview_offline_sitting(&self, tip: Tip) -> Result<Value, String> {
+    pub fn preview_offline_sitting(&mut self, tip: Tip) -> Result<Value, String> {
         self.preview_offline_chain(&ChainRef {
             tip,
             node: None,
@@ -566,15 +566,17 @@ impl CreateModel {
 
     /// The approval the desktop would make at this chain reference. A retained approval keeps
     /// its own reference and settings: any other reference, or any edit since, is refused until
-    /// the creator sets the approval aside (Brian 2026-12-06).
-    pub fn preview_offline_chain(&self, r: &ChainRef) -> Result<Value, String> {
+    /// the creator sets the approval aside (Brian 2026-12-06). A new one is refused while `mr`
+    /// asks for a consent of the policy that is not ticked: its box is then offered.
+    pub fn preview_offline_chain(&mut self, r: &ChainRef) -> Result<Value, String> {
         if i32::try_from(r.tip.blocks).is_err()
             || r.tip.mediantime == 0
             || u32::try_from(r.tip.mediantime).is_err()
         {
             return Err(refugium_words::create::ENTER_A_VALID_BLOCK_HEIGHT_AND.into());
         }
-        let bytes = self.exported_plan().ok_or(INVALID)?;
+        let bytes = self.exported_plan().ok_or(INVALID)?.to_vec();
+        let bytes = bytes.as_slice();
         if let Some(existing) = self.retained_offline_approval() {
             let approved = chain_ref_of(existing).ok_or(INVALID)?;
             if approved.tip != r.tip {
@@ -589,7 +591,66 @@ impl CreateModel {
                 _ => Err(CHANGED_AFTER.into()),
             };
         }
+        // The choices are checked first; then the consents, which the approval carries.
+        self.approval_value(r, bytes)?;
+        self.ask_policy_consents(r.tip)?;
         self.approval_value(r, bytes)
+    }
+
+    /// Ask `mr` what consent the policy needs at `tip`, before anyone goes offline: the card is
+    /// made later, with the approval's consents and no box. A tick covers the words its box
+    /// shows, as at Mint. A refusal that names no consent is left to the finalizer.
+    fn ask_policy_consents(&mut self, tip: Tip) -> Result<(), String> {
+        let shown = run::BoxWords {
+            set_end: self.set_end.clone(),
+            hot_cold: self.hot_cold.clone(),
+        };
+        let seats = self.seat_count();
+        let inputs = self.inputs();
+        let (asked, made) =
+            run::as_ticked(&inputs, tip, &shown, &|i| run::policy_call(i, seats, tip))?;
+        let set_end = Consent::AcceptSetEnd.index();
+        let hot_cold = Consent::HotColdSeed.index();
+        if asked.code == 0 {
+            // What `mr` no longer asks for: the tick and its box go.
+            if !made[set_end] {
+                self.consents[set_end] = false;
+                self.named[set_end] = false;
+                self.set_end = None;
+            }
+            if !made[hot_cold] {
+                self.consents[hot_cold] = false;
+                self.named[hot_cold] = false;
+                self.hot_cold = None;
+            }
+            return Ok(());
+        }
+        let lines: Vec<String> = asked.panel.lines().iter().map(|l| l.text.clone()).collect();
+        let names = |c: &Consent| {
+            lines
+                .iter()
+                .any(|l| !l.starts_with("warning: ") && l.contains(c.flag()))
+        };
+        if !Consent::EVERY.iter().any(names) {
+            return Ok(());
+        }
+        self.note_refusal(&lines, tip);
+        let words = set_end_words(&asked.panel);
+        if words.is_some() && words != self.set_end {
+            self.consents[set_end] = false;
+            self.set_end = words;
+        }
+        if run::asks_hot_cold(&asked.panel) && self.hot_cold != Some(inputs.hot_cold_words(tip)) {
+            self.consents[hot_cold] = false;
+            self.hot_cold = None;
+        }
+        Err(lines.join("\n"))
+    }
+
+    /// Whether a consent ticked now is for an approval: the plan is out and no card can be made
+    /// before the hand-back.
+    pub(crate) fn ticks_for_approval(&self) -> bool {
+        self.sitting.exported.is_some() && self.minted.is_none() && self.waits_for_handback()
     }
 
     /// Whether a typed chain reference may be a typing mistake against the synced node's: the
@@ -665,11 +726,21 @@ impl CreateModel {
         {
             return false;
         }
-        let Ok(consents) = serde_json::from_value(old["consents"].clone()) else {
+        let Ok(consents) = serde_json::from_value::<[bool; 6]>(old["consents"].clone()) else {
             return false;
         };
+        let at = chain_ref_of(old).map(|r| r.tip);
         e.approval = self.sitting.superseded.take();
         self.consents = consents;
+        // The box says what this approval covers, not what a later look refused.
+        let set_end = Consent::AcceptSetEnd.index();
+        if let Some(tip) = at.filter(|_| consents[set_end]) {
+            let mut without = self.inputs();
+            without.consents[set_end] = false;
+            self.set_end = run::policy_call(&without, self.seat_count(), tip)
+                .ok()
+                .and_then(|r| set_end_words(&r.panel));
+        }
         true
     }
 
@@ -765,7 +836,7 @@ impl CreateModel {
             return Ok(path);
         }
         self.check_offline_plan(&e.bytes, r.tip)?;
-        let approval = self.approval_value(r, &e.bytes)?;
+        let approval = self.preview_offline_chain(r)?;
         let path = e.exported_to.join(filename(&approval));
         let bytes = approval.to_string();
         publish_identical(&path, bytes.as_bytes())?;
@@ -1561,6 +1632,19 @@ impl CreateModel {
             next.sitting.wallet_state = crate::create::a8::wallet_state_record(a, &name, self.now);
             // MOH A8: Next opens A10 first.
             next.sitting.kits_open = next.sitting.backup_status.is_some();
+        }
+        // The box keeps the words its tick was given for.
+        if self.set_end.is_some() && next.consents[Consent::AcceptSetEnd.index()] {
+            next.set_end.clone_from(&self.set_end);
+            if let Some(card) = next.minted.as_mut() {
+                card.set_end.clone_from(&self.set_end);
+            }
+        }
+        if self.hot_cold.is_some() && next.consents[Consent::HotColdSeed.index()] {
+            next.hot_cold.clone_from(&self.hot_cold);
+            if let Some(card) = next.minted.as_mut() {
+                card.hot_cold.clone_from(&self.hot_cold);
+            }
         }
         next.sibling = self.sibling;
         next.heir_date = self.heir_date;
