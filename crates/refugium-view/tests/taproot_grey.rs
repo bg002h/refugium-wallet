@@ -1,5 +1,5 @@
 //! Brian 2026-12-24, "Grey out taproot presets for now": Create shows the three `-tr` presets
-//! with a reason and none can be chosen, until Send can pay from a taproot wallet.
+//! with a reason and none can be chosen, until section 7 of SPEC_taproot_send is met.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 #[path = "support/taproot.rs"]
@@ -11,7 +11,8 @@ use refugium_view::create::{CreateModel, Level, StartFrom};
 use refugium_view::dashboard::format::Dating;
 use taproot::as_taproot;
 
-const REASON: &str = "Not in this version: Send cannot make a payment from a taproot wallet yet.";
+const REASON: &str =
+    "Not in this version: no signing device has been tried with a taproot wallet yet.";
 const TR: [&str; 3] = ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"];
 const WSH: [&str; 3] = ["owner-heir", "2of3-heir", "3of5-2heirs"];
 
@@ -28,7 +29,7 @@ fn loaded(wsh: &str) -> CreateModel {
 }
 
 #[test]
-fn taproot_presets_shown_with_the_reason() {
+fn ts_preset_reason() {
     let m = advanced();
     let cards = m.step1_cards(Dating::Unknown);
     let names: Vec<&str> = cards.iter().map(|c| c.name).collect();

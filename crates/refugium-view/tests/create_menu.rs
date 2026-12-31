@@ -8419,7 +8419,7 @@ fn taproot_approval_refused_with_the_reason() {
     a["configuration"]["plane"]["refuges"][0]["catalog"] = "owner-heir-tr".into();
     assert_eq!(
         CreateModel::offline_request(&a, None).unwrap_err(),
-        "Not in this version: Send cannot make a payment from a taproot wallet yet."
+        "Not in this version: no signing device has been tried with a taproot wallet yet."
     );
 }
 

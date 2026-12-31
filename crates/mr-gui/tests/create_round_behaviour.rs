@@ -2273,7 +2273,7 @@ fn taproot_preset_cards_greyed_on_screen() {
     use slint::Model;
     use slint::platform::{Key, PointerEventButton};
     const REASON: &str =
-        "Not in this version: Send cannot make a payment from a taproot wallet yet.";
+        "Not in this version: no signing device has been tried with a taproot wallet yet.";
     let sc = script();
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
