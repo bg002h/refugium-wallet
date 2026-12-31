@@ -496,6 +496,10 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
     }
     let dated = template.contains("after(");
     let mut waits: Vec<u64> = kind.heirs.iter().map(|h| wait_of(h.1)).collect();
+    // Both group fixtures also have an earlier joint choice at a.
+    if kind.group.is_some() {
+        waits.push(a);
+    }
     waits.sort_unstable();
     waits.dedup();
     let member: Vec<usize> = (0..f.descs().len())
@@ -650,7 +654,27 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
             };
             assert!(!heirs.is_empty(), "{at}");
             for hex in &heirs {
-                assert_eq!(f.refused(hex), None, "{at}, choice {choice}");
+                let signed: bitcoin::Transaction =
+                    bitcoin::consensus::encode::deserialize_hex(hex).unwrap();
+                let results: Value = serde_json::from_str(
+                    &f.r.cli(&["testmempoolaccept", &json!([hex]).to_string()]),
+                )
+                .unwrap();
+                let result = &results[0];
+                assert_eq!(result["allowed"], true, "{at}, choice {choice}: {result}");
+                assert_eq!(result["vsize"], json!(signed.vsize()), "{at}");
+                let fee = sum - signed.output.iter().map(|o| o.value.to_sat()).sum::<u64>();
+                assert_eq!(
+                    result["fees"]["base"],
+                    json!(bitcoin::Amount::from_sat(fee).to_btc()),
+                    "{at}"
+                );
+                assert_eq!(review.fee, fee, "{at}");
+                assert!(
+                    fee >= 2 * signed.vsize() as u64,
+                    "{at}: {fee} sat for {} vB",
+                    signed.vsize()
+                );
             }
             // One block before the last of its coins had rested.
             let youngest = ages
@@ -677,7 +701,7 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
 /// Random wallets of the kinds in [`KINDS`], random waits, coins and ages, unconfirmed coins among
 /// them: every payment of a rest choice spends exactly the rested coins, is signed alone by the heirs
 /// the Review names and by nobody else, is accepted in the block named and refused one block before.
-/// Not drawn: waits in units of 512 seconds and taproot (no choice), and waits above 25 blocks.
+/// This draw covers block waits up to 25. Day waits and taproot have separate draws.
 #[test]
 #[ignore = "needs Bitcoin Core"]
 fn regtest_rest_random_wallets() {
