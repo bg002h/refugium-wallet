@@ -24,6 +24,7 @@ pub(crate) mod build;
 pub mod fallback;
 pub(crate) mod rate;
 pub(crate) mod rest;
+pub(crate) mod schedule;
 pub(crate) mod taproot;
 pub mod texts;
 pub(crate) mod timing;

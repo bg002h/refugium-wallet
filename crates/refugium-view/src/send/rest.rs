@@ -334,6 +334,106 @@ mod tests {
         ))
     }
 
+    fn schedule(body: &str) -> super::super::schedule::Schedule {
+        let desc = d(&format!("wsh(or_d(thresh(2,pk(@0),s:pk(@1)),{body}))"));
+        desc.parse::<miniscript::Descriptor<miniscript::DescriptorPublicKey>>()
+            .unwrap();
+        super::super::schedule::of(&[desc])
+    }
+    fn labels(body: &str) -> Vec<String> {
+        schedule(body)
+            .answers
+            .iter()
+            .map(|(c, _)| c.label())
+            .collect()
+    }
+    #[test]
+    fn pw_answers_alone() {
+        assert_eq!(
+            labels("and_v(v:pkh(@2),older(4254304))"),
+            ["An heir whose money must rest about 356 days, alone"]
+        );
+    }
+    #[test]
+    fn pw_answers_alone_and_date() {
+        let a = "and_v(v:pkh(@2),and_v(v:older(52560),after(1260000)))";
+        assert_eq!(
+            labels(a),
+            [
+                "An heir whose money must rest 52,560 blocks (328 to 402 days) and whose date must have come, alone"
+            ]
+        );
+        assert_eq!(schedule(a).answers[0].1, [1260000]);
+        assert!(schedule(a).today.is_empty());
+    }
+    #[test]
+    fn pw_answers_together() {
+        assert_eq!(
+            labels("and_v(v:and_v(v:pkh(@2),pkh(@3)),older(52560))"),
+            ["Several together, once the money has rested 52,560 blocks (328 to 402 days)"]
+        );
+    }
+    #[test]
+    fn pw_answers_together_and_date() {
+        assert_eq!(
+            labels("and_v(v:and_v(v:pkh(@2),pkh(@3)),and_v(v:older(52560),after(1260000)))"),
+            [
+                "Several together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come"
+            ]
+        );
+    }
+    #[test]
+    fn pw_answers_fewer_keys() {
+        let a = d("wsh(thresh(3,pk(@0),s:pk(@1),s:pk(@2),sln:older(52560)))");
+        let s = super::super::schedule::of(&[a]);
+        assert_eq!(s.answers.len(), 1);
+        assert!(s.answers[0].0.together);
+    }
+    #[test]
+    fn pw_answers_in_order() {
+        assert_eq!(
+            labels(
+                "or_i(and_v(v:pkh(@2),older(52560)),or_i(and_v(v:pkh(@3),older(4254304)),and_v(v:and_v(v:pkh(@4),pkh(@5)),older(52560))))"
+            ),
+            [
+                "An heir whose money must rest about 356 days, alone",
+                "An heir whose money must rest 52,560 blocks (328 to 402 days), alone",
+                "Several together, once the money has rested 52,560 blocks (328 to 402 days)"
+            ]
+        );
+    }
+    #[test]
+    fn pw_no_answer() {
+        let s = schedule("or_i(and_v(v:pkh(@2),older(4254210)),and_v(v:pkh(@3),older(4254211)))");
+        assert!(s.answers.is_empty() && s.hidden);
+        assert!(
+            super::super::schedule::of(&[d("wsh(and_v(v:pk(@0),older(9)))")])
+                .answers
+                .is_empty()
+        );
+        assert!(
+            super::super::schedule::of(&[d("tr(@0,and_v(v:pk(@1),older(4254304)))")])
+                .answers
+                .is_empty()
+        );
+    }
+    #[test]
+    fn pw_today_two_dates() {
+        let s = schedule("or_i(and_v(v:pkh(@2),after(1260000)),and_v(v:pkh(@3),after(1300000)))");
+        assert_eq!(s.today, [1260000, 1300000]);
+    }
+    #[test]
+    fn pw_wait_beside_two_kinds_of_date() {
+        for w in [52560, 4254304] {
+            let s = schedule(&format!(
+                "or_i(and_v(v:pkh(@2),older({w})),or_i(and_v(v:pkh(@3),after(1260000)),and_v(v:pkh(@4),after(2000000000))))"
+            ));
+            assert_eq!(s.answers.len(), 1);
+            assert_eq!(s.answers[0].0.sequence, w);
+            assert!(s.today.is_empty());
+        }
+    }
+
     #[test]
     fn ts_rest_answers() {
         let p3 = include_str!("../../tests/support/taproot-coins.txt")
