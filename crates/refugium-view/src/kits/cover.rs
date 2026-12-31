@@ -144,7 +144,7 @@ impl Facts<'_> {
     pub(super) fn kinds(&self, own: &BTreeSet<u8>) -> Vec<Vec<(usize, Kind)>> {
         self.wallets
             .iter()
-            .map(|w| paths::kinds(&w.spends(), own, w.taproot))
+            .map(|w| paths::kinds(&w.spends(), own))
             .collect()
     }
 
@@ -674,6 +674,20 @@ fn rest_choices(waits: &[u32]) -> String {
     out
 }
 
+fn steps(facts: &Facts<'_>, at: &[usize], text: &str) -> String {
+    let scripted: Vec<_> = at
+        .iter()
+        .copied()
+        .filter(|&i| facts.wallets[i].taproot)
+        .collect();
+    let note = if scripted.is_empty() {
+        String::new()
+    } else {
+        words::TAPROOT_STEP.replace("<w>", &wallet_names(facts, &scripted))
+    };
+    text.replace("<device>", &note)
+}
+
 fn wallet_names(facts: &Facts<'_>, at: &[usize]) -> String {
     and_list(
         &at.iter()
@@ -819,7 +833,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         };
         money.push(format!(
             "{head}{}{sign}{eight}{}",
-            words::DATE_STEPS
+            steps(facts, &blocks.date, words::DATE_STEPS)
                 .replace("<open>", open)
                 .replace("<everything>", crate::send::EVERYTHING_LABEL)
                 .replace("<address>", &holder.address),
@@ -839,7 +853,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
             .replace("<choice>", &rest_choices(&blocks.waits));
         money.push(format!(
             "{head}{}{five}{sign}{}",
-            words::REST_STEPS
+            steps(facts, &blocks.rest, words::REST_STEPS)
                 .replace("<open>", open)
                 .replace("<address>", &holder.address),
             words::REST_STEP_EIGHT
@@ -1226,6 +1240,87 @@ pub(super) fn box_cover(
 mod tests {
     use super::*;
     use crate::kits::people::Seed;
+
+    #[test]
+    fn ts_kit_steps() {
+        let people: Vec<_> = ["Brian", "Liz"]
+            .into_iter()
+            .zip(0u8..)
+            .map(|(name, seat)| Person {
+                name: name.into(),
+                role: if seat == 0 { Role::Owner } else { Role::Heir },
+                seeds: vec![Seed {
+                    letter: if seat == 0 { 'B' } else { 'C' },
+                    seats: vec![seat],
+                }],
+            })
+            .collect();
+        let holder = Holder {
+            person: &people[1],
+            cards: 1,
+            brought: BTreeSet::new(),
+            passphrase: BTreeSet::new(),
+            arranged: false,
+            day: "Today".into(),
+            address: "example.org".into(),
+            notes: None,
+        };
+        for rest in [false, true] {
+            let lock = if rest {
+                (LockKind::Blocks, 20)
+            } else {
+                (LockKind::Height, 300)
+            };
+            let way = |seat: u8| Way {
+                spend: Spend {
+                    seats: BTreeSet::from([seat]),
+                    locks: if seat == 0 { vec![] } else { vec![lock] },
+                    sets: vec![BTreeSet::from([seat])],
+                    groups: None,
+                    known: vec![],
+                },
+                wait: (seat == 1 && rest).then_some(lock),
+                until: (seat == 1 && !rest).then_some(lock),
+                months: None,
+                reached: false,
+                newer: None,
+            };
+            let wallet = |name: &str, taproot| WalletFacts {
+                name: name.into(),
+                taproot,
+                ways: vec![way(0), way(1)],
+            };
+            for wallets in [
+                vec![wallet("Family", true)],
+                vec![wallet("Family", true), wallet("Vault", false)],
+                vec![wallet("Vault", false)],
+            ] {
+                let facts = Facts {
+                    wallets,
+                    people: &people,
+                    creator: "Brian".into(),
+                };
+                let page = cover(&facts, &holder).join(" ");
+                let insert = if facts.wallets[0].taproot {
+                    words::TAPROOT_STEP.replace("<w>", "Family")
+                } else {
+                    String::new()
+                };
+                assert!(page.contains(&format!("1. Get a signing device and a new wallet that is only yours. {insert}2. Get Refugium Wallet")),"{page}");
+                assert_eq!(
+                    page.matches("the device must be able to sign a taproot script")
+                        .count(),
+                    usize::from(!insert.is_empty())
+                );
+                assert!(
+                    facts
+                        .kinds(&BTreeSet::from([1]))
+                        .iter()
+                        .all(|k| k == &[(1, if rest { Kind::Rest } else { Kind::Date })])
+                );
+            }
+        }
+    }
 
     /// CV-03 past mr's cap. No card of the goldens has two seats that every set needs there, so
     /// the path is built here.

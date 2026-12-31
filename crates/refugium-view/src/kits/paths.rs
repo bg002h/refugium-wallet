@@ -182,17 +182,16 @@ fn heir_height(wallet: &[Spend]) -> Option<i64> {
 
 /// The kinds of the person's paths in one wallet: (path's place, kind). A path the person has no
 /// line for by kind is left out; with an open path the person opens alone, so is every locked one,
-/// and of one key's waiting times the first is the one that counts. Send does not work for a
-/// `taproot` wallet, so it has neither a date path nor a rest path.
-pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>, taproot: bool) -> Vec<(usize, Kind)> {
+/// and of one key's waiting times the first is the one that counts.
+pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>) -> Vec<(usize, Kind)> {
     let mine = |p: &Spend| !p.seats.is_disjoint(own);
     let in_open = wallet.iter().any(|p| p.locks.is_empty() && mine(p));
     let open_alone = wallet.iter().any(|p| p.locks.is_empty() && p.alone(own));
-    let height = heir_height(wallet).filter(|_| !taproot);
+    let height = heir_height(wallet);
     let open = wallet.iter().any(|p| p.locks.is_empty());
     // The key and the blocks of a rest path.
     let rest = |p: &Spend| match p.locks.as_slice() {
-        [(LockKind::Blocks, w)] if open && !taproot && (1..=0xffff).contains(w) => {
+        [(LockKind::Blocks, w)] if open && (1..=0xffff).contains(w) => {
             p.one_key(own).map(|k| (k, *w))
         }
         _ => None,

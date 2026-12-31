@@ -395,3 +395,82 @@ mod tests {
         );
     }
 }
+
+/// A notice belongs to the particular wallet on screen, never to the set as a whole.
+pub fn script_notice(r: &RestoreModel, n: &Node, at: (usize, u64)) -> Option<&'static str> {
+    let kept = r.kept(n)?;
+    let d = crate::wallet::wallet_descriptor(&kept.descriptors, at.0, at.1)?;
+    notice(&d.descriptor)
+}
+
+fn notice(descriptor: &str) -> Option<&'static str> {
+    use miniscript::{Descriptor, DescriptorPublicKey};
+    if !descriptor.starts_with("tr(") {
+        return None;
+    }
+    if let Ok(Descriptor::Tr(tr)) = descriptor.parse::<Descriptor<DescriptorPublicKey>>()
+        && tr.tap_tree().is_none()
+    {
+        return None;
+    }
+    Some(refugium_words::restore::TAPROOT_DEVICES)
+}
+
+/// Warnings above the displayed address, after any notes on receive limits.
+pub fn receive_notes(shown: bool, mut plates: Vec<String>, device: Option<&str>) -> Vec<String> {
+    if !shown {
+        return Vec::new();
+    }
+    plates.extend(device.map(str::to_owned));
+    plates
+}
+
+/// Policy notes in display order.
+pub fn policy_notes(device: Option<&str>) -> Vec<String> {
+    [
+        Some(POLICY_COLDCARD),
+        device,
+        Some(POLICY_OTHER_DEVICES),
+        Some(POLICY_PRIVACY),
+    ]
+    .into_iter()
+    .flatten()
+    .map(str::to_owned)
+    .collect()
+}
+
+#[cfg(test)]
+mod device_tests {
+    use super::*;
+    use refugium_words::restore::TAPROOT_DEVICES;
+    const COINS: &str = include_str!("../../tests/support/taproot-coins.txt");
+    #[test]
+    fn ts_receive_notice() {
+        let p1 = notice(COINS.lines().next().unwrap());
+        assert_eq!(receive_notes(true, vec![], p1), [TAPROOT_DEVICES]);
+        assert_eq!(
+            receive_notes(true, vec!["plate".into()], p1),
+            ["plate", TAPROOT_DEVICES]
+        );
+        assert!(receive_notes(false, vec!["plate".into()], p1).is_empty());
+        assert_eq!(notice("tr(unreadable"), p1);
+        assert_eq!(notice(COINS.lines().last().unwrap()), None);
+        assert_eq!(notice("wsh(pk(k))"), None);
+    }
+    #[test]
+    fn ts_policy_notice() {
+        assert_eq!(
+            policy_notes(notice(COINS.lines().next().unwrap())),
+            [
+                POLICY_COLDCARD,
+                TAPROOT_DEVICES,
+                POLICY_OTHER_DEVICES,
+                POLICY_PRIVACY
+            ]
+        );
+        assert_eq!(
+            policy_notes(notice("wsh(pk(k))")),
+            [POLICY_COLDCARD, POLICY_OTHER_DEVICES, POLICY_PRIVACY]
+        );
+    }
+}

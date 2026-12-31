@@ -766,3 +766,6 @@ pub const DEVICE_KEY_SPACE: &str =
 /// Code 1 was recognized but did not parse.
 pub const UNREADABLE_BIRTH_LINE: &str =
     "The wallet birth line cannot be read. Scan or copy the complete Wallet birth code again.";
+
+/// Device compatibility on a scripted taproot wallet.
+pub const TAPROOT_DEVICES: &str = "This is a taproot wallet. Every device that will ever sign for it, an heir's too, must be able to sign a taproot script. Their makers say these can: a Coldcard with the newest EDGE firmware, a Ledger with Bitcoin app 2.2.1 or later, a BitBox02 with firmware 9.21.0 or later, a Specter DIY with 1.9.0 or later, a Krux with 25.03.0 or later. A Jade cannot. For any other device it is not known. Put in a small sum first and send it out again with your devices, before more goes in.";

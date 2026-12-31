@@ -160,7 +160,7 @@ pub const DATE_HEAD: &str = "WHEN THE DATE HAS COME.";
 pub const DATE_HEAD_IN: &str = "WHEN THE DATE HAS COME, in <w>.";
 /// The date block after its first words, up to step 5. `<open>` is the label of Start's button,
 /// `<everything>` Send's tick box.
-pub const DATE_STEPS: &str = " 1. Get a signing device and a new wallet that is only yours. 2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
+pub const DATE_STEPS: &str = " 1. Get a signing device and a new wallet that is only yours. <device>2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
 /// Steps 6 and 7 of both blocks: the policy, the signature and the sending. `<card>` is the heading
 /// of the policy card, `<fee>`, `<build>` and `<save>` are Send's field and buttons. The names on a Coldcard and in Bitcoin Core's window are theirs.
 pub const SIGN_AND_SEND: &str = "6. Under \"<fee>\" type how many satoshis you pay for each vB: websites about Bitcoin show the number for today. Press \"<build>\" and read what it shows, then press \"<save>\". Refugium Wallet saves the payment as a file. It does not sign it or send it. On the page of the same wallet, under \"<card>\", save the policy as a file and import it on your signing device. If that device is a Coldcard, it needs EDGE firmware. Then sign the payment there: on a Coldcard, choose Settings, Multisig/Miniscript, the name of that policy, Sign PSBT. 7. Send the signed payment with the program Bitcoin Core: in its File menu choose \"Load PSBT from file…\", then press \"Broadcast Tx\". ";
@@ -176,7 +176,7 @@ pub const REST_HEAD: &str = "WHEN THE MONEY HAS RESTED LONG ENOUGH.";
 /// Its first words when the cover also has other parts.
 pub const REST_HEAD_IN: &str = "FOR MONEY THAT MUST REST, in <w>.";
 /// Steps 1 to 4 of the rest block.
-pub const REST_STEPS: &str = " Each sum counts its own blocks from the day it came in. If anyone moves it, its count starts again. 1. Get a signing device and a new wallet that is only yours. 2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
+pub const REST_STEPS: &str = " Each sum counts its own blocks from the day it came in. If anyone moves it, its count starts again. 1. Get a signing device and a new wallet that is only yours. <device>2. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
 /// Step 5 of the rest block. `<who>` is the question in Send, `<choice>` the answers of
 /// [`crate::send::an_heir_whose_money_must_rest`] in quotes, `<everything>` the tick box.
 pub const REST_STEP_FIVE: &str = "5. In Refugium Wallet open the wallet and choose Send. Under \"<who>\" choose <choice>. Tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind starts to rest again. ";
@@ -289,3 +289,6 @@ pub fn exit_code(code: impl std::fmt::Display) -> String {
     format!("exit code {code}")
 }
 pub const EVERY_WALLET: &str = "every wallet";
+
+/// Additional step for a taproot heir.
+pub const TAPROOT_STEP: &str = "For <w> the device must be able to sign a taproot script. Take a Coldcard with the newest EDGE firmware: the steps below are for it. A Ledger, a BitBox02, a Specter DIY or a Krux, each with its newest firmware, can sign such a script too, but none of them can read the policy file of step 6. A Jade cannot sign it. ";

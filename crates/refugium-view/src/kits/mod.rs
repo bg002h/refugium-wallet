@@ -559,7 +559,7 @@ impl KitsModel {
         self.read
             .wallets
             .iter()
-            .map(|w| paths::kinds(&w.paths, &own, w.taproot))
+            .map(|w| paths::kinds(&w.paths, &own))
             .collect()
     }
 
