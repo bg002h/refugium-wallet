@@ -536,6 +536,31 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         "Take the next SEED <L> plate of <name>, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]",
     ),
     (
+        care::KP_60D,
+        "Take <name>'s plate of <seed>: the SEED <L> plate that does not grow from a root plate. A SEED <L> plate that grows from a root plate does not count here. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
+        care::KP_60E,
+        "Take a SEED <L> plate of <name> that does not grow from a root plate, one whose words you have not looked for yet. A SEED <L> plate that grows from a root plate does not count here. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
+        care::KP_60F,
+        "<name> has more than one SEED <L> that grows from a root plate, and each may have no plate of its own in your box. Choose one whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]",
+    ),
+    (care::KP_61_OF, "<k> of the SEED <L> plates"),
+    (
+        care::KP_61_OF_ROOTED,
+        "<k> of the SEED <L> plates that grow from a root plate",
+    ),
+    (
+        care::KP_61_OF_OWN,
+        "<k> of the SEED <L> plates that grow from no root plate",
+    ),
+    (
+        care::KP_61_COMPARE,
+        " Compare the words to find which your box has none for.",
+    ),
+    (
         care::KP_60A,
         "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]",
     ),
