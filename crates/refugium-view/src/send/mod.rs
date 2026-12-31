@@ -26,6 +26,7 @@ pub(crate) mod rate;
 pub(crate) mod rest;
 pub(crate) mod taproot;
 pub mod texts;
+pub(crate) mod timing;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
