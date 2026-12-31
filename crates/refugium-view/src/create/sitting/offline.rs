@@ -599,7 +599,8 @@ impl CreateModel {
 
     /// Ask `mr` what consent the policy needs at `tip`, before anyone goes offline: the card is
     /// made later, with the approval's consents and no box. A tick covers the words its box
-    /// shows, as at Mint. A refusal that names no consent is left to the finalizer.
+    /// shows, as at Mint. A refusal that names no consent is returned too: the finalizer would
+    /// give it only after the sitting.
     fn ask_policy_consents(&mut self, tip: Tip) -> Result<(), String> {
         let shown = run::BoxWords {
             set_end: self.set_end.clone(),
@@ -632,7 +633,7 @@ impl CreateModel {
                 .any(|l| !l.starts_with("warning: ") && l.contains(c.flag()))
         };
         if !Consent::EVERY.iter().any(names) {
-            return Ok(());
+            return Err(lines.join("\n"));
         }
         self.note_refusal(&lines, tip);
         let words = set_end_words(&asked.panel);

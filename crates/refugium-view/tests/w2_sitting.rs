@@ -7688,6 +7688,33 @@ fn offline_one_date_twice_approves_with_no_box() {
     assert!(!ex.m.offline_approval_changed());
 }
 
+/// `mr` refuses the wallet itself, and no box accepts it: said before the sitting, not after it.
+#[test]
+fn offline_refusal_with_no_box_comes_before_the_approval() {
+    use refugium_view::create::menu::path::{Field, Unit};
+    let mut ex = example();
+    let heir = *ex.m.paths(ex.vault).last().unwrap();
+    ex.m.set_path_unit(heir, Unit::Blocks);
+    ex.m.set_field(heir, Field::Wait, "2016");
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    export_again(&mut ex.m);
+    let refused = ex.m.preview_offline_sitting(SET_END_TIP).unwrap_err();
+    assert!(refused.contains("kit spends today"), "{refused}");
+    assert_eq!(ex.m.approve_offline_sitting(SET_END_TIP), Err(refused));
+    assert!(ex.m.retained_offline_approval().is_none());
+    assert!(ex.m.consent_offers(&idle_node()).is_empty());
+
+    // A wait that `mr` takes: approved, and the finalizer makes the card.
+    ex.m.set_field(heir, Field::Wait, "4383");
+    export_again(&mut ex.m);
+    let a = approval(&mut ex.m, SET_END_TIP);
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    assert!(CreateModel::offline_request(&a, Some(&h)).is_ok());
+}
+
 #[test]
 fn offline_other_set_end_words_ask_again() {
     let (mut ex, _dir) = dated_sitting("2028-10-02");

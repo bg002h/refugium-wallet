@@ -21,7 +21,8 @@ the crates still take version 0.1.0-alpha.1.
 - Create, the offline sitting: the approval page asks for `mr`'s consents on the
   policy (the set's end, the order of paths, a seed that can spend alone and is
   also a key of a multisig) before the sitting, with `mr`'s refusal and its box,
-  and writes no approval without the tick.
+  and writes no approval without the tick. A refusal that no box accepts is shown
+  there too, and no approval is written.
 - A wallet with a wait that somebody else can spend from now (a second path of its
   policy is open at any time) no longer says "Plenty of time". Its page lists "Who
   can spend, and from when", as the page of a wallet without a wait does, and the
