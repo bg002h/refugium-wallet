@@ -132,7 +132,7 @@ One row per spec TRACE row; the test function carries the row name. The spec row
 | `vm_cannot_tell_block` | E | refugium-view / variants_move_in | 8b442e41 | skeleton `todo!()` panics | button turned off or a block naming a date/height for K4; After caption 'Full wait again'; T-VM-29 row shown; accept_deadline wrong in the inside-lead case |
 | `vm_build_d_refused` | D | refugium-view / variants_move_in | 9c52eb30 | skeleton `todo!()` panics | d(k) refusal ignored: api::address still called; button left on |
 | `vm_button_off_o_refused` | B | refugium-view / variants_move_in | 352c3e90 | skeleton `todo!()` panics | o(k) refusal ignored when e < d(k); a block drawn |
-| `vm_button_off_no_anytime` | B | refugium-view / variants_move_in | 81ea6487 | skeleton `todo!()` panics | tr( refused despite an any-time path, or a locked variant allowed |
+| `vm_button_off_no_anytime` | B | refugium-view / variants_move_in | 5ba32949 | skeleton `todo!()` panics | tr( refused despite an any-time path, or a locked variant allowed |
 | `vm_button_order` | B | refugium-view / variants_move_in | e7cab258 | skeleton `todo!()` panics | a later reason wins over the running job's line |
 | `vm_step1_picture` | C | refugium-view / variants_move_in | f88555c3 | skeleton `todo!()` panics | Before caption 'Open to your heirs now' taken from epoch e's kind (src_kind Some(Open)); Into amount_pair uses the unconfirmed sum |
 | `vm_step1_details` | C | refugium-view / variants_move_in | 067aae5c | skeleton `todo!()` panics | rows in the wrong order; the fee not subtracted in 'Arrives'; '·' replaced by ',' |
