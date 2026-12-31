@@ -1448,4 +1448,20 @@ fn rw388_kits_kp60_root_and_plate_twins() {
         let (_, end) = run(&m, al, seats, yes);
         assert_eq!(end, Screen::PutBack(want), "{origins} {yes:?}");
     }
+
+    // Seeds of two letters grow from a root: a question counts only those of its plate's letter.
+    let root_c = || {
+        "SEED C grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]"
+            .to_owned()
+    };
+    for (origins, want) in [
+        ("RPR", [root(0), own(1), root_c()]),
+        ("PRR", [own(0), root(1), root_c()]),
+        ("RRR", [roots(), roots(), root_c()]),
+    ] {
+        let (m, al) = opened(&with_c, origins);
+        let (asked, end) = run(&m, al, &with_c, &[y, y, y]);
+        assert_eq!(asked, want, "{origins} with SEED C");
+        assert!(matches!(end, Screen::Close { .. }), "{origins}: {end:?}");
+    }
 }
