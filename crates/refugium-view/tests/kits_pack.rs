@@ -1208,9 +1208,9 @@ fn rw388_kits_kp60_root_and_plate_twins() {
     const FIRST: &str = "Look in your backup box. More than one seed has the title SEED A, so compare the words. Is a plate with the same words as the plate you just read still there too? [Yes, two plates exist] [No, this is the only one]";
     const NEXT: &str = "Take the next SEED A plate of al, one whose words you have not looked for yet, and look in your backup box. Is a plate with the same words as that plate still there too? [Yes, two plates exist] [No, this is the only one]";
     // Several grow from a root: nothing says which of them is at which seat.
-    const ROOTS: &str = "al has more than one SEED A that grows from a root plate, and each may have no plate of its own in your box. Choose one whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]";
+    const ROOTS: &str = "In the kit sittings of al you typed a root plate for more than one SEED A, and each may have no plate of its own in your box. Choose one of those whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]";
     // One does, or several do, and several have a plate of their own.
-    const OWN_NEXT: &str = "Take a SEED A plate of al that does not grow from a root plate, one whose words you have not looked for yet. A SEED A plate that grows from a root plate does not count here. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, this is the only one]";
+    const OWN_NEXT: &str = "Take a SEED A plate of al for which you typed a SEED A plate in the kit sitting, not a root plate, one whose words you have not looked for yet. A SEED A plate for which you typed a root plate does not count here. If you cannot tell which plates those are, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]";
     let (first, next) = (|| FIRST.to_owned(), || NEXT.to_owned());
     let (roots, more) = (|| ROOTS.to_owned(), || OWN_NEXT.to_owned());
     // The only one that grows from a root.
@@ -1222,7 +1222,7 @@ fn rw388_kits_kp60_root_and_plate_twins() {
     // The only one with a plate of its own, beside one that grows from a root.
     let own = |s: u8| {
         format!(
-            "Take al's plate of SEED A, seat @{s}: the SEED A plate that does not grow from a root plate. A SEED A plate that grows from a root plate does not count here. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, this is the only one]"
+            "Take al's plate of SEED A, seat @{s}: the one for which you typed a SEED A plate in the kit sitting, not a root plate. A SEED A plate for which you typed a root plate does not count here. If you cannot tell which plate that is, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]"
         )
     };
     // `R`: grown from a root; `P`: its own plate. The letter in place `n` is the seed at seat @n.
@@ -1260,14 +1260,16 @@ fn rw388_kits_kp60_root_and_plate_twins() {
         if let Some(rest) = question.strip_prefix("SEED A, seat @") {
             assert!(question.contains("grows from a root plate and may have"));
             of('R').into_iter().filter(|s| *s == named(rest)).collect()
-        } else if question.contains("one whose root plate you have not looked for yet") {
+        } else if question.contains("whose root plate you have not looked for yet") {
             of('R')
         } else if let Some(rest) = question.strip_prefix("Take al's plate of SEED A, seat @") {
             // Told by what it is not, so the seat must be the only one that is so.
             let may = of('P');
             assert_eq!(may, [named(rest)], "{origins}: {question}");
             may
-        } else if question.starts_with("Take a SEED A plate of al that does not grow from a root") {
+        } else if question
+            .starts_with("Take a SEED A plate of al for which you typed a SEED A plate")
+        {
             of('P')
         } else {
             assert!(
@@ -1343,6 +1345,17 @@ fn rw388_kits_kp60_root_and_plate_twins() {
     }
 
     for (origins, want) in &table {
+        // The record knows what was typed in the sitting, not whether a seed grows from a root.
+        for q in want
+            .iter()
+            .filter(|q| q.starts_with("Take") && origins.contains('R'))
+        {
+            assert!(!q.contains("grow"), "{origins}: {q}");
+            assert!(
+                q.contains("choose No.") && q.ends_with("[No, or not sure]"),
+                "{q}"
+            );
+        }
         let n = origins.len();
         let seats: Vec<(u8, char)> = (0..n as u8).map(|s| (s, 'A')).collect();
         let (m, al) = opened(&seats, origins);
@@ -1407,13 +1420,15 @@ fn rw388_kits_kp60_root_and_plate_twins() {
             "RPP",
             &three,
             &[n, y, n],
-            unsure("SEED A, seat @0 and one of the SEED A plates that grow from no root plate"),
+            unsure(
+                "SEED A, seat @0 and one of the SEED A plates for which you typed no root plate",
+            ),
         ),
         (
             "RRP",
             &three,
             &[y, n, n],
-            unsure("one of the SEED A plates that grow from a root plate and SEED A, seat @2"),
+            unsure("one of the SEED A plates for which you typed a root plate and SEED A, seat @2"),
         ),
         (
             "RRR",

@@ -537,24 +537,24 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (
         care::KP_60D,
-        "Take <name>'s plate of <seed>: the SEED <L> plate that does not grow from a root plate. A SEED <L> plate that grows from a root plate does not count here. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, this is the only one]",
+        "Take <name>'s plate of <seed>: the one for which you typed a SEED <L> plate in the kit sitting, not a root plate. A SEED <L> plate for which you typed a root plate does not count here. If you cannot tell which plate that is, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]",
     ),
     (
         care::KP_60E,
-        "Take a SEED <L> plate of <name> that does not grow from a root plate, one whose words you have not looked for yet. A SEED <L> plate that grows from a root plate does not count here. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, this is the only one]",
+        "Take a SEED <L> plate of <name> for which you typed a SEED <L> plate in the kit sitting, not a root plate, one whose words you have not looked for yet. A SEED <L> plate for which you typed a root plate does not count here. If you cannot tell which plates those are, choose No. Look in your backup box. Is a plate with the same words as the plate you took still there too? [Yes, two plates exist] [No, or not sure]",
     ),
     (
         care::KP_60F,
-        "<name> has more than one SEED <L> that grows from a root plate, and each may have no plate of its own in your box. Choose one whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]",
+        "In the kit sittings of <name> you typed a root plate for more than one SEED <L>, and each may have no plate of its own in your box. Choose one of those whose root plate you have not looked for yet. Is that root plate still in your backup box? [Yes, it is there] [No]",
     ),
     (care::KP_61_OF, "<k> of the SEED <L> plates"),
     (
         care::KP_61_OF_ROOTED,
-        "<k> of the SEED <L> plates that grow from a root plate",
+        "<k> of the SEED <L> plates for which you typed a root plate",
     ),
     (
         care::KP_61_OF_OWN,
-        "<k> of the SEED <L> plates that grow from no root plate",
+        "<k> of the SEED <L> plates for which you typed no root plate",
     ),
     (
         care::KP_61_COMPARE,
