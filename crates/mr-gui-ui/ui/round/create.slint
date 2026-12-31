@@ -4451,6 +4451,15 @@ export component SittingGuide inherits Modal {
             if CreateBridge.sitting-legend != "": Body { text: CreateBridge.sitting-legend; }
         }
     }
+    // The card is made after the sitting with no box, so `mr`'s consents are asked here, by the
+    // button: outside the scroll area, so a box is never below the fold.
+    for c in CreateBridge.consents: TickBox {
+        label: c.label;
+        checked: c.ticked;
+        enabled: c.enabled;
+        reason: c.reason;
+        toggled => { CreateBridge.toggle-consent(c.label); }
+    }
     HorizontalLayout {
         spacing: Theme.sp-12;
         alignment: end;

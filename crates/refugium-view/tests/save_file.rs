@@ -7404,8 +7404,8 @@ fn co_texts_pinned() {
 #[test]
 fn sl5_replay_bytes_each_consent() {
     use refugium_view::create::MintReplay;
-    for i in 0..5 {
-        let mut consents = [false; 5];
+    for i in 0..6 {
+        let mut consents = [false; 6];
         consents[i] = true;
         let r = MintReplay {
             tip: refugium_node::node::Tip {
@@ -7417,7 +7417,10 @@ fn sl5_replay_bytes_each_consent() {
         };
         let b = r.to_bytes();
         assert_eq!(b[24], 1u8 << i, "consent {i}");
-        assert_eq!(MintReplay::from_bytes(&b), Some(r));
+        // The sixth consent makes the other record kind.
+        let kind = if i == 5 { 0x0014 } else { 0x000A };
+        assert_eq!(r.kind(), kind, "consent {i}");
+        assert_eq!(MintReplay::from_bytes(kind, &b), Some(r));
     }
 }
 
@@ -12335,7 +12338,7 @@ fn ordinary_texts_are_not_refused() {
         "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
         "2NBFNJTktNa7GZusGbDbGKRZTxdK9VVez3n",
         "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr",
-        "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq",
+        "md1p33ceqsqyq802gggqpsq95zdx5fvqx4zsqqqqqq99tzyzyzdv7xh9v9l9l6g8we7mqk",
         "md1zqqgqpss0ua5xjffut5cg",
     ]
     .map(str::to_owned)
@@ -12410,4 +12413,210 @@ fn a_card_minted_behind_the_overview_is_kept_or_asked_about() {
             "the card went: the window closed the file without a word and the file holds a draft"
         );
     }
+}
+
+// ---- the set-end tick is saved with the card and held again at Continue ----------------------------
+
+use refugium_view::create::RealApi;
+
+/// Build my own's Vault with two Not before dates a year apart, every key in place.
+fn set_end_wallet() -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let bob = m.add_person();
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Cosigner, true);
+    m.tick_role(bob, Role::Heir, true);
+    let carol = m.add_person();
+    m.set_person_name(carol, "Carol");
+    m.tick_role(carol, Role::Helper, true);
+    m.set_person_heir_card(bob, HeirCard::Executor(Some(carol)));
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    let add = |m: &mut CreateModel, who: &[_], kind| {
+        m.open_picker(vault);
+        for p in who {
+            m.picker_tick(*p, true);
+        }
+        m.picker_choose(kind);
+        m.picker_add().expect("the path is added")
+    };
+    add(&mut m, &[alice, bob], PathKind::Multisig);
+    let em = add(&mut m, &[alice], PathKind::Emergency);
+    let pr = add(&mut m, &[bob], PathKind::PrimaryHeir);
+    for (p, wait, date) in [(em, "61215", "2027-10-03"), (pr, "26280", "2028-10-02")] {
+        m.set_wait_on(p, true);
+        m.set_field(p, Field::Wait, wait);
+        m.set_nb_on(p, true);
+        m.set_nb_mode(p, NbMode::Date);
+        m.set_field(p, Field::NotBefore, date);
+        assert_eq!(m.field_refusal(p, Field::NotBefore), None, "{date}");
+    }
+    support::records_everywhere(&mut m);
+    for (seed, letter) in m.build_seeds().into_iter().zip(['H', 'I', 'J', 'K']) {
+        m.set_seed_letter(seed, letter);
+    }
+    for s in 0..m.seat_count() {
+        let word = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
+        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
+    }
+    m.set_sibling_tick(true);
+    m
+}
+
+/// With a second refuge `mr`'s set-end line names the shape, which its output for the
+/// made card does not. The box must keep the refusal's words across a save and a
+/// reopening, or the next Make would ask again.
+#[test]
+fn set_end_reopened_wallet_keeps_its_words() {
+    let dir = scratch("set-end-reopen-words");
+    let svc = std_p1b(&dir);
+    let path = dir.join("w.dat");
+    let mut m = set_end_wallet();
+    let [alice, bob, ..] = m.people()[..] else {
+        panic!("three people")
+    };
+    let everyday = m.add_refuge(Band::Middle).unwrap();
+    m.open_picker(everyday);
+    m.picker_tick(alice, true);
+    m.picker_tick(bob, true);
+    m.picker_choose(PathKind::Multisig);
+    m.picker_add().expect("the path is added");
+    m.set_needs_tick(everyday, true);
+    support::records_everywhere(&mut m);
+    for s in 0..m.seat_count() {
+        let word = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
+        m.edit_key(s, menu_records::record(word, s as u32));
+    }
+    m.set_sibling_tick(true);
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let (mut node, sc) = connected();
+    let tip = json!({
+        "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+        "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::AcceptSetEnd,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some(), "{:?}", m.job_text());
+    let strings = m.minted().unwrap().strings.clone();
+    let label = m.consent_offers(&node)[0].label.clone();
+    assert!(label.contains("shape 0: "), "{label}");
+    assert!(mint_save(&mut session, &m), "the Mint saves at once");
+    let mut none = RestoreModel::new();
+    let Closing::Ended = session.press_close_with(&mut m, &mut none) else {
+        panic!("nothing is due")
+    };
+    session.close();
+
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    press_and_run(&mut session, &mut create, &RealApi);
+    assert_eq!(create.minted().expect("made again").strings, strings);
+    let (mut node, sc) = connected();
+    assert_eq!(create.consent_offers(&node)[0].label, label);
+    sc.reply(Method::GetBlockchainInfo, tip);
+    let mut core = sc.clone();
+    big(|| create.mint(&mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    assert!(
+        create.consent_ticked(Consent::AcceptSetEnd),
+        "the same words are not asked again"
+    );
+    assert_eq!(create.minted().expect("made").strings, strings);
+}
+
+#[test]
+fn set_end_save_and_open_again() {
+    use refugium_view::create::MintReplay;
+    let dir = scratch("set-end-reopen");
+    let svc = std_p1b(&dir);
+    let path = dir.join("w.dat");
+    let mut m = set_end_wallet();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let (mut node, sc) = connected();
+    let tip = json!({
+        "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+        "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let mut core = sc.clone();
+    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    assert!(m.minted().is_none(), "refused without the tick");
+    sc.reply(Method::GetBlockchainInfo, tip);
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::AcceptSetEnd,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some(), "{:?}", m.job_text());
+    let strings = m.minted().unwrap().strings.clone();
+    let label = m.consent_offers(&node)[0].label.clone();
+    assert!(mint_save(&mut session, &m), "the Mint saves at once");
+    let mut none = RestoreModel::new();
+    let Closing::Ended = session.press_close_with(&mut m, &mut none) else {
+        panic!("nothing is due")
+    };
+    session.close();
+
+    // The six-consent form has its own record kind; the five-consent kind is not written.
+    let items = peek(&svc, &path);
+    assert!(recs_of(&items[0], 0x000A).is_empty());
+    let replay = recs_of(&items[0], 0x0014);
+    assert_eq!(replay.len(), 1);
+    assert_eq!(replay[0].data, replay_bytes(NOW, 0x20));
+    assert!(MintReplay::from_bytes(0x000A, &replay[0].data).is_none());
+    for bit in [0x40u8, 0x80] {
+        assert!(MintReplay::from_bytes(0x0014, &replay_bytes(NOW, bit)).is_none());
+    }
+
+    let (mut session, mut create, _restore) = open_asked(&svc, &path);
+    press_and_run(&mut session, &mut create, &RealApi);
+    assert_eq!(create.current_step(), 6);
+    assert_eq!(create.minted().expect("made again").strings, strings);
+    assert!(create.consent_ticked(Consent::AcceptSetEnd));
+    let (node, _) = connected();
+    let offers = create.consent_offers(&node);
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].label, label, "the same words after Continue");
+    assert!(create.save_gate().enabled);
+
+    // Two replay records, one of each form, do not continue.
+    let mut both = peek(&svc, &path);
+    both[0].records.push(Record {
+        kind: 0x000A,
+        tier: 2,
+        data: replay_bytes(NOW, 0),
+    });
+    let other = path.with_file_name("both.dat");
+    file_of(&svc, &other, both);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &other, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.reopen_question().is_none(), "no Continue question");
+    assert!(session.item_on_restore());
 }

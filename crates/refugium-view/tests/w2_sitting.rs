@@ -4237,7 +4237,7 @@ fn typed_values_that_fit_the_node_do_not_ask() {
 #[test]
 fn approval_records_where_the_chain_reference_came_from() {
     use refugium_view::create::sitting::ChainRef;
-    let (ex, _dir) = offline_rig();
+    let (mut ex, _dir) = offline_rig();
     let node = tip_at(200_000, NOW - 600);
     // The synced node's own values: from the node.
     let a =
@@ -7547,4 +7547,394 @@ fn f10_scan_start_must_have_been_processed() {
         let (_, rescans) = f10_at_processed(&m, 200_010, true, false, processed, true);
         assert_eq!(rescans, vec![start]);
     }
+}
+
+// ---- the consents `mr` asks of the policy, offered before the approval ------------------
+
+use refugium_view::create::Consent;
+
+/// The tip the offline rows approve at.
+const SET_END_TIP: Tip = Tip {
+    blocks: 200_000,
+    mediantime: NOW - 600,
+};
+
+/// Alice and Bob's vault with a Secondary heir path, its two last paths dated, the plan exported.
+fn dated_sitting(second: &str) -> (Ex, TempDir) {
+    use refugium_view::create::menu::path::NbMode;
+    let mut ex = example();
+    let (vault, d) = (ex.vault, person(&mut ex.m, "Dave", &[Role::Heir]));
+    add_path(&mut ex.m, vault, &[d], PathKind::SecondaryHeir);
+    let paths = ex.m.paths(vault);
+    for p in &paths[paths.len() - 2..] {
+        ex.m.set_nb_on(*p, true);
+        ex.m.set_nb_mode(*p, NbMode::Date);
+    }
+    set_dates(&mut ex, ["2027-10-03", second]);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    export_again(&mut ex.m);
+    (ex, dir)
+}
+
+/// The dates of the vault's last two paths.
+fn set_dates(ex: &mut Ex, dates: [&str; 2]) {
+    use refugium_view::create::menu::path::Field;
+    let paths = ex.m.paths(ex.vault);
+    for (p, date) in paths[paths.len() - 2..].iter().zip(dates) {
+        ex.m.set_field(*p, Field::NotBefore, date);
+    }
+}
+
+fn export_again(m: &mut CreateModel) {
+    use refugium_view::create::RealApi;
+    let out = m.export_plan(&idle_node(), &RealApi);
+    assert!(
+        matches!(out, ExportOutcome::Written(_) | ExportOutcome::Unchanged(_)),
+        "{out:?}"
+    );
+}
+
+/// The set-end box's words, from the lines `mr` printed.
+fn set_end_words_of(mr: &str) -> String {
+    let lines: Vec<&str> = mr
+        .lines()
+        .map(|l| l.strip_prefix("mr: ").unwrap_or(l))
+        .filter(|l| l.contains("before the tip plus the horizon ("))
+        .collect();
+    let why = mr
+        .lines()
+        .find_map(|l| l.strip_prefix("why: "))
+        .expect("mr says why");
+    assert!(!lines.is_empty(), "{mr}");
+    format!("I accept: {}; {why}.", lines.join("; "))
+}
+
+/// No approval is written; `mr` says why; its box is offered, unticked and enabled.
+fn offline_asks(m: &mut CreateModel, tip: Tip) -> String {
+    let why = m.preview_offline_sitting(tip).unwrap_err();
+    assert_eq!(m.approve_offline_sitting(tip).unwrap_err(), why);
+    assert!(m.retained_offline_approval().is_none(), "no approval");
+    let offers = m.consent_offers(&idle_node());
+    assert_eq!(
+        offers.iter().map(|o| o.consent).collect::<Vec<_>>(),
+        [Consent::AcceptSetEnd]
+    );
+    assert!(!offers[0].ticked, "never ticked by itself");
+    assert!(offers[0].gate.enabled, "{:?}", offers[0].gate.reason);
+    let label = offers[0].label.to_string();
+    assert_eq!(label, set_end_words_of(&why));
+    label
+}
+
+/// The holder ticks a box at the offline step: no Mint runs.
+fn offline_tick(m: &mut CreateModel, c: Consent) {
+    let call = m.begin_consent(c, &mut idle_node()).expect("may be ticked");
+    assert!(call.is_none(), "no Mint before the hand-back");
+}
+
+fn approval(m: &mut CreateModel, tip: Tip) -> serde_json::Value {
+    let path = m.approve_offline_sitting(tip).expect("approved");
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn offline_set_end_box_comes_before_the_approval() {
+    let (mut ex, _dir) = dated_sitting("2028-10-02");
+    assert!(ex.m.consent_offers(&idle_node()).is_empty());
+    let label = offline_asks(&mut ex.m, SET_END_TIP);
+    assert!(label.contains("slot 0 ends at epoch "), "{label}");
+    offline_tick(&mut ex.m, Consent::AcceptSetEnd);
+    let shown = ex.m.preview_offline_sitting(SET_END_TIP).expect("ticked");
+    assert_eq!(shown["consents"][5], true);
+    let a = approval(&mut ex.m, SET_END_TIP);
+    assert_eq!(a["consents"][5], true);
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let core =
+        CreateModel::offline_request(&a, Some(&h)).expect("the card is made")["core"].clone();
+    assert!(!core["card"].as_array().unwrap().is_empty());
+
+    // The import keeps the box's words, and its tick takes the card back with no Mint.
+    let packet = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert_eq!(ex.m.consent_offers(&idle_node())[0].label, label);
+    ex.m.untick_consent(Consent::AcceptSetEnd);
+    let mut node = synced_node();
+    let call =
+        ex.m.begin_consent(Consent::AcceptSetEnd, &mut node)
+            .unwrap();
+    assert!(call.is_none(), "the imported card is taken back");
+    assert!(ex.m.minted().is_some());
+}
+
+#[test]
+fn offline_one_date_twice_approves_with_no_box() {
+    let (mut ex, _dir) = dated_sitting("2028-10-02");
+    offline_asks(&mut ex.m, SET_END_TIP);
+    offline_tick(&mut ex.m, Consent::AcceptSetEnd);
+    // Moved so that nothing ends early: approved, the tick and its box gone.
+    set_dates(&mut ex, ["2028-10-02", "2028-10-02"]);
+    export_again(&mut ex.m);
+    let a = approval(&mut ex.m, SET_END_TIP);
+    assert_eq!(a["consents"][5], false);
+    assert!(ex.m.consent_offers(&idle_node()).is_empty());
+    assert!(!ex.m.offline_approval_changed());
+}
+
+/// `mr` refuses the wallet itself, and no box accepts it: said before the sitting, not after it.
+#[test]
+fn offline_refusal_with_no_box_comes_before_the_approval() {
+    use refugium_view::create::menu::path::{Field, Unit};
+    let mut ex = example();
+    let heir = *ex.m.paths(ex.vault).last().unwrap();
+    ex.m.set_path_unit(heir, Unit::Blocks);
+    ex.m.set_field(heir, Field::Wait, "2016");
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    export_again(&mut ex.m);
+    let refused = ex.m.preview_offline_sitting(SET_END_TIP).unwrap_err();
+    assert!(refused.contains("kit spends today"), "{refused}");
+    assert_eq!(ex.m.approve_offline_sitting(SET_END_TIP), Err(refused));
+    assert!(ex.m.retained_offline_approval().is_none());
+    assert!(ex.m.consent_offers(&idle_node()).is_empty());
+
+    // A wait that `mr` takes: approved, and the finalizer makes the card.
+    ex.m.set_field(heir, Field::Wait, "4383");
+    export_again(&mut ex.m);
+    let a = approval(&mut ex.m, SET_END_TIP);
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    assert!(CreateModel::offline_request(&a, Some(&h)).is_ok());
+}
+
+#[test]
+fn offline_other_set_end_words_ask_again() {
+    let (mut ex, _dir) = dated_sitting("2028-10-02");
+    let first = offline_asks(&mut ex.m, SET_END_TIP);
+    offline_tick(&mut ex.m, Consent::AcceptSetEnd);
+    approval(&mut ex.m, SET_END_TIP);
+
+    set_dates(&mut ex, ["2027-10-03", "2029-10-01"]);
+    ex.m.discard_offline_approval().unwrap();
+    export_again(&mut ex.m);
+    let second = offline_asks(&mut ex.m, SET_END_TIP);
+    assert_ne!(first, second);
+    offline_tick(&mut ex.m, Consent::AcceptSetEnd);
+    ex.m.preview_offline_sitting(SET_END_TIP).expect("ticked");
+
+    // A year on, `mr` names one more line.
+    let later = Tip {
+        blocks: 252_560,
+        mediantime: SET_END_TIP.mediantime + 31_536_000,
+    };
+    let third = offline_asks(&mut ex.m, later);
+    assert_ne!(second, third);
+}
+
+/// The order-of-paths consent is asked of the policy too.
+#[test]
+fn offline_reorder_slot_box_comes_before_the_approval() {
+    use refugium_view::create::Level;
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[a], PathKind::Multisig);
+    add_path(&mut m, vault, &[a], PathKind::Emergency);
+    add_path(&mut m, vault, &[b], PathKind::PrimaryHeir);
+    add_path(&mut m, vault, &[c], PathKind::SecondaryHeir);
+    m.set_level(Level::Advanced);
+    m.set_refuge_classic(vault, true);
+    all_to(&mut m, Make::Draws);
+    m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    m.choose_sitting_folder(dir.path());
+    export_again(&mut m);
+    let why = m.preview_offline_sitting(SET_END_TIP).unwrap_err();
+    assert!(why.contains("override: --reorder-slot"), "{why}");
+    assert!(m.retained_offline_approval().is_none(), "no approval");
+    let offers = m.consent_offers(&idle_node());
+    assert_eq!(
+        offers.iter().map(|o| o.consent).collect::<Vec<_>>(),
+        [Consent::ReorderSlot]
+    );
+    assert!(offers[0].gate.enabled, "{:?}", offers[0].gate.reason);
+    offline_tick(&mut m, Consent::ReorderSlot);
+    let approved = approval(&mut m, SET_END_TIP);
+    assert_eq!(approved["consents"][1], true);
+    let h = handback_for(m.exported_plan().unwrap(), &[], false);
+    CreateModel::offline_request(&approved, Some(&h)).expect("the card is made");
+}
+
+/// An earlier approval taken back brings its own words with its tick.
+#[test]
+fn offline_kept_approval_shows_the_words_it_covers() {
+    let (mut ex, _dir) = dated_sitting("2028-10-02");
+    let first = offline_asks(&mut ex.m, SET_END_TIP);
+    offline_tick(&mut ex.m, Consent::AcceptSetEnd);
+    approval(&mut ex.m, SET_END_TIP);
+    ex.m.discard_offline_approval().unwrap();
+    let later = Tip {
+        blocks: 252_560,
+        mediantime: SET_END_TIP.mediantime + 31_536_000,
+    };
+    assert_ne!(offline_asks(&mut ex.m, later), first);
+    assert!(ex.m.keep_earlier_offline_approval());
+    let offers = ex.m.consent_offers(&idle_node());
+    assert!(offers[0].ticked);
+    assert_eq!(offers[0].label, first);
+}
+
+/// The same for the seeds: an approval taken back shows the seeds it covers, not the ones a
+/// later look named.
+#[test]
+fn offline_kept_approval_shows_the_seeds_it_covers() {
+    let mut ex = example();
+    let second = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, second, &[ex.a], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    ex.m.set_needs_tick(second, true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    export_again(&mut ex.m);
+    assert!(ex.m.preview_offline_sitting(SET_END_TIP).is_err());
+    let one = ex.m.consent_offers(&idle_node())[0].label.to_string();
+    offline_tick(&mut ex.m, Consent::HotColdSeed);
+    approval(&mut ex.m, SET_END_TIP);
+    ex.m.discard_offline_approval().unwrap();
+
+    let third = ex.m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut ex.m, third, &[ex.b], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_needs_tick(third, true);
+    export_again(&mut ex.m);
+    assert!(ex.m.preview_offline_sitting(SET_END_TIP).is_err());
+    assert_ne!(ex.m.consent_offers(&idle_node())[0].label, one);
+    // Ticked, but no approval made with it.
+    offline_tick(&mut ex.m, Consent::HotColdSeed);
+
+    ex.m.remove_refuge(third);
+    all_to(&mut ex.m, Make::Draws);
+    export_again(&mut ex.m);
+    assert!(ex.m.keep_earlier_offline_approval(), "the same plan again");
+    let offers = ex.m.consent_offers(&idle_node());
+    assert!(offers[0].ticked);
+    assert_eq!(offers[0].label, one);
+}
+
+/// With two refuges `mr` names the shape in its refusal. The box keeps those words over the
+/// import, so a later Mint of the same wallet asks nothing new.
+#[test]
+fn offline_import_keeps_the_words_the_box_showed() {
+    let (mut ex, _dir) = dated_sitting("2028-10-02");
+    let second = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_needs_tick(second, true);
+    export_again(&mut ex.m);
+    let label = offline_asks(&mut ex.m, SET_END_TIP);
+    assert!(label.contains("shape 0: "), "{label}");
+    offline_tick(&mut ex.m, Consent::AcceptSetEnd);
+    let a = approval(&mut ex.m, SET_END_TIP);
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert_eq!(ex.m.consent_offers(&idle_node())[0].label, label);
+}
+
+/// A seed that can spend alone and is also a key of a multisig is one key at both places, so
+/// `mr` asks for it from the policy: the box comes before the approval too, and covers the
+/// seeds it names.
+#[test]
+fn offline_hot_cold_box_comes_before_the_approval() {
+    let mut ex = example();
+    let second = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, second, &[ex.a], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    ex.m.set_needs_tick(second, true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    export_again(&mut ex.m);
+    let ask = |m: &mut CreateModel| {
+        let why = m.preview_offline_sitting(SET_END_TIP).unwrap_err();
+        assert!(why.contains("--hot-cold-seed"), "{why}");
+        assert!(m.retained_offline_approval().is_none(), "no approval");
+        let offers = m.consent_offers(&idle_node());
+        assert_eq!(
+            offers.iter().map(|o| o.consent).collect::<Vec<_>>(),
+            [Consent::HotColdSeed]
+        );
+        assert!(!offers[0].ticked, "never ticked by itself");
+        assert!(offers[0].gate.enabled, "{:?}", offers[0].gate.reason);
+        offers[0].label.to_string()
+    };
+    let one = ask(&mut ex.m);
+    assert!(one.contains("Alice") && !one.contains("Bob"), "{one}");
+    offline_tick(&mut ex.m, Consent::HotColdSeed);
+    let a = approval(&mut ex.m, SET_END_TIP);
+    assert_eq!(a["consents"][4], true);
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    CreateModel::offline_request(&a, Some(&h)).expect("the card is made");
+
+    // Another seed joins them: asked again, unticked, naming both.
+    ex.m.discard_offline_approval().unwrap();
+    let third = ex.m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut ex.m, third, &[ex.b], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_needs_tick(second, true);
+    ex.m.set_needs_tick(third, true);
+    export_again(&mut ex.m);
+    let two = ask(&mut ex.m);
+    assert_ne!(one, two);
+    assert!(two.contains("Alice") && two.contains("Bob"), "{two}");
+    offline_tick(&mut ex.m, Consent::HotColdSeed);
+
+    // No seed at two places any more: approved, the tick and its box gone.
+    ex.m.remove_refuge(third);
+    ex.m.remove_refuge(second);
+    all_to(&mut ex.m, Make::Draws);
+    export_again(&mut ex.m);
+    assert_eq!(approval(&mut ex.m, SET_END_TIP)["consents"][4], false);
+    assert!(ex.m.consent_offers(&idle_node()).is_empty());
+
+    // Both back; ticked, and the box keeps its words over the import.
+    ex.m.discard_offline_approval().unwrap();
+    let second = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, second, &[ex.a], PathKind::Multisig);
+    let third = ex.m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut ex.m, third, &[ex.b], PathKind::Multisig);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_needs_tick(second, true);
+    ex.m.set_needs_tick(third, true);
+    export_again(&mut ex.m);
+    assert_eq!(ask(&mut ex.m), two);
+    offline_tick(&mut ex.m, Consent::HotColdSeed);
+    let a = approval(&mut ex.m, SET_END_TIP);
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert_eq!(ex.m.consent_offers(&idle_node())[0].label, two);
 }

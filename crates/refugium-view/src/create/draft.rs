@@ -387,6 +387,8 @@ impl CreateModel {
             now: _,
             letters,
             refusal_tip: _,
+            set_end: _,
+            hot_cold: _,
             picker: _,
             editor: _,
             plane_notices: _,

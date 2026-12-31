@@ -4711,6 +4711,7 @@ fn create_request_fields_exhaustive() {
             addendum_to,
             supersedes,
             replace,
+            accept_kept_seed,
             card,
             no_other_addenda,
             no_other_retired_cards,
@@ -4789,6 +4790,7 @@ fn create_request_fields_exhaustive() {
         assert_eq!(*addendum_to, d.addendum_to, "{case}");
         assert_eq!(*supersedes, d.supersedes, "{case}");
         assert_eq!(*replace, d.replace, "{case}");
+        assert_eq!(*accept_kept_seed, d.accept_kept_seed, "{case}");
         assert_eq!(*card, d.card, "{case}");
         assert_eq!(*no_other_addenda, d.no_other_addenda, "{case}");
         assert_eq!(*no_other_retired_cards, d.no_other_retired_cards, "{case}");

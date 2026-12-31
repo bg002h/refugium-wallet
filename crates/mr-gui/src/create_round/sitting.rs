@@ -298,14 +298,18 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             refresh_a6_typed(&app, &c);
             return;
         };
-        let preview = c.borrow().model.preview_offline_chain(&chain);
+        let preview = c.borrow_mut().model.preview_offline_chain(&chain);
         match preview {
             Ok(v) => {
                 c.borrow_mut().sit.offline_preview = Some(v);
                 bridge.set_offline_message("".into());
                 bridge.invoke_approve_offline();
             }
-            Err(e) => bridge.set_offline_message(e.into()),
+            Err(e) => {
+                bridge.set_offline_message(e.into());
+                // A refusal that asks for a consent offers its box here.
+                redraw(&w, &c);
+            }
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());

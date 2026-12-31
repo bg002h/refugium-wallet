@@ -12,6 +12,7 @@ use refugium_node::identity::Identity;
 use refugium_node::job::{JobEnd, JobRun};
 use refugium_node::node::{Clock, Ticket, Tip};
 
+use super::{Consent, set_end_words};
 use crate::mr_panel::Panel;
 
 /// Default network used by the standalone Signet examples.
@@ -55,8 +56,8 @@ pub(crate) struct Inputs {
     pub(crate) heir_card: Vec<String>,
     pub(crate) keys: Vec<String>,
     /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`,
-    /// `hot_cold_seed`.
-    pub(crate) consents: [bool; 5],
+    /// `hot_cold_seed`, `accept_set_end`.
+    pub(crate) consents: [bool; 6],
     /// Build my own: the Creator's seed letter M and emergency key letter E, as the
     /// request's seat map has them (S6-4).
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
@@ -160,6 +161,26 @@ pub(crate) const SHAPES_FILE_TEXT: &str = refugium_words::create::SHAPES_FILE_TE
 const SECONDARY_DATE_GAP: u64 = 39_321_000;
 
 impl Inputs {
+    /// What the `hot_cold_seed` box says for a Mint at `tip`: the seeds, or the flag when
+    /// the wallet names none ([`CreateModel::hot_cold_label`] at the same tip).
+    pub(super) fn hot_cold_words(&self, tip: Tip) -> String {
+        self.shapes
+            .as_ref()
+            .and_then(|s| {
+                let seeds = crate::create::menu::consent::hot_cold_seeds(
+                    &s.people,
+                    &s.plane,
+                    tip.blocks,
+                    tip.mediantime,
+                    s.now,
+                );
+                (!seeds.is_empty()).then(|| {
+                    crate::create::menu::consent::hot_cold_label(&s.people, &s.plane, &seeds)
+                })
+            })
+            .unwrap_or_else(|| Consent::HotColdSeed.flag().to_owned())
+    }
+
     /// Build my own, before the call (S4-9): the text of the first Secondary
     /// heir path whose Date lies under [`SECONDARY_DATE_GAP`] s past the
     /// tip's time, in refuge and path order.
@@ -314,8 +335,10 @@ impl Inputs {
             lockup_slot,
             lockup_no_window,
             hot_cold_seed,
+            accept_set_end,
         ] = self.consents;
         r.hot_cold_seed = hot_cold_seed;
+        r.accept_set_end = accept_set_end;
         r.same_seed = same_seed;
         r.reorder_slot = reorder_slot;
         r.lockup_slot = lockup_slot;
@@ -466,6 +489,110 @@ pub(super) fn mint_at_tip(
     Ok(call(api, request, Some(tip), &inputs.stdin()))
 }
 
+/// The consents whose box says what they accept. A tick of one covers only those words.
+const WORDED: [Consent; 2] = [Consent::AcceptSetEnd, Consent::HotColdSeed];
+
+/// The words the worded boxes showed when the Mint was pressed.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct BoxWords {
+    pub(crate) set_end: Option<String>,
+    pub(crate) hot_cold: Option<String>,
+}
+
+/// Whether this refusal asks for `hot_cold_seed`.
+pub(super) fn asks_hot_cold(panel: &Panel) -> bool {
+    let flag = Consent::HotColdSeed.flag();
+    panel.lines().iter().any(|l| l.text.contains(flag))
+}
+
+/// A call at `tip` as the holder ticked it, `mr` asked through `mr`. A ticked worded box covers only the words it
+/// showed (`shown`), so `mr` is asked without its consent first. A refusal that asks for it
+/// with those very words is answered with it; any other refusal is the result. A card `mr`
+/// makes without a consent is returned as made without it. With the call, the consents it was
+/// made with: for a refusal, the ticked ones.
+///
+/// `hot_cold_seed`'s words are the wallet's, naming every seed: `mr`'s refusal names one pair.
+pub(super) fn as_ticked(
+    inputs: &Inputs,
+    tip: Tip,
+    shown: &BoxWords,
+    mr: &dyn Fn(&Inputs) -> Result<Called, String>,
+) -> Result<(Called, [bool; 6]), String> {
+    let mut ask = inputs.clone();
+    for c in WORDED {
+        ask.consents[c.index()] = false;
+    }
+    loop {
+        let asked = mr(&ask)?;
+        if asked.code == 0 {
+            return Ok((asked, ask.consents));
+        }
+        let mut more = false;
+        for c in WORDED {
+            let i = c.index();
+            if !inputs.consents[i] || ask.consents[i] {
+                continue;
+            }
+            let (now, box_said) = match c {
+                Consent::AcceptSetEnd => (set_end_words(&asked.panel), &shown.set_end),
+                _ => (
+                    asks_hot_cold(&asked.panel).then(|| inputs.hot_cold_words(tip)),
+                    &shown.hot_cold,
+                ),
+            };
+            if now.is_none() {
+                continue;
+            }
+            if now != *box_said {
+                return Ok((asked, inputs.consents));
+            }
+            ask.consents[i] = true;
+            more = true;
+        }
+        if !more {
+            return Ok((asked, inputs.consents));
+        }
+    }
+}
+
+/// What `mr` answers for the policy at `tip` before any key exists: each seat holds the
+/// stand-in key `mr` itself gives a keyless policy, and no key or seed record is sent. What
+/// `mr` asks of the policy reads here, a seat used at two places included; that two seats hold
+/// the same seed (`same_seed`) cannot, as no seed is known.
+pub(super) fn policy_call(inputs: &Inputs, seats: usize, tip: Tip) -> Result<Called, String> {
+    let network = crate::restore::session_network();
+    let keys = (0..seats)
+        .map(|j| {
+            let j = u32::try_from(j).map_err(|e| e.to_string())?;
+            let key = mr_codec::template::synthetic_key(j, network).map_err(|e| e.to_string())?;
+            Ok(format!("@{j}={key}"))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let mut req = inputs.request(Some(tip), false);
+    if inputs.needs_shapes() && req.shapes.is_none() {
+        return Err(SHAPES_FILE_TEXT.to_owned());
+    }
+    req.keys.keys = keys;
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(scope, move || {
+                call(&crate::create::RealApi, req, Some(tip), "")
+            })
+            .map_err(|e| e.to_string())?
+            .join()
+            .map_err(|_| refugium_words::create::MR_DID_NOT_FINISH.to_owned())
+    })
+}
+
+/// The words `mr` has for the set ending early at `tip`, asked without the consent for it.
+pub(super) fn set_end_asked(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Option<String> {
+    let mut without = inputs.clone();
+    without.consents[Consent::AcceptSetEnd.index()] = false;
+    let asked = mint_at_tip(&without, tip, api).ok()?;
+    set_end_words(&asked.panel)
+}
+
 /// W2-11 item 2: the Mint's request again at `tip` with `root_label_set_id`; `Err` is the
 /// refusal text when a working file could not be written (no call is made).
 pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Result<Called, String> {
@@ -513,6 +640,8 @@ pub struct MintCall {
     pub(crate) generation: Identity,
     /// The model's clock when the job started (the replay record's).
     pub(crate) now: u64,
+    /// The words the worded boxes showed ([`as_ticked`]).
+    pub(crate) shown: BoxWords,
 }
 
 impl MintCall {
@@ -539,7 +668,7 @@ pub struct MintDone {
     pub(crate) generation: Identity,
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
-    pub(crate) consents: [bool; 5],
+    pub(crate) consents: [bool; 6],
     /// The Creator's letters (M, E) the call was made with (S6-4).
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: the refusal made before the call, which was not made.
@@ -564,21 +693,27 @@ pub fn run_mint(
         wallet,
         generation,
         now,
+        shown,
     } = c;
-    let consents = inputs.consents;
+    let mut consents = inputs.consents;
     let creator_letters = inputs.creator_letters;
     let mut refusal = None;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let result = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => match mint_at_tip(&inputs, tip, api) {
-                Ok(result) => Some(result),
-                Err(reason) => {
-                    refusal = Some(reason);
-                    None
+            (Ok(_), Some(tip)) => {
+                match as_ticked(&inputs, tip, &shown, &|i| mint_at_tip(i, tip, api)) {
+                    Ok((result, made_with)) => {
+                        consents = made_with;
+                        Some(result)
+                    }
+                    Err(reason) => {
+                        refusal = Some(reason);
+                        None
+                    }
                 }
-            },
+            }
             _ => None,
         };
         (run.end(), result)

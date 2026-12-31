@@ -1264,12 +1264,12 @@ fn restore_not_everything_compared_line_above_the_fold() {
 /// show the result, with no mark at steps 3 and 5.
 #[test]
 fn restore_card_with_keys_names_the_seats_without_a_plate() {
-    const CARD_WITH_KEYS: &str = "mr1p7maa3gqy9qqsyzqppyh6hkvsqyzpqqxppsgsc97vgmrx43fk5fqxdaspzh993tc0qnp7g8qr5kcvgyeltt mr1p7maa3gxstu2g6s5k0utaksw7zlq8kkfgld0ltjkgga7j3h6g25xffsza9sstn7zcy4nase45nt98vuh0zy mr1p7maa3gfwk2u6mtzqhhmesjqe3fvs4lr2v2tf7gy38rz56xq6mdusjc5k3gy3wqshs7j495phsxjjujtgud mr1p7maa3gd7nqaq6lnn27tw3nrn59ss7z32jqdaylxnjyq644ks5yrsl7v8ajdjw6e3nmftxs9wzna8tnyxll mr1p7maa3gs7uplhnd74pkhkah8453e92lmvltrgry035euyg0py6jps5jl8hdx6zxqywwrvgy4648atvwdnep mr1p7maa3gk8h9f8gptkppt00qe58x82f2psz9ln2sm2vhdd99t82kfpg68e63zl9qttlqnw988fgt2v5np";
+    const CARD_WITH_KEYS: &str = "mr1p6mvgpgqy9qqsyzqppyh6hkvsqyzpqqxppsgsc97vgmrx43fk5fqxdaspzh99ntelqqqqqqqyshd3359cgj60at mr1p6mvgpgxru3g979ydg2t8797mg80p0srmty50khl4etyywlfgmay92ry5cpwjcg9elpvz2e7cq3zdkga43fpmkv mr1p6mvgpgfwk2u6mtzqhhmesjqe3fvs4lr2v2tf7gy38rz5sqqqqqz3sxkm0yyk9952pytsy9u8sfwzrmkdcwmm5a mr1p6mvgpgd922lfswsd0ee409hge3e6zcg0pg4fqx7j0nfezqd26mg2zpc0lxr7exe8dvcea54nq7slvywz5nn4zx mr1p6mvgpgs7uplhnd74pkhkah85qqqqqqdywf2h7m86c6qerudx0pzrcfx5sv9yheamfks3sprns58laqfc5qw27t mr1p6mvgpg5xc3rmj5n5q4mqs4hhsv6rnr4y4qcpzle4gd4xtkkjj4n4tys5druag30js94lslawdc9hevu465";
     const SEATS: &str = "Not checked: the key plates of seat @0 (SEED B), seat @1 (SEED C) and seat @2 (SEED F). No plate or key record of these seats was compared, so their plates can be wrong, unreadable or missing. Add them at step 3 of Restore and check again.";
     let sc = script();
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
-    b.invoke_edit_digest("5224367b3a733b98".into());
+    b.invoke_edit_digest("c915607e26b717b7".into());
     b.invoke_edit_card(CARD_WITH_KEYS.replace(' ', "\n").into());
     assert!(b.invoke_open_step(5));
     check_unless_auto(&app);
@@ -1728,7 +1728,7 @@ fn restore_entry_fields_refuse_a_seedqr() {
 // ---- RS-04: private keys (kits slice 1 spec section 11) -----------------------
 
 /// An `md1` string (public).
-const MD1: &str = "md1pesneqsqyq802gggqpsq95zdx5fvqz4qs54vgsgsf4nc6u4s946ka89vmlgdhsmq";
+const MD1: &str = "md1p33ceqsqyq802gggqpsq95zdx5fvqx4zsqqqqqq99tzyzyzdv7xh9v9l9l6g8we7mqk";
 
 /// Whether any record holds `text`.
 fn records_hold(records: &[Record], text: &str) -> bool {

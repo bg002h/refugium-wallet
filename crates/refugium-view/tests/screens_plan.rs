@@ -6538,6 +6538,7 @@ fn rw207_anchor_only_card_opens_before_its_date() {
         req.delta_blocks = Some(52_560);
         req.anchor_height = Some(340_000);
         req.delta_seconds = Some(31_536_000);
+        req.accept_set_end = true;
         let o = mr_codec::api::create(req, Network::Signet, &mut io);
         o.result
             .ok()

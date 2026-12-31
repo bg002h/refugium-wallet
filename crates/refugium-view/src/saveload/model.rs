@@ -2393,6 +2393,7 @@ fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<R
                 KIND_KIT_NOTES,
                 KIND_CREATE_DRAFT,
                 KIND_MINT_REPLAY,
+                super::format::KIND_MINT_REPLAY_SET_END,
                 KIND_STEP_RECORD,
                 super::format::KIND_WALK_INPUT,
                 super::format::KIND_WALK_RECORD,

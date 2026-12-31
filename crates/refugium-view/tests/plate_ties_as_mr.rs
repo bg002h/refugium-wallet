@@ -105,6 +105,44 @@ fn of_restore(card: &[String], keys: &[String], checks: &[String]) -> (Word, Str
     (word, all)
 }
 
+#[test]
+fn short_path_plates_restore_as_the_long_ones() {
+    let a = stack(|| {
+        let keys = (0u8..3).map(|i| key(u32::from(i), i)).collect();
+        make(Ok("wsh(sortedmulti(2,@0,@1,@2))"), keys, false).unwrap()
+    });
+    let short = |plate: &str| {
+        let strings = plate.split_once('=').map_or(plate, |(_, p)| p);
+        let strings: Vec<&str> = strings.split_whitespace().collect();
+        let mut card = mk_codec::decode(&strings).unwrap();
+        card.short_path = true;
+        let out = mk_codec::encode(&card).unwrap().join(" ");
+        match plate.split_once('=') {
+            Some((seat, _)) => format!("{seat}={out}"),
+            None => out,
+        }
+    };
+    let long = a.plates.clone();
+    let cut: Vec<String> = long.iter().map(|p| short(p)).collect();
+    for (l, s) in long.iter().zip(&cut) {
+        assert!(s.len() < l.len(), "{s}");
+    }
+    let mixed = vec![long[0].clone(), cut[1].clone(), long[2].clone()];
+    for checks in [&a.checks[..], &[]] {
+        let (mr, mr_text) = of_mr(&a.card, &long, checks);
+        let (rw, rw_text) = of_restore(&a.card, &long, checks);
+        assert_eq!(mr, Word::Nothing, "{mr_text}");
+        assert_eq!(rw, Word::Nothing, "{rw_text}");
+        for keys in [&cut, &mixed] {
+            let what = format!("{} seat checks: {keys:?}", checks.len());
+            let (word, text) = of_mr(&a.card, keys, checks);
+            assert_eq!((&word, &text), (&mr, &mr_text), "{what}");
+            let (word, text) = of_restore(&a.card, keys, checks);
+            assert_eq!((&word, &text), (&rw, &rw_text), "{what}");
+        }
+    }
+}
+
 /// An addendum (`mr verify` asks for its parent card) with its two keys' plates.
 const ADDENDUM: &str =
     "mr1prft47vdtdk4rngupqsyggyqpqrrzft027ejqpqggqpsgvzzshsjxce4v2j50ksey54lqj70usz4jz";

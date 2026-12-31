@@ -40,27 +40,15 @@ pub fn record(seat: usize) -> String {
     format!("@{seat}=[{}/270028h/1h/{seat}h]{x}", s.master_fingerprint())
 }
 
-/// Seat `seat`'s key as `export`'s descriptors write it and the same key private, for the signer
-/// wallet: `export` re-serialises the card's key (md-codec's reconstruction) with the origin
-/// path's depth, parent fingerprint 0 and the path's last component as child number, so the pair
-/// is that key's tpub and tprv.
+/// Seat `seat`'s key as `export`'s descriptors write it (the card holds all of the xpub) and the
+/// same key private, for the signer wallet.
 pub fn descriptor_key(seat: usize) -> (String, String) {
     let s = seed(seat);
     let master = Xpriv::new_master(bitcoin::NetworkKind::Test, &s.seed_bytes()[..]).unwrap();
     let secp = bitcoin::secp256k1::Secp256k1::new();
     let k = master.derive_priv(&secp, &path(seat)).unwrap();
-    let flat = Xpriv {
-        network: k.network,
-        depth: 3,
-        parent_fingerprint: Fingerprint::default(),
-        child_number: bitcoin::bip32::ChildNumber::Hardened {
-            index: u32::try_from(seat).unwrap(),
-        },
-        private_key: k.private_key,
-        chain_code: k.chain_code,
-    };
-    let public = bitcoin::bip32::Xpub::from_priv(&secp, &flat);
-    (public.to_string(), flat.to_string())
+    let public = bitcoin::bip32::Xpub::from_priv(&secp, &k);
+    (public.to_string(), k.to_string())
 }
 
 /// The epoch delta of a card whose template has an `after()`.
@@ -119,6 +107,8 @@ pub fn mint(template: &str, seats: usize, height: u32, time: u32, delta: Delta) 
         a.time = Some(time);
         a.accept_tip = true;
         a.accept_deadline = true;
+        // Where the small locks end slot 0 before the tip plus the horizon, `create` asks.
+        a.accept_set_end = true;
         match delta {
             Delta::None => {}
             Delta::Blocks(d) => a.delta_blocks = Some(d),

@@ -6035,6 +6035,191 @@ fn s4_override_hot_cold_offered_through_mint() {
     }
 }
 
+/// Every seat's key, from its seed's word.
+fn hc_keys_in(m: &mut CreateModel, words: &[(SeedId, &'static str)]) {
+    support::records_everywhere(m);
+    for (s, sd) in m.seat_seeds().into_iter().enumerate() {
+        let w = words.iter().find(|(x, _)| *x == sd).unwrap().1;
+        m.edit_key(s, menu_records::record(w, s as u32));
+    }
+    m.set_sibling_tick(true);
+}
+
+/// No card, and the hot/cold box unticked with the seeds `mr` refuses for now.
+fn hc_asks(m: &CreateModel, node: &Node) -> String {
+    use refugium_view::create::Consent;
+    assert!(m.minted().is_none(), "no card is made or kept");
+    let lines = s4_override_panel(m);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("mr: ") && l.contains("--hot-cold-seed")),
+        "{lines:?}"
+    );
+    let offers = m.consent_offers(node);
+    assert_eq!(
+        offers.iter().map(|o| o.consent).collect::<Vec<_>>(),
+        [Consent::HotColdSeed]
+    );
+    assert!(!offers[0].ticked, "the box is offered again, unticked");
+    let label = offers[0].label.to_string();
+    assert_eq!(Some(&label), m.hot_cold_label(G4_TIP).as_ref());
+    label
+}
+
+/// The box names the seeds that can spend alone. A tick covers those: a seed that joins
+/// them is asked about, and `mr`'s refusal, which names one pair, does not show it.
+#[test]
+fn hot_cold_tick_covers_the_seeds_its_box_named() {
+    use refugium_view::create::{Consent, menu::Band as B};
+    let (mut m, a, d, _) = hc_model(true, false);
+    let d = d.unwrap();
+    let everyday = m.add_refuge(B::Everyday).unwrap();
+    add_path(&mut m, everyday, &[a], PathKind::Multisig);
+    let middle = m.add_refuge(B::Middle).unwrap();
+    let quorum = add_path(&mut m, middle, &[a, d], PathKind::Multisig);
+    m.set_needs_tick(middle, true);
+    hc_letters(&mut m, a, Some(d), None);
+    let words = hc_words(a, Some(d), None);
+    hc_keys_in(&mut m, &words);
+    let (mut node, sc) = connected(324_700);
+    let press_at_g4 = |m: &mut CreateModel, node: &mut Node| {
+        press(m, node, &sc, &RealApi, NOW, 324_700, u64::from(TIP_TIME))
+    };
+    press_at_g4(&mut m, &mut node);
+    let one = hc_asks(&m, &node);
+    assert!(one.contains("Alice") && !one.contains("Dan"), "{one}");
+    s4_override_tick(&mut m, Consent::HotColdSeed, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "made with the tick");
+
+    // Dan's seed now spends alone too.
+    let vault = m.add_refuge(B::Vault).unwrap();
+    add_path(&mut m, vault, &[d], PathKind::Multisig);
+    m.set_needs_tick(vault, true);
+    hc_keys_in(&mut m, &words);
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers[0].label, one, "a ticked box keeps its words");
+    press_at_g4(&mut m, &mut node);
+    let both = hc_asks(&m, &node);
+    assert!(both.contains("Alice") && both.contains("Dan"), "{both}");
+    s4_override_tick(&mut m, Consent::HotColdSeed, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    assert_eq!(m.consent_offers(&node)[0].label, both);
+
+    // The same seeds after another change: no second question.
+    set_wait(&mut m, quorum, "26280");
+    m.set_needs_tick(middle, true);
+    assert!(m.minted().is_none(), "a change clears the card");
+    hc_keys_in(&mut m, &words);
+    press_at_g4(&mut m, &mut node);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    assert!(m.consent_ticked(Consent::HotColdSeed));
+    assert_eq!(m.consent_offers(&node)[0].label, both);
+    assert!(m.mint_replay().unwrap().consents[4]);
+
+    // A save opened again keeps the ticked words and does not ask for them again.
+    let replay = m.mint_replay().unwrap();
+    let draft = m.to_draft();
+    let notes = m.save_text().unwrap();
+    let minted = m.minted().unwrap();
+    let (card, digest) = (minted.strings.join("\n"), minted.digest.clone());
+    let call = CreateModel::replay_call(&draft, &replay).expect("the draft loads");
+    let done = big(|| refugium_view::create::run_replay(call, &RealApi));
+    let mut again = CreateModel::new()
+        .replayed(&draft, &replay, done, &card, &digest, &notes)
+        .expect("the card is made again");
+    assert_eq!(again.consent_offers(&node)[0].label, both);
+    press_at_g4(&mut again, &mut node);
+    assert!(
+        again.consent_ticked(Consent::HotColdSeed),
+        "{:?}",
+        again.job_text()
+    );
+    assert_eq!(again.minted().expect("made").strings.join("\n"), card);
+
+    // No seed spends alone: the card is made and the box goes.
+    m.remove_refuge(everyday);
+    m.remove_refuge(vault);
+    hc_keys_in(&mut m, &words);
+    press_at_g4(&mut m, &mut node);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    assert!(m.consent_offers(&node).is_empty(), "the box goes away");
+    assert!(!m.mint_replay().unwrap().consents[4]);
+}
+
+/// Dan's key in the decaying multisig counts once its second wait outlasts the time left
+/// to the date. As the tip moves on the box then names him too, and the card made for Alice
+/// alone is not taken back by a tick.
+#[test]
+fn hot_cold_kept_card_of_other_words_is_made_again() {
+    use refugium_view::create::{Consent, menu::Band as B};
+    let (mut m, a, d, b) = hc_model(true, true);
+    let (d, b) = (d.unwrap(), b.unwrap());
+    let everyday = m.add_refuge(B::Everyday).unwrap();
+    add_path(&mut m, everyday, &[a], PathKind::Multisig);
+    add_path(&mut m, everyday, &[d], PathKind::Multisig);
+    let middle = m.add_refuge(B::Middle).unwrap();
+    add_path(&mut m, middle, &[a, b], PathKind::Multisig);
+    let vault = m.add_refuge(B::Vault).unwrap();
+    let decaying = add_path(&mut m, vault, &[d, b], PathKind::Decaying);
+    m.set_path_unit(decaying, Unit::Days);
+    m.set_wait_on(decaying, true);
+    m.set_field(decaying, Field::Wait, "10");
+    assert_eq!(m.field_refusal(decaying, Field::Wait), None);
+    m.set_field(decaying, Field::DecayWait, "100");
+    assert_eq!(m.field_refusal(decaying, Field::DecayWait), None);
+    m.set_nb_on(decaying, true);
+    m.set_nb_mode(decaying, NbMode::Date);
+    m.set_field(decaying, Field::NotBefore, "2027-10-03");
+    assert_eq!(m.field_refusal(decaying, Field::NotBefore), None);
+    for r in [everyday, middle, vault] {
+        m.set_needs_tick(r, true);
+    }
+    hc_letters(&mut m, a, Some(d), Some(b));
+    hc_keys_in(&mut m, &hc_words(a, Some(d), Some(b)));
+    // Forty days before the date.
+    let later = Tip {
+        blocks: 371_500,
+        mediantime: G4_TIP.mediantime + 325 * 86_400,
+    };
+    let later_now = NOW + 325 * 86_400;
+    let (mut node, sc) = connected(324_700);
+    let press_at = |m: &mut CreateModel, node: &mut Node, tip: Tip, now: u64| {
+        press(m, node, &sc, &RealApi, now, tip.blocks, tip.mediantime)
+    };
+    press_at(&mut m, &mut node, G4_TIP, NOW);
+    let one = m.consent_offers(&node)[0].label.to_string();
+    assert!(one.contains("Alice") && !one.contains("Dan"), "{one}");
+    s4_override_tick(&mut m, Consent::HotColdSeed, &mut node, &sc, &RealApi);
+    assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+    m.untick_consent(Consent::HotColdSeed);
+    press_at(&mut m, &mut node, later, later_now);
+    assert!(m.minted().is_some(), "an unticked refusal keeps the card");
+    let both = m.consent_offers(&node)[0].label.to_string();
+    assert!(both.contains("Alice") && both.contains("Dan"), "{both}");
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(later_now, later.blocks, later.mediantime),
+    );
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::HotColdSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(later_now),
+            &RealApi,
+        )
+    })
+    .unwrap();
+    assert_eq!(
+        m.minted().expect("a card").tip,
+        later,
+        "the tick is for the new words, not for the old card: {:?}",
+        s4_override_panel(&m)
+    );
+}
+
 #[cfg(unix)]
 fn mode600(p: &std::path::Path) {
     use std::os::unix::fs::PermissionsExt;
@@ -9181,4 +9366,326 @@ fn create_mints_a_day_wait_beside_a_block_wait() {
     ready(&mut m);
     mint_now(&mut m, &RealApi);
     assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
+}
+
+// ---- the set-end tick: mr refuses a wallet with two dates a year or more apart --------------------
+
+/// Build my own's Vault at `level` with a Not before date on the Emergency key and on the
+/// Primary heir, every key and tick in place.
+fn set_end_model(level: Level, emergency: &str, heir: &str) -> CreateModel {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner, Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Helper]);
+    m.set_person_heir_card(b, HeirCard::Executor(Some(c)));
+    m.set_level(level);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    let pr = add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    set_wait(&mut m, em, "61215");
+    set_wait(&mut m, pr, "26280");
+    for (p, date) in [(em, emergency), (pr, heir)] {
+        m.set_nb_on(p, true);
+        m.set_nb_mode(p, NbMode::Date);
+        m.set_field(p, Field::NotBefore, date);
+        assert_eq!(m.field_refusal(p, Field::NotBefore), None, "{date}");
+    }
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (cosigner_seed(b), 'M'),
+            (emerg(a), 'F'),
+            (heir_seed(b), 'G'),
+        ],
+    );
+    fill_keys(&mut m);
+    m.set_sibling_tick(true);
+    m
+}
+
+/// `mr create` for the input of `m`'s Mint, with or without `--accept-set-end`.
+fn set_end_mr(m: &CreateModel, accept: bool) -> (u8, Vec<String>, String) {
+    set_end_mr_at(m, G4_TIP, accept)
+}
+
+/// [`set_end_mr`] at another tip.
+fn set_end_mr_at(m: &CreateModel, tip: Tip, accept: bool) -> (u8, Vec<String>, String) {
+    let mut r = m.mint_request(tip);
+    r.accept_set_end = accept;
+    let file = r.shapes.clone();
+    let mut io = ScriptedIo::new("");
+    let o = big(|| mr_api::create(r, mr_api::Network::Signet, &mut io));
+    if let Some(f) = file {
+        let _ = std::fs::remove_file(f);
+    }
+    let code = o.code();
+    let text = format!("{}{}", o.stderr().as_str(), o.stdout().as_str());
+    let card = o.result.ok().and_then(|(_, c)| c).map(|c| c.strings);
+    (code, card.unwrap_or_default(), text)
+}
+
+/// The tick's label, made from the lines `mr` itself prints for this refusal.
+fn set_end_label_from(mr_text: &str) -> String {
+    let lines: Vec<&str> = mr_text
+        .lines()
+        .map(|l| l.strip_prefix("mr: ").unwrap_or(l))
+        .filter(|l| l.contains("before the tip plus the horizon ("))
+        .collect();
+    let why = mr_text
+        .lines()
+        .find_map(|l| l.strip_prefix("why: "))
+        .expect("mr says why");
+    assert!(!lines.is_empty(), "{mr_text}");
+    format!("I accept: {}; {why}.", lines.join("; "))
+}
+
+/// Mint a dated wallet, see the box, tick it and compare the card with `mr`'s.
+fn set_end_refused_then_made(level: Level) {
+    use refugium_view::create::Consent;
+    let mut m = set_end_model(level, "2027-10-03", "2028-10-02");
+    let (code, _, refusal) = set_end_mr(&m, false);
+    assert_eq!(code, 8, "{refusal}");
+    assert!(refusal.contains("override: --accept-set-end"), "{refusal}");
+    let (mut node, sc) = connected(324_700);
+    assert!(m.consent_offers(&node).is_empty(), "no box before mr says");
+    press(
+        &mut m,
+        &mut node,
+        &sc,
+        &RealApi,
+        NOW,
+        324_700,
+        u64::from(TIP_TIME),
+    );
+    assert!(m.minted().is_none(), "refused without the tick");
+    let offers = m.consent_offers(&node);
+    assert_eq!(
+        offers.iter().map(|o| o.consent).collect::<Vec<_>>(),
+        [Consent::AcceptSetEnd]
+    );
+    assert!(!offers[0].ticked, "never ticked by itself");
+    let label = set_end_label_from(&refusal);
+    assert_eq!(offers[0].label, label);
+    assert!(label.contains("slot 0 ends at epoch "), "{label}");
+    assert!(!label.contains("--"), "no flag name: {label}");
+    assert_eq!(m.guided_consent_text(), None, "the box shows at this level");
+    s4_override_tick(&mut m, Consent::AcceptSetEnd, &mut node, &sc, &RealApi);
+    let minted = m.minted().expect("made with the tick");
+    let (code, card, text) = set_end_mr(&m, true);
+    assert_eq!(code, 0, "{text}");
+    assert!(!card.is_empty());
+    assert_eq!(
+        minted.strings, card,
+        "the card of `mr create --accept-set-end`"
+    );
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers[0].label, label, "the label stays after the Mint");
+    assert!(offers[0].ticked && m.save_gate().enabled);
+    m.untick_consent(Consent::AcceptSetEnd);
+    assert!(!m.save_gate().enabled, "Save waits for the tick again");
+}
+
+#[test]
+fn set_end_two_dates_offer_the_box_and_make_mr_cards_addresses() {
+    set_end_refused_then_made(Level::Advanced);
+}
+
+#[test]
+fn set_end_guided_offers_the_box() {
+    set_end_refused_then_made(Level::Guided);
+}
+
+#[test]
+fn set_end_one_date_twice_makes_and_shows_no_box() {
+    for level in [Level::Guided, Level::Advanced] {
+        let mut m = set_end_model(level, "2027-10-03", "2027-10-03");
+        let (mut node, sc) = connected(324_700);
+        press(
+            &mut m,
+            &mut node,
+            &sc,
+            &RealApi,
+            NOW,
+            324_700,
+            u64::from(TIP_TIME),
+        );
+        assert!(m.minted().is_some(), "{level:?} {:?}", m.job_text());
+        assert!(m.consent_offers(&node).is_empty(), "{level:?}");
+    }
+}
+
+/// A year on: `mr` then also names where the time delta deadlines end.
+const LATER_TIP: Tip = Tip {
+    blocks: 377_260,
+    mediantime: G4_TIP.mediantime + 31_536_000,
+};
+
+/// The clock at that tip.
+fn set_end_now(tip: Tip) -> u64 {
+    NOW + (tip.mediantime - G4_TIP.mediantime)
+}
+
+fn set_end_press(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore, tip: Tip) {
+    let now = set_end_now(tip);
+    press(m, node, sc, &RealApi, now, tip.blocks, tip.mediantime);
+}
+
+/// Tick the set-end box as the holder does, with the node at `tip`.
+fn set_end_tick_at(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore, tip: Tip) {
+    use refugium_view::create::Consent;
+    let now = set_end_now(tip);
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(now, tip.blocks, tip.mediantime),
+    );
+    let mut core = sc.clone();
+    big(|| {
+        m.tick_consent(
+            Consent::AcceptSetEnd,
+            node,
+            &mut core,
+            &FixedClock(now),
+            &RealApi,
+        )
+    })
+    .unwrap();
+}
+
+/// No card; `mr`'s own refusal for this input at `tip`; its box, unticked.
+fn set_end_asks(m: &CreateModel, node: &Node, tip: Tip) -> String {
+    use refugium_view::create::Consent;
+    let (code, _, refusal) = set_end_mr_at(m, tip, false);
+    assert_eq!(code, 8, "{refusal}");
+    assert!(m.minted().is_none(), "no card is made or kept");
+    assert!(m.mint_replay().is_none(), "nothing to save");
+    let shown = s4_override_panel(m);
+    for line in refusal.lines().filter(|l| !l.is_empty()) {
+        assert!(shown.iter().any(|s| s == line), "{line:?} in {shown:?}");
+    }
+    let offers = m.consent_offers(node);
+    assert_eq!(
+        offers.iter().map(|o| o.consent).collect::<Vec<_>>(),
+        [Consent::AcceptSetEnd]
+    );
+    assert!(!offers[0].ticked, "the box is offered again, unticked");
+    let label = offers[0].label.to_string();
+    assert_eq!(label, set_end_label_from(&refusal), "the new words");
+    label
+}
+
+fn set_end_heir_date(m: &mut CreateModel, date: &str) {
+    let v = m.refuges()[0];
+    let heir = m.paths(v)[2];
+    m.set_field(heir, Field::NotBefore, date);
+    assert_eq!(m.field_refusal(heir, Field::NotBefore), None, "{date}");
+}
+
+/// The dated wallet with a second refuge: `mr`'s lines then name the shape.
+fn set_end_two_refuges() -> CreateModel {
+    let mut m = set_end_model(Level::Advanced, "2027-10-03", "2028-10-02");
+    let people = m.people();
+    let e = m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut m, e, &[people[0], people[1]], PathKind::Multisig);
+    m.set_needs_tick(e, true);
+    fill_keys(&mut m);
+    m.set_sibling_tick(true);
+    m
+}
+
+#[test]
+fn set_end_other_words_ask_again() {
+    let mut m = set_end_model(Level::Advanced, "2027-10-03", "2028-10-02");
+    let (mut node, sc) = connected(324_700);
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    let first = set_end_asks(&m, &node, G4_TIP);
+    set_end_tick_at(&mut m, &mut node, &sc, G4_TIP);
+    assert!(m.minted().is_some(), "made with the tick");
+    set_end_heir_date(&mut m, "2029-10-01");
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    let second = set_end_asks(&m, &node, G4_TIP);
+    assert_ne!(first, second);
+    set_end_tick_at(&mut m, &mut node, &sc, G4_TIP);
+    let (code, card, text) = set_end_mr(&m, true);
+    assert_eq!(code, 0, "{text}");
+    assert_eq!(m.minted().expect("made with the new tick").strings, card);
+    assert_eq!(m.consent_offers(&node)[0].label, second);
+}
+
+#[test]
+fn set_end_same_words_make_without_asking() {
+    use refugium_view::create::Consent;
+    let mut m = set_end_two_refuges();
+    let (mut node, sc) = connected(324_700);
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    let label = set_end_asks(&m, &node, G4_TIP);
+    assert!(label.contains("shape 0: "), "{label}");
+    set_end_tick_at(&mut m, &mut node, &sc, G4_TIP);
+    let first = m.minted().expect("made with the tick").strings.clone();
+    assert_eq!(m.consent_offers(&node)[0].label, label);
+    let v = m.refuges()[0];
+    let heir = m.paths(v)[2];
+    set_wait(&mut m, heir, "26300");
+    assert!(m.minted().is_none(), "a change clears the card");
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    let second = m.minted().expect("made with no question").strings.clone();
+    assert_ne!(first, second, "another input gives another card");
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers[0].consent, Consent::AcceptSetEnd);
+    assert!(offers[0].ticked && m.save_gate().enabled);
+    assert_eq!(offers[0].label, label);
+    assert!(m.mint_replay().unwrap().consents[5]);
+}
+
+#[test]
+fn set_end_moved_past_makes_and_drops_the_box() {
+    let mut m = set_end_model(Level::Advanced, "2027-10-03", "2028-10-02");
+    let (mut node, sc) = connected(324_700);
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    set_end_tick_at(&mut m, &mut node, &sc, G4_TIP);
+    assert!(m.minted().is_some());
+    set_end_heir_date(&mut m, "2027-10-03");
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    assert!(m.minted().is_some(), "{:?}", m.job_text());
+    assert!(m.consent_offers(&node).is_empty(), "the box goes away");
+    assert!(
+        !m.mint_replay().unwrap().consents[5],
+        "the saved record holds no sixth consent"
+    );
+    assert!(m.save_gate().enabled);
+}
+
+#[test]
+fn set_end_later_tip_with_other_words_asks_again() {
+    let mut m = set_end_model(Level::Advanced, "2027-10-03", "2028-10-02");
+    let (mut node, sc) = connected(324_700);
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    let first = set_end_asks(&m, &node, G4_TIP);
+    set_end_tick_at(&mut m, &mut node, &sc, G4_TIP);
+    assert!(m.minted().is_some(), "made with the tick");
+    set_end_press(&mut m, &mut node, &sc, LATER_TIP);
+    let later = set_end_asks(&m, &node, LATER_TIP);
+    assert_ne!(first, later);
+    assert!(later.contains("the time delta's deadlines end"), "{later}");
+    set_end_tick_at(&mut m, &mut node, &sc, LATER_TIP);
+    assert_eq!(m.minted().expect("made again").tip, LATER_TIP);
+}
+
+#[test]
+fn set_end_kept_card_of_other_words_is_made_again() {
+    use refugium_view::create::Consent;
+    let mut m = set_end_model(Level::Advanced, "2027-10-03", "2028-10-02");
+    let (mut node, sc) = connected(324_700);
+    set_end_press(&mut m, &mut node, &sc, G4_TIP);
+    set_end_tick_at(&mut m, &mut node, &sc, G4_TIP);
+    assert!(m.minted().is_some());
+    m.untick_consent(Consent::AcceptSetEnd);
+    set_end_press(&mut m, &mut node, &sc, LATER_TIP);
+    assert!(m.minted().is_some(), "an unticked refusal keeps the card");
+    set_end_tick_at(&mut m, &mut node, &sc, LATER_TIP);
+    assert_eq!(
+        m.minted().expect("a card").tip,
+        LATER_TIP,
+        "the tick is for the new words, not for the old card"
+    );
 }

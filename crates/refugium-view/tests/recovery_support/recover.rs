@@ -1,7 +1,7 @@
 //! Private Core regtest for the actual holder coalitions and both output branches.
 use crate::regtest_support::Regtest;
 use crate::{gui, holders};
-use bitcoin::bip32::{DerivationPath, Fingerprint, Xpriv, Xpub};
+use bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
 use bitcoin::secp256k1::Secp256k1;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -23,9 +23,7 @@ fn signer(r: &Regtest, descs: &[String], name: &str, seats: &[(usize, Xpriv)]) -
     for desc in descs {
         let mut text = desc.split('#').next().unwrap().to_owned();
         for &(seat, master) in seats {
-            let mut k = key(master, &format!("m/270028'/1'/{seat}'"));
-            // The card reconstructs the extended key with an empty parent fingerprint.
-            k.parent_fingerprint = Fingerprint::default();
+            let k = key(master, &format!("m/270028'/1'/{seat}'"));
             let public = Xpub::from_priv(&Secp256k1::new(), &k).to_string();
             assert!(
                 text.contains(&public),

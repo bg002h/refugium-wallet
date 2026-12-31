@@ -1335,6 +1335,13 @@ pub fn i_accept_can_each_spend_alone(titles: impl std::fmt::Display) -> String {
     )
 }
 
+// Words of refugium-view `create/mod.rs`: the set-end tick. The first says `mr`'s own lines of
+// its refusal; the second stands when no refusal or card has given them this session.
+pub fn i_accept_the_set_ends_as(what: impl std::fmt::Display) -> String {
+    format!("I accept: {what}; funds received after the set ends need a new set to leave by.")
+}
+pub const I_ACCEPT_THE_SET_ENDS: &str = "I accept: the set ends before the tip plus the horizon; funds received after the set ends need a new set to leave by.";
+
 // Words of refugium-view `create/menu/derive.rs` (Studio P0, B-18).
 pub fn key_3(title: impl std::fmt::Display, m: impl std::fmt::Display) -> String {
     format!("{title}, key {m}")

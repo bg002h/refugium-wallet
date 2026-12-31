@@ -5,6 +5,24 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- Restore and the kits read key plates whose path is in the short form.
+- Cards that hold keys, made by an earlier build, do not read any more (`md1 field
+  0x02 is not one this release reads`), and earlier builds do not read the new ones.
+  Make such a card again with `mr upgrade` from the new `md1`. A later card of such a
+  set: then run its `mr create` command again, with the new card in place of the old
+  one. Cards without keys do not change.
+- Create: `mr` refuses a wallet whose set ends before the tip plus 10 years (two
+  dates about a year or more apart can do this), and the page now offers a box to
+  accept that. The tick holds only for the words the box showed: when a later Mint
+  would give other words, it makes no card and offers the box again, unticked.
+- Create: the tick for a seed that can spend alone and is also a key of a multisig
+  covers only the seeds its box named: when another seed joins them, no card is made
+  and the box is offered again, unticked.
+- Create, the offline sitting: the approval page asks for `mr`'s consents on the
+  policy (the set's end, the order of paths, a seed that can spend alone and is
+  also a key of a multisig) before the sitting, with `mr`'s refusal and its box,
+  and writes no approval without the tick. A refusal that no box accepts is shown
+  there too, and no approval is written.
 - A wallet with a wait that somebody else can spend from now (a second path of its
   policy is open at any time) no longer says "Plenty of time". Its page lists "Who
   can spend, and from when", as the page of a wallet without a wait does, and the
@@ -14,8 +32,8 @@ the crates still take version 0.1.0-alpha.1.
 - Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.
-- The wallet links `mr-codec` at `ebb553d1` (mnemonic-refugium
-  `master`, `mr` 0.1.0-alpha.8), pinned in `Cargo.lock`. The pin has moved
+- The wallet links `mr-codec` at `c1cd4f4f` (mnemonic-refugium,
+  `mr` 0.1.0-alpha.8), pinned in `Cargo.lock`. The pin has moved
   several times since the release, first to `93643997` on 2026-11-05.
 - Key plates (mk1) are of card format version 1: a plate that Create makes
   carries the 4-byte name of each wallet its key signs in, or names none. An
