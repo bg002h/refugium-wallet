@@ -327,6 +327,84 @@ fn ts_from_taproot_on() {
     assert!(s.choose_from(&b, &m, &node, 0));
 }
 
+/// Exercise the real P3 weight call through Send, including the named funding
+/// arguments for both coins and the unsigned PSBT that reaches Review.
+#[test]
+fn ts_payment_uses_member_input_weights() {
+    use miniscript::{Descriptor, descriptor::DefiniteDescriptorKey, psbt::PsbtExt};
+    use mr_codec::api::{Network, input_weights};
+    use refugium_view::balance::RealAddressApi;
+    let card = include_str!("support/p3.card").trim();
+    let tr = include_str!("support/taproot-coins.txt")
+        .lines()
+        .nth(2)
+        .unwrap();
+    let desc = tr.parse::<Descriptor<DefiniteDescriptorKey>>().unwrap();
+    let spk = desc.script_pubkey();
+    // At the scripted tip the height-300 leaf is available, the relative
+    // 20-block wait is not selected. P3's 3-of-5 leaf is the heaviest.
+    let paths = big(|| {
+        input_weights(
+            card.lines().map(str::to_owned).collect(),
+            Some(0),
+            0,
+            0,
+            Network::Signet,
+        )
+    })
+    .unwrap();
+    let expected = paths
+        .iter()
+        .find(|p| p.path.locks.is_empty())
+        .unwrap()
+        .weight_wu;
+    assert_eq!(expected, 612);
+
+    let inputs = ["0.00150000", "0.00050000"];
+    let outputs = [(PAY, "0.00199477")];
+    let fee = "0.00000523";
+    let coins: Vec<_> = inputs
+        .iter()
+        .enumerate()
+        .map(|(i, amount)| {
+            out_desc(i as u64 + 1, i as u32, amount, 1, &[tr], Some(tr))
+                .replace(&coin_script().to_hex_string(), &spk.to_hex_string())
+        })
+        .collect();
+    let label = member(0, "3-of-5 any time; @5 after 20 blocks; @6 from height 300");
+    let (mut s, b, m, mut node, sc) =
+        watching_set_in(model(card, &[], &[]), vec![wd(&label, tr, false)], &coins);
+    fill(&mut s, &b, &m, &node, PAY);
+    assert!(!s.edit_amount(""));
+    s.set_everything(true);
+
+    let mut psbt = bitcoin::Psbt::deserialize(&fixture_psbt(&outputs, &inputs)).unwrap();
+    psbt.unsigned_tx.lock_time = bitcoin::absolute::LockTime::from_height(300).unwrap();
+    for i in 0..inputs.len() {
+        psbt.inputs[i].witness_utxo.as_mut().unwrap().script_pubkey = spk.clone();
+        psbt.update_input_with_descriptor(i, &desc).unwrap();
+    }
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_unspent(&sc, &coins);
+    script_funded_psbt(&sc, fee, -1, &psbt.serialize());
+    script_decode(&sc, &outputs, &inputs, fee);
+    build(&mut s, &b, &m, &mut node, &sc, &RealAddressApi).unwrap();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.review.is_some(), "{:?}", v.result);
+    let (_, params) = funded_call(&sc);
+    assert_eq!(
+        params["inputs"],
+        json!([
+            {"txid":send_support::txid(1), "vout":0, "weight":expected},
+            {"txid":send_support::txid(2), "vout":1, "weight":expected}
+        ])
+    );
+    let held = bitcoin::Psbt::deserialize(s.psbt(&b, &m, &node).unwrap()).unwrap();
+    assert_eq!(held.unsigned_tx, psbt.unsigned_tx);
+}
+
 #[test]
 fn ts_no_weight() {
     struct Refuse;
