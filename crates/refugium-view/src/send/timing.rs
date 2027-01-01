@@ -9,6 +9,7 @@ pub(crate) fn midnight(t: u64) -> u64 {
 }
 pub(crate) fn calendar(t: u64) -> String {
     chrono::DateTime::from_timestamp(i64::try_from(midnight(t)).unwrap_or(i64::MAX), 0)
+        // not words: Calendar format pattern for the timing formatter.
         .map(|t| t.format("%-d %B %Y").to_string())
         .unwrap_or_default()
 }

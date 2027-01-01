@@ -51,17 +51,16 @@ pub(crate) fn named(method: Method, failure: Failure) -> Failure {
 
 /// JSON text as an answer.
 pub(crate) fn answer(text: String) -> CallResult {
-    RawValue::from_string(text).map_err(|_| refused(-1, "Refugium Wallet made no JSON"))
+    RawValue::from_string(text)
+        .map_err(|_| refused(-1, refugium_words::variants::LOCAL_INVALID_REPLY))
 }
 
 /// What a stopped reading says in place of the answer.
 pub(crate) fn stop_failure(stop: ReadStop) -> Failure {
     let text = match stop {
         ReadStop::Ask(m, f) => return named(m, f),
-        ReadStop::Unreadable(m) => {
-            format!("{} gave an answer Refugium Wallet cannot read", m.name())
-        }
-        ReadStop::Cancelled => "this Refugium was closed".to_owned(),
+        ReadStop::Unreadable(m) => refugium_words::variants::local_unreadable_reply(m.name()),
+        ReadStop::Cancelled => refugium_words::variants::LOCAL_CLOSED.to_owned(),
         other => stop_text(&other).to_owned(),
     };
     refused(-1, text)
@@ -70,15 +69,10 @@ pub(crate) fn stop_failure(stop: ReadStop) -> Failure {
 /// The sentence for a chain that could not be read to its end.
 pub(crate) fn stop_text(stop: &ReadStop) -> &'static str {
     match stop {
-        ReadStop::CoinDiffers => "gettxout does not agree with the block it is in",
-        ReadStop::Behind => {
-            "this node has fewer blocks than this Refugium was last read at, or than its start; \
-             wait until it has caught up"
-        }
-        ReadStop::Restart => {
-            "the chain changed too far back; open Restore, step 6, and press Read the chain again"
-        }
-        _ => "new blocks came in while they were read; try again",
+        ReadStop::CoinDiffers => refugium_words::variants::LOCAL_COIN_BLOCK_MISMATCH,
+        ReadStop::Behind => refugium_words::variants::LOCAL_TIP_BEHIND,
+        ReadStop::Restart => refugium_words::variants::LOCAL_RESTART_RESTORE,
+        _ => refugium_words::variants::LOCAL_NEW_BLOCKS,
     }
 }
 
@@ -89,6 +83,7 @@ pub(crate) fn script_of(text: &str) -> Result<ScriptBuf, Failure> {
         .ok()
         .and_then(|a| a.require_network(network).ok())
         .map(|a| a.script_pubkey())
+        // not words: Exact Bitcoin Core RPC reply expected by the wallet adapter.
         .ok_or_else(|| refused(-5, "Invalid Bitcoin address"))
 }
 
@@ -133,7 +128,7 @@ impl State {
         (sats, chain, index): (u64, usize, u32),
         confirmations: u64,
     ) -> Result<String, Failure> {
-        let bad = || refused(-1, "Refugium Wallet lost an address of this Refugium");
+        let bad = || refused(-1, refugium_words::variants::LOCAL_ADDRESS_LOST);
         let c = self.chains.get(chain).ok_or_else(bad)?;
         let script = c.scripts.get(index as usize).ok_or_else(bad)?;
         let desc = c.parsed.derive_at_index(index).map_err(|_| bad())?;
@@ -191,6 +186,7 @@ impl State {
         let paid = |txid: &Txid| txid.to_string() == wanted;
         let time = (self.coins.iter()).find_map(|(at, c)| paid(&at.0).then_some(c.time));
         if time.is_none() && !self.mempool.receives.keys().any(|at| paid(&at.0)) {
+            // not words: Exact Bitcoin Core RPC reply expected by the wallet adapter.
             return Err(refused(-5, "Invalid or non-wallet transaction id"));
         }
         let confirmed = self.coins.values().filter_map(|c| c.spent.as_ref());
@@ -237,6 +233,7 @@ impl State {
     fn received(&self, address: &str) -> CallResult {
         let script = script_of(address)?;
         let place = *(self.by_script.get(&script))
+            // not words: Exact Bitcoin Core RPC reply expected by the wallet adapter.
             .ok_or_else(|| refused(-4, "Address not found in wallet"))?;
         let confirmed = (self.coins.values())
             .filter(|c| (c.chain, c.index) == place)
@@ -282,6 +279,7 @@ impl LocalCore {
             if state.ready() {
                 return Ok(state);
             }
+            // not words: Exact Bitcoin Core RPC reply expected by the wallet adapter.
             let message = "Requested wallet does not exist or is not loaded";
             Err(refused(-18, message))
         };
@@ -321,7 +319,10 @@ impl LocalCore {
                     json!(text(0))
                 ))
             }
-            _ => Err(refused(-32601, "Refugium Wallet does not answer this")),
+            _ => Err(refused(
+                -32601,
+                refugium_words::variants::LOCAL_METHOD_UNSUPPORTED,
+            )),
         }
     }
 }

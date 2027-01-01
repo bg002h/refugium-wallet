@@ -760,3 +760,70 @@ pub const MR_SITTING_IS_OLDER_THAN_THE_FINALIZER: &str = "The mr-sitting on this
 pub fn finalizer_worker_failed() {
     eprintln!("Finalizer worker failed.");
 }
+
+/// From `local/core.rs`.
+pub const LOCAL_METHOD_UNSUPPORTED: &str = "Refugium Wallet does not answer this";
+
+/// From `local/core.rs`.
+pub const LOCAL_ADDRESS_LOST: &str = "Refugium Wallet lost an address of this Refugium";
+
+/// From `local/core.rs`.
+pub const LOCAL_INVALID_REPLY: &str = "Refugium Wallet made no JSON";
+
+/// From `local/core.rs`.
+pub const LOCAL_COIN_BLOCK_MISMATCH: &str = "gettxout does not agree with the block it is in";
+
+/// From `local/core.rs`.
+pub const LOCAL_NEW_BLOCKS: &str = "new blocks came in while they were read; try again";
+
+/// From `local/core.rs`.
+pub const LOCAL_RESTART_RESTORE: &str =
+    "the chain changed too far back; open Restore, step 6, and press Read the chain again";
+
+/// From `local/core.rs`.
+pub const LOCAL_CLOSED: &str = "this Refugium was closed";
+
+/// From `local/core.rs`.
+pub const LOCAL_TIP_BEHIND: &str = "this node has fewer blocks than this Refugium was last read at, or than its start; \
+             wait until it has caught up";
+
+/// From `local/core.rs`.
+pub fn local_unreadable_reply(method: impl std::fmt::Display) -> String {
+    format!("{} gave an answer Refugium Wallet cannot read", method)
+}
+
+/// From `local/fund.rs`.
+pub fn local_coin_disagreement(name: &str) -> String {
+    format!("Bitcoin Core and Refugium Wallet do not agree on the coin {name}")
+}
+
+/// From `local/fund.rs`.
+pub fn local_outpoint_disagreement(
+    txid: impl std::fmt::Display,
+    vout: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Bitcoin Core and Refugium Wallet do not agree on the coin {}:{}",
+        txid, vout
+    )
+}
+
+/// From `local/fund.rs`.
+pub fn local_coin_unavailable(name: &str) -> String {
+    format!("The coin {name} cannot be spent now")
+}
+
+/// From `local/fund.rs`.
+pub const LOCAL_MAXIMUM_FEE: &str = "The fee is above the most this program pays, 10,000,000 sats";
+
+/// From `local/fund.rs`.
+pub const LOCAL_NO_CHANGE_ADDRESS: &str = "This payment has no address for the change";
+
+/// From `local/fund.rs`.
+pub const LOCAL_UNKNOWN_COIN_SIZE: &str = "This version cannot size this kind of coin";
+
+/// From `local/fund.rs`.
+pub const LOCAL_ONE_RECIPIENT: &str = "This version pays one recipient";
+
+/// From `local/fund.rs`.
+pub const LOCAL_INCOMPLETE_PSBT: &str = "utxoupdatepsbt gave an incomplete PSBT";

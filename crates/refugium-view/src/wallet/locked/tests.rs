@@ -7,12 +7,19 @@ const TIP: Tip = Tip {
 };
 const A: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
 const B: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+// not words: Test fixture or assertion, never displayed in the wallet.
 const BLOCK: &str = "block 400,000, estimated between 2028-03-17 and 2028-05-03";
+// not words: Test fixture or assertion, never displayed in the wallet.
 const FAR: &str = "block 1,260,000, estimated between 2043-09-28 and 2045-07-04";
+// not words: Test fixture or assertion, never displayed in the wallet.
 const WAIT: &str = "26,280 blocks (164 to 201 days) after it confirms";
+// not words: Test fixture or assertion, never displayed in the wallet.
 const REST: &str = "block 357,280, estimated between 2027-06-09 and 2027-06-27";
+// not words: Test fixture or assertion, never displayed in the wallet.
 const H: &str = "from height 400,000";
+// not words: Test fixture or assertion, never displayed in the wallet.
 const F: &str = "from height 1,260,000";
+// not words: Test fixture or assertion, never displayed in the wallet.
 const D: &str = "from 2033-05-18";
 const W: &str = "each UTXO's confirmation + 26,280 blocks";
 const V: &str = "each UTXO's confirmation + 52,560 blocks";

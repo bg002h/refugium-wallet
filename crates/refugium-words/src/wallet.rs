@@ -643,3 +643,28 @@ pub fn locked_title(ways: &str) -> String {
         format!("Locked at first, {ways} ways to spend")
     }
 }
+
+/// From `wallet/locked.rs`.
+pub const LOCK_AND_AT_LEAST: &str = ", and at least ";
+
+/// From `wallet/locked.rs`.
+pub const LOCK_NOT_BEFORE: &str = ", and not before ";
+
+/// From `wallet/locked.rs`.
+pub const LOCK_FIRST_SUFFIX: &str = ", whichever comes first";
+
+/// From `wallet/locked/display.rs`.
+pub const DISPLAY_AND_AT_LEAST: &str = ", and at least ";
+
+/// From `wallet/locked/display.rs`.
+pub const ONE_KEY_ALONE: &str = "One key alone";
+
+/// From `wallet/locked/display.rs`.
+pub fn threshold_keys(m: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{m} of {n} keys")
+}
+
+/// From `wallet/locked/display.rs`.
+pub fn keys_together(n: impl std::fmt::Display) -> String {
+    format!("{n} keys together")
+}

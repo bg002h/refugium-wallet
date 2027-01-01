@@ -8,8 +8,7 @@ use super::a10::{PUBLIC_CHECKED, PUBLIC_MADE, PUBLIC_NOT_MADE, PUBLIC_NOT_READ_B
 pub const E18_LINE: &str = refugium_words::create::NO_KIT_PAGE_IS_MADE_AND;
 
 /// Rewalk 1 (W-RCV-1): the line beside "Receive" while E18 holds it off, and the button's tip.
-pub const E18_RECEIVE_LINE: &str =
-    "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
+pub const E18_RECEIVE_LINE: &str = refugium_words::create::RECEIVE_AFTER_KIT_CHECK;
 
 /// Rewalk 1 fold (review walkfix1 s1 I2): the same line beside "Receive" on a wallet opened from
 /// its saved file, where this window's Create does not hold the card and "Kits" would start a

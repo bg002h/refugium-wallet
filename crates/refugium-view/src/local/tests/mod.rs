@@ -193,6 +193,7 @@ impl Node {
                 let raw = self.raw.lock().unwrap();
                 match raw.get(params[0].as_str().unwrap()) {
                     Some(hex) => text(json!(hex)),
+                    // not words: Test fixture or assertion, never displayed in the wallet.
                     None => Err(core::refused(-5, "No such transaction found in the block")),
                 }
             }

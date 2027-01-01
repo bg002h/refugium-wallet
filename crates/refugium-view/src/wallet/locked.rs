@@ -169,14 +169,14 @@ impl Needs {
         }
         if self.day > 0 {
             if !text.is_empty() {
-                text.push_str(", and not before ");
+                text.push_str(refugium_words::wallet::LOCK_NOT_BEFORE);
             }
             text += &timing::calendar(self.day);
         }
         let wait = self.blocks.max(self.units);
         if wait > 0 {
             if !text.is_empty() {
-                text.push_str(", and at least ");
+                text.push_str(refugium_words::wallet::LOCK_AND_AT_LEAST);
             }
             text += &timing::wait_text(wait);
             text += if plural {
@@ -293,7 +293,7 @@ impl Locked {
         }
         let mut text = lines.join(", or ");
         if lines.len() > 1 {
-            text += ", whichever comes first";
+            text += refugium_words::wallet::LOCK_FIRST_SUFFIX;
         }
         Opens::Later(text)
     }

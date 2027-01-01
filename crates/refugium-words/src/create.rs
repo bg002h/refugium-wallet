@@ -2723,3 +2723,29 @@ pub fn every_way_to_spend_needs_all_keys(
         "Every way to spend from this refuge needs {n} keys that {name} holds, and none of these {n} can be missing. If the seed of one of them is lost, and nobody has a plate of it or of the root it grows from, its coins can never be moved. To be able to lose one, remove the spending path, add it again with one key more for {name}, and let {n} of them sign."
     )
 }
+
+/// From `create/k2.rs`.
+pub const RECEIVE_AFTER_KIT_CHECK: &str =
+    "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
+
+/// From `create/locked.rs`.
+pub const FIRST_PATH_SUFFIX: &str = ", whichever comes first";
+
+/// From `create/locked.rs`.
+pub fn decaying_path_title(
+    keys: impl std::fmt::Display,
+    holders: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+) -> String {
+    format!("{} of {}, {}", keys, holders, when)
+}
+
+/// From `create/overview.rs`.
+pub const PRESET_NOT_AVAILABLE_TO_ADD: &str =
+    "This preset is not available to add. Choose another preset.";
+
+/// From `create/sitting/offline.rs`.
+pub const OFFLINE_APPROVAL_INCOMPLETE: &str = "The offline sitting approval is incomplete or differs from the wallet configuration. Check the plan and make sure the wallet and the offline stick use matching releases.";
+
+/// From `create/texts.rs`.
+pub const SITTING_OPENED_IN_TERMINAL: &str = "The sitting opened in a terminal. When it finishes, return here. Follow any comparison prompt before accepting the wallet.";

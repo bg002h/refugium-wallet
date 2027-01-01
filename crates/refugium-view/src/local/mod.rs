@@ -186,6 +186,7 @@ pub(crate) fn inputs_id(card: &[String], keys: &[String], seat_checks: &[SeatChe
         })
         .collect();
     let lists = [card.join("\n"), keys.join("\n"), checks.join("\n")];
+    // not words: Input framing for the export identifier hash.
     hash8(&format!("export {EXPORT_RULE}\n{}", lists.join("\n\n")))
 }
 

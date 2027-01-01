@@ -15,9 +15,9 @@ use refugium_words::wallet as w;
 
 pub(super) fn who(keys: &str) -> String {
     match keys_of(keys) {
-        Some((1, 1)) => "One key alone".into(),
-        Some((m, n)) if m != n => format!("{m} of {n} keys"),
-        Some((n, _)) if n > 1 => format!("{n} keys together"),
+        Some((1, 1)) => refugium_words::wallet::ONE_KEY_ALONE.into(),
+        Some((m, n)) if m != n => refugium_words::wallet::threshold_keys(m, n),
+        Some((n, _)) if n > 1 => refugium_words::wallet::keys_together(n),
         _ => keys.to_owned(),
     }
 }
@@ -68,7 +68,7 @@ impl Locked {
                 }
                 if let Some(n) = p.wait {
                     if !text.is_empty() {
-                        text += ", and at least ";
+                        text += refugium_words::wallet::DISPLAY_AND_AT_LEAST;
                     }
                     text += &timing::wait_text(n);
                     text += " after each deposit confirms";

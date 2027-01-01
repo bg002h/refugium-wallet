@@ -163,12 +163,8 @@ fn inputs<'a>(
         let txid = i.get("txid").and_then(Value::as_str).unwrap_or_default();
         let vout = i.get("vout").and_then(Value::as_u64).unwrap_or(u64::MAX);
         let name = format!("{txid}:{vout}");
-        let gone = || no(format!("The coin {name} cannot be spent now"));
-        let differs = || {
-            no(format!(
-                "Bitcoin Core and Refugium Wallet do not agree on the coin {name}"
-            ))
-        };
+        let gone = || no(refugium_words::variants::local_coin_unavailable(&name));
+        let differs = || no(refugium_words::variants::local_coin_disagreement(&name));
         let at = (
             txid.parse::<Txid>().map_err(|_| gone())?,
             u32::try_from(vout).map_err(|_| gone())?,
@@ -189,7 +185,7 @@ fn inputs<'a>(
         let given = i.get("weight").and_then(Value::as_u64);
         let weight = given
             .or_else(|| input_weight(&place_desc(state, (coin.chain, coin.index))?))
-            .ok_or_else(|| no("This version cannot size this kind of coin"))?;
+            .ok_or_else(|| no(refugium_words::variants::LOCAL_UNKNOWN_COIN_SIZE))?;
         let sequence = i.get("sequence").and_then(Value::as_u64);
         let sequence = sequence.map_or(Ok(REPLACEABLE), u32::try_from);
         let at = OutPoint::new(at.0, at.1);
@@ -232,12 +228,14 @@ pub(crate) fn fund(
         .ok_or_else(poor)?;
     // The one output, and what the options say.
     if (p.get("outputs").and_then(Value::as_array)).is_some_and(|o| o.len() > 1) {
-        return Err(no("This version pays one recipient"));
+        return Err(no(refugium_words::variants::LOCAL_ONE_RECIPIENT));
     }
     let paid = (p.get("outputs").and_then(Value::as_array))
         .and_then(|o| o.first()?.as_object()?.iter().next())
+        // not words: Preserve the Bitcoin Core funding error returned by the local RPC adapter.
         .ok_or_else(|| no("Transaction must have at least one recipient"))?;
     let to = script_of(paid.0)?;
+    // not words: Preserve the Bitcoin Core funding error returned by the local RPC adapter.
     let amount = (paid.1.as_str().and_then(sats)).ok_or_else(|| no("Invalid amount"))?;
     let option = |name: &str| p.get("options").and_then(|o| o.get(name));
     let change = (option("changeAddress").and_then(Value::as_str))
@@ -248,6 +246,7 @@ pub(crate) fn fund(
         .and_then(Value::as_str)
         .and_then(parse_fee);
     let lock = p.get("locktime").and_then(Value::as_u64).unwrap_or(0);
+    // not words: Preserve the Bitcoin Core funding error returned by the local RPC adapter.
     let lock = u32::try_from(lock).map_err(|_| no("Invalid parameter, locktime out of range"))?;
     let build = |output: Vec<TxOut>| Transaction {
         version: Version::TWO,
@@ -269,13 +268,14 @@ pub(crate) fn fund(
             .sum();
         tx.weight().to_wu() + 2 + signed
     };
-    let too_much = || no("The fee is above the most this program pays, 10,000,000 sats");
+    let too_much = || no(refugium_words::variants::LOCAL_MAXIMUM_FEE);
     let fee_of = |tx: &Transaction| {
         rate.and_then(|r| estimate_fee(r, weight(tx).div_ceil(4)))
             .ok_or_else(too_much)
     };
     // The outputs and the fee.
     if amount < dust(&to) {
+        // not words: Preserve the Bitcoin Core funding error returned by the local RPC adapter.
         return Err(no("Transaction amount too small"));
     }
     let one = build(vec![output(amount, &to)]);
@@ -285,6 +285,7 @@ pub(crate) fn fund(
         }
         let fee = fee_of(&one)?;
         let left = (amount.checked_sub(fee)).filter(|left| *left >= dust(&to));
+        // not words: Preserve the Bitcoin Core funding error returned by the local RPC adapter.
         let small = || no("The transaction amount is too small to pay the fee");
         (build(vec![output(left.ok_or_else(small)?, &to)]), fee, None)
     } else {
@@ -295,7 +296,7 @@ pub(crate) fn fund(
                 let back = rest.checked_sub(fee).filter(|b| *b >= dust(to_us));
                 back.map(|back| (to_us, back, fee))
             }
-            None => return Err(no("This payment has no address for the change")),
+            None => return Err(no(refugium_words::variants::LOCAL_NO_CHANGE_ADDRESS)),
         };
         match with_change {
             Some((to_us, back, fee)) => {
@@ -314,6 +315,7 @@ pub(crate) fn fund(
         return Err(too_much());
     }
     if weight(&tx) > MOST_WEIGHT {
+        // not words: Preserve the Bitcoin Core funding error returned by the local RPC adapter.
         return Err(no("Transaction too large"));
     }
     let psbt = filled(core, state, &used, &tx)?;
@@ -332,7 +334,7 @@ fn filled(
     used: &[Input<'_>],
     tx: &Transaction,
 ) -> Result<Psbt, Failure> {
-    let incomplete = || no("utxoupdatepsbt gave an incomplete PSBT");
+    let incomplete = || no(refugium_words::variants::LOCAL_INCOMPLETE_PSBT);
     let empty = Psbt::from_unsigned_tx(tx.clone()).map_err(|_| incomplete())?;
     // Each chain that is used, with its lowest and highest index.
     let mut ranges: BTreeMap<usize, (u32, u32)> = BTreeMap::new();
@@ -375,9 +377,8 @@ fn filled(
         let same = before.compute_txid() == i.at.txid
             && before.output.get(i.at.vout as usize) == Some(&coin);
         if !same {
-            return Err(no(format!(
-                "Bitcoin Core and Refugium Wallet do not agree on the coin {}:{}",
-                i.at.txid, i.at.vout
+            return Err(no(refugium_words::variants::local_outpoint_disagreement(
+                i.at.txid, i.at.vout,
             )));
         }
         // As Bitcoin Core writes it: without the earlier transaction's own signatures.

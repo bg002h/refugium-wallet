@@ -221,6 +221,7 @@ fn compare(r: &Real, w: &LocalWallet, real: &str, texts: &[String], count: bool,
             vec![json!(least.parse::<u64>().unwrap())],
         ));
         let b = pick(r.json(real, &["listunspent", least]));
+        // not words: Test fixture or assertion, never displayed in the wallet.
         assert_eq!(a, b, "{when}: listunspent {least}");
     }
     let f = |v: &Value, k: &str| (v["mine"][k].as_f64().unwrap() * 1e8).round() as u64;
@@ -282,6 +283,7 @@ fn compare(r: &Real, w: &LocalWallet, real: &str, texts: &[String], count: bool,
             assert_eq!(
                 a.as_f64() == Some(0.0),
                 b.parse::<f64>() == Ok(0.0),
+                // not words: Test fixture or assertion, never displayed in the wallet.
                 "{when} {i} {to} ours {a} core {b}"
             );
         }
@@ -587,6 +589,7 @@ fn random_sends(r: &Real, miner: &str, version: u64) {
         }
         assert_eq!(built, 96);
         eprintln!(
+            // not words: Test fixture or assertion, never displayed in the wallet.
             "{version} {name}: {built} equal payments, {} equal insufficient-funds refusals",
             120 - built
         );

@@ -242,6 +242,7 @@ impl Consent {
 }
 
 /// The words of `mr`'s set-end refusal (`set_end_verdict`) that each of its lines holds.
+// not words: exact match against mr's set-end refusal.
 const SET_END_LINE: &str = "before the tip plus the horizon (";
 
 /// `mr`'s set-end lines in `panel`, joined; `None` when it has none. A made card prints the

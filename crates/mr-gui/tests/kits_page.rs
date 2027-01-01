@@ -780,6 +780,16 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         care::KP_83,
         "<name> holds an old kit. It can still open the old wallets. Keep plate 1 secret. If a new wallet uses the same seed, that plate still holds it. Make the new kit on the new Refugium's Kits page.",
     ),
+    // Moved out of refugium-view.
+    (care::MAKE_WALLETS_VERB, "Make"),
+    (
+        care::NO_ONE_CAN_MOVE_THIS_MONEY,
+        "Nobody, you included, can ever move this money.",
+    ),
+    (
+        care::OPEN_AND_REFRESH_BEFORE_MAKING,
+        "Open <w> and choose Refresh the wait. Then make",
+    ),
 ];
 
 // The texts of the spec's section 7 that this page shows, copied from the spec's table by line.
