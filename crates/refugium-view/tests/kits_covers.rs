@@ -349,8 +349,8 @@ fn kits_page_quotes_the_screens() {
         "An heir whose money must rest 26,280 blocks (164 to 201 days), alone",
         "An heir whose money must rest 65,535 blocks (409 to 501 days) and whose date must have come, alone",
         "An heir whose money must rest about 355 days and whose date must have come, alone",
-        "Several together, once the money has rested 52,560 blocks (328 to 402 days)",
-        "Several together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come",
+        "Several keys together, once the money has rested 52,560 blocks (328 to 402 days)",
+        "Several keys together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come",
     ];
     for r in [variant!("v4"), variant!("v6")] {
         let m = model_of(&r);
@@ -1639,4 +1639,51 @@ fn lw_neutral_kit_title() {
     let records = minted(&output);
     let p = page(&records, &model_of(&records), "Alice", 331300);
     assert!(text(&p).contains("Locked at first, two ways to spend"));
+}
+
+#[test]
+fn skp_two_copies_with_and_without_notes() {
+    let names = typed_names(
+        &["Alice", "Fay", "Bob", "Bob", "Dan", "Eve", "Gus", "Hal"],
+        0,
+        &["bob"],
+    );
+    let (bare, mut model) = unnoted(&names);
+    let bob = who(&model, "Bob");
+    let block = format!(
+        "kit Bob (co-signer):\n  ms1 plates: seed C, seed F\n    set id {}\n",
+        model.record().set
+    );
+    let noted = with_notes(bare.clone(), &block);
+    let here = "This kit holds SEED F and SEED C. Whoever finds it whole finds both.";
+    let keep = "Keep seed plates F and C in different places, so that nobody who finds one finds them all.";
+    let first = "The following notes describe the original backups. The table above lists the seed plates for this kit.";
+    assert_eq!(
+        model.people()[bob].role,
+        refugium_view::kits::record::Role::CoSigner
+    );
+    for (records, has_notes) in [(&bare, false), (&noted, true)] {
+        let html = page(records, &model, "Bob", 331_300).html;
+        assert!(html.contains(&format!("</table>\n<p>{here}</p>\n<figure")));
+        if !has_notes {
+            assert!(!html.contains(keep));
+            assert!(!html.contains(first));
+        } else {
+            assert_eq!(html.matches(keep).count(), 1);
+            assert!(html.contains(&format!(
+                "</figure>\n<p>{first}</p>\n<p>{keep}</p>\n<p>These notes are from the program mr."
+            )));
+            assert!(html.contains(&format!("<pre>{block}</pre>")));
+        }
+    }
+    do_move(
+        &mut model,
+        Move::Brought {
+            person: bob,
+            seat: 2,
+        },
+    );
+    let html = page(&noted, &model, "Bob", 331_300).html;
+    assert!(!html.contains("This kit holds SEED"));
+    assert!(html.contains(keep));
 }

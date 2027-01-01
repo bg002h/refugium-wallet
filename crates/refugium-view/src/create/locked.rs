@@ -5,7 +5,7 @@ use super::{
     menu::{
         RefugeId,
         checks::{Item, nobody_can_move},
-        path::{Field, NbMode, Path, PathKind, join_names},
+        path::{Field, NbMode, Path, PathKind},
         plane::Refuge,
     },
 };
@@ -50,11 +50,10 @@ impl CreateModel {
             }
             let title = |id| self.people.title(id);
             let line = if p.kind() == PathKind::Decaying {
-                let names = p.people().iter().map(|&id| title(id)).collect::<Vec<_>>();
                 format!(
                     "{} of {}, {}",
                     p.keys(),
-                    join_names(&names),
+                    p.holders_phrase(&title),
                     p.first_when(self.now)
                 )
             } else {

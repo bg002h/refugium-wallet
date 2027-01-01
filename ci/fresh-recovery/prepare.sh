@@ -11,7 +11,7 @@ case "$mode" in --head|--pinned) ;; *) echo "Usage: $0 [--pinned|--head]" >&2; e
 repos=(descriptor-mnemonic mnemonic-key mnemonic-secret mnemonic-toolkit mnemonic-refugium refugium-wallet mnemonic-transaction)
 revs=(e25e80d67cab27814aeac50ab7e504d039e3b34e 6b2f4accc415b2b762846acbd12566f4dd6eae61
       ba685b4c3681250b15a1f8b6d0e49ebf1343619d 01665ec02a0aa5c493de27f1db1e69089e02931d
-      1a389484eb46402923d9dd5ef33827c80b8cc682 18f1447f5b7bd5347b143cf2593a0947a30541e9
+      86b24a4714935e143d82a2c079dd4b2d23df0d05 18f1447f5b7bd5347b143cf2593a0947a30541e9
       4472fb3e60ad6c5aaeff1919bfaf32dd76463150)
 src=$(mktemp -d "${DRILL_PREP_PARENT:-$build}/five-tool-checkouts.XXXXXXXX")
 manifest=$src/environment.sh

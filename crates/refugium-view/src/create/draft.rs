@@ -16,13 +16,12 @@ use super::menu::seeds::{Letters, Make, SeedId, SeedKind};
 use super::menu::{Band, RefugeId};
 use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_entry};
 
-/// The Shape draft's schema (4.7): schema 4 minus `Make::Record`, key records the holder typed
-/// and first-word ticks. Schemas 1 to 4 are refused (SH-0, RF-G9).
-pub(super) const SCHEMA: u64 = 5;
+/// Shape schema 6 adds the ordinal to each seed identity. Earlier drafts are refused.
+pub(super) const SCHEMA: u64 = 6;
 
-/// Every member a schema 5 draft can hold, at any depth. A new member goes in here with its writer:
+/// Every member a schema 6 draft can hold, at any depth. A new member goes in here with its writer:
 /// a release that does not know a member refuses the draft, since its next save would drop it.
-const MEMBERS: [&str; 79] = [
+const MEMBERS: [&str; 80] = [
     "account",
     "backup_binding",
     "backups",
@@ -58,6 +57,7 @@ const MEMBERS: [&str; 79] = [
     "level",
     "make",
     "mint_at",
+    "n",
     "name",
     "nb",
     "nb_mode",
@@ -221,8 +221,8 @@ fn heir_card_value(h: HeirCard) -> Value {
 }
 
 pub(super) fn seed_value(s: SeedId) -> Value {
-    let SeedId { person, kind } = s;
-    json!({ "person": person.0, "kind": kind_word(kind) })
+    let SeedId { person, kind, n } = s;
+    json!({ "person": person.0, "kind": kind_word(kind), "n":n })
 }
 
 fn key_text(k: &KeyField) -> &str {
@@ -790,7 +790,12 @@ pub(super) fn read_seed(v: &Value) -> Option<SeedId> {
         "emergency" => SeedKind::Emergency,
         _ => return None,
     };
+    let n = u32_of(field(v, "n")?)?;
+    if !(1..=16).contains(&n) || (kind == SeedKind::Emergency && n != 1) {
+        return None;
+    }
     Some(SeedId {
+        n,
         person: RowId(u32_of(field(v, "person")?)?),
         kind,
     })
@@ -867,14 +872,26 @@ fn read_path(v: &Value) -> Option<Path> {
         "date" => NbMode::Date,
         _ => return None,
     };
+    let people = field(v, "people")?
+        .as_array()?
+        .iter()
+        .map(|x| Some(RowId(u32_of(x)?)))
+        .collect::<Option<Vec<_>>>()?;
+    if people.is_empty() || people.len() > super::menu::checks::MAX_SEEDS {
+        return None;
+    }
+    for (i, person) in people.iter().enumerate() {
+        if people[..i].contains(person)
+            && (!matches!(kind, PathKind::Multisig | PathKind::Decaying)
+                || people[i - 1] != *person)
+        {
+            return None;
+        }
+    }
     Some(Path {
         id: PathId(u32_of(field(v, "id")?)?),
         kind,
-        people: field(v, "people")?
-            .as_array()?
-            .iter()
-            .map(|x| Some(RowId(u32_of(x)?)))
-            .collect::<Option<_>>()?,
+        people,
         keys: u32_of(field(v, "keys")?)?,
         keys_after: u32_of(field(v, "keys_after")?)?,
         unit,

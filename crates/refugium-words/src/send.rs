@@ -333,7 +333,7 @@ pub fn by_an_heir_whose_money_must_rest(wait: impl std::fmt::Display) -> String 
 
 /// T-RP-10b: one group of its list, after the heirs.
 pub fn by_several_together_after_the_money(wait: impl std::fmt::Display) -> String {
-    format!("by several together, after the money has rested {wait}")
+    format!("by several keys together, after the money has rested {wait}")
 }
 
 /// T-RP-10.
@@ -411,18 +411,18 @@ pub const PW_06: &str = r#"A date has come: {locks}. Not yet: {locks}. If yours 
 pub const PW_08: &str =
     r#"by an heir whose money must rest {wait} and whose date, {locks}, has come, alone"#;
 /// T-PW-09.
-pub const PW_09: &str =
-    r#"by several together, after the money has rested {wait} and their date, {locks}, has come"#;
+pub const PW_09: &str = r#"by several keys together, after the money has rested {wait} and their date, {locks}, has come"#;
 /// T-PW-10.
 pub const PW_10: &str = r#"Not signed. This PSBT can be signed by a path that spends at any time: {parts}, or by those whose date has come: {locks}. Refugium Wallet cannot sign or broadcast in this version."#;
 /// T-PW-11.
-pub const PW_11: &str = r#"If you sign together after the money has rested {wait}: the change, {change}, starts to rest again when this payment confirms. You cannot spend it that way before it has rested that long again. To keep it within your reach, do not save this PSBT: put an address of the new wallet you agreed on in Pay to, tick "Send everything that has rested" and build again."#;
+pub const PW_11: &str = r#"If several keys sign after the money has rested {wait}: the change, {change}, starts to rest again when this payment confirms. You cannot spend it that way before it has rested that long again. To keep it within your reach, do not save this PSBT: put an address of the new wallet in Pay to, tick "Send everything that has rested" and build again."#;
 /// T-PW-12.
 pub const PW_12: &str = r#"If you sign because your date has come: you cannot spend the change, {change}, that way before {lock}. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick "{everything}" and build again."#;
 pub const WHICHEVER_DATE: &str = ", whichever is your date";
 pub const PW_02: &str = "An heir whose money must rest {w} and whose date must have come, alone";
-pub const PW_03: &str = "Several together, once the money has rested {w}";
-pub const PW_04: &str = "Several together, once the money has rested {w} and their date has come";
+pub const PW_03: &str = "Several keys together, once the money has rested {w}";
+pub const PW_04: &str =
+    "Several keys together, once the money has rested {w} and their date has come";
 pub const NO_SUCH_LINE: &str = " If there is no such line, this version cannot build your payment.";
 pub fn about_days(n: impl std::fmt::Display) -> String {
     let n = n.to_string();

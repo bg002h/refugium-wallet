@@ -1,5 +1,7 @@
 # SPEC W-14 Stage 2 S5: seeds and letters (Create step 4, Build my own)
 
+**Erratum, 2027-01-01.** S5-3 identifies a seed by person, role and number within the role. A person can hold several seeds on a path. Their titles show their number, and a later path reuses the first seeds in order. See the coordinator’s `design/SPEC_several_keys_per_person_v0_1.md`.
+
 Status: signed off after review r3 (fold 07bec64). Branch `spec/w14s2-s5`, base origin/main
 b2f44ff. Points the walk notes left open were STOPs (§S5-14); the STOPs architect
 (coordinator `agent-reports/s5-architect-stops.md`) closed them. The S5 architect's four answers

@@ -44,9 +44,9 @@ refugium-words = { path = "crates/refugium-words" }
 # Studio P0 (SP-2.3): the bridge, `route.rs` moved out of refugium-view.
 refugium-bridge = { path = "crates/refugium-bridge" }
 # mr-codec has no features (MD13 (c)).
-# Pinned by git rev to mnemonic-refugium 1a389484, which carries
+# Pinned by git rev to mnemonic-refugium 86b24a47, which carries
 # md-codec 060203b7, mk-codec 9c0b5a53 and ms-codec 59a84ccf.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "1a389484eb46402923d9dd5ef33827c80b8cc682", default-features = false }
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "86b24a4714935e143d82a2c079dd4b2d23df0d05", default-features = false }
 
 # Repeated exactly from mnemonic-refugium's workspace (24427af4; unchanged since 2c67cebf): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not

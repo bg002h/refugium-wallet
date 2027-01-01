@@ -423,7 +423,7 @@ mod tests {
     fn pw_answers_together() {
         assert_eq!(
             labels("and_v(v:and_v(v:pkh(@2),pkh(@3)),older(52560))"),
-            ["Several together, once the money has rested 52,560 blocks (328 to 402 days)"]
+            ["Several keys together, once the money has rested 52,560 blocks (328 to 402 days)"]
         );
     }
     #[test]
@@ -431,7 +431,7 @@ mod tests {
         assert_eq!(
             labels("and_v(v:and_v(v:pkh(@2),pkh(@3)),and_v(v:older(52560),after(1260000)))"),
             [
-                "Several together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come"
+                "Several keys together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come"
             ]
         );
     }
@@ -451,7 +451,7 @@ mod tests {
             [
                 "An heir whose money must rest about 356 days, alone",
                 "An heir whose money must rest 52,560 blocks (328 to 402 days), alone",
-                "Several together, once the money has rested 52,560 blocks (328 to 402 days)"
+                "Several keys together, once the money has rested 52,560 blocks (328 to 402 days)"
             ]
         );
     }
@@ -615,7 +615,7 @@ mod tests {
         assert_eq!(
             super::not_signed(&[20], &[9, 21], 20, &owner),
             format!(
-                "Not signed. This PSBT can be signed by an heir whose money must rest {}, alone, or by several together, after the money has rested {}, or by a path that spends at any time: Owner. Refugium Wallet cannot sign or broadcast in this version.",
+                "Not signed. This PSBT can be signed by an heir whose money must rest {}, alone, or by several keys together, after the money has rested {}, or by a path that spends at any time: Owner. Refugium Wallet cannot sign or broadcast in this version.",
                 super::timing::wait_text(20),
                 super::timing::wait_text(9)
             )

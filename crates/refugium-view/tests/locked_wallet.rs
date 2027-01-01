@@ -512,3 +512,54 @@ fn lw_only_unconfirmed() {
     assert!(!a.controls[1].enabled);
     assert_eq!(a.controls[1].line, w::NO_CONFIRMED_COINS);
 }
+
+#[path = "regtest_support/cards.rs"]
+mod skp_cards;
+mod watch_support;
+
+#[test]
+fn skp_locked_group_in_keys() {
+    use mr_codec::api::{self, ExportRequest, KeyRequest, Network, ScriptedIo};
+    // The same two-of-three policy, with a date so it appears on the locked screen.
+    let made = skp_cards::mint(
+        "wsh(and_v(v:multi(2,@0,@1,@2),after(400000)))",
+        3,
+        331300,
+        1797724800,
+        skp_cards::Delta::Blocks(52560),
+    );
+    let req = ExportRequest {
+        card: made.card.split_whitespace().map(str::to_owned).collect(),
+        keys: KeyRequest {
+            keys: made.plates,
+            ..Default::default()
+        },
+        height: Some(331300),
+        time: Some(1797724800),
+        ..Default::default()
+    };
+    let ds = api::export(req, Network::Signet, &mut ScriptedIo::new(""))
+        .result
+        .ok()
+        .unwrap()
+        .1;
+    let d = wallet_descriptor(&ds, 0, 0).unwrap();
+    let s = wallet_screen(&WalletInput {
+        refuge: "Savings",
+        e: 0,
+        label: &d.label,
+        descriptor: &d.descriptor,
+        roles_known: false,
+        coins: &[],
+        blocks: TIP.0,
+        mediantime: TIP.1,
+        kind: Some(Kind::TakesDeposits),
+        d: &FirstEpoch::Epoch(0),
+        move_target: false,
+        date_passed: false,
+    });
+    assert_eq!(s.who.len(), 1);
+    assert_eq!(s.who[0].0, "2 of 3 keys");
+    assert!(s.who[0].1.contains("400,000"));
+    assert!(!line(&choice(&ds, 0, 0, Kind::TakesDeposits, TIP)).contains("people"));
+}

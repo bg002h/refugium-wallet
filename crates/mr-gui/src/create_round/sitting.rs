@@ -851,11 +851,9 @@ fn guide_paths(
         format!("Public key @{seat} · {dest}")
     };
     let mut rows = Vec::new();
-    for key in plan.keys {
+    for (index, key) in plan.keys.iter().enumerate() {
         let holder = model.sitting_holder(&key.person);
-        let seed = key
-            .letter
-            .map_or_else(|| "Existing seed".to_string(), |l| format!("Seed {l}"));
+        let seed = super::sitting_map::seed_name(&plan, index, key.letter);
         let (source, plate) = match key.make {
             Make::GrownRoot(n) => {
                 let owner = plan

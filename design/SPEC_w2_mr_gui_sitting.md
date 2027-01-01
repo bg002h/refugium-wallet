@@ -1,5 +1,7 @@
 # SPEC W2: mr-gui's side of the sitting (plan, spawn, hand-back, mint)
 
+**Erratum, 2027-01-01.** W2-5 permits one key block per seed, including several for one person and role. W2-7 pairs each brought seed with its full ordered list of seats. The number appears only in the displayed title. See the coordinator’s `design/SPEC_several_keys_per_person_v0_1.md`.
+
 Status: spec draft 1, 2026-11-17. Author: Claude Opus 5.5 (claude-opus-5-5). Branch
 `spec/w2-mr-gui-sitting`, base rw origin/main b4cd8744; mr read at origin/master 5c4f5966.
 Normative for the W2 build. Machine gate: `scripts/spec-gate-w2.sh` (what it checks and does

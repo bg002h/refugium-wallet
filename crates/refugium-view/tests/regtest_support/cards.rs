@@ -75,11 +75,6 @@ pub struct Minted {
 }
 
 impl Minted {
-    /// Core's watch wallet of this setup (§12.1 item 1).
-    pub fn wallet(&self) -> String {
-        format!("watch-{}", &self.set_id[..8])
-    }
-
     /// Restore with the card and every plate, no seat check: step 5 reads "Checked, not every
     /// seat tied" (`create` prints no seat check for a creator who holds every seed).
     pub fn restore(&self) -> RestoreModel {

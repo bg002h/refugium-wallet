@@ -681,9 +681,9 @@ struct Minted {
     /// The worded boxes' words when the card was made.
     set_end: Option<String>,
     hot_cold: Option<String>,
-    /// The Creator's seed letter M and emergency key letter E as the Mint's request had
+    /// The seed letters as the Mint's request had
     /// them (S6-4); never re-read from the live model.
-    creator_letters: Option<(Option<char>, Option<char>)>,
+    seed_letters: crate::create::menu::SeedLetters,
     /// The clock (Unix seconds) the Mint's request was built with (the replay record's).
     now: u64,
     /// What the finalizer keeps for this card (the plate-list state: MD1 choice).
@@ -957,16 +957,12 @@ impl CreateModel {
     /// their kind (Creator and Heir grown, Cosigner and Emergency drawn). Every other seed is
     /// Build my own's and starts drawn.
     fn preset_seeds(&self) -> Vec<menu::seeds::SeedId> {
-        let on_catalog: Vec<RowId> = self
-            .plane
+        self.plane
             .refuges
             .iter()
             .filter(|r| r.catalog.is_some())
-            .flat_map(|r| r.paths.iter().flat_map(|p| p.people().iter().copied()))
-            .collect();
-        self.build_seeds()
-            .into_iter()
-            .filter(|s| on_catalog.contains(&s.person))
+            .flat_map(|r| &r.paths)
+            .flat_map(|p| menu::derive::path_seeds(&self.people, p))
             .collect()
     }
 
@@ -1461,9 +1457,10 @@ impl CreateModel {
         if !refuge_ok {
             return;
         }
-        let ticked: Vec<RowId> = ids
+        let ticked = ids
             .into_iter()
-            .filter(|i| pk.ticked.contains(i) && self.eligible(*i))
+            .filter(|i| self.eligible(*i))
+            .filter_map(|i| pk.ticked.iter().find(|(id, _)| *id == i).copied())
             .collect();
         let mut pk = menu::path::Picker { ticked, ..pk };
         if pk
@@ -1544,25 +1541,77 @@ impl CreateModel {
         if !self.eligible(id) {
             return;
         }
+        if on && self.picker_holders().len() >= menu::checks::MAX_SEEDS {
+            return;
+        }
         if let Some(pk) = self.picker.as_mut() {
-            pk.ticked.retain(|i| *i != id);
+            pk.ticked.retain(|(i, _)| *i != id);
             if on {
-                pk.ticked.push(id);
+                pk.ticked.push((id, 1));
             }
         }
         self.sanitize_picker();
     }
 
-    /// Who is ticked, in step 2's row order.
+    /// Who is ticked, once each in step 2's row order.
     pub fn picker_ticked(&self) -> Vec<RowId> {
-        let Some(pk) = &self.picker else {
-            return Vec::new();
-        };
-        self.people
-            .ids()
-            .into_iter()
-            .filter(|i| pk.ticked.contains(i))
+        self.picker
+            .iter()
+            .flat_map(|pk| pk.ticked.iter().map(|&(id, _)| id))
             .collect()
+    }
+
+    /// How many keys this person holds in the open picker (zero if unticked).
+    pub fn picker_keys(&self, id: RowId) -> u32 {
+        self.picker
+            .as_ref()
+            .and_then(|pk| pk.ticked.iter().find(|(i, _)| *i == id))
+            .map_or(0, |&(_, n)| n)
+    }
+
+    /// The people in row order, once per key.
+    pub fn picker_holders(&self) -> Vec<RowId> {
+        self.picker
+            .iter()
+            .flat_map(|pk| {
+                pk.ticked
+                    .iter()
+                    .flat_map(|&(id, n)| std::iter::repeat_n(id, n as usize))
+            })
+            .collect()
+    }
+
+    /// Whether another key can be added for a ticked person.
+    pub fn picker_more(&self, id: RowId) -> bool {
+        self.picker_keys(id) > 0 && self.picker_holders().len() < menu::checks::MAX_SEEDS
+    }
+
+    /// Set a ticked person's key count while the path still fits the card.
+    pub fn picker_set_keys(&mut self, id: RowId, n: u32) {
+        let old = self.picker_keys(id);
+        if old == 0
+            || n == 0
+            || (n > old
+                && (n - old) as usize
+                    > menu::checks::MAX_SEEDS.saturating_sub(self.picker_holders().len()))
+        {
+            return;
+        }
+        if let Some((_, count)) = self
+            .picker
+            .as_mut()
+            .and_then(|pk| pk.ticked.iter_mut().find(|(i, _)| *i == id))
+        {
+            *count = n;
+        }
+        self.sanitize_picker();
+    }
+
+    /// Why this holder needs a separate backup and device for each key.
+    pub fn picker_keys_note(&self, id: RowId) -> Option<String> {
+        let n = self.picker_keys(id);
+        (n > 1)
+            .then(|| refugium_words::create::each_of_the_keys_has_a_seed(self.people.title(id), n))
     }
 
     fn pill_reason(&self, pk: &menu::path::Picker, kind: menu::path::PathKind) -> Option<String> {
@@ -1579,9 +1628,10 @@ impl CreateModel {
                 if n != 1 {
                     return Some(refugium_words::create::TICK_ONE_PERSON_AN_HEIR.to_owned());
                 }
-                let one = pk.ticked[0];
+                let (one, count) = pk.ticked[0];
                 if self.people.has(one, Role::Heir) {
-                    return None;
+                    return (count > 1)
+                        .then(|| refugium_words::create::THIS_KIND_TAKES_ONE_KEY.to_owned());
                 }
                 let t = self.people.title(one);
                 Some(if self.people.has(one, Role::Creator) {
@@ -1593,11 +1643,13 @@ impl CreateModel {
             K::Multisig => {
                 (n < 1).then(|| refugium_words::create::TICK_AT_LEAST_ONE_PERSON.to_owned())
             }
-            K::Decaying => {
-                (n < 2).then(|| refugium_words::create::TICK_AT_LEAST_TWO_PEOPLE.to_owned())
-            }
+            K::Decaying => (pk.ticked.iter().map(|(_, n)| n).sum::<u32>() < 2)
+                .then(|| refugium_words::create::CHOOSE_AT_LEAST_TWO_KEYS.to_owned()),
             K::Emergency => {
-                let ok = n == 1 && self.people.has(pk.ticked[0], Role::Creator);
+                let ok = n == 1 && self.people.has(pk.ticked[0].0, Role::Creator);
+                if ok && pk.ticked[0].1 > 1 {
+                    return Some(refugium_words::create::THIS_KIND_TAKES_ONE_KEY.to_owned());
+                }
                 (!ok).then(|| refugium_words::create::for_you_alone_tick_only(&creator_title))
             }
         }
@@ -1642,7 +1694,7 @@ impl CreateModel {
         let wait = (pk.offer == Some(menu::Offer::M3)).then_some(menu::OFFER_WAIT);
         let id = self
             .plane
-            .add_path(refuge, kind, self.picker_ticked(), wait)?;
+            .add_path(refuge, kind, self.picker_holders(), wait)?;
         self.picker = None;
         self.editor = Some(id);
         self.plane_changed();
@@ -1704,7 +1756,7 @@ impl CreateModel {
     pub fn path_people(&self, p: menu::path::PathId) -> Vec<RowId> {
         self.plane
             .path(p)
-            .map(|x| x.people.clone())
+            .map(|x| x.holders().into_iter().map(|(id, _)| id).collect())
             .unwrap_or_default()
     }
 
@@ -1731,17 +1783,11 @@ impl CreateModel {
     /// applicable passphrases. Other signatures may themselves share custody.
     fn root_custody(&self, id: menu::path::PathId) -> Option<String> {
         let path = self.plane.path(id)?;
-        let grown: Vec<_> = path
-            .people()
+        let seeds = menu::derive::path_seeds(&self.people, path);
+        let grown: Vec<_> = seeds
             .iter()
             .copied()
-            .filter(|person| {
-                let seed = menu::seeds::SeedId {
-                    person: *person,
-                    kind: menu::seeds::kind_on(&self.people, path.kind(), *person),
-                };
-                self.makes.get(seed) == Some(menu::seeds::Make::Grown)
-            })
+            .filter(|s| self.makes.get(*s) == Some(menu::seeds::Make::Grown))
             .collect();
         if grown.is_empty() {
             return None;
@@ -1751,10 +1797,12 @@ impl CreateModel {
             .ids()
             .into_iter()
             .find(|p| self.people.has(*p, Role::Creator));
-        // The root's holder has their own key on this path too when it is drawn or brought.
-        let own = creator.is_some_and(|c| path.people().contains(&c) && !grown.contains(&c));
+        let own = seeds
+            .iter()
+            .filter(|s| Some(s.person) == creator && !grown.contains(s))
+            .count() as u32;
         let from_root = u32::try_from(grown.len()).ok()?;
-        let count = from_root + u32::from(own);
+        let count = from_root + own;
         let holder = creator
             .map(|p| self.people.title(p))
             .unwrap_or_else(|| refugium_words::create::THE_CREATOR.to_owned());
@@ -1767,13 +1815,27 @@ impl CreateModel {
             1 => refugium_words::create::ONE_ADDITIONAL_SIGNATURE_IS_NEEDED.to_owned(),
             n => refugium_words::create::additional_signatures_are_needed(n),
         };
-        let mut signs_for = grown
-            .iter()
-            .map(|p| self.people.title(*p))
+        let holders = path.holders();
+        let numbered = holders.len() != seeds.len();
+        let mut signs_for = holders
+            .into_iter()
+            .filter_map(|(id, _)| {
+                let n = grown.iter().filter(|s| s.person == id).count() as u32;
+                let name = self.people.title(id);
+                match n {
+                    0 => None,
+                    _ if numbered => Some(menu::path::Path::person_count(name, n)),
+                    _ => Some(name),
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
-        if own {
-            signs_for.push_str(&refugium_words::create::and_also_holds_the_own_key(&holder));
+        if own > 0 {
+            signs_for.push_str(&match (numbered, own) {
+                (false, _) => refugium_words::create::and_also_holds_the_own_key(&holder),
+                (true, 1) => refugium_words::create::and_also_holds_one_other_key(&holder),
+                _ => refugium_words::create::and_also_holds_other_keys(&holder, own),
+            });
         }
         let mut note = refugium_words::create::with_the_applicable_root_and_child(
             signs_for,
@@ -1861,11 +1923,11 @@ impl CreateModel {
 
     /// The editor's "People:" line.
     pub fn editor_people_line(&self, p: menu::path::PathId) -> String {
-        let names: Vec<String> = self
-            .path_people(p)
-            .into_iter()
-            .map(|i| self.people.title(i))
-            .collect();
+        let names = self
+            .plane
+            .path(p)
+            .map(|p| p.holder_titles(&|id| self.people.title(id)))
+            .unwrap_or_default();
         refugium_words::create::people_2(menu::path::join_names(&names))
     }
 
@@ -2087,7 +2149,7 @@ impl CreateModel {
             menu::Offer::M2 | menu::Offer::M3 => {
                 self.picker = Some(menu::path::Picker {
                     refuge: Some(refuge),
-                    ticked: vec![creator],
+                    ticked: vec![(creator, 1)],
                     chosen: Some(menu::path::PathKind::Multisig),
                     offer: Some(offer),
                 });
@@ -2327,8 +2389,13 @@ impl CreateModel {
         if m == menu::seeds::Make::Grown && self.letters.get(s) == Some('A') {
             return false;
         }
+        let parent = self.phone_parent();
         let changed = self.makes.set(s, m);
         if changed {
+            if parent.is_some_and(|p| self.ambiguous_brought(p, &self.build_seeds())) {
+                self.sitting.hot.on = false;
+                self.sitting.hot.parent = None;
+            }
             self.brought_known.retain(|x| *x != s);
             self.letter_moved = None;
             // W2-8: a sitting seed's seats hold no typed record (the hand-back fills
@@ -2398,6 +2465,9 @@ impl CreateModel {
 
     /// MOH A4: the one hint line under a row set to "Drawn in the sitting" on a preset route.
     pub fn seed_hint(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
+        if self.ambiguous_brought(s, &self.build_seeds()) {
+            return Some(refugium_words::create::NO_PHONE_WALLET_FROM_TWO_BROUGHT);
+        }
         (self.moh_route() && self.makes.get(s) == Some(menu::seeds::Make::Draws))
             .then_some(A4_DRAWN_HINT)
     }
@@ -2437,9 +2507,33 @@ impl CreateModel {
 
     /// W2-S-04 under a Co-signer seed grown from root 1 (W2-2 item 3).
     pub fn seed_warning(&self, s: menu::seeds::SeedId) -> Option<String> {
-        (s.kind == menu::seeds::SeedKind::Cosigner
-            && self.makes.get(s) == Some(menu::seeds::Make::Grown))
-        .then(|| w2_s_04(&self.people.title(s.person)))
+        if self.makes.get(s) != Some(menu::seeds::Make::Grown) {
+            return None;
+        }
+        if s.kind == menu::seeds::SeedKind::Cosigner {
+            return Some(w2_s_04(&self.people.title(s.person)));
+        }
+        let related = self
+            .plane
+            .ordered()
+            .into_iter()
+            .flat_map(|r| &r.paths)
+            .map(|p| menu::derive::path_seeds(&self.people, p))
+            .filter(|path| path.contains(&s))
+            .flatten()
+            .collect::<Vec<_>>();
+        let titles = self
+            .build_seeds()
+            .into_iter()
+            .filter(|seed| {
+                seed.person == s.person
+                    && related.contains(seed)
+                    && self.makes.get(*seed) == Some(menu::seeds::Make::Grown)
+            })
+            .map(|seed| self.seed_title(seed))
+            .collect::<Vec<_>>();
+        (titles.len() > 1)
+            .then(|| refugium_words::create::grow_from_one_root(menu::path::join_names(&titles)))
     }
 
     /// Whether a seed block shows the letter pills: not a brought seed's (W2-2 item 4).
@@ -3573,21 +3667,47 @@ impl CreateModel {
 
     // ---- the request -----------------------------------------------------------
 
-    /// Build my own: the Creator's seed letter M and emergency key letter E, as the
-    /// request's seat map has them (S6-4).
-    fn creator_letters(&self) -> Option<(Option<char>, Option<char>)> {
-        let creator = self
-            .people
-            .ids()
-            .into_iter()
-            .find(|id| self.people.roles(*id).contains(&Role::Creator))?;
-        let letter = |emergency: bool| {
-            self.build_seeds()
-                .into_iter()
-                .find(|s| s.person == creator && s.is_emergency() == emergency)
-                .and_then(|s| self.letters.get(s))
-        };
-        Some((letter(false), letter(true)))
+    /// Capture the letters with the request, before the editable model changes.
+    fn seed_letters(&self) -> menu::SeedLetters {
+        let all = self.build_seeds();
+        let mut out = menu::SeedLetters::default();
+        for id in self.people.ids() {
+            let Some(token) = menu::derive::token(&self.people, id) else {
+                continue;
+            };
+            let mine = all
+                .iter()
+                .copied()
+                .filter(|s| s.person == id)
+                .collect::<Vec<_>>();
+            for role in self.people.roles(id) {
+                let word = match role {
+                    Role::Creator => "creator",
+                    Role::Cosigner => "co-signer",
+                    Role::Heir => "heir",
+                    Role::Helper => continue,
+                };
+                let seeds = menu::derive::listed_seeds(&mine, role);
+                let letters = seeds
+                    .iter()
+                    .filter(|s| !s.is_emergency())
+                    .filter_map(|s| self.letters.get(*s))
+                    .collect::<Vec<_>>();
+                if role == Role::Creator
+                    && !letters.is_empty()
+                    && let Some(e) = seeds
+                        .iter()
+                        .find(|s| s.is_emergency())
+                        .and_then(|s| self.letters.get(*s))
+                {
+                    out.emergency = Some((letters.clone(), e));
+                }
+                if letters.len() > 1 {
+                    out.several.push((token.clone(), word, letters));
+                }
+            }
+        }
+        out
     }
 
     fn inputs(&self) -> run::Inputs {
@@ -3599,7 +3719,7 @@ impl CreateModel {
             heir_card: menu::derive::heir_card_values(&self.people),
             keys: self.keys_values(),
             consents: self.consents,
-            creator_letters: self.creator_letters(),
+            seed_letters: self.seed_letters(),
             shapes: Some(run::ShapesSource {
                 people: self.people.clone(),
                 plane: self.plane.clone(),
@@ -4284,7 +4404,7 @@ impl CreateModel {
             (None, Some(result)) => {
                 self.job_text = None;
                 let has_card = result.code == 0 && result.card.is_some();
-                self.take_result(result, done.consents, done.creator_letters, done.now);
+                self.take_result(result, done.consents, done.seed_letters, done.now);
                 if has_card && self.entry == Entry::BuildMyOwn {
                     self.publish_prepared_closing();
                 }
@@ -4373,7 +4493,7 @@ impl CreateModel {
         &mut self,
         r: run::Called,
         consents: [bool; 6],
-        creator_letters: Option<(Option<char>, Option<char>)>,
+        seed_letters: crate::create::menu::SeedLetters,
         now: u64,
     ) {
         // The box shows the words of `mr`'s refusal (the lines for a made card do not name
@@ -4491,7 +4611,7 @@ impl CreateModel {
                     consents,
                     set_end: self.set_end.clone(),
                     hot_cold: self.hot_cold.clone(),
-                    creator_letters,
+                    seed_letters,
                     now,
                     late: late::Late::default(),
                     rows: std::cell::RefCell::new(None),
@@ -5180,23 +5300,51 @@ impl CreateModel {
             }
         }
         // S6-4: the Creator's kit card, when its `ms1 plates:` line lists both letters.
-        if let Some((Some(main), Some(emergency))) = m.creator_letters
-            && let Some(card) = k
-                .cards
-                .iter_mut()
-                .find(|c| c.token == "creator" && c.role == "creator" && !c.plain)
-        {
-            let has = |l: char| {
+        for card in k.cards.iter_mut().filter(|card| !card.plain) {
+            let has = |l: &char| {
                 card.tiles
                     .iter()
                     .any(|t| t.kind == kits::TileKind::Seed && t.mark == l.to_string())
             };
-            if has(main) && has(emergency) {
-                let line = fill(
-                    menu::KIT_EMERGENCY_LINE,
-                    &[("<E>", &emergency.to_string()), ("<M>", &main.to_string())],
-                );
-                card.spoken = format!("{}\n{line}", card.spoken);
+            let mut lines = Vec::new();
+            if card.token == "creator"
+                && card.role == "creator"
+                && let Some((main, emergency)) = &m.seed_letters.emergency
+                && has(emergency)
+                && main.iter().any(has)
+            {
+                let main = &main.iter().copied().filter(has).collect::<Vec<_>>();
+                let template = if main.len() == 1 {
+                    menu::KIT_EMERGENCY_LINE
+                } else {
+                    refugium_words::create::KEEP_SEED_PLATE_E_FROM_SEVERAL
+                };
+                lines.push(fill(
+                    template,
+                    &[
+                        ("<E>", &emergency.to_string()),
+                        ("<M>", &menu::plate_letters(main)),
+                    ],
+                ));
+            }
+            for (token, role, letters) in &m.seed_letters.several {
+                if *token == card.token && *role == card.role {
+                    let marked = letters
+                        .iter()
+                        .filter(|l| has(l))
+                        .copied()
+                        .collect::<Vec<_>>();
+                    if let Some(line) =
+                        menu::separation_line(&marked, marked.len() != letters.len())
+                    {
+                        lines.push(line);
+                    }
+                }
+            }
+            if !lines.is_empty() {
+                let line = lines.join("\n");
+                card.spoken.push('\n');
+                card.spoken.push_str(&line);
                 card.emergency_line = Some(line);
             }
         }

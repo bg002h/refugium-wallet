@@ -144,7 +144,7 @@ fn example() -> Ex {
 }
 
 fn seed(person: RowId, kind: SeedKind) -> SeedId {
-    SeedId { person, kind }
+    SeedId { n: 1, person, kind }
 }
 
 fn headings(m: &CreateModel) -> Vec<&'static str> {
@@ -1361,13 +1361,20 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) ->
     let keys: Vec<handback::Key> = p
         .keys
         .iter()
-        .map(|k| {
+        .enumerate()
+        .map(|(index, k)| {
             let letter = k
                 .letter
                 .or_else(|| {
                     brought
                         .iter()
-                        .find(|(who, _)| *who == k.person)
+                        .filter(|(who, _)| *who == k.person)
+                        .nth(
+                            p.keys[..index]
+                                .iter()
+                                .filter(|prev| prev.person == k.person && prev.letter.is_none())
+                                .count(),
+                        )
                         .map(|(_, l)| *l)
                 })
                 .unwrap();
@@ -4835,7 +4842,7 @@ fn rc11_a_mark_in_a_shared_folder_is_not_trusted() {
     assert!(ex.m.minted().is_none());
 }
 
-/// 4.1: the approval's configuration is a schema 5 draft; its plan has no `record-seed` block;
+/// 4.1: the approval's configuration is a schema 6 draft; its plan has no `record-seed` block;
 /// the phone wallet's plate is on (`hot-plate yes`).
 #[test]
 fn rv_approval_embeds_schema5_without_record_seed() {
@@ -4857,7 +4864,7 @@ fn rv_approval_embeds_schema5_without_record_seed() {
     let v = ex.m.preview_offline_sitting(tip).unwrap();
     ex.m.accept_offline_preview(&v).unwrap();
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    assert_eq!(a["configuration"]["schema"], json!(5));
+    assert_eq!(a["configuration"]["schema"], json!(6));
     let plan = a["plan"].as_str().unwrap();
     assert!(!plan.contains("record-seed"), "{plan}");
     assert!(plan.contains("hot-plate yes"), "{plan}");
@@ -7842,4 +7849,379 @@ fn lw_create_offline_sitting() {
     reopened.confirm_offline_result_check();
     reopened.import_offline_result(&packet).unwrap();
     assert!(reopened.minted().is_some());
+}
+
+fn several_keys() -> Ex {
+    let mut m = CreateModel::new();
+    m.set_now(EXPORT_T);
+    let a = m.people()[0];
+    m.set_person_name(a, "Brian");
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(vault, "Savings");
+    m.open_picker(vault);
+    m.picker_tick(a, true);
+    m.picker_set_keys(a, 2);
+    m.picker_choose(PathKind::Multisig);
+    m.picker_add().unwrap();
+    Ex {
+        m,
+        a,
+        b: a,
+        c: a,
+        vault,
+    }
+}
+
+#[test]
+fn skp_plan() {
+    let mut ex = several_keys();
+    let (_dir, bytes, hb) = exported(&mut ex);
+    let p = plan::parse(&bytes).unwrap();
+    assert_eq!(p.keys.len(), 2);
+    for (i, key) in p.keys.iter().enumerate() {
+        assert_eq!(key.letter, Some(['B', 'C'][i]));
+        assert_eq!((&*key.person, &*key.role), ("creator", "creator"));
+        assert_eq!(key.seats.len(), 1);
+        assert_eq!(key.seats[0].seat as usize, i);
+    }
+    put_hb(&ex, &hb, &handback_for(&bytes, &[], false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    for i in 0..2 {
+        assert!(ex.m.key_field(i).record().is_some());
+    }
+}
+
+#[test]
+fn skp_two_brought() {
+    let mut ex = several_keys();
+    let seeds = ex.m.build_seeds();
+    for &s in &seeds {
+        assert!(ex.m.set_seed_make(s, Make::Existing));
+    }
+    let (_dir, bytes, hb) = exported(&mut ex);
+    put_hb(
+        &ex,
+        &hb,
+        &handback_for(&bytes, &[("creator", 'M'), ("creator", 'N')], false),
+    );
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    assert_eq!(ex.m.seed_letter(seeds[0]), Some('M'));
+    assert_eq!(ex.m.seed_letter(seeds[1]), Some('N'));
+}
+
+#[test]
+fn skp_phone_choices() {
+    let mut ex = several_keys();
+    let m = &mut ex.m;
+    let seeds = m.build_seeds();
+    for &s in &seeds {
+        m.set_seed_make(s, Make::Existing);
+    }
+    assert!(m.phone_section().is_none());
+    for &s in &seeds {
+        assert_eq!(
+            m.seed_hint(s),
+            Some(refugium_words::create::NO_PHONE_WALLET_FROM_TWO_BROUGHT)
+        );
+    }
+    m.set_seed_make(seeds[1], Make::Draws);
+    assert_eq!(
+        m.phone_section()
+            .unwrap()
+            .parents
+            .iter()
+            .map(|p| p.id)
+            .collect::<Vec<_>>(),
+        seeds
+    );
+    for &s in &seeds {
+        assert_eq!(m.seed_hint(s), None);
+    }
+    assert!(m.set_phone_wallet(true));
+    assert_eq!(m.phone_parent(), Some(seeds[0]));
+    m.set_seed_make(seeds[1], Make::Existing);
+    assert_eq!(m.phone_parent(), None);
+    m.set_seed_make(seeds[1], Make::Draws);
+    assert!(!m.phone_section().unwrap().on);
+    let h = person(m, "Carl", &[Role::Heir]);
+    m.open_picker(ex.vault);
+    m.picker_tick(h, true);
+    m.picker_set_keys(h, 2);
+    m.picker_choose(PathKind::Multisig);
+    m.picker_add().unwrap();
+    let heirs = m
+        .build_seeds()
+        .into_iter()
+        .filter(|s| s.person == h)
+        .collect::<Vec<_>>();
+    assert_eq!(heirs.len(), 2);
+    for &s in &heirs {
+        m.set_seed_make(s, Make::Existing);
+    }
+    for &s in &heirs {
+        assert_eq!(m.seed_hint(s), None);
+    }
+}
+
+#[test]
+fn skp_phone_brought_hint() {
+    let mut ex = several_keys();
+    let parent = ex.m.build_seeds()[1];
+    ex.m.set_seed_make(parent, Make::Existing);
+    assert!(ex.m.set_phone_wallet(true));
+    assert!(ex.m.set_phone_parent(parent));
+    assert_eq!(
+        ex.m.phone_section().unwrap().hint,
+        h_08("Brian", "Brian's seed 2")
+    );
+}
+
+#[test]
+fn skp_phone_record_required_after_approval() {
+    let mut ex = several_keys();
+    let parent = ex.m.build_seeds()[1];
+    ex.m.set_seed_make(parent, Make::Existing);
+    ex.m.set_phone_wallet(true);
+    ex.m.set_phone_parent(parent);
+    let (_dir, bytes, hb) = exported(&mut ex);
+    let text = handback_for(&bytes, &[("creator", 'M')], false);
+    put_hb(&ex, &hb, &text);
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused(PHONE_DIFFERS.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+}
+
+#[test]
+fn skp_kit_lines() {
+    for (grown, emergency, want) in [
+        (
+            0,
+            false,
+            "Keep seed plates B and C in different places, so that nobody who finds one finds them all.",
+        ),
+        (
+            0,
+            true,
+            "Keep seed plate D in a different place from seed plates B and C; an emergency key kept with your main seeds adds no safety.\nKeep seed plates B and C in different places, so that nobody who finds one finds them all.",
+        ),
+        (
+            1,
+            false,
+            "Keep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all.",
+        ),
+        (
+            1,
+            true,
+            "Keep seed plate D in a different place from seed plate C; an emergency key kept with your main seed adds no safety.\nKeep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all.",
+        ),
+        (2, false, ""),
+    ] {
+        let ex = skp_accepted_kit(grown, emergency);
+        let cards = ex.m.step5().unwrap().cards;
+        let card = cards
+            .iter()
+            .find(|c| c.token == "creator" && c.role == "creator")
+            .unwrap();
+        assert_eq!(card.emergency_line.as_deref().unwrap_or(""), want);
+        assert!(card.spoken.contains(want));
+    }
+}
+
+fn skp_accepted_kit(grown: usize, emergency: bool) -> Ex {
+    let mut ex = several_keys();
+    if emergency {
+        ex.m.open_picker(ex.vault);
+        ex.m.picker_tick(ex.a, true);
+        ex.m.picker_choose(PathKind::Emergency);
+        ex.m.picker_add().unwrap();
+    }
+    for s in ex.m.build_seeds().into_iter().take(grown) {
+        ex.m.set_seed_make(s, Make::Grown);
+    }
+    let (_dir, bytes, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, &handback_for(&bytes, &[], false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    let (mut node, mut sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc,
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    ex
+}
+
+#[test]
+fn skp_longest_name() {
+    let mut ex = several_keys();
+    let name = "B".repeat(64);
+    ex.m.set_person_name(ex.a, &name);
+    for seed in ex.m.build_seeds() {
+        assert_eq!(ex.m.seed_title(seed), format!("{name}'s seed {}", seed.n));
+    }
+    let (_dir, bytes, hb) = exported(&mut ex);
+    let approval = ex.m.retained_offline_approval().unwrap();
+    assert_eq!(approval["names"]["creator"], name);
+    let plan = plan::parse(&bytes).unwrap();
+    assert_eq!(plan.keys.len(), 2);
+    assert!(
+        plan.keys
+            .iter()
+            .all(|k| k.person == "creator" && k.role == "creator")
+    );
+    put_hb(&ex, &hb, &handback_for(&bytes, &[], false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
+    let (mut node, mut sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc,
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    let card =
+        ex.m.step5()
+            .unwrap()
+            .cards
+            .into_iter()
+            .find(|c| c.role == "creator")
+            .unwrap();
+    assert_eq!(card.title, format!("{name}'s kit"));
+    assert_eq!(card.token, "creator");
+    assert!(
+        card.notes
+            .iter()
+            .any(|line| line == "kit creator (creator):")
+    );
+    assert!(
+        !card
+            .notes
+            .iter()
+            .any(|line| line.contains(&format!("{name}'s seed")))
+    );
+}
+
+mod support {
+    #[allow(dead_code)]
+    pub mod family;
+    pub mod kits;
+}
+
+mod kit_paper {
+    use super::support::kits::*;
+    use super::{TempDir, Tip, skp_accepted_kit};
+    use mr_codec::sitting::kit_files as kf;
+    use refugium_view::kits::{
+        KitsModel, NodeView, cover::InBox, moves::Move, page, people::Names,
+    };
+    use refugium_view::saveload::format::Record;
+
+    // One creator, two seats of Savings. The original kit notes come from the mint.
+    fn creator(grown: usize) -> (Vec<Record>, KitsModel, NodeView) {
+        let ex = skp_accepted_kit(grown, false);
+        let src = ex.m.finish_source().unwrap();
+        let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+        let mut records = vec![
+            record(CARD_TEXT, held.card.join("\n")),
+            record(CARD_DIGEST, held.digest),
+            record(KIT_NOTES, ex.m.save_text().unwrap()),
+        ];
+        records.extend(held.plates.into_iter().map(|s| record(PLATE, s)));
+        records.extend(held.seat_checks.into_iter().map(|s| record(SEAT_CHECK, s)));
+        let names = Names {
+            by_seat: [(0, "creator".into()), (1, "creator".into())].into(),
+            owner: 0,
+            one_person: ["creator".to_owned()].into(),
+        };
+        let mut model = KitsModel::open(&records, seams(), Some(&names), false).unwrap();
+        for seat in [0, 1] {
+            do_move(&mut model, Move::InBox { person: 0, seat });
+        }
+        let node = NodeView {
+            state: "Synced".to_owned(),
+            tip: Some(Tip {
+                blocks: 331_300,
+                mediantime: 1_797_805_524,
+            }),
+            coins: None,
+        };
+        (records, model, node)
+    }
+
+    fn paper(records: &[Record], model: &KitsModel, node: &NodeView) -> page::Page {
+        let press = page::Press {
+            node,
+            address: None,
+            release: false,
+        };
+        page::make_page(records, model, 0, &press, &|_| Some("<svg/>".to_owned())).unwrap()
+    }
+
+    const FIRST: &str = "The following notes describe the original backups. The table above lists the seed plates for this kit.";
+    const HERE: &str = "This kit holds SEED B and SEED C. Whoever finds it whole finds both.";
+
+    #[test]
+    fn skp_kit_paper_before_and_after_checks() {
+        let (records, mut model, node) = creator(1);
+        let early = paper(&records, &model, &node);
+        do_move(&mut model, Move::PageMade { person: 0 });
+        let dir = TempDir::new();
+        let request = save_request(&mut model, &dir.path());
+        tick_all(&mut model, 0);
+        for (l, seat, source) in [('B', 0, kf::From::Root), ('C', 1, kf::From::Plate)] {
+            assert!(model.start_pack(0).is_err());
+            let mut file = check_file(&model, &request, l, seat);
+            file.from = source;
+            let bytes = file.to_text();
+            let found = model.read_check(bytes.as_bytes()).unwrap();
+            let mv = model
+                .code_typed(&found, &kf::check_code(bytes.as_bytes()))
+                .unwrap();
+            do_move(&mut model, mv);
+        }
+        assert!(model.start_pack(0).is_ok());
+        let checked = paper(&records, &model, &node);
+        assert!(early.html == checked.html);
+        assert_eq!(&checked.table[0][..2], ["Plate 1", "SEED B: DEVICE"]);
+        assert_eq!(&checked.table[1][..2], ["Plate 1b", "SEED C: DEVICE"]);
+        let html = &checked.html;
+        assert!(html.contains(&format!("</table>\n<p>{HERE}</p>\n<figure")));
+        let keep = "Keep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all.";
+        assert_eq!(html.matches(keep).count(), 1);
+        assert!(html.contains(&format!(
+            "</figure>\n<p>{FIRST}</p>\n<p>{keep}</p>\n<p>These notes are from the program mr."
+        )));
+        assert!(html.contains("ms1 plates: seed C\n  root plates: root 1"));
+    }
+
+    #[test]
+    fn skp_kit_paper_root_alone() {
+        let (records, model, node) = creator(2);
+        let html = paper(&records, &model, &node).html;
+        assert!(html.contains("ms1 plates: none\n  root plates: root 1"));
+        assert!(!html.contains("This kit holds SEED"));
+        assert!(html.contains(&format!(
+            "</figure>\n<p>{FIRST}</p>\n<p>These notes are from the program mr."
+        )));
+    }
+
+    #[test]
+    fn skp_box_shared_root() {
+        let (records, model, node) = creator(2);
+        let answers = [(0, InBox::Root), (1, InBox::Root)].into();
+        let p = page::box_page(&records, &model, &answers, &node).unwrap();
+        assert!(
+            p.cover[0].ends_with("The root plate or plates from which SEED B and SEED C grow.")
+        );
+        assert!(!p.html.contains("2 root plates"));
+    }
 }

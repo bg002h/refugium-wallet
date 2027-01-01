@@ -635,7 +635,7 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
                 let hex = f.signed_by("group", &psbt);
                 assert_eq!(hex.is_some(), wait.is_some(), "{at}");
                 let named = format!(
-                    "by several together, after the money has rested {}",
+                    "by several keys together, after the money has rested {}",
                     format::wait_text(u32::try_from(a).unwrap())
                 );
                 assert_eq!(
@@ -878,3 +878,70 @@ fn regtest_pw_every_shape() {
 
 #[path = "regtest_support/locked.rs"]
 mod locked;
+
+#[test]
+#[ignore = "needs Bitcoin Core"]
+fn skp_heir_group_in_keys() {
+    // Brian at once or Carl's two seeds together after the short regtest wait.
+    let Some(mut f) = Fx::new(
+        "two-seed-heir",
+        "wsh(or_i(pk(@0),and_v(v:multi(2,@1,@2),older(12))))",
+        3,
+        Delta::None,
+    ) else {
+        return;
+    };
+    f.fund("0.00100000");
+    f.mine(11);
+    f.read();
+    let (mut send, v) = f.send_as(ALL, 1, Some("0.00040000"));
+    let signers = v.signers.unwrap();
+    assert_eq!(signers.choices.len(), 2);
+    let group = &signers.choices[1];
+    assert_eq!(
+        group.label,
+        format!(
+            "Several keys together, once the money has rested {}",
+            format::wait_text(12)
+        )
+    );
+    assert!(group.chosen);
+    let review = v.review.unwrap();
+    let change = review.outputs.iter().find(|o| o.change).unwrap().sats;
+    let prefix = format!(
+        "If several keys sign after the money has rested {}: the change, {}, starts to rest again",
+        format::wait_text(12),
+        refugium_view::balance::sbtc(change)
+    );
+    assert!(review.lines.iter().any(
+        |s| s.starts_with(&prefix) && s.contains("put an address of the new wallet in Pay to")
+    ));
+    let psbt = f.save(&mut send, "two-seed-heir");
+    assert!(f.sign(&psbt, &[1], "one-key").is_none());
+    let hex = f.sign(&psbt, &[1, 2], "both-keys").unwrap();
+    assert_eq!(f.refused(&hex), None);
+    f.mine_it(&hex).unwrap();
+}
+
+/// The GUI row with the same test keys, seat order and public first output.
+#[test]
+#[ignore = "needs Bitcoin Core"]
+fn skp_whole_way_spend() {
+    let Some(mut f) = Fx::new("skp-whole", "wsh(sortedmulti(2,@0,@1,@2))", 3, Delta::None) else {
+        return;
+    };
+    // The GUI mint and the independently funded Core fixture must stay the same wallet.
+    assert_eq!(
+        f.addr(0, 0),
+        "bcrt1qmsme5qnarslxds7ku0hcn2pxumpjhzk3l5dfesglvrnxs60xzpes7d3zwv"
+    );
+    f.fund("0.00100000");
+    f.read();
+    let (mut send, v) = f.send(ALL, None);
+    assert!(v.review.is_some());
+    let psbt = f.save(&mut send, "skp-whole");
+    assert!(f.sign(&psbt, &[0], "one").is_none());
+    let hex = f.sign(&psbt, &[0, 2], "two").unwrap();
+    assert_eq!(f.refused(&hex), None);
+    f.mine_it(&hex).unwrap();
+}

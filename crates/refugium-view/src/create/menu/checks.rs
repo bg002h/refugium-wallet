@@ -25,7 +25,7 @@ const GATE_HEIGHT: u64 = 0;
 /// One phase of a path (S4-6 Warning A): its seeds, keys needed, wait (in
 /// days or blocks) and Not before (kind and value).
 struct Phase {
-    seeds: Vec<(RowId, bool)>,
+    seeds: Vec<(RowId, bool, u32)>,
     k: u32,
     wait: Option<(bool, u32)>,
     a: Option<(NbMode, u64)>,
@@ -33,7 +33,11 @@ struct Phase {
 
 fn phases(p: &Path, now: u64) -> Vec<Phase> {
     let emergency = p.kind() == PathKind::Emergency;
-    let seeds: Vec<(RowId, bool)> = p.people().iter().map(|&x| (x, emergency)).collect();
+    let seeds: Vec<_> = p
+        .holders()
+        .into_iter()
+        .flat_map(|(id, n)| (1..=n).map(move |ordinal| (id, emergency, ordinal)))
+        .collect();
     let days = p.wait_unit_is_days();
     let w = p.wait_raw(Field::Wait, now);
     let d = p.wait_raw(Field::DecayWait, now);
@@ -97,19 +101,27 @@ fn dominated(r: &Refuge, now: u64) -> Vec<(usize, usize)> {
 
 /// The heirs a path lets spend alone (S4-6 Warning B), in step 2's order.
 pub(crate) fn heirs_alone(p: &Path, people: &People) -> Vec<RowId> {
-    let heirs = || {
-        p.people()
-            .iter()
-            .copied()
-            .filter(|&x| people.has(x, Role::Heir))
+    let needed = match p.kind() {
+        PathKind::Multisig => p.keys(),
+        PathKind::Decaying => p.keys_after(),
+        _ => 1,
     };
-    let alone = match p.kind() {
-        _ if p.people().len() == 1 => true,
-        PathKind::Multisig => p.keys() == 1,
-        PathKind::Decaying => p.keys_after() == 1,
-        _ => false,
-    };
-    if alone { heirs().collect() } else { Vec::new() }
+    alone_at(p, people, needed)
+}
+
+fn alone_at(p: &Path, people: &People, needed: u32) -> Vec<RowId> {
+    p.holders()
+        .into_iter()
+        .filter_map(|(id, n)| (n >= needed && people.has(id, Role::Heir)).then_some(id))
+        .collect()
+}
+
+fn heirs_alone_at_first(p: &Path, people: &People) -> Vec<RowId> {
+    if p.kind() == PathKind::Decaying {
+        alone_at(p, people, p.keys())
+    } else {
+        Vec::new()
+    }
 }
 
 /// Warning B's wait of a path: the second phase's for a Decaying multisig.
@@ -135,14 +147,20 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
         if p.nb_counts(now).is_some() {
             continue;
         }
-        let Some(w) = tested_wait(p, now) else {
-            continue;
-        };
-        let days = p.wait_unit_is_days();
-        if (days && w >= 91) || (!days && w >= 13_140) {
-            continue;
-        }
+        let first = heirs_alone_at_first(p, people);
         for h in heirs_alone(p, people) {
+            let wait = if first.contains(&h) {
+                p.wait_raw(Field::Wait, now)
+            } else {
+                tested_wait(p, now)
+            };
+            let Some(w) = wait else {
+                continue;
+            };
+            let days = p.wait_unit_is_days();
+            if (days && w >= 91) || (!days && w >= 13_140) {
+                continue;
+            }
             let name = people.title(h);
             v.push(if days {
                 refugium_words::create::can_spend_alone_after_each_deposit(
@@ -170,7 +188,35 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
         v.push(refugium_words::create::is_on_no_spending_path_of(&t));
     }
     v.extend(needed_always_text(r, people));
+    v.extend(every_key_needed_text(r, people));
     v
+}
+
+/// One person is alone on every path, and every path needs all the keys they hold on it, two or
+/// more: one lost seed ends the refuge.
+fn every_key_needed_text(r: &Refuge, people: &People) -> Option<String> {
+    let mut who = None;
+    let mut least = usize::MAX;
+    for p in &r.paths {
+        let holders = p.people();
+        let first = *holders.first()?;
+        let needed = match p.kind() {
+            PathKind::Multisig => p.keys(),
+            PathKind::Decaying => p.keys().min(p.keys_after()),
+            _ => 1,
+        };
+        if holders.len() < 2
+            || usize::try_from(needed) != Ok(holders.len())
+            || holders.iter().any(|x| *who.get_or_insert(first) != *x)
+        {
+            return None;
+        }
+        least = least.min(holders.len());
+    }
+    Some(refugium_words::create::every_way_to_spend_needs_all_keys(
+        people.title(who?),
+        least,
+    ))
 }
 
 /// The number of the item that waits for Warning F's tick (`CreateModel::needs_tick`).
@@ -386,8 +432,14 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
     }
     for r in &refuges {
         for (j, p) in r.paths.iter().enumerate() {
-            if no_lock(p, now)
-                && let Some(h) = heirs_alone(p, people).first()
+            let first = if p.kind() == PathKind::Decaying {
+                heirs_alone_at_first(p, people)
+            } else {
+                heirs_alone(p, people)
+            };
+            if p.wait_raw(Field::Wait, now).is_none()
+                && p.nb_counts(now).is_none()
+                && let Some(h) = first.first()
             {
                 v.push(item(
                     7,
@@ -518,4 +570,61 @@ fn too_many_paths(r: &Refuge, st: &super::derive::Seats, first: usize, now: u64)
         mr_codec::cost::path_limit(&w.root),
         Err(mr_codec::Error::TooManyPaths(_))
     )
+}
+
+#[test]
+fn skp_heirs_alone_agrees_with_counting() {
+    let mut state = 0x7532_1367_1423_0011u64;
+    let mut pick = |limit: u32| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (state >> 32) as u32 % limit
+    };
+    for case in 0..500 {
+        let mut people = People::new();
+        let mut seats = vec![people.ids()[0]; (1 + pick(3)) as usize];
+        for _ in 0..(1 + pick(3)) {
+            let id = people.add();
+            people.tick(id, Role::Heir, true);
+            seats.extend(std::iter::repeat_n(id, (1 + pick(3)) as usize));
+        }
+        let decaying = pick(2) == 1;
+        let kind = if decaying {
+            PathKind::Decaying
+        } else {
+            PathKind::Multisig
+        };
+        let mut p = Path::new(PathId(case), kind, seats.clone(), None);
+        let min = if decaying { 2 } else { 1 };
+        let k = min + pick(seats.len() as u32 + 1 - min);
+        p.set_keys(k);
+        if decaying {
+            p.set_keys_after(1 + pick(k - 1));
+        }
+        let oracle = |k: u32| {
+            people
+                .ids()
+                .into_iter()
+                .filter(|&id| {
+                    people.has(id, Role::Heir)
+                        && (1u32..(1u32 << seats.len())).any(|mask| {
+                            mask.count_ones() == k
+                                && seats
+                                    .iter()
+                                    .enumerate()
+                                    .all(|(i, &holder)| mask & (1 << i) == 0 || holder == id)
+                        })
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            heirs_alone(&p, &people),
+            oracle(if decaying { p.keys_after() } else { p.keys() }),
+            "case {case}"
+        );
+        assert_eq!(
+            heirs_alone_at_first(&p, &people),
+            if decaying { oracle(p.keys()) } else { vec![] },
+            "case {case}"
+        );
+    }
 }

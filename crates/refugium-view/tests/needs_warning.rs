@@ -54,9 +54,21 @@ fn warned(m: &CreateModel, r: RefugeId) -> Option<String> {
     all.pop()
 }
 
+/// The warning for one person alone who must sign with every one of `n` keys.
+fn all_keys_text(name: &str, n: usize) -> String {
+    format!(
+        "Every way to spend from this refuge needs {n} keys that {name} holds, and none of these {n} can be missing. If the seed of one of them is lost, and nobody has a plate of it or of the root it grows from, its coins can never be moved. To be able to lose one, remove the spending path, add it again with one key more for {name}, and let {n} of them sign."
+    )
+}
+
 /// No warning, no tick, and nothing of it on the way to step 4.
 fn nothing_new(m: &CreateModel, r: RefugeId, what: &str) {
     assert_eq!(warned(m, r), None, "{what}");
+    nothing_asked(m, r, what);
+}
+
+/// No tick, and nothing of it on the way to step 4.
+fn nothing_asked(m: &CreateModel, r: RefugeId, what: &str) {
     assert_eq!(m.needs_tick(r), None, "{what}");
     assert!(
         m.refuges_gate_items().iter().all(|i| i.n != NEEDS_TICK),
@@ -208,12 +220,12 @@ fn multisig(seats: &[usize], keys: u32) -> Way {
     }
 }
 
-/// People are counted, never keys: whoever holds both keys of a 2-of-2 meets nothing new.
+/// Whoever holds both keys of a 2-of-2 is told that neither can be missing, and is asked nothing.
 #[test]
 fn one_person_with_both_keys_is_asked_nothing() {
     let (m, r) = wallet(1, &[multisig(&[0, 0], 2)]);
-    nothing_new(&m, r, "Alice holds both keys");
-    assert!(m.refuge_warnings(r).is_empty());
+    assert_eq!(m.refuge_warnings(r), [all_keys_text("Alice", 2)]);
+    nothing_asked(&m, r, "Alice holds both keys");
     // Nor does the Creator with an emergency key, as the screens make it.
     let (mut m, p, r) = people(1);
     add(&mut m, r, &p, PathKind::Multisig);
@@ -379,7 +391,8 @@ fn random_way(d: &mut Dice, n: usize) -> Way {
     ][d.below(6)];
     match kind {
         "multisig" => {
-            let seats: Vec<usize> = (0..1 + d.below(5)).map(|_| d.below(n)).collect();
+            let mut seats: Vec<usize> = (0..1 + d.below(5)).map(|_| d.below(n)).collect();
+            seats.sort_unstable();
             // A third is everybody with every key, a third some seats with every key.
             let every: Vec<usize> = (0..n).collect();
             let (seats, keys) = match d.below(3) {
@@ -390,7 +403,8 @@ fn random_way(d: &mut Dice, n: usize) -> Way {
             multisig(&seats, u32::try_from(keys).unwrap())
         }
         "decaying" => {
-            let seats: Vec<usize> = (0..2 + d.below(4)).map(|_| d.below(n)).collect();
+            let mut seats: Vec<usize> = (0..2 + d.below(4)).map(|_| d.below(n)).collect();
+            seats.sort_unstable();
             let keys = 2 + d.below(seats.len() - 1);
             Way {
                 kind,
@@ -435,10 +449,31 @@ fn in_every_way(ways: &[Way]) -> BTreeSet<usize> {
     every.unwrap_or_default()
 }
 
+/// For one person alone: when every way to spend takes every key of its path, two or more, the
+/// fewest keys such a path has.
+fn every_key_of_each_path(ways: &[Way]) -> Option<usize> {
+    let mut least: Option<usize> = None;
+    for w in ways {
+        let all = (1u32 << w.seats.len()) - 1;
+        let mut in_all = all;
+        for choice in 0..=all {
+            let n = choice.count_ones();
+            if n == w.keys || (w.kind == "decaying" && n == w.after) {
+                in_all &= choice;
+            }
+        }
+        if in_all != all || w.seats.len() < 2 {
+            return None;
+        }
+        least = Some(least.map_or(w.seats.len(), |l| l.min(w.seats.len())));
+    }
+    least
+}
+
 #[test]
 fn random_wallets_agree_with_a_second_calculation() {
     let mut d = Dice(0x5EED_1226);
-    let (mut silent, mut both, mut one, mut more, mut alone) = (0, 0, 0, 0, 0);
+    let (mut silent, mut both, mut one, mut more, mut alone, mut all_keys) = (0, 0, 0, 0, 0, 0);
     for i in 0..500 {
         // Few people and few paths come up more often: they are the ones that are warned.
         let n = 1 + d.below(5).min(d.below(5));
@@ -448,13 +483,21 @@ fn random_wallets_agree_with_a_second_calculation() {
         let named: BTreeSet<usize> = ways.iter().flat_map(|w| w.seats.clone()).collect();
         let needed = in_every_way(&ways);
         let what = format!("wallet {i}: {ways:?}, needed {needed:?}");
-        if named.len() < 2 || needed.is_empty() {
-            nothing_new(&m, r, &what);
-            if named.len() < 2 {
-                alone += 1;
+        if named.len() < 2 {
+            let n = every_key_of_each_path(&ways);
+            let name = NAMES[*named.first().unwrap()];
+            assert_eq!(warned(&m, r), n.map(|n| all_keys_text(name, n)), "{what}");
+            nothing_asked(&m, r, &what);
+            if n.is_some() {
+                all_keys += 1;
             } else {
-                silent += 1;
+                alone += 1;
             }
+            continue;
+        }
+        if needed.is_empty() {
+            nothing_new(&m, r, &what);
+            silent += 1;
             continue;
         }
         let who: Vec<&str> = needed.iter().map(|x| NAMES[*x]).collect();
@@ -490,6 +533,7 @@ fn random_wallets_agree_with_a_second_calculation() {
     for (what, count) in [
         ("no warning", silent),
         ("one person alone", alone),
+        ("one person, every key", all_keys),
         ("both of two", both),
         ("one name", one),
         ("several names", more),

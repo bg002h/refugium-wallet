@@ -241,3 +241,27 @@ pub enum RefugePart {
     /// "Remove refuge".
     Remove,
 }
+
+/// Seed groups in the exact request that made a set of kit cards.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SeedLetters {
+    pub emergency: Option<(Vec<char>, char)>,
+    pub several: Vec<(String, &'static str, Vec<char>)>,
+}
+
+pub(crate) fn plate_letters(letters: &[char]) -> String {
+    path::join_names(&letters.iter().map(char::to_string).collect::<Vec<_>>())
+}
+
+/// Use the same words on a card and the corresponding printed page.
+pub(crate) fn separation_line(letters: &[char], with_root: bool) -> Option<String> {
+    use refugium_words::create as text;
+    match (letters, with_root) {
+        ([], _) | ([_], false) => None,
+        ([one], true) => Some(text::keep_root_and_seed_plate_apart(one)),
+        (_, true) => Some(text::keep_root_and_seed_plates_apart(plate_letters(
+            letters,
+        ))),
+        (_, false) => Some(text::keep_seed_plates_apart(plate_letters(letters))),
+    }
+}

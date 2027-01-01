@@ -63,7 +63,7 @@ the crates still take version 0.1.0-alpha.1.
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.
 - The wallet and the recovery drill use the same revision of
-  mnemonic-refugium (`1a389484`). The wallet links `mk-codec` 0.10.0.
+  mnemonic-refugium (`86b24a47`). The wallet links `mk-codec` 0.10.0.
   Earlier `mr-codec` revisions included `93643997` on 2026-11-05
   and `c1cd4f4f` at `mr` 0.1.0-alpha.8.
 - Key plates (mk1) are of card format version 1: a plate that Create makes

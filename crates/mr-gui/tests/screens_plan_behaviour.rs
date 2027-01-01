@@ -382,6 +382,7 @@ fn scpp_open_saved_work_refuses_failed_revalidation() {
     assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
     drop(rb);
     request_close(&app);
+    pump_until(&app, "the window's end", |a| !a.window().is_visible());
     drop(app);
     // Reopen it online: the Check does not tie every seat, so it is refused.
     let sc = script();
@@ -480,6 +481,7 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     settle(&app);
     drop(rb);
     request_close(&app);
+    pump_until(&app, "the window's end", |a| !a.window().is_visible());
     drop(app);
     let app = start_window(&dir, &knobs);
     open_saved_work(&app, &path);

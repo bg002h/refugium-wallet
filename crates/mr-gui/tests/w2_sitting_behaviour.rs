@@ -982,6 +982,7 @@ fn w2_hot_mint_real() {
         assert!(m.set_seed_make(s, Make::Draws) || m.seed_make(s) == Some(Make::Draws));
     }
     let carol = SeedId {
+        n: 1,
         person: m.people()[2],
         kind: SeedKind::Heir,
     };

@@ -252,3 +252,173 @@ fn kits_program_address_on_heir_pages() {
         }
     }
 }
+
+fn skp_records() -> Vec<Record> {
+    mint::minted(&mint::create(
+        "wsh(sortedmulti(2,@0,@1))".to_owned(),
+        vec!['B', 'C'],
+        &["Brian=creator:B,C"],
+    ))
+}
+
+fn skp_print(records: &[Record], m: &KitsModel) -> Page {
+    assert_eq!(names(m), ["Brian"]);
+    assert_eq!(
+        m.people()[0]
+            .seeds
+            .iter()
+            .map(|s| s.letter)
+            .collect::<String>(),
+        "BC"
+    );
+    let kit = kit_of(records, m, 0).unwrap();
+    let page = page_of(records, m, 0, &kit, &press(&synced(331_300)), &square).unwrap();
+    let rows: Vec<_> = page.table.iter().take(2).map(|r| r[1].as_str()).collect();
+    assert_eq!(rows, ["SEED B: DEVICE", "SEED C: DEVICE"]);
+    assert!(page.html.contains(
+        "</table>\n<p>This kit holds SEED B and SEED C. Whoever finds it whole finds both.</p>"
+    ));
+    let first = "Keep seed plates B and C in different places, so that nobody who finds one finds them all.";
+    let has_notes = records.iter().any(|r| r.kind == KIT_NOTES);
+    assert_eq!(page.html.contains(first), has_notes);
+    assert_eq!(
+        page.html
+            .contains("The following notes describe the original backups."),
+        has_notes
+    );
+    page
+}
+
+#[test]
+fn skp_kits_from_notes() {
+    let records = skp_records();
+    let m = model_of(&records);
+    skp_print(&records, &m);
+}
+
+#[test]
+fn skp_kits_from_card() {
+    use refugium_view::kits::{
+        OpenKits,
+        people::{Names, NamesNeed},
+    };
+    let mut records = skp_records();
+    // Keep the public seat checks with the card even without the notes.
+    let text =
+        std::str::from_utf8(&records.iter().find(|r| r.kind == KIT_NOTES).unwrap().data).unwrap();
+    let lines = text.lines().map(str::to_owned).collect::<Vec<_>>();
+    let id = lines
+        .iter()
+        .find_map(|line| line.trim().strip_prefix("set id "))
+        .unwrap();
+    let checks = refugium_view::create::finish::seat_checks(&lines, id);
+    assert_eq!(checks.len(), 2);
+    records.retain(|r| r.kind != KIT_NOTES && r.kind != SEAT_CHECK);
+    records.extend(checks.into_iter().map(|check| record(SEAT_CHECK, check)));
+    let mut typed = Names {
+        by_seat: [(0, "Brian".into()), (1, "Brian".into())].into(),
+        owner: 0,
+        one_person: Default::default(),
+    };
+    let same = match KitsModel::open(&records, seams(), Some(&typed), false) {
+        Err(OpenKits::Names {
+            need: NamesNeed::Same(same),
+            ..
+        }) => same,
+        Err(e) => panic!("KP-94 missing: {e:?}"),
+        Ok(_) => panic!("opened without KP-94"),
+    };
+    assert_eq!(same.seats, [0, 1]);
+    assert!(same.text().contains("Brian to two seeds"));
+    typed.one_person.insert(same.form());
+    let m = KitsModel::open(&records, seams(), Some(&typed), false).unwrap();
+    skp_print(&records, &m);
+}
+
+#[test]
+fn skp_group_alone_by_date() {
+    use mr_codec::api::{self, ExportRequest, KeyRequest, Network, ScriptedIo};
+    use refugium_view::{
+        dashboard::grid::{GridCoin, GridRead, GridWallet},
+        kits::gone,
+    };
+    let records = mint::minted(&mint::create(
+        "wsh(and_v(v:multi(2,@0,@1,@2),older(26280)))".into(),
+        vec!['B', 'C', 'D'],
+        &["Brian=creator:B", "Anna=cosigner:C,D"],
+    ));
+    let m = model_of(&records);
+    let anna = who(&m, "Anna");
+    let seats = m.people()[anna].seats();
+    assert_eq!(seats, [1, 2].into());
+    let path = &m.wallets()[0].paths[0];
+    assert!(path.alone(&seats));
+    for s in &seats {
+        assert!(!path.alone(&[*s].into()));
+    }
+    assert!(!path.alone(&m.people()[who(&m, "Brian")].seats()));
+    let read = |kind| {
+        records
+            .iter()
+            .filter(|r| r.kind == kind)
+            .map(|r| std::str::from_utf8(&r.data).unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let ds = api::export(
+        ExportRequest {
+            card: read(CARD_TEXT)
+                .join(" ")
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
+            keys: KeyRequest {
+                keys: read(PLATE),
+                ..Default::default()
+            },
+            height: Some(331300),
+            time: Some(1797805524),
+            ..Default::default()
+        },
+        Network::Signet,
+        &mut ScriptedIo::new(""),
+    )
+    .result
+    .ok()
+    .unwrap()
+    .1;
+    let d = refugium_view::wallet::wallet_descriptor(&ds, 0, 0).unwrap();
+    for ages in [[1, 301], [301, 1]] {
+        let coins = ages
+            .into_iter()
+            .map(|confirmations| GridCoin {
+                before: None,
+                sats: 100_000,
+                confirmations,
+                txid: String::new(),
+                vout: 0,
+                time: None,
+            })
+            .collect();
+        let wallet = GridWallet {
+            k: 0,
+            e: 0,
+            s: 0,
+            label: d.label.clone(),
+            descriptor: d.descriptor.clone(),
+            coins,
+        };
+        let grid = GridRead {
+            wallets: vec![wallet],
+            set_id: m.record().set.clone(),
+            complete: true,
+            ..Default::default()
+        };
+        let held = gone::held_of(&m, &grid).unwrap();
+        let text = gone::danger_lines(&records, &m, anna, &synced(331300), Some(&held))
+            .unwrap()
+            .join(" ");
+        // The first spend is in the block at the oldest coin's height + 26,280.
+        assert!(text.contains("before block 357,280"), "{text}");
+        assert!(!text.contains("357,580"));
+    }
+}

@@ -1503,7 +1503,7 @@ fn pw_change_lines() {
         ("pkh(@1)", "If you sign as the heir"),
         (
             "and_v(v:pkh(@1),pkh(@2))",
-            "If you sign together after the money has rested",
+            "If several keys sign after the money has rested",
         ),
     ] {
         let (mut r, d) = custom(&format!("and_v(v:{who},and_v(v:older(9),after(300)))"));

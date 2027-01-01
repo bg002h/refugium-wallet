@@ -57,11 +57,22 @@ struct Seed {
     seats: Vec<usize>,
 }
 
+pub(super) fn seed_name(plan: &Plan, index: usize, letter: Option<char>) -> String {
+    if let Some(l) = letter {
+        format!("Seed {l}")
+    } else if let Some(n) = plan.seed_number(index) {
+        format!("Existing seed {n}")
+    } else {
+        "Existing seed".into()
+    }
+}
+
 pub(super) fn draw(model: &CreateModel, plan: &Plan, kits: &[(String, Vec<usize>)]) -> String {
     let mut seeds: Vec<_> = plan
         .keys
         .iter()
-        .map(|key| {
+        .enumerate()
+        .map(|(index, key)| {
             let (kind, root, backup) = match key.make {
                 Make::GrownRoot(n) => (
                     "CHILD SEED",
@@ -77,9 +88,7 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan, kits: &[(String, Vec<usize>
             };
             Seed {
                 holder: model.sitting_holder(&key.person),
-                title: key
-                    .letter
-                    .map_or_else(|| "Existing seed".into(), |l| format!("Seed {l}")),
+                title: seed_name(plan, index, key.letter),
                 kind,
                 root,
                 plate: backup,
@@ -260,6 +269,26 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan, kits: &[(String, Vec<usize>
     }
     svg += "</svg>";
     svg
+}
+
+#[cfg(test)]
+#[test]
+fn skp_existing_seed_titles() {
+    let Ok(mut p) = mr_codec::sitting::plan::parse(include_bytes!(
+        "../../../refugium-view/tests/fixtures/w2/plan-example.txt"
+    )) else {
+        panic!("the plan fixture")
+    };
+    assert_eq!(seed_name(&p, 1, None), "Existing seed");
+    p.keys[1].person = "creator".into();
+    p.keys[1].role = "creator".into();
+    p.keys[1].letter = None;
+    p.keys[1].make = mr_codec::sitting::plan::Make::Existing;
+    assert_eq!(seed_name(&p, 0, p.keys[0].letter), "Seed B");
+    assert_eq!(seed_name(&p, 1, None), "Existing seed 2");
+    let m = CreateModel::new();
+    let svg = draw(&m, &p, &[]);
+    assert!(svg.contains(">Existing seed 2</text>"));
 }
 
 #[cfg(test)]

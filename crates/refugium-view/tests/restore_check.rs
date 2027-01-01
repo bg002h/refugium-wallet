@@ -3589,3 +3589,51 @@ fn restore_zero_fingerprint_card() {
         );
     }
 }
+
+#[path = "regtest_support/cards.rs"]
+mod skp_cards;
+
+#[test]
+fn skp_restore() {
+    let made = skp_cards::mint(
+        "wsh(sortedmulti(2,@0,@1))",
+        2,
+        324700,
+        1_790_985_704,
+        skp_cards::Delta::None,
+    );
+    assert_eq!(made.plates.len(), 2);
+    let mut m = made.restore();
+    let (mut node, sc) = watch_support::connected();
+    watch_support::check(&mut m, &mut node, &sc);
+    watch_support::script_run(&sc);
+    watch_support::watch(&mut m, &mut node, &sc);
+    let shown = m.step6(&node, Duration::ZERO);
+    assert_eq!(
+        shown.state,
+        refugium_view::restore::Step6State::Watching,
+        "{:?}",
+        shown.lines
+    );
+    let d = &m.kept(&node).unwrap().descriptors[0];
+    let keys = (0..2)
+        .map(|s| format!("{}/0/*", skp_cards::record(s).split_once('=').unwrap().1))
+        .collect::<Vec<_>>();
+    let original = format!("wsh(sortedmulti(2,{}))", keys.join(","));
+    let first = |desc: &str| {
+        mr_codec::export::addresses(desc, [0, 0], mr_codec::api::Network::Signet)
+            .unwrap()
+            .remove(0)
+    };
+    assert_eq!(first(&d.descriptor), first(&original));
+    for absent in 0..2 {
+        let missing = model(&made.card, &[&made.plates[1 - absent]], &[]);
+        assert!(
+            missing
+                .own_key_help()
+                .unwrap()
+                .starts_with(&format!("The key for seat @{absent} is still missing."))
+        );
+        assert!(!missing.watch_gate(&node).enabled);
+    }
+}

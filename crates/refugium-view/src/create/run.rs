@@ -58,9 +58,9 @@ pub(crate) struct Inputs {
     /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`,
     /// `hot_cold_seed`, `accept_set_end`.
     pub(crate) consents: [bool; 6],
-    /// Build my own: the Creator's seed letter M and emergency key letter E, as the
+    /// Build my own: the seed letters, as the
     /// request's seat map has them (S6-4).
-    pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
+    pub(crate) seed_letters: crate::create::menu::SeedLetters,
     /// Build my own: what the shapes file is written from at the call's tip.
     pub(crate) shapes: Option<ShapesSource>,
     /// W2: the hand-back's bytes when it has a `root` block (§W2-9 `root_record`).
@@ -729,8 +729,8 @@ pub struct MintDone {
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
     pub(crate) consents: [bool; 6],
-    /// The Creator's letters (M, E) the call was made with (S6-4).
-    pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
+    /// The seed letters the call was made with (S6-4).
+    pub(crate) seed_letters: crate::create::menu::SeedLetters,
     /// Build my own: the refusal made before the call, which was not made.
     pub(crate) refusal: Option<String>,
     /// The clock the call's request was built with.
@@ -756,7 +756,7 @@ pub fn run_mint(
         shown,
     } = c;
     let mut consents = inputs.consents;
-    let creator_letters = inputs.creator_letters;
+    let seed_letters = inputs.seed_letters.clone();
     let mut refusal = None;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
@@ -785,7 +785,7 @@ pub fn run_mint(
         wallet,
         generation,
         consents,
-        creator_letters,
+        seed_letters,
         refusal,
         now,
     }

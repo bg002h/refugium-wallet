@@ -1292,7 +1292,7 @@ pub fn this_refugium_needs_seeds_and_one(
     n: impl std::fmt::Display,
 ) -> String {
     format!(
-        "This Refugium needs {n} seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer{}.",
+        "This Refugium needs {n} seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2, or give a person fewer keys on a path, until it needs 16 or fewer{}.",
         p1
     )
 }
@@ -1441,7 +1441,7 @@ pub const A_PERSON_WHO_IS_ONLY_AN: &str =
     "A person who is only an executor keeps no seed, so they are not listed.";
 pub const TICK_WHO_SIGNS_THEN_PICK_A: &str = "Tick who signs, then pick a kind of path.";
 pub const TO_CHANGE_WHO_SIGNS_REMOVE_THIS: &str =
-    "To change who signs, remove this path and add it again.";
+    "To change who signs, or how many keys a person holds, remove this path and add it again.";
 pub const A_SECONDARY_HEIRS_PATH_ALWAYS_HAS: &str =
     "A secondary heir's path always has a Not before.";
 pub const WAIT_HINT_DAYS: &str =
@@ -1463,9 +1463,8 @@ pub const DECAYING_MULTISIG: &str = "Decaying multisig";
 pub const EMERGENCY_KEY: &str = "Emergency key";
 pub const A_PRIMARY_HEIR_OFTEN_A_SPOUSE: &str = "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last refreshed. Refreshing your coins (sending them to a new address of this refuge) starts the wait again.";
 pub const A_SECONDARY_HEIR_CAN_SPEND_ALONE: &str = "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this Refugium, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later.";
-pub const THESE_PEOPLE_SIGN_TOGETHER_THE_PATH: &str = "These people sign together: the path needs as many of their keys as you choose. With one person, it is that person alone.";
-pub const THESE_PEOPLE_SIGN_TOGETHER_AND_ONCE: &str =
-    "These people sign together, and once a coin has waited, fewer of their keys are needed.";
+pub const THESE_PEOPLE_SIGN_TOGETHER_THE_PATH: &str = "These people sign together: the path needs as many of their keys as you choose. One person can hold several of the keys, each from a seed of its own. With one key, it is that person alone.";
+pub const THESE_PEOPLE_SIGN_TOGETHER_AND_ONCE: &str = "These people sign together, and once a coin has waited, fewer of their keys are needed. One person can hold several of the keys, each from a seed of its own.";
 pub const A_SECOND_KEY_OF_YOURS_MADE: &str = "A second key of yours, made from its own seed and kept apart from your main seed (some call it zenHodl). By default it can spend alone once each coin has waited 61,215 blocks (about 382 days), 4,320 blocks (about 27 days) less than a secondary heir's wait, so you can still move your coins if your main seed is lost.";
 pub const EARLIEST_SPENDING_BLOCK_AT_ORIGIN: &str = "Earliest spending block at Origin";
 pub const REQUIRED_SIGNATURES: &str = "Required signatures";
@@ -1614,7 +1613,88 @@ pub fn is_not_an_heir_tick_heir(t: impl std::fmt::Display) -> String {
     format!("{t} is not an heir: tick Heir for them at step 2.")
 }
 pub const TICK_AT_LEAST_ONE_PERSON: &str = "Tick at least one person.";
-pub const TICK_AT_LEAST_TWO_PEOPLE: &str = "Tick at least two people.";
+pub fn keys_on_this_path(name: impl std::fmt::Display) -> String {
+    format!("Keys {name} holds on this path")
+}
+pub fn fewer_keys_for(name: impl std::fmt::Display) -> String {
+    format!("Fewer keys for {name}")
+}
+pub fn more_keys_for(name: impl std::fmt::Display) -> String {
+    format!("More keys for {name}")
+}
+pub const ONE_PATH_TAKES_AT_MOST_16_KEYS: &str = "One path takes at most 16 keys.";
+pub fn each_of_the_keys_has_a_seed(
+    name: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Each of {name}'s {n} keys comes from a seed of its own. Keep these seeds on different signing devices and in different places, so that one theft or fire does not take them all."
+    )
+}
+pub const CHOOSE_AT_LEAST_TWO_KEYS: &str =
+    "Choose at least two keys: tick two people, or give one person two keys.";
+pub const THIS_KIND_TAKES_ONE_KEY: &str =
+    "This kind of path takes one key: set the keys to 1, or pick Multisig.";
+pub fn person_one_key(name: impl std::fmt::Display) -> String {
+    format!("{name} (1 key)")
+}
+pub fn person_keys(name: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{name} ({n} keys)")
+}
+pub fn one_persons_keys(name: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{name}'s {n} keys")
+}
+pub fn keys_held_by(n: impl std::fmt::Display, list: impl std::fmt::Display) -> String {
+    format!("{n} keys held by {list}")
+}
+pub fn s_seed_n(t: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{t}'s seed {n}")
+}
+pub fn s_co_signer_seed_n(t: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{t}'s Co-signer seed {n}")
+}
+pub fn s_heir_seed_n(t: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{t}'s Heir seed {n}")
+}
+pub fn and_also_holds_one_other_key(holder: impl std::fmt::Display) -> String {
+    format!(", and {holder} also holds 1 key that does not grow from root 1")
+}
+pub fn and_also_holds_other_keys(
+    holder: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!(", and {holder} also holds {n} keys that do not grow from root 1")
+}
+pub fn grow_from_one_root(titles: impl std::fmt::Display) -> String {
+    format!("{titles} grow from root 1: whoever holds root 1's plate holds all of these keys.")
+}
+pub const NO_PHONE_WALLET_FROM_TWO_BROUGHT: &str = "A phone wallet cannot be made from this seed: its holder brings more than one seed, and the sitting could not tell which of them the phone wallet grows from.";
+pub fn keep_seed_plates_apart(letters: impl std::fmt::Display) -> String {
+    format!(
+        "Keep seed plates {letters} in different places, so that nobody who finds one finds them all."
+    )
+}
+pub const KEEP_SEED_PLATE_E_FROM_SEVERAL: &str = "Keep seed plate <E> in a different place from seed plates <M>; an emergency key kept with your main seeds adds no safety.";
+pub fn use_another_device_than_one(letter: impl std::fmt::Display) -> String {
+    format!(
+        " Use another device than the one for seed {letter}: two keys on one device protect no more than one."
+    )
+}
+pub fn use_another_device_than(letters: impl std::fmt::Display) -> String {
+    format!(
+        " Use another device than the ones for seeds {letters}: two keys on one device protect no more than one."
+    )
+}
+pub fn keep_root_and_seed_plate_apart(letter: impl std::fmt::Display) -> String {
+    format!(
+        "Keep root 1's plate and seed plate {letter} in different places, so that nobody who finds one finds them all."
+    )
+}
+pub fn keep_root_and_seed_plates_apart(letters: impl std::fmt::Display) -> String {
+    format!(
+        "Keep root 1's plate and seed plates {letters} in different places, so that nobody who finds one finds them all."
+    )
+}
 pub fn for_you_alone_tick_only(creator_title: impl std::fmt::Display) -> String {
     format!("For you alone: tick only {creator_title}.")
 }
@@ -2626,3 +2706,14 @@ pub const LW_26: &str = "To be able to spend at any time, press Edit on spending
 
 /// T-LW-68.
 pub const LW_68: &str = "A nearer date is {when}.";
+
+/// Warning: one person alone, and every key is needed.
+#[must_use]
+pub fn every_way_to_spend_needs_all_keys(
+    name: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Every way to spend from this refuge needs {n} keys that {name} holds, and none of these {n} can be missing. If the seed of one of them is lost, and nobody has a plate of it or of the root it grows from, its coins can never be moved. To be able to lose one, remove the spending path, add it again with one key more for {name}, and let {n} of them sign."
+    )
+}
