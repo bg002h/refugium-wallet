@@ -7,7 +7,10 @@
 #      check measures the local fetch time, not the commit's age).
 #   3. Run `cargo deny --offline check` (root --offline: no fetching at all).
 # `scripts/deny.sh --self-test` also proves the check fails on a planted
-# banned crate (plan A0 Done-when).
+# banned crate (plan A0 Done-when) and on a licence that is not allowed.
+# MR_SOURCE, when set, is a checkout of mnemonic-refugium at the commit in
+# ci/regtest/recovery-helper.rev (scripts/ci-fetch.sh --recovery-helper): the
+# crates of mr-sitting, which our packages carry, pass the same check.
 set -euo pipefail
 
 # Bump deliberately, after reading what changed upstream.
@@ -51,7 +54,14 @@ if [ "$age_days" -gt "$MAX_AGE_DAYS" ]; then
 fi
 echo "deny: advisory database $ADVISORY_DB_REV, $age_days days old"
 
-cargo deny --offline --locked check advisories bans sources
+cargo deny --offline --locked check advisories bans licenses sources
+if [ -n "${MR_SOURCE:-}" ]; then
+  want=$(< ci/regtest/recovery-helper.rev) got=$(git -C "$MR_SOURCE" rev-parse HEAD)
+  [ "$got" = "$want" ] || { echo "deny: $MR_SOURCE is at $got, not at $want" >&2; exit 1; }
+  echo "deny: mr-sitting's crates, at $got"
+  cargo deny --offline --locked --manifest-path "$MR_SOURCE/Cargo.toml" --config "$root/deny.toml" \
+    check advisories bans licenses sources
+fi
 
 if [ "${1:-}" = "--self-test" ]; then
   planted=$(mktemp -d "$root/target/deny-selftest.XXXXXX")
@@ -64,5 +74,13 @@ if [ "${1:-}" = "--self-test" ]; then
     exit 1
   fi
   grep -q 'png' "$planted/out.txt"
-  echo "deny: self-test passed (a planted banned crate fails the check)"
+  # Allow one licence less than the graph needs: the check must fail too.
+  sed '/^    "BSL-1.0",$/d' deny.toml > "$planted/deny.toml"
+  if cargo deny --offline --locked --config "$planted/deny.toml" check licenses > "$planted/out.txt" 2>&1; then
+    cat "$planted/out.txt" >&2
+    echo "deny: self-test FAILED: a licence that is not allowed passed" >&2
+    exit 1
+  fi
+  grep -q 'BSL-1.0' "$planted/out.txt"
+  echo "deny: self-test passed (a planted banned crate and a licence that is not allowed fail the check)"
 fi

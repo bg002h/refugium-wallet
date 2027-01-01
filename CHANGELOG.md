@@ -19,6 +19,14 @@ the crates still take version 0.1.0-alpha.1.
 - Create refuses a path that lets an heir spend alone straight away, even
   when it takes two or more of the heir's keys. Give the path a wait or a
   date. One path can have at most 16 keys and one Refugium at most 16 seeds.
+- Packages: a `.deb`, an `.AppImage` and a `.tar.gz` for Linux and a `.zip` for
+  Windows are built by the flake (`.#release-linux`, `.#release-windows`), each
+  with every licence text and the caution of the README. None is published yet.
+- The `.deb` and the `.tar.gz` also hold `mr-sitting` and `mr-finalize-sitting`,
+  the tested pair that makes the seeds on an offline Linux computer. The guide
+  for an offline computer says where to find it: in the Linux `.tar.gz`.
+- `mr-gui --version` of a Nix build names the commit it was built from, no
+  longer `(unknown)`.
 - No trace between runs. The app makes no watch wallet in Bitcoin Core any more: it
   reads the blocks itself and keeps what it finds in the save file only. It needs
   Bitcoin Core 29.0 or newer, unpruned, on every network, and works with Core 32. The

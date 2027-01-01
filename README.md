@@ -73,11 +73,13 @@ cargo run -p mr-gui -- --version          # version and the commit it was built 
 ```
 
 **The offline Sitting.** The seeds are made by `mr-sitting`, from
-mnemonic-refugium (its README has the install line), not by mr-gui. Create
+mnemonic-refugium (its README has the install line), not by mr-gui. The Linux
+`.tar.gz` and `.deb` hold it; the `.AppImage` does not. Create
 exports a plan and starts `mr-sitting sit` in a terminal: mr-gui looks for
-`x-terminal-emulator` and `mr-sitting` on its `PATH` (absolute entries only)
+`mr-sitting` in its own folder first, then for it and for
+`x-terminal-emulator` on its `PATH` (absolute entries only)
 and runs `mr-sitting` with that `PATH` and an otherwise cleared environment, so
-both must be installed there; when either is missing, or off Linux, it shows the
+`x-terminal-emulator` must be on that `PATH`, and `mr-sitting` there or beside mr-gui; when either is missing, or off Linux, it shows the
 command to copy and run yourself. It then reads the hand-back the sitting
 writes. In step 6, mr-gui saves the kit payload plan file, which `mr-sitting
 kit-write --kit FILE` writes to the SeedHammer (in BOOTSEL mode, with picotool
@@ -129,7 +131,7 @@ cargo nextest run --locked                     # behaviour, accessibility, keybo
 REFUGIUM_UPDATE_GOLDENS=1 cargo nextest run --locked -E 'binary(gui_tests) & test(/^screenshots::/)'
 cargo clippy --locked --all-targets -- -D warnings
 cargo fmt --check
-scripts/deny.sh [--self-test]                  # cargo-deny, pinned advisory DB, offline
+scripts/deny.sh [--self-test]                  # cargo-deny, pinned advisory DB, offline; MR_SOURCE=DIR: mr-sitting's crates too
 scripts/codec-check.sh [--self-test]           # one copy of each codec (ms-codec excepted)
 scripts/check-unwrap-deny.sh [--static-only]   # unwrap/expect denied per module
 nix develop .#xvfb -c scripts/xvfb-tests.sh    # real windows under Xvfb: crash, start
@@ -138,6 +140,7 @@ scripts/g13-repro.sh [target ...]              # G-13: two clean stores per targ
                                                # user namespaces, /var/lib/refugium-g13-build)
 scripts/g8-portable-check.sh BINARY            # G-8: glibc <= 2.28, DT_NEEDED allow-list
 scripts/ci-fetch.sh [--nix]                    # CI: the one online step
+scripts/packages-install-test.sh DIR COMMIT IMAGE  # the Linux packages in a container
 scripts/regtest.sh <core-bin-dir>              # the ignored regtest rows on Bitcoin Core
                                                # 32.1.0, 31.1.0 or 29.0.0 (CI: the nightly regtest job)
 ```
@@ -152,7 +155,8 @@ the `x86_64-pc-windows-gnu` host toolchain. Locally the entire gui_tests target 
 
 Reproducible release builds come from the flake: `nix build .#linux-portable`
 (the shipped Linux binary: zig, glibc 2.28 baseline) and `nix build .#windows`
-(x86_64-pc-windows-gnu through mingw). `.#linux-nix-native` is the Sitting
+(x86_64-pc-windows-gnu through mingw). `nix build .#release-linux` and
+`.#release-windows` pack them into the files people download (`packaging/`). `.#linux-nix-native` is the Sitting
 image's Nix-native build and is never shipped to ordinary distros (G-8). From a `git
 worktree`, use a clone or `path:` (Nix's libgit2 cannot read worktree objects).
 `nix develop` gives a shell with the pinned toolchain, pkg-config, fontconfig,

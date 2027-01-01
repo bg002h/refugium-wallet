@@ -1,0 +1,77 @@
+name: Release
+
+# Builds the packages people download and tries them on other systems. It
+# publishes nothing, signs nothing and holds no secret: scripts/release-publish.sh
+# does the rest from Brian's computer. By hand only:
+#   gh workflow run release.yml --ref <tag, or a branch to try it on>
+# Like ci.yml (see its header), it builds offline after "Fetch dependencies".
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build and check the packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - name: Fetch dependencies
+        run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c scripts/ci-fetch.sh --nix release-linux release-windows
+      - name: Build
+        env:
+          CARGO_NET_OFFLINE: 'true'
+        run: nix --extra-experimental-features 'nix-command flakes' develop .#release -c bash scripts/release-build.sh "$RUNNER_TEMP/packages"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+
+  # The images are named by tag and may change: they only try files that are packed already, and
+  # nothing comes back out of this job.
+  linux:
+    name: install on ${{ matrix.image }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:20.04', 'ubuntu:24.04', 'debian:12', 'debian:13', 'fedora:43', 'archlinux:latest']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packages
+          path: packages
+      - run: bash scripts/packages-install-test.sh packages "$GITHUB_SHA" '${{ matrix.image }}'
+
+  windows:
+    name: start on Windows
+    needs: build
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packages
+          path: packages
+      - shell: pwsh
+        run: scripts/packages-windows-test.ps1 packages $env:GITHUB_SHA

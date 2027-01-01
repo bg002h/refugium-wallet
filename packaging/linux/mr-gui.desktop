@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Refugium Wallet
+GenericName=Bitcoin wallet
+Comment=Timelocked cold storage for bitcoin
+Exec=mr-gui
+Icon=refugium-wallet
+Terminal=false
+Categories=Office;Finance;
+Keywords=bitcoin;wallet;cold storage;inheritance;
+StartupWMClass=mr-gui
+StartupNotify=false

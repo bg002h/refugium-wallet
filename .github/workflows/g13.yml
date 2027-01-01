@@ -48,12 +48,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [linux-portable, windows, linux-nix-native]
+        target: [release-linux, release-windows, linux-nix-native]
     # Addendum G-13's one-machine reproducibility gate (scripts/g13-repro.sh):
     # each target built in two clean, empty stores, A sandboxed, B unsandboxed
     # as another uid, in another zone and build dir, every locally built output
     # compared by NAR hash; then G-8's gates on the shipped Linux binary (the
-    # linux-portable leg). One leg per target.
+    # release-linux leg, which builds it and the packages). One leg per target.
     name: G-13 reproducibility + G-8 (${{ matrix.target }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180

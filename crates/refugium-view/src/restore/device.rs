@@ -34,10 +34,10 @@ pub const NO_OFFLINE_LINE: &str = refugium_words::restore::NO_OFFLINE_LINE;
 /// The offline-computer guide's six steps (RW-12).
 pub const GUIDE: [&str; 6] = [
     "1. On another computer, write a live Linux image, such as Ubuntu, to a USB stick.",
-    "2. Copy mr-sitting for Linux from Refugium's download page to a second USB stick.",
+    "2. Get the Linux .tar.gz from Refugium's download page, check it as you checked this wallet, and copy it to a second USB stick: mr-sitting is in it.",
     "3. Unplug the spare computer's network cable, then start it from the first stick.",
     "4. In the live system, turn Wi-Fi off before anything else.",
-    "5. Plug in the second stick and run mr-sitting from it in a terminal.",
+    "5. Plug in the second stick and unpack the file into the home folder. Open a terminal in the new folder and type your command there, with ./ before mr-sitting.",
     "6. When done, shut the computer down: the live system keeps nothing.",
 ];
 /// W2r's instruction.

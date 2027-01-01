@@ -422,8 +422,10 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
       - name: Fetch dependencies
-        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh --recovery-helper "$RUNNER_TEMP/mr-source"
+      - env:
+          MR_SOURCE: ${{ runner.temp }}/mr-source
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/check-unwrap-deny.sh
