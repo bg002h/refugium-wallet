@@ -15,7 +15,6 @@ use super::format::{
 };
 use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
-use super::last;
 use super::texts::{
     FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
     T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
@@ -93,7 +92,7 @@ fn start_text(svc: &SaveServices) -> String {
 
 /// The typed path, used as typed; a relative path is relative to the home
 /// directory (SL-3).
-pub(super) fn typed_path(svc: &SaveServices, text: &str) -> PathBuf {
+fn typed_path(svc: &SaveServices, text: &str) -> PathBuf {
     let p = PathBuf::from(text);
     match (&svc.env.home, p.is_relative()) {
         (Some(h), true) => PathBuf::from(h).join(p),
@@ -607,12 +606,7 @@ impl CreateJob {
             ),
             First::Item(kind, records, _, _) => (kind, records),
         };
-        let made = OpenFile::create(&self.svc, &self.path, self.password, kind, records);
-        // SL-8: the new file is the last file; on this worker, not the event loop.
-        if made.is_ok() {
-            last::write(&self.svc, &self.path);
-        }
-        made
+        OpenFile::create(&self.svc, &self.path, self.password, kind, records)
     }
 }
 
@@ -631,11 +625,10 @@ pub struct OpenDialog {
 }
 
 impl OpenDialog {
-    /// A new dialog, "Open from" at the last file when it still exists
-    /// (SL-8), else at SL-3's start.
+    /// A new dialog, "Open from" at SL-3's start, as "Save to": no file is remembered (SL-E48).
     pub fn new(svc: &SaveServices) -> OpenDialog {
         OpenDialog {
-            path: last::read(svc).unwrap_or_else(|| start_text(svc)),
+            path: start_text(svc),
             password: Zeroizing::default(),
             message: None,
             busy: false,
@@ -888,13 +881,7 @@ pub struct OpenJob {
 impl OpenJob {
     /// Run it.
     pub fn run(self) -> Result<OpenFile, OpenError> {
-        let opened = OpenFile::open(&self.svc, &self.path, self.password)
-            .and_then(OpenFile::refuse_private_key);
-        // SL-8: the opened file is the last file; on this worker, not the event loop.
-        if opened.is_ok() {
-            last::write(&self.svc, &self.path);
-        }
-        opened
+        OpenFile::open(&self.svc, &self.path, self.password).and_then(OpenFile::refuse_private_key)
     }
 }
 

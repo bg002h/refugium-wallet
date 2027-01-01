@@ -977,9 +977,8 @@ static CONFIG_REDIRECTED: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 /// Send the app-data folder the window's production services name (`APPDATA` on Windows,
 /// `XDG_CONFIG_HOME` on Unix) into this test binary's scratch tree, once per process. The services
 /// read those variables when the window is made (`SaveState::new`), so call this BEFORE
-/// `AppWindow::new()`. A save through the window writes `last-save-path` (SL-8) there; with the
-/// real folder it would write the account's own, which `launcher_windows` watches. Each nextest
-/// test is its own process.
+/// `AppWindow::new()`. With the real folder a test could write the account's own, which
+/// `launcher_windows` watches. Each nextest test is its own process.
 pub fn redirect_config_env() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -1015,8 +1014,8 @@ pub fn assert_config_redirected(_since: std::time::SystemTime) {
     let dir = config_dir(ConfigOs::this(), &ConfigEnv::from_process())
         .expect("a folder: APPDATA or XDG_CONFIG_HOME is set");
     assert!(
-        dir.starts_with(env!("CARGO_TARGET_TMPDIR")) && dir.join("last-save-path").is_file(),
-        "the save did not write last-save-path into the redirected folder {dir:?}"
+        dir.starts_with(env!("CARGO_TARGET_TMPDIR")),
+        "the app-data folder is not the redirected one: {dir:?}"
     );
 }
 

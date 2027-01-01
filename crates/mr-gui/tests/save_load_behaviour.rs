@@ -647,14 +647,9 @@ fn slp1_residual_writes_named() {
             }
         }
     }
-    // From P2 the app-data folder also holds `last-save-path` (SL-8).
-    let last = config_dir(ConfigOs::this(), &services(&dir, &knobs, true).env)
-        .expect("the test environment gives an app-data folder")
-        .join("last-save-path");
     let want: BTreeSet<PathBuf> = [
         PathBuf::from("home/work.dat"),
         PathBuf::from("home/work.dat.lock"),
-        last.strip_prefix(&dir).unwrap().to_path_buf(),
     ]
     .into_iter()
     .collect();
@@ -790,21 +785,24 @@ fn sl_gui_reopened_draft_still_offers_the_sitting() {
     assert!(!app.global::<CreateBridge>().invoke_open_step(5));
 }
 
-// SL-8: the Open dialog's field starts with the last file this computer
-// opened or created, after the window is closed and a new one started.
+// SL-E48: after the window is closed and a new one started, the Open dialog's field starts as the
+// Save dialog's does (SL-3), not at the last file.
 #[test]
 fn slp2_gui_open_field() {
-    let (first, dir, path, knobs) = saved_window("last_file", true);
+    let (first, dir, _path, knobs) = saved_window("last_file", true);
     request_close(&first);
-    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
+    let svc = services(&dir, &knobs, true);
+    let start = config_dir(ConfigOs::this(), &svc.env)
+        .expect("the test environment gives an app-data folder")
+        .join("")
+        .display()
+        .to_string();
+    let app = app_with(&script(), Some(svc));
     shell::start_up_connect(&app);
     settle(&app);
     press(&app, "Open saved work");
     let shown = field(&app, "Open from").accessible_value();
-    assert_eq!(
-        shown.as_ref().map(|v| v.as_str()),
-        Some(path.display().to_string().as_str())
-    );
+    assert_eq!(shown.as_ref().map(|v| v.as_str()), Some(start.as_str()));
 }
 
 #[test]

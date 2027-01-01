@@ -771,31 +771,19 @@ fn wrap_trial(p: &[u8; 32], slot: u16, salt: &[u8; SALT_LEN], bytes: &[u8]) -> O
     opened
 }
 
-pub(super) enum TmpError {
+enum TmpError {
     Write(io::Error),
     InTheWay(io::Error),
 }
 
 /// Write `bytes` to the temporary file, created new: an entry already at its name is never written
-/// through. With `remove_left_over` (Refugium's own settings file in the app-data folder) a regular
-/// file there is removed and the create tried once more; any other entry, a regular file beside a save
-/// file (the Open dialog and Create's and Send's exports can put a holder's file at that name), or a
-/// failure of that removal or second create, is `InTheWay` (SL-2 "Writing", SL-E20). A failure after
-/// this call's own create removes the file.
-pub(super) fn write_tmp(
-    svc: &SaveServices,
-    tmp: &Path,
-    bytes: &[u8],
-    remove_left_over: bool,
-) -> Result<(), TmpError> {
+/// through. Any entry there (the Open dialog and Create's and Send's exports can put a holder's file at
+/// that name) is `InTheWay` (SL-2 "Writing", SL-E20). A failure after this call's own create removes
+/// the file.
+fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> Result<(), TmpError> {
     let mut w = match svc.ops.create(tmp) {
         Ok(w) => w,
         Err(e) => match svc.ops.is_regular_file(tmp) {
-            Ok(true) if remove_left_over => svc
-                .ops
-                .remove(tmp)
-                .and_then(|()| svc.ops.create(tmp))
-                .map_err(TmpError::InTheWay)?,
             Ok(_) => return Err(TmpError::InTheWay(e)),
             Err(_) => return Err(TmpError::Write(e)),
         },
@@ -862,7 +850,7 @@ mod backup {
 
 /// Rename the temporary file over `path`, removing it on failure, then flush
 /// the folder (best effort, as the scan record does).
-pub(super) fn finish_rename(ops: &dyn FileOps, tmp: &Path, path: &Path) -> io::Result<()> {
+fn finish_rename(ops: &dyn FileOps, tmp: &Path, path: &Path) -> io::Result<()> {
     if let Err(e) = ops.rename(tmp, path) {
         let _ = ops.remove(tmp);
         return Err(e);
@@ -950,7 +938,7 @@ impl OpenFile {
         wrap_kept.copy_from_slice(&file[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN]);
 
         let tmp = tmp_path(path);
-        write_tmp(svc, &tmp, &file, false).map_err(|e| match e {
+        write_tmp(svc, &tmp, &file).map_err(|e| match e {
             TmpError::Write(e) => CreateError::Write(e),
             TmpError::InTheWay(e) => CreateError::TmpInTheWay(e),
         })?;
@@ -1234,7 +1222,7 @@ impl OpenFile {
         drop(plain);
         bytes[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN].copy_from_slice(&block);
         let tmp = tmp_path(&self.path);
-        write_tmp(&self.svc, &tmp, &bytes, false).map_err(|e| match e {
+        write_tmp(&self.svc, &tmp, &bytes).map_err(|e| match e {
             TmpError::Write(e) => SaveError::Write(e),
             TmpError::InTheWay(e) => SaveError::TmpInTheWay(e),
         })?;
