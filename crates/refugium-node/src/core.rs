@@ -34,6 +34,10 @@ pub enum Method {
     GetBlockHash,
     GetBlockHeader,
     ListSinceBlock,
+    GetDescriptorActivity,
+    GetTxOut,
+    GetRawTransaction,
+    UtxoUpdatePsbt,
 }
 
 impl Method {
@@ -62,6 +66,10 @@ impl Method {
             Method::GetBlockHash => "getblockhash",
             Method::GetBlockHeader => "getblockheader",
             Method::ListSinceBlock => "listsinceblock",
+            Method::GetDescriptorActivity => "getdescriptoractivity",
+            Method::GetTxOut => "gettxout",
+            Method::GetRawTransaction => "getrawtransaction",
+            Method::UtxoUpdatePsbt => "utxoupdatepsbt",
         }
     }
 }

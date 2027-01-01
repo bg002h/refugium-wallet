@@ -5,10 +5,10 @@
 
 mod support;
 
-use refugium_node::core::Method;
+use refugium_node::core::{Failure, Method};
 use refugium_node::job::JobKind;
 use refugium_node::node::NodeState;
-use refugium_node::reply::{Reason, Reply, TipCheck};
+use refugium_node::reply::{self, Reason, Reply, TipCheck};
 use serde_json::json;
 
 use support::fake_http::Answer;
@@ -882,4 +882,34 @@ fn stop_3_reply_detail_forms() {
         "Bitcoin Core answered getblockchaininfo with an error: HTTP 200."
     );
     assert_eq!(*h.node.state(), NodeState::Synced);
+}
+
+/// Which errors say that the chain moved while it was read (SPEC_no_trace 4.1).
+#[test]
+fn nt_not_in_chain() {
+    let rpc = |code, message: &str| Failure::Rpc {
+        code,
+        message: message.to_owned(),
+    };
+    for method in [Method::GetBlockHash, Method::GetDescriptorActivity] {
+        for (code, message, moved) in [
+            (-8, "Block is not in main chain", true),
+            (-8, "Block height out of range", true),
+            (-5, "Block not found", true),
+            (-5, "Block is not in main chain", false),
+            (-8, "Block not found", false),
+            (-8, "Invalid parameter", false),
+        ] {
+            let failure = rpc(code, message);
+            assert_eq!(
+                reply::not_in_chain(method, &failure),
+                moved,
+                "{code} {message}"
+            );
+        }
+        assert!(!reply::not_in_chain(method, &Failure::NoReply));
+    }
+    for method in [Method::GetBlockHeader, Method::GetTxOut] {
+        assert!(!reply::not_in_chain(method, &rpc(-5, "Block not found")));
+    }
 }

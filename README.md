@@ -45,7 +45,7 @@ The connected workflow supports Signet and Testnet4.
 The desktop opens on Signet. Choose **Open Testnet4 window** on Start or launch
 `mr-gui --network testnet4`. Each window uses its selected chain throughout
 Create, Restore, Receive and transaction preparation. Connect the Testnet4
-window to an unpruned Bitcoin Core 28 or newer running with `-testnet4 -server`.
+window to an unpruned Bitcoin Core 29 or newer running with `-testnet4 -server`.
 The default RPC port is 48332. The default cookie is in Core's
 `testnet4/.cookie` and Testnet4 settings and scan records live in the
 `testnet4` subdirectory of the application config folder.
@@ -130,7 +130,7 @@ scripts/g13-repro.sh [target ...]              # G-13: two clean stores per targ
 scripts/g8-portable-check.sh BINARY            # G-8: glibc <= 2.28, DT_NEEDED allow-list
 scripts/ci-fetch.sh [--nix]                    # CI: the one online step
 scripts/regtest.sh <core-bin-dir>              # the ignored regtest rows on Bitcoin Core
-                                               # 31.1.0 or 26.0.0 (CI: the nightly regtest job)
+                                               # 31.1.0 or 29.0.0 (CI: the nightly regtest job)
 ```
 
 This block lists the scripts a contributor runs to check a change; `scripts/` also holds other CI helpers, design-plan gate scripts and manual drills that it does not list.

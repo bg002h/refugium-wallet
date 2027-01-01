@@ -193,8 +193,8 @@ fn regtest_core31_checks_pass() {
 
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
-fn regtest_core26_checks_pass() {
-    let Some(r) = Regtest::start("core26") else {
+fn regtest_core29_checks_pass() {
+    let Some(r) = Regtest::start("core29") else {
         return;
     };
     r.mine_one();
@@ -202,11 +202,7 @@ fn regtest_core26_checks_pass() {
     connect(&mut n);
     assert_eq!(*n.state(), NodeState::Synced, "{:?}", n.state().text());
     assert_eq!(n.version(), Some(expected_version()), "RW_CORE_VERSION");
-    assert_eq!(n.version(), Some(260_000), "Core 26.0");
-    assert_eq!(
-        n.challenge_line(),
-        Some("Signet challenge: not shown for Core before 29.0")
-    );
+    assert_eq!(n.version(), Some(290_000), "Core 29.0");
 }
 
 /// A fake Balance read's first call on `n`.

@@ -167,7 +167,7 @@ fn testnet3_profile_on_core_27_shows_the_spec_text_verbatim() {
     // Plan U1 Done-when; UI §4.2 "Which chain 'Testnet' is" (fed from a fixture
     // until plan A1 reports the node's version).
     let text = "Your node is Core 27.2: this profile uses testnet3, which Bitcoin Core 28.0 \
-                deprecated; testnet4 needs Core 28.0 or newer.";
+                deprecated.";
     let app = app();
     // Rewritten in D23-2 (PMD-6): the start screen shows no profile, so not
     // its text either (it was "On the start screen, with the profile").

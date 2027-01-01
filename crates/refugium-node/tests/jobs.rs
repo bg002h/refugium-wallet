@@ -771,8 +771,8 @@ fn connected_line_text() {
         "the latest Connect's tip"
     );
     assert_eq!(
-        synced_at(260_000, 999).connected_line().as_deref(),
-        Some("Connected to Bitcoin Core 26.0 on signet, synced to block 999.")
+        synced_at(290_000, 999).connected_line().as_deref(),
+        Some("Connected to Bitcoin Core 29.0 on signet, synced to block 999.")
     );
     assert_eq!(
         synced_at(290_100, 1_234_567).connected_line().as_deref(),

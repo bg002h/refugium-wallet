@@ -51,7 +51,7 @@ fn testnet3_on_core_26_or_27_shows_the_spec_text_verbatim() {
         p.testnet3_notice().as_deref(),
         Some(
             "Your node is Core 27.2: this profile uses testnet3, which Bitcoin Core 28.0 \
-             deprecated; testnet4 needs Core 28.0 or newer."
+             deprecated."
         )
     );
     let p26 = ProfileView::new(
@@ -65,7 +65,7 @@ fn testnet3_on_core_26_or_27_shows_the_spec_text_verbatim() {
         p26.testnet3_notice().as_deref(),
         Some(
             "Your node is Core 26.0: this profile uses testnet3, which Bitcoin Core 28.0 \
-             deprecated; testnet4 needs Core 28.0 or newer."
+             deprecated."
         )
     );
 }

@@ -323,7 +323,7 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "check 4",
             "Node too old",
-            "Your node is Core 25.2. Refugium Wallet needs Core 26.0 or newer.".into(),
+            "Your node is Core 25.2. Refugium Wallet needs Core 29.0 or newer.".into(),
             old,
         ),
         (
@@ -914,11 +914,11 @@ fn node_form_show_details() {
     assert!(by_role(&app, AccessibleRole::Button, "Hide details").is_none());
     drop(app);
 
-    // Core 26.0.
+    // Core 29.0, the oldest that connects.
     let sc = ScriptedCore::new().synced_but(
         now(),
         Method::GetNetworkInfo,
-        json!({ "version": 260_000 }),
+        json!({ "version": 290_000 }),
     );
     let app = app_with(&sc);
     open_node_screen(&app);
@@ -926,7 +926,7 @@ fn node_form_show_details() {
     let show = by_role(&app, AccessibleRole::Button, "Show details").expect("Show details");
     show.invoke_accessible_default_action();
     let hide = by_role(&app, AccessibleRole::Button, "Hide details").unwrap();
-    let l = by_label(&app, "Signet challenge: not shown for Core before 29.0");
+    let l = by_label(&app, "Signet challenge: 512103ad");
     assert!(rect(&l).1 > rect(&hide).1, "under the button");
 }
 

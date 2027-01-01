@@ -90,7 +90,7 @@ const fn custom(version: u64, challenge: Option<&'static str>) -> Signet {
 const fn public() -> Signet {
     Signet {
         challenge: None,
-        version: 280_000,
+        version: 290_000,
         block_1: PUBLIC_1,
     }
 }
@@ -98,7 +98,7 @@ const fn public() -> Signet {
 #[test]
 fn start_up_does_not_connect_to_a_custom_signet() {
     assert_eq!(start_up(public()), NodeState::Synced);
-    for (version, challenge) in [(310_100, Some("51")), (280_000, None)] {
+    for (version, challenge) in [(310_100, Some("51")), (290_000, None)] {
         assert_ne!(
             start_up(custom(version, challenge)),
             NodeState::Synced,

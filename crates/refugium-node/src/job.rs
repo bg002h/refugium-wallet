@@ -6,7 +6,7 @@
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
-use crate::core::{Core, Failure, Method};
+use crate::core::{CallResult, Core, Failure, Method};
 use crate::identity::Identity;
 use crate::node::{Clock, Ticket, Tip};
 use crate::reply::{self, CallContext, Reason, Reply};
@@ -246,6 +246,46 @@ impl<'a> JobRun<'a> {
         self.send(wallet, method, Params::Named(params), false)
     }
 
+    /// One call as [`Self::call`] sends and counts it, its answer classified by no row: the reader
+    /// of the chain asks again after some failures. [`Self::fail`] takes one that ends the job.
+    /// After the job has ended nothing is sent.
+    pub fn call_raw(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Vec<Value>,
+    ) -> CallResult {
+        if self.ended.is_some() {
+            return Err(Failure::NoReply);
+        }
+        self.calls += 1;
+        self.core.call(wallet, method, params)
+    }
+
+    /// The reply for a failure of [`Self::call_raw`]; it ends the job as a failed [`Self::call`].
+    pub fn fail(&mut self, method: Method, failure: Failure) -> Reply {
+        if let Some(r) = &self.ended {
+            return r.clone();
+        }
+        let r = reply::classify(&self.context(method, false), &Err(failure), self.clock);
+        self.ended = Some(r.clone());
+        r
+    }
+
+    /// What the replies table is told of a call.
+    fn context(&self, method: Method, first: bool) -> CallContext<'a> {
+        let values = self.ticket.values();
+        CallContext {
+            kind: self.ticket.kind(),
+            method,
+            first,
+            button: self.ticket.button(),
+            port: values.port,
+            cookie_file: &values.cookie_file,
+            network: self.ticket.network(),
+        }
+    }
+
     /// Read the cookie file once more and send nothing (UI §12.1 item 7,
     /// after its last reply). A file that cannot be read (row R12) or holds
     /// another cookie (row R13) ends the job, as before a request.
@@ -320,23 +360,13 @@ impl<'a> JobRun<'a> {
         if let Some(r) = &self.ended {
             return Err(r.clone());
         }
-        let kind = self.ticket.kind();
         let first = self.calls == 0;
         self.calls += 1;
         let result = match params {
             Params::List(p) => self.core.call(wallet, method, p),
             Params::Named(p) => self.core.call_named(wallet, method, p),
         };
-        let values = self.ticket.values();
-        let ctx = CallContext {
-            kind,
-            method,
-            first,
-            button: self.ticket.button(),
-            port: values.port,
-            cookie_file: &values.cookie_file,
-            network: self.ticket.network(),
-        };
+        let ctx = self.context(method, first);
         let (r, checked_tip) = reply::classify_with_tip(&ctx, &result, self.clock);
         match (r, result) {
             (Reply::Used, Ok(raw)) => {

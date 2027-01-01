@@ -4,7 +4,7 @@
 # directory. Copied from mnemonic-refugium 922027fe `ci/regtest/get-core.sh`,
 # with a version argument and a second pinned release.
 #
-# Usage: ci/regtest/get-core.sh <31.1|26.0> [CACHE_DIR]   (default:
+# Usage: ci/regtest/get-core.sh <31.1|29.0> [CACHE_DIR]   (default:
 #        $RUNNER_TOOL_CACHE, else ~/.cache, + /bitcoin-core). Fails (non-zero,
 #        nothing on stdout) when the version is not pinned, or when the
 #        download or the check fails. It deletes nothing: on a runner each
@@ -17,18 +17,18 @@
 #   tarball matched bitcoincore.org's SHA256SUMS for 31.1, and SHA256SUMS.asc
 #   carried 11 good signatures from the builder keys in
 #   bitcoin-core/guix.sigs, none bad or unknown.
-# - 26.0: verified on 2026-10-19 (the D23-2 build): the hash is the
-#   `bitcoin-26.0-x86_64-linux-gnu.tar.gz` line of bitcoincore.org's
-#   SHA256SUMS for 26.0, and SHA256SUMS.asc carried 9 good signatures from
+# - 29.0: verified on 2026-12-31 (SPEC_no_trace, commit 1): the hash is the
+#   `bitcoin-29.0-x86_64-linux-gnu.tar.gz` line of bitcoincore.org's
+#   SHA256SUMS for 29.0, and SHA256SUMS.asc carried 14 good signatures from
 #   the builder keys in bitcoin-core/guix.sigs, none bad or unknown.
 # A changed pin needs the same check again.
 set -euo pipefail
 
-VERSION=${1:?usage: ci/regtest/get-core.sh <31.1|26.0> [CACHE_DIR]}
+VERSION=${1:?usage: ci/regtest/get-core.sh <31.1|29.0> [CACHE_DIR]}
 case $VERSION in
   31.1) SHA256=b80d9c3e04da78fb6f0569685673418cf686fadba9042d926d13fb87ff503f9e ;;
-  26.0) SHA256=23e5ab226d9e01ffaadef5ffabe8868d0db23db952b90b0593652993680bb8ab ;;
-  *) echo "get-core.sh: Core $VERSION is not pinned (31.1 or 26.0)" >&2; exit 1 ;;
+  29.0) SHA256=a681e4f6ce524c338a105f214613605bac6c33d58c31dc5135bbc02bc458bb6c ;;
+  *) echo "get-core.sh: Core $VERSION is not pinned (31.1 or 29.0)" >&2; exit 1 ;;
 esac
 TARBALL=bitcoin-${VERSION}-x86_64-linux-gnu.tar.gz
 URL=https://bitcoincore.org/bin/bitcoin-core-${VERSION}/${TARBALL}

@@ -233,6 +233,22 @@ fn message_of(f: &Failure) -> String {
     }
 }
 
+/// Whether `failure` of `method` says that the chain moved while it was read: a block that is no
+/// longer in it, or a height above its new tip.
+pub fn not_in_chain(method: Method, failure: &Failure) -> bool {
+    let Failure::Rpc { code, message } = failure else {
+        return false;
+    };
+    matches!(method, Method::GetBlockHash | Method::GetDescriptorActivity)
+        && matches!(
+            (*code, message.as_str()),
+            (
+                -8,
+                "Block is not in main chain" | "Block height out of range"
+            ) | (-5, "Block not found")
+        )
+}
+
 /// The call a reply answers.
 #[derive(Clone, Debug)]
 pub struct CallContext<'a> {

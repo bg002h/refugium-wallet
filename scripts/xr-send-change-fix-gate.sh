@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Needs Bitcoin Core 26.0, which ci/regtest/get-core.sh no longer fetches, and the repository as it was then.
 # xr-send-change-fix-gate.sh: the gate of the FIX document for xhigh-review s10 C-1 (Send's change
 # stays in the From member's refuge; small-fix track).
 #

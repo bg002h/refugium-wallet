@@ -399,7 +399,7 @@ pub const TESTNET_CHAIN_NOT_BOUND_YET: &str = "Testnet · chain not bound yet";
 pub fn your_node_is_core_this_profile(version: impl std::fmt::Display) -> String {
     format!(
         "Your node is Core {version}: this profile uses testnet3, which Bitcoin Core 28.0 \
-             deprecated; testnet4 needs Core 28.0 or newer."
+             deprecated."
     )
 }
 

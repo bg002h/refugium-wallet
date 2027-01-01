@@ -40,7 +40,7 @@ fn canvas_q27_node_texts_have_no_backticks() {
     let states = [
         NodeState::TooOld {
             version: 250_000,
-            minimum: 260_000,
+            minimum: 290_000,
         },
         NodeState::WrongNetwork {
             expected: Network::signet(),

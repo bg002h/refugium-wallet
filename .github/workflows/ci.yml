@@ -456,7 +456,7 @@ jobs:
 
   regtest:
     # Nightly only (Brian 2026-11-24; split out of the policy job): the regtest
-    # rows on Bitcoin Core 31.1 and 26.0 (scripts/regtest.sh; each fails on a
+    # rows on Bitcoin Core 31.1 and 29.0 (scripts/regtest.sh; each fails on a
     # short or failing count). Core is fetched by ci/regtest/get-core.sh,
     # pinned by SHA-256; every build step runs offline. scripts/regtest.sh
     # reads nextest's `Summary` line from its log; with the workflow's
@@ -477,16 +477,16 @@ jobs:
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
       - name: Enter the devShell once (realises it; fails early without Nix)
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
-      - name: Fetch Bitcoin Core 31.1 and 26.0 (pinned SHA-256)
+      - name: Fetch Bitcoin Core 31.1 and 29.0 (pinned SHA-256)
         run: |
           core31=$(ci/regtest/get-core.sh 31.1)
-          core26=$(ci/regtest/get-core.sh 26.0)
+          core29=$(ci/regtest/get-core.sh 29.0)
           echo "CORE31=$core31" >> "$GITHUB_ENV"
-          echo "CORE26=$core26" >> "$GITHUB_ENV"
+          echo "CORE29=$core29" >> "$GITHUB_ENV"
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE31"
         env:
           CARGO_TERM_COLOR: never
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE26"
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE29"
         env:
           CARGO_TERM_COLOR: never
 

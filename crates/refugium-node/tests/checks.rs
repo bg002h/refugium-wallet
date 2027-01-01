@@ -238,18 +238,18 @@ fn check_4_node_too_old() {
     assert_eq!(n.state().name(), "Node too old");
     assert_eq!(
         n.state().text().unwrap(),
-        "Your node is Core 25.2. Refugium Wallet needs Core 26.0 or newer."
+        "Your node is Core 25.2. Refugium Wallet needs Core 29.0 or newer."
     );
     assert!(n.state().shows_retry());
     let (_, n, _) = connect_with_answers(
         "check-4-ok",
         vec![
-            Answer::result(networkinfo(260_000)),
+            Answer::result(networkinfo(290_000)),
             Answer::result(bci()),
             Answer::result(json!([])),
         ],
     );
-    assert_eq!(*n.state(), NodeState::Synced, "260000 passes");
+    assert_eq!(*n.state(), NodeState::Synced, "290000 passes");
 }
 
 #[test]
@@ -274,9 +274,8 @@ fn testnet4_accepts_its_exact_core_chain_only() {
     let connect = |version, chain| {
         let server = FakeHttp::start();
         server.push(Answer::result(networkinfo(version)));
-        let challenge = (version >= 290_000).then_some("512103ad");
         server.push(Answer::result(bci_with(
-            json!({"chain": chain, "signet_challenge": challenge}),
+            json!({"chain": chain, "signet_challenge": "512103ad"}),
         )));
         server.push(Answer::result(json!([])));
         let mut node = Node::new(
@@ -287,17 +286,14 @@ fn testnet4_accepts_its_exact_core_chain_only() {
         support::connect(&mut node, &FakeClock::new());
         (node, methods(&server))
     };
-    let (node, calls) = connect(280_000, "testnet4");
+    // A reply carrying a challenge must not label testnet4 as signet.
+    let (node, calls) = connect(290_000, "testnet4");
     assert_eq!(node.state(), &NodeState::Synced);
     assert!(node.challenge_line().is_none());
     assert_eq!(
         calls,
         ["getnetworkinfo", "getblockchaininfo", "listwallets"]
     );
-    // Even a Core 29+ reply carrying a challenge must not label testnet4 as signet.
-    let (node, _) = connect(290_000, "testnet4");
-    assert_eq!(node.state(), &NodeState::Synced);
-    assert!(node.challenge_line().is_none());
     for other in ["main", "test", "signet", "regtest"] {
         let (node, calls) = connect(310_100, other);
         assert!(
@@ -306,11 +302,11 @@ fn testnet4_accepts_its_exact_core_chain_only() {
         );
         assert_eq!(calls, ["getnetworkinfo", "getblockchaininfo"]);
     }
-    let (node, calls) = connect(270_000, "testnet4");
+    let (node, calls) = connect(280_400, "testnet4");
     assert!(matches!(
         node.state(),
         NodeState::TooOld {
-            minimum: 280_000,
+            minimum: 290_000,
             ..
         }
     ));
@@ -541,25 +537,6 @@ fn signet_challenge_shown_not_compared() {
     assert_eq!(
         methods(&s),
         ["getnetworkinfo", "getblockchaininfo", "listwallets"]
-    );
-    let mut old = bci();
-    old.as_object_mut().unwrap().remove("signet_challenge");
-    let (s, n, _) = connect_with_answers(
-        "challenge-28",
-        vec![
-            Answer::result(networkinfo(280_400)),
-            Answer::result(old),
-            Answer::result(json!([])),
-        ],
-    );
-    assert_eq!(
-        n.challenge_line(),
-        Some("Signet challenge: not shown for Core before 29.0")
-    );
-    assert_eq!(
-        methods(&s),
-        ["getnetworkinfo", "getblockchaininfo", "listwallets"],
-        "no getblocktemplate"
     );
     // Never compared: another challenge still gives Synced.
     let (_, n, _) = connect_with_answers(
@@ -880,46 +857,4 @@ fn stop_3_result_missing_field_is_http_200() {
             "{case}"
         );
     }
-}
-
-/// A Connect on `network` over a fake Core of `version` on `chain`, no challenge field.
-fn connect_pre_29(network: refugium_node::node::Network, version: u64, chain: &str) -> Node {
-    let server = FakeHttp::start();
-    server.push(Answer::result(networkinfo(version)));
-    let mut bci = bci_with(json!({"chain": chain}));
-    bci.as_object_mut().unwrap().remove("signet_challenge");
-    server.push(Answer::result(bci));
-    server.push(Answer::result(json!([])));
-    let mut node = Node::new(network, support::cookie(chain, "__cookie__:aaaa"));
-    node.edit_port(&server.port().to_string());
-    support::connect(&mut node, &FakeClock::new());
-    node
-}
-
-#[test]
-fn pre_29_testnet4_shows_no_challenge_line() {
-    let node = connect_pre_29(
-        refugium_node::node::Network::testnet4(),
-        280_000,
-        "testnet4",
-    );
-    assert_eq!(node.state(), &NodeState::Synced);
-    assert_eq!(node.challenge_line(), None);
-}
-
-// The regtest CI lane enables test-regtest. A default run omits this row.
-#[cfg(feature = "test-regtest")]
-#[test]
-fn pre_29_regtest_shows_challenge_not_shown_line() {
-    let node = connect_pre_29(refugium_node::node::Network::regtest(), 260_000, "regtest");
-    assert_eq!(
-        node.state(),
-        &NodeState::Synced,
-        "{:?}",
-        node.state().text()
-    );
-    assert_eq!(
-        node.challenge_line(),
-        Some(refugium_node::checks::CHALLENGE_NOT_SHOWN)
-    );
 }
