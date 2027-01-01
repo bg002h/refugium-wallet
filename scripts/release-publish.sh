@@ -24,7 +24,7 @@ repo=bg002h/refugium-wallet
 version=$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
 
 theirs=$(mktemp -d)
-trap 'rm -rf "$theirs"' EXIT
+trap 'rm -rf "$theirs" "$theirs.said"' EXIT
 
 # A directory with the six files of a release: the sums, then the signature over the sums.
 check() {
@@ -64,6 +64,10 @@ if [ "${1:-}" = --public ]; then
   gh release download "$2" -R "$repo" -D "$theirs"
   check "$theirs"
   keys_agree
+  # The signature names the version only. A draft left from before the tag moved holds another program.
+  gh release view "$2" -R "$repo" --json isDraft,body --jq 'select(.isDraft) | .body' > "$theirs.said"
+  grep -qF "Built from commit $head," "$theirs.said" \
+    || die "the draft was not built from the commit that is checked out ($head): delete the draft, make it again"
   gh release edit "$2" -R "$repo" --draft=false
   echo "release-publish: $2 is public"
   exit 0

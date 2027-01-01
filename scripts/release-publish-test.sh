@@ -56,6 +56,7 @@ case "$1 $2" in
   "run view") cat "$GH_TEST/run/said" ;;
   "run download") cp "$GH_TEST/run/SHA256SUMS" "${@: -1}/" ;;
   "release download") cp "$GH_TEST/draft"/* "${@: -1}/" ;;
+  "release view") cat "$GH_TEST/body" ;;
   "release create" | "release edit") printf '%s\n' "$*" >> "$GH_TEST/asked" ;;
   *) echo "gh stub: $*" >&2; exit 9 ;;
 esac
@@ -72,6 +73,7 @@ fresh() {
   cp -r "$t/good" "$t/draft"
   cp "$t/good/SHA256SUMS" "$t/run/SHA256SUMS"
   echo "$head success Release" > "$t/run/said"
+  echo "Built from commit $head, twice" > "$t/body"
 }
 
 fresh; row "good" 0 "a draft. Look at it" "$tag" "$t/dir" 7
@@ -92,6 +94,8 @@ fresh; row "public, a commit after the tag" 1 "is not the commit that is checked
 "${git[@]}" reset -q --hard "$tag"
 fresh; row "public" 0 "is public" --public "$tag"
 grep -q -- "^release edit $tag .*--draft=false" "$t/asked" || { fails=$((fails + 1)); echo "FAIL public: gh was asked: $(cat "$t/asked")"; }
+fresh; echo "Built from commit ${head/?/x}, twice" > "$t/body"; row "public, a draft of another commit" 1 "was not built from the commit" --public "$tag"
+[ ! -e "$t/asked" ] || { fails=$((fails + 1)); echo "FAIL public, another commit: gh was asked"; }
 fresh; echo more >> "$t/draft/a.deb"; row "public, a file changed in the draft" 1 "does not match SHA256SUMS" --public "$tag"
 [ ! -e "$t/asked" ] || { fails=$((fails + 1)); echo "FAIL public, changed: gh was asked: $(cat "$t/asked")"; }
 fresh; rm "$t/draft/a.zip"; row "public, a file gone from the draft" 1 "must hold the four packages" --public "$tag"
