@@ -1,5 +1,6 @@
 //! A Refugium's payments, read from Bitcoin Core's chain and kept in memory (SPEC_no_trace):
-//! no wallet is made in Bitcoin Core. [`read`] reads the chain.
+//! no wallet is made in Bitcoin Core. [`read`] reads the chain, [`core`] answers the calls that
+//! would go to a Core wallet.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
@@ -15,6 +16,7 @@ use mr_codec::seatcheck::SeatCheckArg;
 use refugium_node::core::Method;
 use sha2::{Digest, Sha256};
 
+pub mod core;
 pub(crate) mod read;
 #[cfg(test)]
 pub(crate) mod tests;
