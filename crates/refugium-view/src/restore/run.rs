@@ -250,6 +250,9 @@ pub struct RunDone {
     /// Core holds every descriptor, but its scan started later (at this time) than this restore's
     /// own start: no recorded or remembered end covers this restore.
     pub(crate) held_late: Option<u64>,
+    /// The wallet's state speaks of blocks that the scan behind Core's wallet here did not reach:
+    /// a scan that ended here in this session does not take the offer away.
+    pub(crate) elsewhere: bool,
 }
 
 impl RunDone {
@@ -351,6 +354,8 @@ struct Steps<'a, 'r> {
     held_since: Option<u64>,
     /// As [`RunDone::held_late`].
     held_late: Option<u64>,
+    /// As [`RunDone::elsewhere`].
+    elsewhere: bool,
 }
 
 /// A scan record write's wait for the lock, told to the model as
@@ -718,6 +723,20 @@ impl Steps<'_, '_> {
         Ok(())
     }
 
+    /// The lowest block of a confirmed transaction of the wallet.
+    fn first_payment(&mut self) -> Step<Option<u64>> {
+        let unreadable = || Stop::Outcome(Outcome::Unreadable(Method::ListSinceBlock));
+        let list = self.call(true, Method::ListSinceBlock, vec![])?;
+        let list = value(&list).ok_or_else(unreadable)?;
+        Ok(list
+            .get("transactions")
+            .and_then(Value::as_array)
+            .ok_or_else(unreadable)?
+            .iter()
+            .filter_map(|t| t.get("blockheight").and_then(Value::as_u64))
+            .min())
+    }
+
     /// MOH 5.3: the birth observation (a check event or a catch-up): the tip, then the wallet's
     /// transactions; F is the lowest block of a confirmed one. A confirmed transaction fixes the
     /// birth at F - 144 (a fixed birth only ever moves earlier); none rolls an unfixed birth to
@@ -734,15 +753,7 @@ impl Steps<'_, '_> {
             .get("blocks")
             .and_then(Value::as_u64)
             .ok_or_else(|| unreadable(Method::GetBlockchainInfo))?;
-        let list = self.call(true, Method::ListSinceBlock, vec![])?;
-        let list = value(&list).ok_or_else(|| unreadable(Method::ListSinceBlock))?;
-        let first = list
-            .get("transactions")
-            .and_then(Value::as_array)
-            .ok_or_else(|| unreadable(Method::ListSinceBlock))?
-            .iter()
-            .filter_map(|t| t.get("blockheight").and_then(Value::as_u64))
-            .min();
+        let first = self.first_payment()?;
         let (target, fixed) = match first {
             Some(f) => (f.saturating_sub(BORN_MARGIN_BLOCKS), true),
             None => (tip.saturating_sub(BORN_MARGIN_BLOCKS), false),
@@ -799,6 +810,28 @@ impl Steps<'_, '_> {
         })
     }
 
+    /// Whether the plan is the holder's own word of this sitting: a typed month, a code 1 read.
+    fn given(&self) -> bool {
+        match self.call.plan {
+            StartPlan::Birth { .. } => self.call.observe.birth_read,
+            StartPlan::Month { .. } => true,
+            StartPlan::Floor(_) | StartPlan::Whole => false,
+        }
+    }
+
+    /// Core's import time, when a rescan from block `from` left blocks unread that the holder asked
+    /// for in this sitting.
+    fn before_rescan(&mut self, from: u64) -> Step<Option<u64>> {
+        let Some(since) = self.held_since.filter(|_| from > 0 && self.given()) else {
+            return Ok(None);
+        };
+        let left = self.starts_before(since)? && {
+            let scanned = self.block_median(from)?;
+            self.starts_before(scanned)?
+        };
+        Ok(left.then_some(since))
+    }
+
     /// When the scan Core made when it took the descriptors started, if that is later than this
     /// restore's own start: payments before it were never looked for. Where the wallet's state
     /// knows its start, only what the holder gave in this sitting counts (a typed month, a code 1
@@ -809,11 +842,7 @@ impl Steps<'_, '_> {
             return Ok(None);
         };
         let observe = self.call.observe;
-        let given = match self.call.plan {
-            StartPlan::Birth { .. } => observe.birth_read,
-            StartPlan::Month { .. } => true,
-            StartPlan::Floor(_) | StartPlan::Whole => false,
-        };
+        let given = self.given();
         let late = match observe.scanned_from {
             _ if observe.start.is_some() && !given => false,
             // A scan from block 0 left nothing older. A start above this node's tip is
@@ -843,6 +872,20 @@ impl Steps<'_, '_> {
         }
     }
 
+    /// Whether the state's fixed birth speaks of a first payment that Core's wallet here lacks: Core
+    /// took the descriptors after that birth and lists no payment that old, so the scan that found
+    /// it ran on another node.
+    fn first_payment_absent(&mut self) -> Step<bool> {
+        let (Some(since), Some((h, true))) = (self.held_since, self.call.observe.held) else {
+            return Ok(false);
+        };
+        if h > self.call.observe.tip || since <= self.block_median(h)? {
+            return Ok(false);
+        }
+        let first = self.first_payment()?;
+        Ok(first.is_none_or(|f| f.saturating_sub(BORN_MARGIN_BLOCKS) > h))
+    }
+
     fn all(&mut self) -> Step<Outcome> {
         if self.call.observe.only {
             self.observe(true)?;
@@ -861,7 +904,14 @@ impl Steps<'_, '_> {
                 // ruling 2026-10-21); an earlier session's recent end gives
                 // 5b (STOP 1 ruled); the model decides the offer.
                 self.held_late = self.started_late()?;
-                let late = self.held_late.is_some() || self.started_elsewhere()?;
+                if self.held_late.is_some() {
+                    // The offer outlives the sitting: no recorded end takes it away and no birth
+                    // rolls until a rescan ends. A record that cannot be written changes nothing.
+                    let _ = self.pending_start(true);
+                }
+                self.elsewhere = self.held_late.is_none()
+                    && (self.started_elsewhere()? || self.first_payment_absent()?);
+                let late = self.held_late.is_some() || self.elsewhere;
                 let recent = !late && !self.call.scanned && self.recent_end();
                 // A scan cut off before its end counts for nothing (MOH 5.3): Core holds the
                 // descriptors, but an empty wallet then says nothing of the birth.
@@ -882,6 +932,15 @@ impl Steps<'_, '_> {
             let from = self.call.observe.rescan_from;
             let stop = self.rescan_pass(from)?;
             let evidence = self.item_7(before, Some(stop))?;
+            // A month or a birth given from before that block is not read yet: its offer stands.
+            self.held_late = self.before_rescan(from.unwrap_or(0))?;
+            if self.held_late.is_some() {
+                return Ok(Outcome::Watching {
+                    completed: evidence,
+                    recent: false,
+                    txcount: self.txcount_seen,
+                });
+            }
             return self.scan_checked(evidence, from.unwrap_or(0));
         }
         self.resolve_start()?;
@@ -906,7 +965,7 @@ pub fn run_watch(
     clock: &dyn Clock,
     report: &mut dyn FnMut(Progress),
 ) -> RunDone {
-    let (outcome, end, started, observed, held_late) = {
+    let (outcome, end, started, observed, held_late, elsewhere) = {
         let mut steps = Steps {
             job: JobRun::new(&call.ticket, core, clock),
             call: &call,
@@ -918,13 +977,22 @@ pub fn run_watch(
             observed: None,
             held_since: None,
             held_late: None,
+            elsewhere: false,
         };
         let outcome = match steps.all() {
             Ok(o) | Err(Stop::Outcome(o)) => o,
             Err(Stop::Reply) => Outcome::Ended,
         };
         let (started, observed, held_late) = (steps.started, steps.observed, steps.held_late);
-        (outcome, steps.job.end(), started, observed, held_late)
+        let elsewhere = steps.elsewhere;
+        (
+            outcome,
+            steps.job.end(),
+            started,
+            observed,
+            held_late,
+            elsewhere,
+        )
     };
     RunDone {
         call,
@@ -933,5 +1001,6 @@ pub fn run_watch(
         started,
         observed,
         held_late,
+        elsewhere,
     }
 }

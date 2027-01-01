@@ -1235,8 +1235,13 @@ that month or date as the start, also beside the missing-payments line and after
 than the state's own, read while the card was out of step 2, counts too: the state keeps its own code 1, and a scan starts from, or is
 offered from, the earlier birth. Of a code 1, the earlier of its
 date and its block counts. A start before the floor is offered too: the floor is only where a scan with no month and no birth begins,
-and the offered rescan reads the chain from block 0. After a scan from block 0 there is nothing older and no offer. Nor is there one for
-a month or a birth that the scan covers, nor for a wallet opened again with nothing new given: its birth catch-up runs as above. Rows:
+and the offered rescan reads the chain from block 0. After a scan from block 0 there is nothing older and no offer. Nor is there one
+for a month or a birth that the scan covers, nor for a wallet opened again once no such offer is left: its birth catch-up runs as
+above. An offer not taken outlives the sitting: Watch marks the scan record as cut off when it shows the offer, so a wallet opened
+again has the rescan offer with its usual words, and no birth rolls, until a rescan ends. "Scan again from block <floor>" leaves the
+offer standing for a month or a birth from before the floor. A state whose fixed birth is earlier than Core's import time here, while
+Core lists no payment that old, comes from another node: the rescan offer stands there too, also after a scan that ended in this
+session. Rows:
 `late_start_every_cell_on_signet`, `_on_testnet4` and `_where_the_floor_is_0`.
 
 **Another card over an opened wallet.** When the card in step 2 is changed and a wallet state is held, the state (birth, name, scan

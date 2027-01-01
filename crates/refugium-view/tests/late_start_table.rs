@@ -12,7 +12,7 @@ use refugium_node::cookie::Cookie;
 use refugium_node::core::{CallResult, Core, Failure, Map, Method, Value};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Network, Node, NodeState};
-use refugium_view::restore::scan_record::MemoryRecords;
+use refugium_view::restore::scan_record::{Mark, MemoryRecords, ScanRecords};
 use refugium_view::restore::{RealApi, RestoreModel};
 use serde_json::json;
 use serde_json::value::RawValue;
@@ -267,6 +267,18 @@ fn read(
     }
     check(&mut m, &mut node, core);
     (node, m)
+}
+
+/// The scan record as it is now, apart from what later sittings write: an offer not taken stays.
+fn copy(records: &MemoryRecords) -> Arc<MemoryRecords> {
+    let c = MemoryRecords::default();
+    for (key, mark) in records.lines() {
+        match mark {
+            Mark::Ended(at) => c.record(&key, at),
+            Mark::Pending => c.pending(&key).unwrap(),
+        }
+    }
+    Arc::new(c)
 }
 
 /// Close the sitting and open the saved wallet in another one, 200 blocks later.
@@ -527,6 +539,7 @@ fn late_start_a_birth_the_state_brought_is_not_given() {
     assert!(paid < SIGNET.floor && state(&m)["scan_from"].as_u64().unwrap() > SIGNET.floor);
 
     for way in ["opened", "read again", "card put back", "held and released"] {
+        let records = copy(&records);
         let (mut node, mut r) = reopen(&mut core, &records, &m);
         match way {
             "read again" => {
@@ -648,6 +661,7 @@ fn late_start_an_earlier_birth_read_before_the_returning_card_is_offered() {
         (early, "another read after it", false),
         ((2026, 8, 10), "read", false),
     ] {
+        let records = copy(&records);
         let (mut node, mut r) = reopen(&mut core, &records, &m);
         let own = r.birth_code().unwrap().to_owned();
         r.edit_card("");
@@ -704,4 +718,108 @@ fn late_start_a_later_birth_read_before_the_returning_card_hides_nothing() {
     check(&mut r, &mut node, &mut core);
     watch(&mut r, &mut node, &mut core);
     assert!(r.offer_note(&node).is_some());
+}
+
+/// Step 6's line and the note of the other screens speak of the rescan.
+fn stands(m: &RestoreModel, node: &Node) -> bool {
+    !m.step6(node, Duration::ZERO).lines.is_empty() && m.offer_note(node).is_some()
+}
+
+/// "Scan again from block <floor>" under an offer for a date from before the floor: the scan does
+/// not reach that date, so the offer stands after it, and the birth does not roll past it.
+#[test]
+fn late_start_scan_again_from_the_floor_leaves_an_older_date_offered() {
+    assert!(SIGNET.session.bind_session());
+    for birth in [false, true] {
+        let records = Arc::new(MemoryRecords::default());
+        let mut core = SIGNET.model();
+        core.paid = Some(core.at(utc(2026, 1, 10)));
+        let (mut node, mut m) = first_sitting(First::Month, &mut core, &records);
+        if birth {
+            let code = code1(&core, (2025, 12, 10));
+            m.scan_public_records(&node, &code).unwrap();
+        } else {
+            m.set_month(12, "2025");
+        }
+        watch(&mut m, &mut node, &mut core);
+        assert!(stands(&m, &node), "birth {birth}");
+        m.scan_again(&mut node, &mut core, &ws::CLOCK, Duration::ZERO)
+            .unwrap();
+        assert_eq!(core.seen(), None);
+        assert!(stands(&m, &node), "birth {birth}: after the floor scan");
+        let (mut node, mut r) = reopen(&mut core, &records, &m);
+        watch(&mut r, &mut node, &mut core);
+        assert!(stands(&r, &node), "birth {birth}: reopened");
+        r.rescan(&mut node, &mut core, &ws::CLOCK, Duration::ZERO)
+            .unwrap();
+        assert!(core.seen().is_some() && !stands(&r, &node), "{birth}");
+    }
+}
+
+/// An offer not taken stands when the wallet is opened again, until a rescan ends; the birth does
+/// not roll meanwhile.
+#[test]
+fn late_start_an_offer_not_taken_stands_when_opened_again() {
+    assert!(SIGNET.session.bind_session());
+    for (first, later) in [
+        (First::Floor, Later::MonthBeforeFloor),
+        (First::Floor, Later::BirthBeforeFloor),
+        (First::MonthNothingMissing, Later::EarlierMonth),
+        (First::MonthNothingMissing, Later::EarlierBirth),
+        (First::Held, Later::EarlierBirth),
+    ] {
+        let what = format!("{first:?}, {later:?}");
+        let records = Arc::new(MemoryRecords::default());
+        let mut core = SIGNET.model();
+        let (mut node, mut m) = first_sitting(first, &mut core, &records);
+        give(later, SIGNET, &core, &node, &mut m).unwrap();
+        watch(&mut m, &mut node, &mut core);
+        assert!(stands(&m, &node), "{what}");
+        let born = state(&m)["birth"].clone();
+        for _ in 0..2 {
+            (node, m) = reopen(&mut core, &records, &m);
+            watch(&mut m, &mut node, &mut core);
+            assert!(stands(&m, &node), "{what}: reopened");
+            assert_eq!(state(&m)["birth"], born, "{what}");
+        }
+        m.rescan(&mut node, &mut core, &ws::CLOCK, Duration::ZERO)
+            .unwrap();
+        assert!(!stands(&m, &node), "{what}: rescanned");
+        (node, m) = reopen(&mut core, &records, &m);
+        watch(&mut m, &mut node, &mut core);
+        assert!(!stands(&m, &node), "{what}: rescanned, reopened");
+    }
+}
+
+/// A state from another computer, whose fixed birth speaks of a payment that Core's wallet here
+/// lacks: the scan that ended here started later, and does not take the offer away.
+#[test]
+fn late_start_a_state_whose_first_payment_core_lacks_is_offered() {
+    assert!(SIGNET.session.bind_session());
+    for first in [First::Floor, First::ScanAgain] {
+        for same_sitting in [true, false] {
+            let what = format!("{first:?}, same sitting {same_sitting}");
+            let mut there = SIGNET.model();
+            there.paid = Some(there.at(utc(2026, 5, 20)));
+            let (_, a) = first_sitting(first, &mut there, &Arc::new(MemoryRecords::default()));
+            assert_eq!(state(&a)["birth"]["fixed"], json!(true), "{what}");
+            let records = Arc::new(MemoryRecords::default());
+            let mut here = SIGNET.model();
+            here.paid = there.paid;
+            let (mut node, mut m) = first_sitting(First::Month, &mut here, &records);
+            if !same_sitting {
+                node = connect(&here);
+                m = RestoreModel::new();
+                m.set_scan_records(records.clone());
+            }
+            assert!(m.from_setup(&a.to_draft()));
+            check(&mut m, &mut node, &mut here);
+            watch(&mut m, &mut node, &mut here);
+            assert_eq!(here.seen(), None);
+            assert!(stands(&m, &node), "{what}");
+            m.rescan(&mut node, &mut here, &ws::CLOCK, Duration::ZERO)
+                .unwrap();
+            assert!(here.seen().is_some() && !stands(&m, &node), "{what}");
+        }
+    }
 }
