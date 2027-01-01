@@ -7,7 +7,7 @@ dir=${1:?usage: scripts/regtest.sh <core-bin-dir>}
 first=$("$dir/bitcoind" -version 2> /dev/null | head -n 1)
 case $first in
   *v31.1.0*) v=310100; expect=$EXPECT_310100
-             FILTER='(test(/^regtest_/) | test(/^scpp_regtest_/) | test(/^grp_regtest_/) | test(/^vm_regtest_/)) - test(=regtest_core26_checks_pass)' ;;
+             FILTER='(test(/(^|::)regtest_/) | test(/^scpp_regtest_/) | test(/^grp_regtest_/) | test(/^vm_regtest_/)) - test(=regtest_core26_checks_pass)' ;;
   *v26.0.0*) v=260000; expect=$EXPECT_260000
              FILTER='test(=regtest_core26_checks_pass) | test(=regtest_restore_fresh_watching) | test(=regtest_rescan_ruling_earlier_session_sources)' ;;
   *) echo "regtest: $dir: not Core 31.1.0 or 26.0.0"; exit 1 ;;
