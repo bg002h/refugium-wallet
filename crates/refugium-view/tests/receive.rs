@@ -1678,9 +1678,7 @@ fn skp_receive_one_holder() {
         let mut m = watch_support::model(&made.card, &plates, &[]);
         let (mut node, sc) = watch_support::connected();
         watch_support::check(&mut m, &mut node, &sc);
-        sc.reply(Method::ListWallets, serde_json::json!([made.wallet()]));
-        watch_support::items_4_5(&sc, &[]);
-        watch_support::import_all(&sc, 2);
+        watch_support::script_run(&sc);
         watch_support::watch(&mut m, &mut node, &sc);
         let shown = m.step6(&node, Duration::ZERO);
         assert_eq!(
