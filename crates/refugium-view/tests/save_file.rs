@@ -9070,7 +9070,7 @@ fn fh_mixed_refugium_round_trips() {
     let (_s2, c2, _) = open_asked(&svc, &path);
     assert_eq!(c2.to_draft(), want, "save and reopen is identical");
     assert_eq!(fh_texts(&c2), fh_texts(&create));
-    assert_eq!(refugium_view::create::DRAFT_SCHEMA, 5);
+    assert_eq!(refugium_view::create::DRAFT_SCHEMA, 6);
 }
 
 /// A minted setup file (an engraving is not recorded, so opening asks T30), closed.
