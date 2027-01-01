@@ -1228,6 +1228,15 @@ started has the missing-payments line instead. That state may come from another 
 the block that scan started at (a created wallet's: its birth), or this node has not reached that block, the rescan offer stands with
 its usual words and nothing rolls.
 
+What the holder gives in this sitting stands above that state: a month typed, or a code 1 read whose line is not the one the state
+brought. When it asks for blocks from before the earliest block the state says was scanned (where the first scan started, or the floor
+after "Scan again from block <floor>"; Core's import time alone where the state names no scan), the same offer and its note stand, with
+that month or date as the start, also beside the missing-payments line and after "Nothing is missing". Of a code 1, the earlier of its
+date and its block counts. A start before the floor is offered too: the floor is only where a scan with no month and no birth begins,
+and the offered rescan reads the chain from block 0. After a scan from block 0 there is nothing older and no offer. Nor is there one for
+a month or a birth that the scan covers, nor for a wallet opened again with nothing new given: its birth catch-up runs as above. Rows:
+`late_start_every_cell_on_signet`, `_on_testnet4` and `_where_the_floor_is_0`.
+
 **Another card over an opened wallet.** When the card in step 2 is changed and a wallet state is held, the state (birth, name, scan
 start, registered devices) and code 1 are the first card's: they go, and so does the open signing-device panel. While the wallet's
 file is open, the line under the card field says "Another card: open the file again to go back to <name>." A registered device
@@ -1368,7 +1377,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
 | E31 | The 8 characters typed at W2r match no seat | W2r's two no-match lines; the field stays for a new try, "Back" goes to W1r (RW-17) |
 | E32 | The holder has no offline computer | W1g and A7's no-terminal variant show the guide line; "How" opens the six steps (RW-12) |
 | E33 | A restored wallet's page was printed before the check | Its code 1 reads `unknown yet`: a restore from it asks the month (R4); K2 of that print shows its no-match line for code 1 only; printing again gives the birth (Birth after the check) |
-| E34 | A signet or testnet4 wallet paid before the floor | A floor scan does not reach those payments and still counts as the check, so the birth is set after them; the holder types an earlier month at R4 (it takes any month). Mainnet's floor is above every wallet of this software (Brian, RW-7) |
+| E34 | A signet or testnet4 wallet paid before the floor | A floor scan does not reach those payments and still counts as the check, so the birth is set after them; the holder types an earlier month at R4 (it takes any month) or reads a code 1 born earlier, and Watch then offers the rescan. Mainnet's floor is above every wallet of this software (Brian, RW-7) |
 | E35 | The only transaction of a wallet is reorged out of the chain after it fixed the birth | The birth stays fixed at F − 144 and never rolls again (Brian: once seen, the first transaction's day is the birthday); an earlier birth only makes a restore scan more. Logged choice: the safe side, no funds effect |
 | E36 | A rescan finds a payment below a rolled-forward birth (a wrong code 1, or E34's kin) | The first transaction wins: the birth is set to F − 144 and fixed, earlier than the held one. This is the only move to an earlier birth. A printed page with the later birth still restores from its start and may miss that payment; the holder types an earlier month at R4 or uses "Scan again from block <n>" |
 | E37 | A wallet is opened while Core scans or syncs, or on a node with a lower tip | While Core scans or syncs there is no completed scan to the tip, so nothing changes and the next opening tries again. On a lower tip the scan completes, T − 144 is not later than the held birth, and the birth stays (Birth after the check) |

@@ -142,11 +142,13 @@ pub(crate) struct ObservePlan {
     /// the missing-payments line speaks for a late start then. `None`: item 5 compares Core's own
     /// import time with the plan's start.
     pub start: Option<u64>,
-    /// The block a scan from the floor reached back to, as the state says: `start` when it is at
-    /// or below the floor, else the floor after "Scan again from block <floor>". `None`: no scan
-    /// from the floor. No missing-payments line stands then, so a month typed from before that
-    /// block is answered by the rescan offer (row E34).
-    pub floor_scan: Option<u64>,
+    /// The earliest block the state says was scanned: where the first scan started, or the floor
+    /// after "Scan again from block <floor>". `None`: the state names no scan (a created wallet,
+    /// or one Core held before this restore).
+    pub scanned_from: Option<u64>,
+    /// The plan's birth is a code 1 read in this sitting, not the one the opened wallet's state
+    /// brought. A month is always typed in this sitting.
+    pub birth_read: bool,
     /// The session tip's height (0 without one): a start above it is no block of this node yet.
     pub tip: u64,
 }
@@ -782,24 +784,48 @@ impl Steps<'_, '_> {
         Ok(outcome)
     }
 
+    /// Whether this restore's own start (code 1's date or its block, the month's first day, the
+    /// floor) is before `time`.
+    fn starts_before(&mut self, time: u64) -> Step<bool> {
+        Ok(match self.call.plan {
+            StartPlan::Whole => false,
+            // The scan starts at the earlier of the two; they can differ in a code 1 typed by hand.
+            StartPlan::Birth { height, date } => {
+                time > date
+                    || height <= self.call.observe.tip && time > self.block_median(height)?
+            }
+            StartPlan::Month { first } => time > first,
+            StartPlan::Floor(floor) => time > self.block_median(floor)?,
+        })
+    }
+
     /// When the scan Core made when it took the descriptors started, if that is later than this
-    /// restore's own start (code 1's date, the month's first day, the floor): payments before it
-    /// were never looked for. Where the wallet's state knows its start, only a typed month from
-    /// before a scan from the floor counts. `None` otherwise, or when Core gives no time.
+    /// restore's own start: payments before it were never looked for. Where the wallet's state
+    /// knows its start, only what the holder gave in this sitting counts (a typed month, a code 1
+    /// read), and only when it is from before every block the state says was scanned (row E34).
+    /// `None` otherwise, or when Core gives no time.
     fn started_late(&mut self) -> Step<Option<u64>> {
         let Some(since) = self.held_since else {
             return Ok(None);
         };
         let observe = self.call.observe;
-        let late = match (observe.start, self.call.plan) {
-            (Some(_), StartPlan::Month { first }) => match observe.floor_scan {
-                Some(from) => since > first && self.block_median(from)? > first,
-                None => false,
-            },
-            (Some(_), _) | (None, StartPlan::Whole) => false,
-            (None, StartPlan::Birth { date, .. }) => since > date,
-            (None, StartPlan::Month { first }) => since > first,
-            (None, StartPlan::Floor(floor)) => since > self.block_median(floor)?,
+        let given = match self.call.plan {
+            StartPlan::Birth { .. } => observe.birth_read,
+            StartPlan::Month { .. } => true,
+            StartPlan::Floor(_) | StartPlan::Whole => false,
+        };
+        let late = match observe.scanned_from {
+            _ if observe.start.is_some() && !given => false,
+            // A scan from block 0 left nothing older. A start above this node's tip is
+            // `started_elsewhere`'s.
+            Some(from) if from == 0 || from > observe.tip => false,
+            Some(from) => {
+                self.starts_before(since)? && {
+                    let scanned = self.block_median(from)?;
+                    self.starts_before(scanned)?
+                }
+            }
+            None => self.starts_before(since)?,
         };
         Ok(late.then_some(since))
     }

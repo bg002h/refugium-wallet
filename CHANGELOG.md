@@ -6,10 +6,11 @@ Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`
 the crates still take version 0.1.0-alpha.1.
 
 - Restore and the kits read key plates whose path is in the short form.
-- Restore, signet and testnet4: after a scan from the floor (the first scan, or
-  "Scan again from block"), a month from before it, typed in the same sitting
-  without Close, now gets the offer to rescan the chain. Before, Watch scanned
-  nothing older and said nothing.
+- Restore: a month typed, or a code 1 read, that asks for blocks from before the
+  earliest one Bitcoin Core scanned for the wallet now always gets the offer to
+  rescan the chain: after a scan from the floor, from a month or from a birth, after
+  "Scan again from block" and "Nothing is missing", and on a wallet opened again.
+  Before, Watch scanned nothing older and said nothing.
 - Bitcoin Core 32: Send, "Refresh the wait", "Move forward" and the move-in build
   their PSBT again. Core 32 makes a version 2 PSBT unless asked for version 0, and
   the wallet reads version 0, so each of them ended with `Bitcoin Core answered
