@@ -101,6 +101,7 @@ pub fn preset_example() -> CreateModel {
     // The Template example gave the heir the first-word label P; keep it so the ported rows read the same.
     m.set_seed_letter(
         refugium_view::create::menu::seeds::SeedId {
+            n: 1,
             person: p[1],
             kind: refugium_view::create::menu::seeds::SeedKind::Heir,
         },
@@ -216,10 +217,12 @@ pub fn extras_minted() -> CreateModel {
     m.set_wait_on(em, true);
     m.set_field(em, Field::Wait, "61215");
     let creator = SeedId {
+        n: 1,
         person: a,
         kind: SeedKind::Creator,
     };
     let emerg = SeedId {
+        n: 1,
         person: a,
         kind: SeedKind::Emergency,
     };

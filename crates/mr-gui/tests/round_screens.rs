@@ -8384,6 +8384,7 @@ fn create_rail_on_screen() {
     // Plane: a seed that takes another letter loses its key field (the seat step needs attention).
     common::kept_create().with_model(&app, |m| {
         let ben = refugium_view::create::menu::seeds::SeedId {
+            n: 1,
             person: m.people()[1],
             kind: refugium_view::create::menu::seeds::SeedKind::Heir,
         };

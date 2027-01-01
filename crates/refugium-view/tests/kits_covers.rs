@@ -349,8 +349,8 @@ fn kits_page_quotes_the_screens() {
         "An heir whose money must rest 26,280 blocks (164 to 201 days), alone",
         "An heir whose money must rest 65,535 blocks (409 to 501 days) and whose date must have come, alone",
         "An heir whose money must rest about 355 days and whose date must have come, alone",
-        "Several together, once the money has rested 52,560 blocks (328 to 402 days)",
-        "Several together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come",
+        "Several keys together, once the money has rested 52,560 blocks (328 to 402 days)",
+        "Several keys together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come",
     ];
     for r in [variant!("v4"), variant!("v6")] {
         let m = model_of(&r);

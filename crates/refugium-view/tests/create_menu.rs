@@ -358,7 +358,7 @@ fn s4_picker_type_gating() {
     );
     assert_eq!(
         m.picker_pill_reason(PathKind::Decaying).as_deref(),
-        Some("Tick at least two people.")
+        Some("Choose at least two keys: tick two people, or give one person two keys.")
     );
     assert_eq!(
         m.picker_pill_reason(PathKind::Emergency).as_deref(),
@@ -379,7 +379,7 @@ fn s4_picker_type_gating() {
     assert_eq!(m.picker_pill_reason(PathKind::Emergency), None);
     assert_eq!(
         m.picker_pill_reason(PathKind::Decaying).as_deref(),
-        Some("Tick at least two people.")
+        Some("Choose at least two keys: tick two people, or give one person two keys.")
     );
     // A non-Creator non-heir ticked alone.
     m.picker_tick(w.alice, false);
@@ -950,7 +950,7 @@ fn s4p_editor_model() {
     );
     assert_eq!(
         refugium_view::create::menu::path::EDITOR_PEOPLE_HINT,
-        "To change who signs, remove this path and add it again."
+        "To change who signs, or how many keys a person holds, remove this path and add it again."
     );
     // Steppers: first 2 to n, second 1 to (first - 1).
     assert_eq!(m.keys_range(dp), Some((2, 4)));
@@ -1236,6 +1236,7 @@ const G4_TIP: Tip = Tip {
 
 fn creator_seed(p: RowId) -> SeedId {
     SeedId {
+        n: 1,
         person: p,
         kind: SeedKind::Creator,
     }
@@ -1243,6 +1244,7 @@ fn creator_seed(p: RowId) -> SeedId {
 
 fn cosigner_seed(p: RowId) -> SeedId {
     SeedId {
+        n: 1,
         person: p,
         kind: SeedKind::Cosigner,
     }
@@ -1250,6 +1252,7 @@ fn cosigner_seed(p: RowId) -> SeedId {
 
 fn heir_seed(p: RowId) -> SeedId {
     SeedId {
+        n: 1,
         person: p,
         kind: SeedKind::Heir,
     }
@@ -1257,6 +1260,7 @@ fn heir_seed(p: RowId) -> SeedId {
 
 fn emerg(p: RowId) -> SeedId {
     SeedId {
+        n: 1,
         person: p,
         kind: SeedKind::Emergency,
     }
@@ -2336,7 +2340,7 @@ fn gate_limit_legs() {
     assert!(m.refuges_gate_items().iter().all(|i| i.n != 10));
     let last = person(&mut m, "C15", &[Role::Cosigner]);
     add_path(&mut m, v, &[last], PathKind::Multisig);
-    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
+    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2, or give a person fewer keys on a path, until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -2347,7 +2351,7 @@ fn gate_limit_legs() {
     set_wait(&mut m, em, "61215");
     let items = m.refuges_gate_items();
     assert!(
-        items.iter().any(|i| i.n == 10 && i.text == "This Refugium needs 18 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer."),
+        items.iter().any(|i| i.n == 10 && i.text == "This Refugium needs 18 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2, or give a person fewer keys on a path, until it needs 16 or fewer."),
         "{items:?}"
     );
     // A12: the emergency key remedy only at 17 seeds, with the Creator's emergency key.
@@ -2367,7 +2371,7 @@ fn gate_limit_legs() {
     assert_eq!(m.build_seeds().len(), 17);
     let items = m.refuges_gate_items();
     assert!(
-        items.iter().any(|i| i.n == 10 && i.text == "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer, or remove every emergency key path."),
+        items.iter().any(|i| i.n == 10 && i.text == "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2, or give a person fewer keys on a path, until it needs 16 or fewer, or remove every emergency key path."),
         "{items:?}"
     );
     // Item 13: row S4-M22's refuge (33 seats) and not row S4-M22b's (32), nor two
@@ -4547,7 +4551,7 @@ fn s5p_too_many_seeds() {
     let h2 = person(&mut m, "H2", &[Role::Heir]);
     add_path(&mut m, v, &[h2], PathKind::SecondaryHeir);
     assert_eq!(m.build_seeds().len(), 17);
-    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
+    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2, or give a person fewer keys on a path, until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -4894,7 +4898,7 @@ fn pm_s4_picker_reason_lines() {
         [
             "Primary heir and Secondary heir: Tick one person, an heir.",
             "Multisig: Tick at least one person.",
-            "Decaying multisig: Tick at least two people.",
+            "Decaying multisig: Choose at least two keys: tick two people, or give one person two keys.",
             "Emergency key: For you alone: tick only Alice.",
         ]
     );
@@ -4902,7 +4906,7 @@ fn pm_s4_picker_reason_lines() {
     assert_eq!(
         m.picker_reason_lines(),
         [
-            "Decaying multisig: Tick at least two people.",
+            "Decaying multisig: Choose at least two keys: tick two people, or give one person two keys.",
             "Emergency key: For you alone: tick only Alice.",
         ]
     );
@@ -6804,7 +6808,7 @@ fn rv_add_refuge_refuses_duplicate_name() {
     }
 }
 
-// ---- RW-1 group A: the Shape's seeds (SH-4), draft schema 5 (4.7) --------------------------
+// ---- RW-1 group A: the Shape's seeds (SH-4), draft schema 6 (4.7) --------------------------
 
 /// SH-4: every seed has three radios (W2_S_01, W2_S_02, W2_S_03), W2_S_01 the default; the
 /// record radio W2_S_00 is gone with `Make::Record`.
@@ -7116,7 +7120,7 @@ fn rv_people_page_title_and_gate_items_kept() {
     for x in &who {
         add_path(&mut m, v, &[*x], PathKind::Multisig);
     }
-    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
+    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2, or give a person fewer keys on a path, until it needs 16 or fewer.";
     let items = m.refuges_gate_items();
     assert!(
         items.iter().any(|i| i.n == 10 && i.text == want),
@@ -8222,7 +8226,7 @@ fn rw241_loads(m: &CreateModel, edit: impl FnOnce(&mut Value)) -> bool {
 fn rw241_s2_i3_a_combined_draft_load_refuses_each_inconsistency() {
     let m = rw241_two_presets();
     let d: Value = serde_json::from_slice(&m.to_draft()).unwrap();
-    assert_eq!(d["schema"], 5, "{d}");
+    assert_eq!(d["schema"], 6, "{d}");
     assert!(rw241_loads(&m, |_| {}), "the unedited draft loads");
     // A Shape draft has no preset entry (SH-1a): the Template's preset fields refuse.
     assert!(!rw241_loads(&m, |v| {
@@ -9825,4 +9829,520 @@ fn lw_create_preset_step_two() {
     let bar = m.action_bar(&node);
     assert!(bar.primary.unwrap().enabled);
     assert_eq!(bar.reason, None);
+}
+
+fn skp_wallet() -> (CreateModel, RowId, RefugeId) {
+    let mut m = bmo();
+    m.set_now(NOW);
+    let b = m.people()[0];
+    m.set_person_name(b, "Brian");
+    let r = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(r, "Savings");
+    (m, b, r)
+}
+
+fn skp_path(m: &mut CreateModel, r: RefugeId, kind: PathKind, holders: &[(RowId, u32)]) -> PathId {
+    m.open_picker(r);
+    for &(id, n) in holders {
+        m.picker_tick(id, true);
+        m.picker_set_keys(id, n);
+    }
+    m.picker_choose(kind);
+    m.picker_add().expect("a legal choice")
+}
+
+fn skp_titles(m: &CreateModel) -> Vec<String> {
+    m.build_seeds()
+        .into_iter()
+        .map(|s| m.seed_title(s))
+        .collect()
+}
+
+#[test]
+fn skp_two_of_two_alone() {
+    let (mut m, b, r) = skp_wallet();
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 2)]);
+    assert_eq!(m.keys_range(p), Some((1, 2)));
+    assert_eq!(m.path_keys(p), 2);
+    assert_eq!(
+        m.path_row(p),
+        "Spending path 1: Multisig: 2 of Brian's 2 keys, any time"
+    );
+    assert_eq!(m.editor_people_line(p), "People: Brian (2 keys)");
+    assert_eq!(skp_titles(&m), ["Brian's seed 1", "Brian's seed 2"]);
+    assert_eq!(m.seat_map_text(), "B,C");
+    assert_eq!(m.template_text(r, G4_TIP), "wsh(sortedmulti(2,@0,@1))");
+    assert_eq!(m.mint_request(G4_TIP).role, ["creator=creator:B,C"]);
+    assert!(m.refuges_gate_items().is_empty());
+    assert!(m.refuge_warnings(r).is_empty());
+}
+
+#[test]
+fn skp_two_of_three_alone() {
+    let (mut m, b, r) = skp_wallet();
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 3)]);
+    assert_eq!(m.keys_range(p), Some((1, 3)));
+    assert_eq!(m.path_keys(p), 2);
+    assert!(m.path_summary(p).contains("2 of Brian's 3 keys"));
+    assert_eq!(m.seat_map_text(), "B,C,D");
+    assert_eq!(m.template_text(r, G4_TIP), "wsh(sortedmulti(2,@0,@1,@2))");
+    assert_eq!(m.mint_request(G4_TIP).role, ["creator=creator:B,C,D"]);
+}
+
+#[test]
+fn skp_two_and_one() {
+    let (mut m, b, r) = skp_wallet();
+    let a = person(&mut m, "Anna", &[Role::Cosigner]);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(a, 1), (b, 2)]);
+    assert_eq!(
+        m.path_summary(p),
+        "Multisig: 2 of 3 keys held by Brian (2 keys) and Anna (1 key), any time"
+    );
+    assert_eq!(
+        m.editor_people_line(p),
+        "People: Brian (2 keys) and Anna (1 key)"
+    );
+    assert_eq!(
+        skp_titles(&m),
+        ["Brian's seed 1", "Brian's seed 2", "Anna's seed"]
+    );
+    assert_eq!(
+        m.mint_request(G4_TIP).role,
+        ["creator=creator:B,C", "cosigner1=cosigner:D"]
+    );
+}
+
+#[test]
+fn skp_decaying_alone() {
+    let (mut m, b, r) = skp_wallet();
+    let p = skp_path(&mut m, r, PathKind::Decaying, &[(b, 3)]);
+    assert_eq!((m.path_keys(p), m.path_keys_after(p)), (2, 1));
+    assert_eq!(
+        m.path_summary(p),
+        "Decaying multisig: 2 of Brian's 3 keys any time, then 1 of them once a coin has waited 52,560 blocks (328 to 402 days)"
+    );
+    assert_eq!(
+        m.template_text(r, G4_TIP),
+        "wsh(thresh(2,pk(@0),s:pk(@1),s:pk(@2),sln:older(52560)))"
+    );
+}
+
+#[test]
+fn skp_first_seed_signs_again() {
+    let (mut m, b, r) = skp_wallet();
+    skp_path(&mut m, r, PathKind::Multisig, &[(b, 2)]);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 1)]);
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    assert_eq!(m.seat_map_text(), "B,C,B");
+    assert_eq!(
+        m.seat_names(),
+        [
+            "Brian's seed 1, key 1",
+            "Brian's seed 2",
+            "Brian's seed 1, key 2"
+        ]
+    );
+    assert_eq!(m.hot_cold_seeds(G4_TIP), [m.build_seeds()[0]]);
+    assert_eq!(m.mint_request(G4_TIP).role, ["creator=creator:B,C"]);
+}
+
+#[test]
+fn skp_co_signer_and_heir() {
+    let (mut m, b, r) = skp_wallet();
+    let a = person(&mut m, "Anna", &[Role::Cosigner, Role::Heir]);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 1), (a, 2)]);
+    m.set_path_keys(p, 3);
+    skp_path(&mut m, r, PathKind::PrimaryHeir, &[(a, 1)]);
+    assert_eq!(
+        skp_titles(&m),
+        [
+            "Brian's seed",
+            "Anna's Co-signer seed 1",
+            "Anna's Co-signer seed 2",
+            "Anna's Heir seed"
+        ]
+    );
+    assert_eq!(
+        m.mint_request(G4_TIP).role,
+        [
+            "creator=creator:B",
+            "cosigner1=cosigner:C,D",
+            "cosigner1=heir:E"
+        ]
+    );
+    let items = m.refuges_gate_items();
+    assert_eq!(items.len(), 1);
+    assert!(items[0].n == 16 && items[0].text.contains("Anna"));
+    m.set_needs_tick(r, true);
+    assert!(m.refuges_gate_items().is_empty());
+    m.set_path_keys(p, 2);
+    assert!(
+        m.refuges_gate_items()
+            .iter()
+            .any(|i| i.n == 7 && i.text.contains("Anna"))
+    );
+}
+
+#[test]
+fn skp_heir_alone_needs_a_wait() {
+    let (mut m, b, r) = skp_wallet();
+    let h = person(&mut m, "Carl", &[Role::Heir]);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    skp_path(&mut m, e, PathKind::Multisig, &[(b, 1)]);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(h, 2)]);
+    assert_eq!(m.path_keys(p), 2);
+    assert!(
+        m.refuges_gate_items()
+            .iter()
+            .any(|i| i.n == 7 && i.text.contains("Carl"))
+    );
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    assert!(m.refuge_warnings(r).iter().any(|s|s.starts_with("Carl can spend alone 1,000 blocks (6 to 8 days) after each deposit or refresh (1,000 blocks), under")));
+    m.set_field(p, Field::Wait, "26280");
+    assert!(!m.refuges_gate_items().iter().any(|i| i.n == 7));
+    assert!(
+        !m.refuge_warnings(r)
+            .iter()
+            .any(|s| s.contains("Carl can spend alone"))
+    );
+    m.remove_path(p);
+    skp_path(&mut m, r, PathKind::Multisig, &[(b, 2), (h, 1)]);
+    assert!(!m.refuges_gate_items().iter().any(|i| i.n == 7));
+    assert!(
+        !m.refuge_warnings(r)
+            .iter()
+            .any(|s| s.contains("Carl can spend alone"))
+    );
+}
+
+#[test]
+fn skp_heir_alone_at_a_decaying_paths_start() {
+    let (mut m, b, r) = skp_wallet();
+    let h = person(&mut m, "Carl", &[Role::Heir]);
+    let p = skp_path(&mut m, r, PathKind::Decaying, &[(b, 1), (h, 2)]);
+    assert!(
+        m.refuges_gate_items()
+            .iter()
+            .any(|i| i.n == 7 && i.text.contains("Carl"))
+    );
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    assert!(
+        m.refuge_warnings(r)
+            .iter()
+            .any(|s| s.starts_with("Carl can spend alone 1,000 blocks"))
+    );
+    m.remove_path(p);
+    skp_path(&mut m, r, PathKind::Decaying, &[(b, 2), (h, 1)]);
+    assert!(!m.refuges_gate_items().iter().any(|i| i.n == 7));
+}
+
+#[test]
+fn skp_warning_a() {
+    let (mut m, b, r) = skp_wallet();
+    let a = person(&mut m, "Anna", &[Role::Cosigner]);
+    skp_path(&mut m, r, PathKind::Multisig, &[(b, 2)]);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 1), (a, 1)]);
+    assert!(
+        !m.refuge_warnings(r)
+            .iter()
+            .any(|s| s.contains("never opens first"))
+    );
+    m.remove_path(p);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 3)]);
+    m.set_path_keys(p, 3);
+    assert!(
+        m.refuge_warnings(r)
+            .iter()
+            .any(|s| s.contains("Spending path 2 never opens first"))
+    );
+}
+
+#[test]
+fn skp_too_many_seeds() {
+    let (mut m, b, r) = skp_wallet();
+    let h = person(&mut m, "Carl", &[Role::Heir]);
+    skp_path(&mut m, r, PathKind::Multisig, &[(b, 16)]);
+    skp_path(&mut m, r, PathKind::PrimaryHeir, &[(h, 1)]);
+    assert!(m.refuges_gate_items().iter().any(|i| i.n == 10
+        && i.text.contains("needs 17 seeds")
+        && i.text.contains("give a person fewer keys")));
+}
+
+#[test]
+fn skp_root_custody() {
+    use refugium_view::create::menu::seeds::Make;
+    let (mut m, b, r) = skp_wallet();
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 2)]);
+    let seeds = m.build_seeds();
+    assert_eq!(seeds.len(), 2);
+    for &s in &seeds {
+        m.set_seed_make(s, Make::Grown);
+    }
+    assert!(m.path_row(p).contains("root 1 (Brian) can sign for Brian (2 keys). Once this path opens, the root alone meets the threshold."));
+    for &s in &seeds {
+        assert_eq!(
+            m.seed_warning(s).as_deref(),
+            Some(
+                "Brian's seed 1 and Brian's seed 2 grow from root 1: whoever holds root 1's plate holds all of these keys."
+            )
+        );
+    }
+    m.set_seed_make(seeds[1], Make::Draws);
+    assert!(m.path_row(p).contains("can sign for Brian (1 key), and Brian also holds 1 key that does not grow from root 1. Once this path opens, Brian alone meets the threshold."));
+    for &s in &seeds {
+        assert_eq!(m.seed_warning(s), None);
+    }
+}
+
+#[test]
+fn skp_overview_counts_keys() {
+    let (mut m, b, r) = skp_wallet();
+    skp_path(&mut m, r, PathKind::Multisig, &[(b, 2)]);
+    skp_path(&mut m, r, PathKind::Multisig, &[(b, 1)]);
+    assert_eq!(m.overview_rows()[0].keys, 2);
+}
+
+#[test]
+fn skp_pill_reasons() {
+    let (mut m, b, r) = skp_wallet();
+    let h = person(&mut m, "Carl", &[Role::Heir]);
+    m.open_picker(r);
+    m.picker_tick(b, true);
+    let single = "This kind of path takes one key: set the keys to 1, or pick Multisig.";
+    assert_eq!(
+        m.picker_pill_reason(PathKind::Decaying).as_deref(),
+        Some("Choose at least two keys: tick two people, or give one person two keys.")
+    );
+    let creator = m.picker_pill_reason(PathKind::PrimaryHeir);
+    m.picker_set_keys(b, 2);
+    assert!(creator.is_some());
+    for k in [PathKind::PrimaryHeir, PathKind::SecondaryHeir] {
+        assert_eq!(m.picker_pill_reason(k), creator);
+    }
+    assert_eq!(
+        m.picker_pill_reason(PathKind::Emergency).as_deref(),
+        Some(single)
+    );
+    for k in [PathKind::Multisig, PathKind::Decaying] {
+        assert!(m.picker_pill_reason(k).is_none());
+    }
+    m.picker_tick(b, false);
+    m.picker_tick(h, true);
+    m.picker_choose(PathKind::PrimaryHeir);
+    assert!(m.picker_chosen().is_some());
+    m.picker_set_keys(h, 2);
+    assert!(m.picker_chosen().is_none());
+    for k in [PathKind::PrimaryHeir, PathKind::SecondaryHeir] {
+        assert_eq!(m.picker_pill_reason(k).as_deref(), Some(single));
+    }
+}
+
+#[test]
+fn skp_sixteen_keys() {
+    let (mut m, b, r) = skp_wallet();
+    let a = person(&mut m, "Anna", &[Role::Cosigner]);
+    let h = person(&mut m, "Carl", &[Role::Heir]);
+    m.open_picker(r);
+    m.picker_tick(b, true);
+    m.picker_tick(a, true);
+    m.picker_set_keys(b, 15);
+    assert!(!m.picker_more(b) && !m.picker_more(a));
+    m.picker_set_keys(b, 14);
+    assert!(m.picker_more(b) && m.picker_more(a));
+    m.picker_set_keys(b, 15);
+    m.picker_set_keys(b, 16);
+    m.picker_set_keys(b, u32::MAX);
+    m.picker_set_keys(b, 0);
+    assert_eq!(m.picker_keys(b), 15);
+    assert_eq!(m.picker_holders().len(), 16);
+    m.picker_tick(h, true);
+    assert_eq!(m.picker_ticked(), [b, a]);
+    m.picker_choose(PathKind::Multisig);
+    let path = m.picker_add().unwrap();
+    assert_eq!(m.keys_range(path), Some((1, 16)));
+    assert_eq!(m.path_people(path), [b, a]);
+}
+
+#[test]
+fn skp_tick_again_starts_at_one() {
+    let (mut m, b, r) = skp_wallet();
+    m.open_picker(r);
+    m.picker_tick(b, true);
+    m.picker_set_keys(b, 3);
+    assert!(m.picker_pill_reason(PathKind::Decaying).is_none());
+    m.picker_tick(b, false);
+    m.picker_set_keys(b, 2);
+    assert!(m.picker_ticked().is_empty());
+    m.picker_tick(b, true);
+    assert!(m.picker_pill_reason(PathKind::Decaying).is_some());
+}
+
+#[test]
+fn skp_seeds_keep_letters() {
+    for keep in [false, true] {
+        let (mut m, b, r) = skp_wallet();
+        let a = person(&mut m, "Anna", &[Role::Heir]);
+        let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 1), (a, 2)]);
+        let seeds = m.build_seeds();
+        assert_eq!(seeds.len(), 3);
+        m.set_seed_letter(seeds[1], 'M');
+        m.set_seed_letter(seeds[2], 'N');
+        m.tick_role(a, Role::Cosigner, true);
+        m.tick_role(a, Role::Heir, false);
+        assert_eq!(m.seat_map_text(), "B,M,N");
+        if keep {
+            skp_path(&mut m, r, PathKind::Multisig, &[(b, 1), (a, 1)]);
+        }
+        m.remove_path(p);
+        if keep {
+            assert_eq!(m.seat_map_text(), "B,M");
+        } else {
+            assert!(m.build_seeds().is_empty());
+        }
+        skp_path(&mut m, r, PathKind::Multisig, &[(b, 1), (a, 2)]);
+        assert_eq!(m.seat_map_text(), if keep { "B,M,B,M,C" } else { "B,C,D" });
+    }
+}
+#[test]
+fn skp_second_seed_beside_a_preset_starts_drawn() {
+    use refugium_view::create::menu::seeds::Make;
+    let mut m = bmo();
+    m.start_toggle_preset("owner-heir").unwrap();
+    let b = m.people()[0];
+    let r = m.start_build_my_own().unwrap();
+    skp_path(&mut m, r, PathKind::Multisig, &[(b, 2)]);
+    let seeds = m
+        .build_seeds()
+        .into_iter()
+        .filter(|s| s.person == b)
+        .collect::<Vec<_>>();
+    assert_eq!(seeds.len(), 2);
+    assert_eq!(m.seed_make(seeds[0]), Some(Make::Grown));
+    assert_eq!(m.seed_make(seeds[1]), Some(Make::Draws));
+    assert_eq!(m.seed_warning(seeds[0]), None);
+}
+
+#[test]
+fn skp_mint_with_mr() {
+    for (kind, cosigner) in [
+        (PathKind::Multisig, false),
+        (PathKind::Multisig, true),
+        (PathKind::Decaying, false),
+    ] {
+        let (mut m, b, r) = skp_wallet();
+        let mut holders = vec![(b, if kind == PathKind::Decaying { 3 } else { 2 })];
+        if cosigner {
+            holders.push((person(&mut m, "Anna", &[Role::Cosigner]), 1));
+        }
+        skp_path(&mut m, r, kind, &holders);
+        if cosigner {
+            m.set_needs_tick(r, true);
+        }
+        let (_, cards) = minted_cards(m);
+        assert_eq!(cards.len(), 1 + usize::from(cosigner));
+        for card in cards {
+            let letters = card
+                .tiles
+                .iter()
+                .filter(|t| t.kind == refugium_view::create::kits::TileKind::Seed)
+                .map(|t| t.mark.clone())
+                .collect::<String>();
+            let expected = match (&*card.role, kind) {
+                ("creator", PathKind::Decaying) => "BCD",
+                ("creator", _) => "BC",
+                ("co-signer", _) => "D",
+                _ => panic!("unexpected kit"),
+            };
+            assert_eq!(letters, expected);
+        }
+    }
+}
+
+#[test]
+fn skp_needed_for_every_spend() {
+    for kind in [PathKind::Multisig, PathKind::Decaying] {
+        for (bkeys, threshold, want) in [
+            (1, 2, vec!["Anna"]),
+            (2, 2, vec![]),
+            (2, 3, vec!["Brian", "Anna"]),
+        ] {
+            let (mut m, b, r) = skp_wallet();
+            let a = person(&mut m, "Anna", &[Role::Cosigner]);
+            let p = skp_path(&mut m, r, kind, &[(b, bkeys), (a, 2)]);
+            if kind == PathKind::Decaying {
+                m.set_path_keys(p, threshold + 1);
+                m.set_path_keys_after(p, threshold);
+                assert_eq!(m.path_keys_after(p), threshold);
+            } else {
+                m.set_path_keys(p, threshold);
+            }
+            let tick = m.needs_tick(r);
+            assert_eq!(
+                tick.is_none(),
+                want.is_empty(),
+                "{kind:?} {bkeys} {threshold}"
+            );
+            if let Some(tick) = tick {
+                for name in ["Brian", "Anna"] {
+                    assert_eq!(tick.label.contains(name), want.contains(&name));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn skp_presets_unchanged() {
+    for (name, template, _) in mr_codec::app::create::TEMPLATE_PRESETS {
+        let mut m = preset_model(name);
+        let r = m.refuges()[0];
+        let (cosigners, heirs) = match name.trim_end_matches("-tr") {
+            "owner-heir" => (0, 1),
+            "2of3-heir" => (2, 1),
+            "3of5-2heirs" => (4, 2),
+            _ => panic!("cover new preset {name}"),
+        };
+        let ids = m.build_seeds();
+        let roles = std::iter::once(Role::Creator)
+            .chain(std::iter::repeat_n(Role::Cosigner, cosigners))
+            .chain(std::iter::repeat_n(Role::Heir, heirs))
+            .collect::<Vec<_>>();
+        assert_eq!(ids.len(), roles.len(), "{name}");
+        let mut wanted = Vec::new();
+        for (j, (seed, role)) in ids.iter().zip(roles).enumerate() {
+            assert_eq!(seed.n, 1);
+            let l = char::from(b'B' + j as u8);
+            assert_eq!(m.seed_letter(*seed), Some(l));
+            assert_eq!(m.person_roles(seed.person), [role]);
+            let who = match role {
+                Role::Creator => "creator".into(),
+                Role::Cosigner => format!("cosigner{j}"),
+                Role::Heir => format!("heir{}", j - cosigners),
+                _ => unreachable!(),
+            };
+            wanted.push(format!("{who}={}:{l}", role.name()));
+        }
+        assert_eq!(m.mint_request(G4_TIP).role, wanted);
+        assert_eq!(m.template_text(r, G4_TIP), template);
+        assert_eq!(
+            m.shapes_text(G4_TIP),
+            format!(
+                "preset {name}\nslots none\ndelta-blocks 52560\nname {}\n",
+                m.refuge_name(r)
+            )
+        );
+        if name == "owner-heir" {
+            assert!(m.moh_route());
+            m.open_picker(r);
+            assert!(m.picker_refuge().is_none());
+            assert!(
+                m.paths(r)
+                    .iter()
+                    .all(|p| m.path_kind(*p) != Some(PathKind::Emergency))
+            );
+        }
+    }
 }

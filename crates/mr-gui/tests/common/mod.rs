@@ -783,6 +783,7 @@ pub fn plane_preset_example(
         m.set_person_name(p[1], "Ben");
         m.set_seed_letter(
             SeedId {
+                n: 1,
                 person: p[1],
                 kind: SeedKind::Heir,
             },
