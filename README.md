@@ -47,8 +47,8 @@ The desktop opens on Signet. Choose **Open Testnet4 window** on Start or launch
 Create, Restore, Receive and transaction preparation. Connect the Testnet4
 window to an unpruned Bitcoin Core 29 or newer running with `-testnet4 -server`.
 The default RPC port is 48332. The default cookie is in Core's
-`testnet4/.cookie` and Testnet4 settings and scan records live in the
-`testnet4` subdirectory of the application config folder.
+`testnet4/.cookie` and Testnet4 settings live in the `testnet4` subdirectory of
+the application config folder.
 
 ### Check custody (test wallets)
 
@@ -89,20 +89,29 @@ The app writes no application log file. In its platform config directory
 keeps:
 
 - `cookie-paths`: remembered cookie-file paths (not cookie contents);
-- `scan-records` (and its `scan-records.lock`): when each watch wallet's last
-  scan ended (or that a scan is pending);
-- `app-settings`: the hover-definitions switch, whether the intro showed, and
-  which Refugia were explained (as SHA-256 hashes, no set id in clear);
-- `grid-settings`: each Refugium's grid order (and your own order) and its
-  dismissed banners (as SHA-256 hashes, no coin or set id in clear);
-- `last-save-path`: the path of the last save file opened or created.
+- `app-settings` (and its `app-settings.lock`): the hover-definitions switch and
+  whether the intro showed.
+
+Neither names a Refugium. What the app reads from the chain, the grid's order and
+the dismissed banners are kept in the save file only; without one they last until
+the app closes.
 
 Explicit saves write, where the holder chooses: password-sealed save files
 (Argon2id and XChaCha20-Poly1305, always 4,194,336 bytes, mode 0600 on Unix)
 holding Create and Restore work, kit notes, kit payload plans, the Sitting's
-plan files, signer registration files and binary unsigned PSBTs. Core owns the
-watch wallet files and descriptor/import effects. These stores are distinct from
-the planned encrypted profile storage.
+plan files, signer registration files and binary unsigned PSBTs. The app makes no
+wallet in Bitcoin Core and uses none there: it reads the blocks, and Core's log
+names no payment and no address of yours because of it. These stores are distinct
+from the planned encrypted profile storage.
+
+**What the app cannot remove.** Memory that the system wrote to swap, the
+desktop's list of recent files, what a clipboard manager has already kept, text
+you selected and copied with the keyboard, after a crash of the app the clipboard
+itself, old copies in backups, a printer's queue, on Windows and macOS the
+system's own report after a crash of the app, the history of a browser in which
+you open a saved page, and the history of a terminal into which you paste the
+sitting command. The save file itself shows, by its size, that somebody uses
+Refugium Wallet.
 
 A crash or failed start is reported through a short message window or stderr.
 Fontconfig and some GL drivers can also write caches, and `--screenshot DIR`

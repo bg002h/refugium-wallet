@@ -5,6 +5,26 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- No trace between runs. The app makes no watch wallet in Bitcoin Core any more: it
+  reads the blocks itself and keeps what it finds in the save file only. It needs
+  Bitcoin Core 29.0 or newer, unpruned, on every network, and works with Core 32. The
+  first reading of a Refugium can take minutes to hours; later ones read the new blocks
+  only. Without a save file every run reads from the start.
+- The config folder keeps `cookie-paths` and `app-settings` only. The Open dialog no
+  longer starts with the last file. The app asks for the sitting folder, asks where a
+  signing device's registration file goes, no longer opens the printed restore page in
+  the browser, and empties the clipboard when it ends if that still holds the last text
+  copied with a "Copy" button.
+- If you used an earlier test version, delete by hand what it left. In Bitcoin Core: the
+  wallets whose names begin with `watch-` (`bitcoin-cli listwalletdir` names them; run
+  `bitcoin-cli unloadwallet "<name>"` for each loaded one, then delete its folder in the
+  node's `wallets` folder, never while it is loaded). In the config folder (README):
+  `scan-records`, `scan-records.lock`, `grid-settings`, `last-save-path` and any device
+  registration file. Beside your save files: folders that end in `-sitting`, but only
+  when that sitting is finished and the wallet has read its result, which the folder holds
+  until then. The list of explained Refugia in `app-settings` goes at the next change of a
+  setting. Lines in Core's `debug.log` that name such a wallet stay until you delete that
+  file while Core is stopped.
 - Restore and the kits read key plates whose path is in the short form.
 - Restore: a month typed, or a code 1 read, that asks for blocks from before the
   earliest one Bitcoin Core scanned for the wallet now always gets the offer to

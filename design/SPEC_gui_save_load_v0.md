@@ -58,7 +58,7 @@ Each phase is one build step, with its own acceptance rows (the TRACE rows of th
 | Phase | Name | Adds |
 |---|---|---|
 | 1 | Core | The v0 file format; Save and "Open saved work" for one Create draft; the password typed twice; every refusal of §SL-4 to §SL-7; autosave after the first save; the unsaved notes and the close question; atomic writes; the file lock |
-| 2 | Last file | The Open dialog starts at the last file used |
+| 2 | Last file | The Open dialog starts at the last file used (gone: SL-E48) |
 | 3 | Item list | The list after unlock of a file an earlier version saved with several items (read only; §SL-9); Close, which closes the file; New, Save as and the file line (SL-E38); Delete on draft rows |
 | 4 | Restore draft | Save on Restore's screens; the Restore draft; a finished Restore becomes a finished setup |
 | 5 | Mint replaces draft | The warning before a Mint with no open file; the question after it; the Create draft becomes a finished setup |
@@ -338,7 +338,7 @@ folder, holding the path as one UTF-8 line, written as §SL-2 writes (`.tmp`,
 flush, rename) after each successful first save or open. It is never an OS
 recent-documents entry. The Save dialog does not use it (a first save needs a new name).
 That this settings file shows a save file exists is a secret-rule conflict, warned and
-accepted (§SL-18 item 8).
+accepted (§SL-18 item 8). All of this section is gone: the field starts as §SL-3 says (SL-E48).
 
 ## SL-9 Phase 3: several items, the list, Close and Delete
 
@@ -628,6 +628,8 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E44 (SPEC_save_file_tiers_v0_2 §2.4, §4.2).** No slot index is derived: §SL-2 "Key derivation" (at design/SPEC_gui_save_load_v0.md@origin/main:L89 "the derived slot index is 1 + (the next 8 bytes read as a little-endian u64, mod 48).") leaves the last 8 bytes unused, and §SL-2 "Opening" (at design/SPEC_gui_save_load_v0.md@origin/main:L103 "then always tries both slot 0's wrap and the derived slot's wrap, so") tries slot 1's wrap second, for every password. The output stays 40 bytes, because Argon2's output depends on its length. Why: tier 2 has one fixed place, and a version that builds tier 2 does the same work as this one.
 - **SL-E45 (SPEC_save_file_tiers_v0_2 §4.3).** T13 in §SL-5 (at design/SPEC_gui_save_load_v0.md@origin/main:L273 "Wrong password, or this is not a readable Refugium Wallet save file, or a newer version of the program made it.") becomes, in place: "Wrong password, or this is not a readable Refugium Wallet save file. A damaged file and a file from a newer version give the same message." Why: a file carries no version, so the program cannot say which of the three it is, and the holder should know that the password may be right.
 - **SL-E46 (SPEC_save_file_tiers_v0_2 §2.3).** §SL-0 (at design/SPEC_gui_save_load_v0.md@origin/main:L26 "No hidden tiers, no second password") gains what is kept for tier 2, private key material under a second password, which no version writes yet: it lives in slot 1, always; the second password goes through the same key derivation with the same salt and cost, and its wrap key is the first 32 bytes; slot 1's wrap plaintext is K2, then K1, then 64 zero bytes (K2 is 32 bytes from the OS CSPRNG; with K1 there, the second password alone opens both tiers), and K2 seals slot 1's body; record kinds 0x0100 to 0x01FF are for private key material and stand in slot 1's body only; nothing in slot 0 and no text says whether a tier 2 exists. Until it is built, a private key is refused in every slot, as today; then the rule is lifted for slot 1 only, and a private key in slot 0 stays refused for good. Why: the format then need not change when tier 2 is built.
+- **SL-E47 (Brian 2026-12-27; SPEC_no_trace_v0_2 §4.7).** The record kinds (at design/SPEC_gui_save_load_v0.md@origin/main:L394 "Kinds: 0x0004 card text (home tier 2), 0x0005 card digest (home") gain two, both of home tier 1, one of each in an item at most. 0x0015, what was read from the chain: UTF-8 JSON with the version `"v":1`, the watched wallet's name, the chain, the first and the last block read, a block at least 100 below it, and each payment found (transaction id, output, amount, address chain and index, height, time, and what spent it). It holds no address and no descriptor in clear, only the first 8 bytes of the SHA-256 of each descriptor. 0x0016, the grid's row order, Your order and the dismissed notices of this Refugium. Both are written by themselves, and only when something changed: 0x0015 at the same moments as a draft (a change arms the same timer) and every 20,000 blocks of a long reading, 0x0016 when the page is next left or a save is due, both at the latest when the item or the window closes. Above 2,000 payments 0x0015 is not written, but for one without payments when the one in the file lacks a payment it should have. When a body is too large for section 0, 0x0015 is left out before T21 shows. A failed save of the two shows no text. A record that does not read is treated as absent. Why: nothing about a Refugium stays on the computer outside the save file, and the next opening reads only the blocks that came since.
+- **SL-E48 (Brian 2026-12-27; SPEC_no_trace_v0_2 §4.8).** §SL-8 (at design/SPEC_gui_save_load_v0.md@origin/main:L336 "The path is kept in Refugium's own settings, the file `last-save-path` in the app-data") is gone: the path of the last save file is not kept, no file `last-save-path` is written, and the Open dialog's "Open from" always starts as §SL-3 says. The name stays reserved (§SL-3, T6b), so an older file of that name is not written over. Rows `sl2_last_file` and `slp2_last_file_written_atomic` go; `nt_last_file_not_kept` stands in their place. Why: the path tells that a save file exists, and where.
 
 No spec text affected by: walk step 4 (the T1 note is new text; no spec line says unsaved input survives a crash), walk step 7 (no spec line on windows or locks of a profile file), architect §4 (no spec line lists the file's record kinds), architect §5 (the write rule matches §10.3's "atomic writes" in plan A5) and architect §7 (hazards, all honoured above).
 
@@ -691,6 +693,7 @@ One line per ruling: does it contradict existing spec or plan text?
 | Brian 2026-11-23 P11, exports refuse the open save file by file identity, this window's or another's | Yes: SL-E39, SL-E40 |
 | Codex audit grading 2026-12-05 rwa-2, a save also checks slot 0's wrap | Yes: SL-E41 |
 | Brian 2026-12-27, two tiers, sections of one size, tier 2 only reserved (SPEC_save_file_tiers_v0_2) | Yes: SL-E42 to SL-E46 |
+| Brian 2026-12-27, no trace between runs, in the app or in Bitcoin Core (SPEC_no_trace_v0_2) | Yes: SL-E47, SL-E48 |
 
 ## SL-17 Tests
 

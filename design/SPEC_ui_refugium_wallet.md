@@ -1637,7 +1637,7 @@ step 3's path call prints `--keys` only, and the example's Minted text names `--
 This round has one profile, **Signet**, and stores nothing (no plan A5 profile file):
 every value below lives in memory until Refugium closes (MD23-5). The exceptions are
 §12.1's scan record (the time a wallet's scan ended, no secret) [D24-E6] and the
-remembered cookie files ("Remembered cookie files", below) [D24-E17].
+remembered cookie files ("Remembered cookie files", below) [D24-E17]. [NT-E1, NT-E6]
 
 **No background watching** (Brian's ruling S1, 2026-10-19). Refugium calls Bitcoin
 Core only when the holder acts, and each such action is one **job** ("One Core job at
@@ -5589,7 +5589,7 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   KConfig). The addendum's G-4 no-write test covers the helpers, and whatever it finds is
   added to this list (owner edit of the verbatim copy, UI brainstorm ruling 2026-10-05 09:20Z) [R41-N6]. Save files, `<name>.lock`, `<name>.tmp` (until renamed) and `last-save-path` are writes the holder's save names; the G-4 no-write test is unchanged because the launcher never saves.
 
-- **This round (draft 23).** Refugium stores nothing between sessions but the save files the holder names (v0, design/SPEC_gui_save_load_v0.md), the scan record [D24-E6], the remembered cookie files [D24-E17] and the last save file's path. It writes exactly seven kinds of file: save files at the paths the holder names, with `<name>.lock` and, while one is replaced, `<name>.tmp` beside each; three only to a path the holder
+- **This round (draft 23).** [NT-E6] Refugium stores nothing between sessions but the save files the holder names (v0, design/SPEC_gui_save_load_v0.md), the scan record [D24-E6], the remembered cookie files [D24-E17] and the last save file's path. It writes exactly seven kinds of file: save files at the paths the holder names, with `<name>.lock` and, while one is replaced, `<name>.tmp` beside each; three only to a path the holder
   picks in a save dialog, a minted card's "Save as text file…" (§8.3), a Build my own
   kit card's "Save this kit's notes" (design/SPEC_w14s2_s6_kits.md §S6-6) and "Save
   unsigned PSBT…" (§12.3); and the scan record, `scan-records` in Refugium's config
@@ -5695,7 +5695,7 @@ spending wallet, does not ask for the consent lines (no hand-out this round, §1
 and stores only the scan record (MD23-5, [D24-E6]), a Restore draft in the open save file when
 the holder saves ([SL-E14], design/SPEC_gui_save_load_v0.md §SL-10) and the remembered cookie
 files (§4.2.1, [D24-E17]): the next session types
-the same inputs again and reuses the wallet in Core (step 6).
+the same inputs again and reuses the wallet in Core (step 6). [NT-E2, NT-E3]
 
 **One setup per session** (Brian's ruling S3, 2026-10-19). A session watches at most
 one setup, in one watch wallet. **The session's setup** is the set id of the first run
@@ -6190,7 +6190,7 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 **What Balance shows.** Balance shows amounts only while all of these hold: the node
 is Synced; step 6's kept results exist; the latest run ended at Watching; and
 Balance's latest read was made after that run reached Watching, passed checks 5 to 7
-(§4.2.1 row R14), found `scanning` `false` and ended with no error. Otherwise, in place of every amount, it shows the
+(§4.2.1 row R14), found `scanning` `false` and ended with no error [NT-E4]. Otherwise, in place of every amount, it shows the
 first of these that applies:
 
 1. the node state's text (Node not reachable's, or a check's, §4.2.1);
@@ -6316,7 +6316,7 @@ slot 0).
 saves it to a file. Signing and broadcasting are not part of this round.
 
 Send is enabled only while Balance shows amounts (§12.2 "What Balance shows");
-otherwise it is disabled with Balance's text. From lists the members and their
+otherwise it is disabled with Balance's text [NT-E5]. From lists the members and their
 confirmed sums from Balance's latest read (Send itself reads nothing until Build,
 MD24-10).
 
@@ -7797,3 +7797,52 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r13.md` (Mi
 |---|---|
 | M-1 | §4.6.2: plan A7's PA1 to PA14 ("type the hot child again" is PA14) |
 | N-1 | Line wrapping left as is |
+
+## Errata of SPEC_no_trace (plan A5d)
+
+Brian, 2026-12-27: "we want to leave no trace anywhere, in the app or core, between
+application runs." The rule and the design are in `SPEC_no_trace_v0_2.md` in the
+coordinator's folder ("the no-trace spec"). Where an erratum here and the text above
+differ, the erratum holds. The text above is not rewritten: its line numbers are cited.
+
+- **NT-E1 (§4.2.1, the node).** Refugium Wallet needs Bitcoin Core 29.0 or newer on every
+  network (check 4: `getnetworkinfo` `version` is 290000 or more; "Your node is Core
+  <major>.<minor>. Refugium Wallet needs Core 29.0 or newer."). The way older versions name
+  their signet challenge, and the sentence "not shown for Core before 29.0", are gone.
+  Check 8 (`listwallets`) and its state are gone: a node with `-disablewallet` works. Row
+  R6 is gone. Check 9 keeps its number, and its text is: "This Bitcoin Core deletes old
+  blocks (it is pruned), so Refugium Wallet cannot read payments made before its oldest
+  block." and on the next line "Refugium Wallet needs an unpruned node."
+- **NT-E2 (§12.1 step 6, the watch).** Refugium Wallet makes, loads and reads no wallet in
+  Bitcoin Core. It works out the addresses itself, lets Core work out the first address of
+  each descriptor too, and stops when one differs. Then it reads the blocks from the
+  wallet's start to the tip with `getdescriptoractivity`, 100 at a time, and keeps the
+  coins in memory and in the save file. The step's states are Ready, In progress, Stopped,
+  Address mismatch, Core refused and Watching; their texts and buttons are the no-trace
+  spec's 4.6. The reading can be cancelled, and "Go on" goes on where it stopped. "Read the
+  chain again" takes the place of "Rescan the chain". Rows E7, E8, E9, E11, E12, E14, E20,
+  E30, E35, E36, E37, E38 and E39 are gone. Row E6 has "Go on" (Stopped) and "Retry" (Core
+  refused) only. In row E13 "a run's import, or item 5c's pass" reads "a run's reading of
+  the blocks", and "with Core's RPC evidence" goes. Row E5 starts at the no-trace spec's
+  4.6, step 2.
+- **NT-E3 (§12.1, "The scan's end from earlier sessions").** It is gone, with the file
+  `scan-records` and its lock (D24-E6, D24-E10): the save file says how far the chain was
+  read.
+- **NT-E4 (§12.2 and §12.3).** No screen shows the note that Bitcoin Core may have looked
+  only from a later block. Every amount and every coin comes from the reading of NT-E2. No
+  amount and no address shows before a reading has ended and the first addresses agree. A
+  Balance read, a Receive read and a Build first read the blocks that came since.
+- **NT-E5 (§12.3, the unsigned PSBT).** Refugium Wallet chooses the size, the fee, the
+  change and the outputs itself and builds the PSBT; Core adds what it knows of the inputs
+  and outputs (`utxoupdatepsbt`, `getrawtransaction`). Every check of the built PSBT stays.
+  Row R9's text is "The payment was not built: <message>".
+- **NT-E6 (§10.3, §4.2.1, files).** In its config folder the app keeps `cookie-paths` and
+  `app-settings` (with their `.tmp` while they are replaced, and `app-settings.lock`), and
+  neither names a Refugium. `scan-records`, `scan-records.lock`, `grid-settings` and
+  `last-save-path` are not written, and a signing device's registration file only where the
+  holder saves it. The order of the grid's rows and the dismissed notices are kept in the
+  save file. The folder for the offline sitting is asked for and never made by the app. The
+  saved restore page is not opened in the browser: a note says where it was saved, and K1's
+  instruction (`SPEC_minimal_owner_heir.md` K1) ends "then print it from a private window of
+  your browser." Create's short-lived files for `mr` are in memory on Linux. When the app
+  ends, it empties the clipboard if that still holds the text of the last "Copy" button.
