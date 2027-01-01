@@ -1019,6 +1019,7 @@ impl<'a> Wal<'a> {
             .coins
             .iter()
             .map(|&(sats, confirmations)| Coin {
+                before: None,
                 sats,
                 confirmations,
                 block_time: None,
@@ -1027,6 +1028,7 @@ impl<'a> Wal<'a> {
             })
             .collect();
         wallet_screen(&WalletInput {
+            descriptor: "",
             refuge: "Family vault",
             e: self.e,
             label: &label,
@@ -1125,6 +1127,7 @@ fn scpp_wallet_header_subtitle() {
     );
     // The rule reads none: the label shows itself, unfolded.
     let s = wallet_screen(&WalletInput {
+        descriptor: "",
         refuge: "Family vault",
         e: 0,
         label: "member (0, 0) [card 0011aabb]: chain 0, change chain 1; row: x; shape 0 (id 01020304)",
@@ -1681,6 +1684,7 @@ impl<'a> Act<'a> {
         let label = label(self.paths);
         let r = read_label(&label);
         actions(&ActionsInput {
+            locked_send: None,
             never_opens: false,
             refuge: "Family vault",
             e: self.e,

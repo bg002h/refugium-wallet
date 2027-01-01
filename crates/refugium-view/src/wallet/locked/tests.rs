@@ -180,3 +180,14 @@ fn lw_open_wallet_is_not_locked() {
         assert!(Locked::read(d, &label(&format!("@1 {H}"))).is_none());
     }
 }
+
+#[test]
+fn lw_who_multi() {
+    let c = "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
+    let d = format!("wsh(and_v(v:multi(2,{A},{B},{c}),after(1260000)))");
+    let w = Locked::read(&d, &label(&format!("2 of @0, @1, @2 {F}"))).unwrap();
+    assert_eq!(
+        w.rows(TIP),
+        [("2 of 3 keys".to_owned(), format!("from {FAR}"))]
+    );
+}

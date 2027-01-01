@@ -83,6 +83,10 @@ pub struct VariantButton {
 /// What the button is decided from (VM-5).
 #[derive(Clone, Debug)]
 pub struct ButtonInput<'a> {
+    /// Main wallet receiving this move.
+    pub target_descriptor: &'a str,
+    /// Receive label of the main wallet.
+    pub target_label: &'a str,
     /// `<R>`.
     pub refuge: &'a str,
     /// Epoch e of wallet (k, e).
@@ -107,6 +111,9 @@ pub struct ButtonInput<'a> {
 
 /// VM-5 orders 5 and 6 apply both at entry and on Continue.
 pub(crate) fn source_refusal(descriptor: &str, label: &str) -> Option<&'static str> {
+    if crate::wallet::locked::Locked::read(descriptor, label).is_some() {
+        return Some(refugium_words::wallet::LW_67);
+    }
     if !(descriptor.starts_with("wsh(") || descriptor.starts_with("tr("))
         || crate::send::any_time_parts(label).is_empty()
     {
@@ -140,6 +147,9 @@ pub fn button(input: &ButtonInput<'_>) -> VariantButton {
             Some(refugium_words::variants::holds_no_confirmed_coins_to_move_2(vshort(input.slot))),
             false,
         );
+    }
+    if crate::wallet::locked::Locked::read(input.target_descriptor, input.target_label).is_some() {
+        return off(Some(refugium_words::wallet::LW_57.into()), false);
     }
     if let Some(reason) = source_refusal(input.descriptor, input.label) {
         return off(Some(reason.to_owned()), false);
@@ -377,7 +387,17 @@ impl BalanceModel {
                 ),
                 None => t,
             };
-            let body = if open_now {
+            let descriptor = kept
+                .descriptors
+                .iter()
+                .find(|w| !w.change && w.label == label)
+                .map_or("", |w| w.descriptor.as_str());
+            let locked = target.is_some_and(|d| {
+                crate::wallet::locked::Locked::read(&d.descriptor, &d.label).is_some()
+            }) || crate::wallet::locked::Locked::read(descriptor, &label).is_some();
+            let body = if locked {
+                counts(&e_title, &sum)
+            } else if open_now {
                 refugium_words::variants::this_one_has_no_wait_your(
                     counts(&e_title, &sum),
                     PRE_WAIT,
@@ -423,10 +443,12 @@ impl BalanceModel {
                 slot,
                 heading,
                 body,
-                unconfirmed: (t.unconfirmed > 0 && t.confirmed > 0)
+                unconfirmed: (!locked && t.unconfirmed > 0 && t.confirmed > 0)
                     .then(|| unconfirmed_line(t.unconfirmed, slot)),
                 details,
                 button: button(&ButtonInput {
+                    target_descriptor: target.map_or("", |d| d.descriptor.as_str()),
+                    target_label: target.map_or("", |d| d.label.as_str()),
                     refuge,
                     e,
                     slot,
@@ -434,11 +456,7 @@ impl BalanceModel {
                     d: c.epochs.d.get(k).unwrap_or(&FirstEpoch::None),
                     o: c.epochs.o.get(k).unwrap_or(&FirstEpoch::None),
                     confirmed_coins: t.confirmed > 0,
-                    descriptor: kept
-                        .descriptors
-                        .iter()
-                        .find(|w| !w.change && w.label == label)
-                        .map_or("", |w| w.descriptor.as_str()),
+                    descriptor,
                     label: &label,
                     target_listed: target.is_some(),
                 }),
@@ -703,6 +721,7 @@ pub(crate) fn lead_text(i: &LeadIn<'_>) -> String {
 pub(crate) struct MoveFacts {
     pub v_label: String,
     pub v_descriptor: String,
+    pub m_descriptor: String,
     pub m_label: String,
     /// V's counted outputs, both chains.
     pub v_coins: Vec<Coin>,
@@ -742,6 +761,7 @@ pub(crate) fn move_facts(
     Some(MoveFacts {
         v_label,
         v_descriptor: v_desc.descriptor.clone(),
+        m_descriptor: m_desc.descriptor.clone(),
         m_label: m_desc.label.clone(),
         v_coins: c.coins.get(vi)?.clone(),
         v_outpoints: c.coin_outpoints.get(vi).cloned().unwrap_or_default(),

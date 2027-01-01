@@ -293,6 +293,7 @@ pub fn choice_text(i: &ChoiceInput<'_>, when: &dyn Fn(i64) -> String) -> String 
     let mut prefix = String::new();
     if needs_tick(i.kind) {
         let screen = wallet_screen(&WalletInput {
+            descriptor: i.descriptor,
             refuge: i.refuge,
             e: i.e,
             label: i.label,

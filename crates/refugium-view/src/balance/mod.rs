@@ -644,6 +644,12 @@ impl BalanceModel {
                 .map(Vec::as_slice)
                 .unwrap_or_default();
             wallets.push(GridWallet {
+                descriptor: kept
+                    .descriptors
+                    .iter()
+                    .find(|w| !w.change && w.label == *label)
+                    .map(|w| w.descriptor.clone())
+                    .unwrap_or_default(),
                 k,
                 e,
                 s,
@@ -654,6 +660,7 @@ impl BalanceModel {
                     .map(|(j, coin)| {
                         let (txid, vout) = outs.get(j).cloned().flatten().unwrap_or_default();
                         GridCoin {
+                            before: coin.before,
                             sats: coin.sats,
                             confirmations: coin.confirmations,
                             txid,
@@ -753,6 +760,7 @@ impl BalanceModel {
             v.limit.get(k).copied().flatten(),
         );
         let mut screen = crate::wallet::wallet_screen(&crate::wallet::WalletInput {
+            descriptor: &desc.descriptor,
             refuge,
             e,
             label: &desc.label,
@@ -765,6 +773,12 @@ impl BalanceModel {
             move_target,
             date_passed: v.date_passed(k, e),
         });
+        if !screen.deposits.is_empty()
+            && crate::wallet::locked::Locked::read(&desc.descriptor, &desc.label).is_some()
+            && !choice::choosable(&kept.descriptors, v, k).contains(&e)
+        {
+            screen.deposits.clear();
+        }
         // The picture's state is the grid's own cell for the wallet (ring, tag, blocks left).
         let cell = self
             .grid_read(restore, node)
@@ -804,7 +818,8 @@ impl BalanceModel {
                 arc,
                 amber: tag.is_some_and(crate::dashboard::grid::Tag::warns),
                 tag,
-                plenty: tag == Some(Tag::Funded)
+                plenty: c.locked_hover.is_none()
+                    && tag == Some(Tag::Funded)
                     && !c.reading.as_ref().is_some_and(|r| r.others_open_now())
                     && match c.first {
                         Some(f) => f.l >= lead_blocks(),
@@ -843,6 +858,7 @@ impl BalanceModel {
         let Some(c) = self.latest_counted(restore, node) else {
             let panel = self.shown(restore, node, Duration::ZERO).lines.join("\n");
             return crate::wallet::actions(&crate::wallet::ActionsInput {
+                locked_send: None,
                 never_opens: false,
                 refuge,
                 e,
@@ -887,6 +903,24 @@ impl BalanceModel {
         let listed = choice::choosable(&kept.descriptors, v, k);
         let receive_kind = v.o.get(k).and_then(|o| choice::receive_kind(e, d, o));
         crate::wallet::actions(&crate::wallet::ActionsInput {
+            locked_send: crate::wallet::locked::Locked::read(&desc.descriptor, &desc.label).map(
+                |l| {
+                    let tip = crate::dashboard::format::Tip {
+                        height: v.blocks as i64,
+                        time: v.mediantime as i64,
+                    };
+                    let at = coins
+                        .iter()
+                        .max_by_key(|c| c.confirmations)
+                        .map(|c| crate::wallet::locked::CoinAt::at(tip, c.confirmations, c.before))
+                        .unwrap_or(crate::wallet::locked::CoinAt::New);
+                    if l.opens(at, tip) == crate::wallet::locked::Opens::Now {
+                        Ok(())
+                    } else {
+                        Err(l.note(at, tip).body)
+                    }
+                },
+            ),
             never_opens: crate::wallet::locked::never_opens(desc, v.blocks, v.mediantime),
             suggested: choice::suggested(&listed, d),
             receive_listed: listed.contains(&e),

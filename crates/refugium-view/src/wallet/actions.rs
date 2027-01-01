@@ -11,6 +11,8 @@ use crate::epoch::Kind;
 /// What the actions card is drawn from.
 #[derive(Clone, Debug)]
 pub struct ActionsInput<'a> {
+    /// For a locked wallet, whether a payment is available, or the reason it is off.
+    pub locked_send: Option<Result<(), String>>,
     /// No deposit can ever become spendable according to this wallet's paths.
     pub never_opens: bool,
     /// `<R>`.
@@ -91,6 +93,8 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         .is_some_and(|r| r.parts.iter().any(|p| p.text.ends_with(" any time")));
     let send_off: Option<String> = if !input.confirmed_coins {
         Some(texts::NO_CONFIRMED_COINS.to_owned())
+    } else if let Some(status) = &input.locked_send {
+        status.as_ref().err().cloned()
     } else if !any_time {
         Some(input.no_any_time_text.to_owned())
     } else {
@@ -163,6 +167,16 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off(refugium_words::wallet::MOVE_FORWARD_2, t.clone())
     } else if refused {
         off(refugium_words::wallet::MOVE_FORWARD_3, unknown.clone())
+    } else if input.locked_send.is_some() {
+        off(
+            refugium_words::wallet::MOVE_FORWARD_3,
+            if input.confirmed_coins {
+                texts::LW_03
+            } else {
+                texts::NO_CONFIRMED_COINS
+            }
+            .into(),
+        )
     } else if d_epoch.is_none() {
         off(refugium_words::wallet::MOVE_FORWARD_4, none_text.clone())
     } else if let Some(r) = &send_off {
@@ -220,6 +234,16 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off("Refresh the wait", t.clone())
     } else if refused {
         off("Refresh the wait", unknown.clone())
+    } else if input.locked_send.is_some() {
+        off(
+            "Refresh the wait",
+            if input.confirmed_coins {
+                texts::LW_03
+            } else {
+                texts::NO_CONFIRMED_COINS
+            }
+            .into(),
+        )
     } else if let Some(r) = &send_off {
         off("Refresh the wait", r.clone())
     } else if !wait {

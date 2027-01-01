@@ -252,6 +252,7 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
         };
         if let Some(c) = coins.get_mut(i) {
             c.push(Coin {
+                before: None,
                 sats: o.sats,
                 confirmations: o.confirmations,
                 block_time: None,
@@ -408,22 +409,29 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
         count(&call.descriptors, &outs);
     block_times(job, n, &mut coins, &coin_outpoints);
     let mut parent_times = crate::send::timing::Times::new();
-    for (member, cs) in members.iter().zip(&coins) {
+    for (member, cs) in members.iter().zip(&mut coins) {
         if !cs.iter().any(|c| c.confirmations > 0) {
             continue;
         }
         let ds = crate::send::from_descriptors(&call.descriptors, &member.label);
         if !ds.iter().any(|s| s.contains("older("))
-            || !crate::send::schedule::of(&ds)
+            || !ds.iter().any(|d| {
+                crate::wallet::locked::Locked::read(d, &member.label)
+                    .is_some_and(|l| l.timed_wait())
+            }) && !crate::send::schedule::of(&ds)
                 .answers
                 .iter()
                 .any(|(c, _)| c.sequence & crate::send::timing::TIME_FLAG != 0)
         {
             continue;
         }
-        for coin in cs.iter().filter(|c| c.confirmations > 0) {
+        for coin in cs.iter_mut().filter(|c| c.confirmations > 0) {
             if let Some(h) = blocks.checked_sub(coin.confirmations) {
-                parent_times.entry(h).or_insert_with(|| job.parent_time(h));
+                coin.before = parent_times
+                    .entry(h)
+                    .or_insert_with(|| job.parent_time(h))
+                    .as_ref()
+                    .map(|(_, t)| *t);
             }
         }
     }

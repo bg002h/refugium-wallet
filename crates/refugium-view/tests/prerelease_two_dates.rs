@@ -49,6 +49,7 @@ impl Case {
             _ => (0, 0),
         };
         let coin = GridCoin {
+            before: None,
             sats: 100_000,
             confirmations,
             txid: "ab".repeat(32),
@@ -58,6 +59,7 @@ impl Case {
         let read = GridRead {
             refuges: vec!["Savings".into()],
             wallets: vec![GridWallet {
+                descriptor: String::new(),
                 k: 0,
                 e: 0,
                 s: 0,
@@ -89,6 +91,7 @@ impl Case {
 
     fn page(&self, confirmations: u64) -> WalletScreen {
         let coin = Coin {
+            before: None,
             sats: 100_000,
             confirmations,
             block_time: Some(self.now - 600 * confirmations),
@@ -96,6 +99,7 @@ impl Case {
             from_me: None,
         };
         wallet_screen(&WalletInput {
+            descriptor: "",
             refuge: "Savings",
             e: 0,
             label: &self.label,

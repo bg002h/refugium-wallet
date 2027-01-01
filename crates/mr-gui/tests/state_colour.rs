@@ -75,6 +75,7 @@ fn read(cases: &[Case]) -> GridRead {
                 "@1 from height 1,400,000 (estimated between 2034-11-27 and 2035-05-26)"
             };
             GridWallet {
+descriptor:String::new(),
                 k,
                 e: c.e,
                 s: 0,
@@ -85,6 +86,7 @@ fn read(cases: &[Case]) -> GridRead {
                 coins: c
                     .confirmations
                     .map(|confirmations| GridCoin {
+before:None,
                         sats: 100_000,
                         confirmations,
                         txid: format!("{k:064x}"),

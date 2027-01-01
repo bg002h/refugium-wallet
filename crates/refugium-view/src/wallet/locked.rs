@@ -1,6 +1,7 @@
 //! The same opening calculation for a prospective deposit and a coin already here.
 //! A waiting path and an absolute lock can have different clocks. Keep both until
 //! they are comparable, and never turn a missing block time into permission to spend.
+mod display;
 use super::{Lock, Part, read_label};
 use crate::dashboard::format::{Dating, Tip, height_when, when};
 use crate::send::timing;
@@ -41,6 +42,7 @@ pub struct Locked {
 
 #[derive(Debug, Clone)]
 struct Path {
+    who: String,
     block: Option<i64>,
     time: Option<u64>,
     wait: Option<u32>,
@@ -50,6 +52,7 @@ struct Path {
 impl Path {
     fn read(part: &Part, dates: &[u32]) -> Option<Self> {
         let mut p = Self {
+            who: display::who(part.keys()),
             block: None,
             time: None,
             wait: None,

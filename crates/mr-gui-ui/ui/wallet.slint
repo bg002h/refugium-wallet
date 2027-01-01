@@ -156,8 +156,8 @@ component StatePill inherits Rectangle {
     height: 24px;
     width: pill.preferred-width + 20px + (root.kind == 3 ? 22px : 0px);
     border-radius: Theme.r-pill;
-    background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
-    border-width: root.kind == 2 || root.kind == 5 ? 0px : 1px;
+    background: root.kind == 2 ? Theme.amber : (root.kind == 5 || root.kind == 6) ? Theme.ice-light : transparent;
+    border-width: root.kind == 2 || (root.kind == 5 || root.kind == 6) ? 0px : 1px;
     border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
     if root.kind == 3: MoveSoonMark { x: Theme.sp-6; y: (parent.height - self.height) / 2; }
     pill := Text {
@@ -169,7 +169,7 @@ component StatePill inherits Rectangle {
         font-family: Theme.body;
         font-size: Theme.tag-min;
         font-weight: 600;
-        color: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
+        color: root.kind == 2 ? Theme.on-amber : (root.kind == 5 || root.kind == 6) ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
         accessible-role: none;
     }
 }

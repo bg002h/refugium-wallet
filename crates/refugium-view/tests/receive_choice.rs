@@ -306,6 +306,7 @@ fn card(e: u64, d: FirstEpoch, o: u64, limit: u64, ack: Option<Kind>) -> Actions
     let kind = receive_kind(e, &d, &FirstEpoch::Epoch(o));
     let listed: Vec<_> = (0..=limit).collect();
     actions(&ActionsInput {
+        locked_send: None,
         never_opens: false,
         refuge: "Savings",
         e,

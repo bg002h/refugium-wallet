@@ -30,6 +30,7 @@ fn window() -> (
 /// two variant wallets together, and whose Epoch I holds half that; a wait refuge with one coin.
 fn read() -> GridRead {
     let aged = |k: usize, e: u64, s: usize, path: &str, sats: u64, confirmations| GridWallet {
+        descriptor: String::new(),
         k,
         e,
         s,
@@ -38,6 +39,7 @@ fn read() -> GridRead {
         ),
         coins: (sats > 0)
             .then(|| GridCoin {
+                before: None,
                 sats,
                 confirmations,
                 txid: format!("{:064x}", k * 100 + e as usize * 10 + s),

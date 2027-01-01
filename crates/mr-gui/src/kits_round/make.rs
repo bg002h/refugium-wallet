@@ -694,6 +694,7 @@ mod tests {
     fn kits_page_epochs_of_an_incomplete_read() {
         use refugium_view::dashboard::grid::{GridCoin, GridWallet};
         let coin = GridCoin {
+            before: None,
             sats: 1,
             confirmations: 3,
             txid: String::new(),
@@ -701,6 +702,7 @@ mod tests {
             time: None,
         };
         let wallet = |k, e, coins| GridWallet {
+            descriptor: String::new(),
             k,
             e,
             s: 0,

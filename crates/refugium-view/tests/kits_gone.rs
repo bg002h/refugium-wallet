@@ -340,6 +340,7 @@ fn kits_danger_coins_not_covered() {
 fn kits_held_from_a_read() {
     let model = model_of(&family_setup());
     let coin = GridCoin {
+        before: None,
         sats: 5,
         confirmations: 3,
         txid: String::new(),
@@ -347,6 +348,7 @@ fn kits_held_from_a_read() {
         time: None,
     };
     let member = |k, coins| GridWallet {
+        descriptor: String::new(),
         k,
         e: 0,
         s: 0,
@@ -423,6 +425,7 @@ fn kits_danger_incomplete_read() {
     let model = model_of(&records);
     let hal = who(&model, "hal");
     let member = |k| GridWallet {
+        descriptor: String::new(),
         k,
         e: 0,
         s: 0,

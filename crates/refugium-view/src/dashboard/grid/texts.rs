@@ -300,6 +300,7 @@ pub fn tag_word(tag: Tag) -> &'static str {
         Tag::MoveSoon => "T-GR-23",
         Tag::RefreshSoon => "T-GR-24",
         Tag::Funded => "T-GR-25",
+        Tag::OpenNow => return "Open now",
     })
 }
 
@@ -511,7 +512,14 @@ fn reading_lines(row: &Row, c: &Cell, blocks: u64, dating: Dating) -> Vec<String
             .and_then(|f| i64::try_from(f).ok())
             .or(r.epoch_date);
         match d {
-            Some(d) if d <= tip => lines.push(t("T-GR-16").to_owned()),
+            Some(d) if d <= tip => lines.push(
+                t(if c.locked_hover.is_some() {
+                    "T-GR-18"
+                } else {
+                    "T-GR-16"
+                })
+                .to_owned(),
+            ),
             Some(d) => lines.push(about_line("T-GR-15", d)),
             None => lines.push(t("T-GR-26").to_owned()),
         }
@@ -543,7 +551,14 @@ fn hover_lines(row: &Row, c: &Cell, _blocks: u64, dating: Dating) -> Vec<String>
         ));
         v.push(fill("T-GR-43", &[("<AMOUNT>", &sbtc(c.variant_amount))]));
         if c.first.is_some_and(|f| f.slot > 0) {
-            v.push(t("T-GR-44").to_owned());
+            v.push(
+                if c.locked_hover.is_some() {
+                    refugium_words::wallet::LW_59
+                } else {
+                    t("T-GR-44")
+                }
+                .to_owned(),
+            );
         }
         // Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled
         v.push(t("T-GR-98").to_owned());
@@ -553,6 +568,9 @@ fn hover_lines(row: &Row, c: &Cell, _blocks: u64, dating: Dating) -> Vec<String>
 }
 
 fn state_lines(row: &Row, c: &Cell, dating: Dating) -> Vec<String> {
+    if let Some(lines) = &c.locked_hover {
+        return lines.clone();
+    }
     let when_of = |h: i64| when(h, dating);
     // Somebody else can spend now: a sentence names who its wait or date is for.
     let of = |text: String, who: fn(&CellWho) -> &String| match &c.who {

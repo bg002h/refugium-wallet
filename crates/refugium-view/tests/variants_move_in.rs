@@ -416,6 +416,8 @@ fn input<'a>(
     descriptor: &'a str,
 ) -> ButtonInput<'a> {
     ButtonInput {
+        target_descriptor: "",
+        target_label: "",
         refuge: REFUGE,
         e: 1,
         slot: 1,

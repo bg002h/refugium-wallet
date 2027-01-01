@@ -43,6 +43,7 @@ pub(crate) fn tag_kind(tag: Option<Tag>) -> i32 {
         Some(Tag::MoveSoon) => 3,
         Some(Tag::RefreshSoon) => 4,
         Some(Tag::Funded) => 5,
+        Some(Tag::OpenNow) => 6,
     }
 }
 
@@ -1044,6 +1045,7 @@ pub(crate) fn render(app: &AppWindow) {
             t("T-GR-75"),
             t("T-GR-76"),
             t("T-GR-77"),
+            refugium_view::wallet::texts::LW_58,
             t("T-GR-78"),
             t("T-GR-79"),
             t("T-GR-80"),
@@ -1067,6 +1069,7 @@ pub(crate) fn render(app: &AppWindow) {
                 Tag::MoveSoon,
                 Tag::RefreshSoon,
                 Tag::Funded,
+                Tag::OpenNow,
                 Tag::Empty,
             ]
             .map(|g| slint::SharedString::from(refugium_view::dashboard::grid::texts::tag_word(g)))

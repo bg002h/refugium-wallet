@@ -157,3 +157,341 @@ fn lw_picker() {
     assert!(!row.enabled && row.tag.is_empty() && !row.label.contains("suggested"));
     assert_eq!(row.text, refugium_words::wallet::LW_11);
 }
+
+use refugium_view::balance::FirstEpoch;
+use refugium_view::dashboard::format::{Dating, Tip};
+use refugium_view::dashboard::grid::{Grid, GridCoin, GridRead, GridWallet, banner, texts};
+use refugium_view::epoch::EpochValues;
+use refugium_view::wallet::{Coin, WalletInput, WalletScreen, wallet_screen};
+use refugium_words::wallet as w;
+fn page(d: &WatchDescriptor, confirmations: u64, (blocks, mediantime): (u64, u64)) -> WalletScreen {
+    wallet_screen(&WalletInput {
+        refuge: "Savings",
+        e: 0,
+        label: &d.label,
+        descriptor: &d.descriptor,
+        roles_known: true,
+        coins: &[Coin {
+            before: None,
+            sats: 100_000,
+            confirmations,
+            block_time: None,
+            change: false,
+            from_me: None,
+        }],
+        blocks,
+        mediantime,
+        kind: Some(Kind::TakesDeposits),
+        d: &FirstEpoch::Epoch(0),
+        move_target: false,
+        date_passed: false,
+    })
+}
+fn grid(d: &WatchDescriptor, n: Option<u64>, (blocks, mediantime): (u64, u64)) -> GridRead {
+    GridRead {
+        refuges: vec!["Savings".into()],
+        wallets: vec![GridWallet {
+            k: 0,
+            e: 0,
+            s: 0,
+            label: d.label.clone(),
+            descriptor: d.descriptor.clone(),
+            coins: n
+                .into_iter()
+                .map(|confirmations| GridCoin {
+                    before: None,
+                    sats: 100_000,
+                    confirmations,
+                    txid: "ab".repeat(32),
+                    vout: 0,
+                    time: None,
+                })
+                .collect(),
+        }],
+        epochs: EpochValues {
+            blocks,
+            mediantime,
+            d: vec![FirstEpoch::Epoch(0)],
+            o: vec![FirstEpoch::Epoch(0)],
+            limit: vec![None],
+            time_axis: vec![None],
+        },
+        set_id: String::new(),
+        complete: true,
+        roles_known: true,
+    }
+}
+#[test]
+fn lw_wallet_screen() {
+    let d = watch();
+    for k in 0..7 {
+        let s = page(wallet_descriptor(&d, k, 0).unwrap(), 301, TIP);
+        assert!(
+            s.note.as_ref().is_some_and(|n| !n.solid
+                && n.body
+                    .starts_with("Nobody can spend these coins yet, not even you.")),
+            "{k}: {:?}",
+            s.note
+        );
+        assert!(s.card.is_empty() && s.who_lead.is_empty() && !s.who.is_empty());
+        assert!(!format!("{s:?}").to_lowercase().contains("heir"));
+    }
+}
+#[test]
+fn lw_wallet_screen_open() {
+    let d = watch();
+    let s = page(wallet_descriptor(&d, 0, 0).unwrap(), 301, (400000, TIP.1));
+    assert_eq!(s.note.unwrap().body, w::LW_04);
+    assert_eq!(
+        s.who[0],
+        ("One key alone".into(), "since block 400,000".into())
+    );
+    assert!(
+        s.who[1]
+            .1
+            .starts_with("from block 500,000, estimated between")
+    );
+    assert_eq!(s.tile_state, w::LW_08);
+    assert_eq!(s.activity[0].opens, "open");
+}
+#[test]
+fn lw_wallet_screen_two_dates() {
+    let d = watch();
+    for (tip, state) in [
+        (TIP, w::LW_09),
+        ((331300, 2000073601), w::LW_14),
+        ((1260000, 2000073601), w::LW_15),
+    ] {
+        let s = page(wallet_descriptor(&d, 5, 0).unwrap(), 301, tip);
+        assert_eq!(s.tile_state, state);
+        assert!(s.tile_caption.contains("19 May 2033"));
+    }
+}
+#[test]
+fn lw_who_rows() {
+    let d = watch();
+    let s = page(wallet_descriptor(&d, 4, 0).unwrap(), 301, TIP);
+    assert_eq!(s.who[0], ("2 keys together".into(), format!("from {B1}")));
+    let rest = wallet_descriptor(&d, 3, 0).unwrap();
+    for (tip, start) in [
+        (TIP, format!("from {B1}")),
+        ((1260000, TIP.1), "since block 1,260,000".into()),
+    ] {
+        let s = page(rest, 301, tip);
+        assert_eq!(
+            s.who[0],
+            (
+                "One key alone".into(),
+                format!(
+                    "{start}, and at least 52,560 blocks (328 to 402 days) after each deposit confirms"
+                )
+            )
+        );
+    }
+}
+#[test]
+fn lw_grid() {
+    let d = watch();
+    let rest = wallet_descriptor(&d, 2, 0).unwrap();
+    for (n, word) in [
+        (Some(301), "Funded"),
+        (Some(26280), "Open now"),
+        (None, "Empty"),
+    ] {
+        let g = Grid::build(&grid(rest, n, TIP));
+        let tag = g.cell(0, 0).unwrap().tag.unwrap();
+        assert_eq!(texts::tag_word(tag), word);
+        assert!(!tag.warns());
+    }
+}
+#[test]
+fn lw_grid_calendar_boundary() {
+    let d = watch();
+    for (time, open) in [(2000000001, false), (2000073600, false), (2000073601, true)] {
+        let g = Grid::build(&grid(
+            wallet_descriptor(&d, 1, 0).unwrap(),
+            Some(301),
+            (331300, time),
+        ));
+        let t = g
+            .cell_text(
+                0,
+                0,
+                Dating::Live(Tip {
+                    time: time as i64,
+                    height: 331300,
+                }),
+            )
+            .unwrap();
+        let text = format!("{t:?}");
+        assert_eq!(
+            texts::tag_word(g.cell(0, 0).unwrap().tag.unwrap()),
+            if open { "Open now" } else { "Funded" }
+        );
+        assert!(
+            !text.contains("heir") && text.contains("19 May 2033"),
+            "{text}"
+        );
+        if !open {
+            assert!(!text.contains("open now") && !text.contains("opened "));
+        }
+    }
+}
+#[test]
+fn lw_no_banner() {
+    let d = watch();
+    let mut read = grid(
+        wallet_descriptor(&d, 0, 0).unwrap(),
+        Some(1),
+        (400001, TIP.1),
+    );
+    read.epochs.o[0] = FirstEpoch::Epoch(1);
+    assert!(banner::arrived(&read).is_empty());
+    let w = &mut read.wallets[0];
+    w.label = w.label.replacen("@0 from", "@0 any time; @0 from", 1);
+    assert!(!banner::arrived(&read).is_empty());
+}
+
+#[test]
+fn lw_actions() {
+    use refugium_view::wallet::{ActionsInput, actions, read_label};
+    let all = watch();
+    for k in 0..7 {
+        let d = wallet_descriptor(&all, k, 0).unwrap();
+        let r = read_label(&d.label);
+        for open in [true, false] {
+            let a = actions(&ActionsInput {
+                locked_send: Some(if open { Ok(()) } else { Err(w::LW_01.into()) }),
+                never_opens: false,
+                refuge: "Savings",
+                e: 0,
+                no_read: None,
+                reading: r.as_ref(),
+                descriptor: &d.descriptor,
+                confirmed_coins: true,
+                d: &FirstEpoch::Epoch(0),
+                independent_path_open: false,
+                kind: Some(Kind::TakesDeposits),
+                target_listed: true,
+                target_pending: false,
+                no_any_time_text: "legacy",
+                suggested: Some(0),
+                receive_listed: true,
+                receive_kind: Some(Kind::TakesDeposits),
+                receive_ack: false,
+                needs_tick_read: false,
+            });
+            assert_eq!(a.controls[1].enabled, open);
+            for ctl in &a.controls[2..] {
+                assert!(!ctl.enabled);
+                assert_eq!(ctl.line, w::LW_03);
+            }
+        }
+    }
+}
+#[test]
+fn lw_variant_move() {
+    use refugium_view::variants::{ButtonInput, button};
+    let all = watch();
+    let d = wallet_descriptor(&all, 0, 0).unwrap();
+    let mut i = ButtonInput {
+        target_descriptor: &d.descriptor,
+        target_label: &d.label,
+        refuge: "Savings",
+        e: 0,
+        slot: 1,
+        job_line: None,
+        d: &FirstEpoch::Epoch(0),
+        o: &FirstEpoch::Epoch(0),
+        confirmed_coins: true,
+        descriptor: &d.descriptor,
+        label: &d.label,
+        target_listed: true,
+    };
+    assert_eq!(button(&i).reason.as_deref(), Some(w::LW_57));
+    i.target_descriptor = "tr(...)";
+    assert_eq!(button(&i).reason.as_deref(), Some(w::LW_67));
+}
+#[test]
+fn lw_day_wait_unread() {
+    let all = watch();
+    let mut d = wallet_descriptor(&all, 1, 0).unwrap().clone();
+    d.label = d.label.replace(
+        "from 2033-05-18",
+        "each UTXO's confirmation + 30,720,000 seconds",
+    );
+    d.descriptor = d
+        .descriptor
+        .split('#')
+        .next()
+        .unwrap()
+        .replace("after(2000000000)", "older(4254304)");
+    let s = page(&d, 301, TIP);
+    assert_eq!(s.note.unwrap().body, refugium_words::send::MISSING_TIMES);
+    assert_eq!(s.rows, [s.total]);
+    assert!(s.activity[0].opens.is_empty());
+    let mut read = grid(&d, Some(301), TIP);
+    let g = Grid::build(&read);
+    assert_eq!(
+        texts::tag_word(g.cell(0, 0).unwrap().tag.unwrap()),
+        "Funded"
+    );
+    for gap in [1, 0] {
+        read.wallets[0].coins[0].before = Some(TIP.1 - 30720000 + gap);
+        let g = Grid::build(&read);
+        assert_eq!(
+            texts::tag_word(g.cell(0, 0).unwrap().tag.unwrap()),
+            if gap == 0 { "Open now" } else { "Funded" }
+        );
+    }
+}
+
+#[test]
+fn lw_wallet_screen_ring() {
+    let all = watch();
+    let d = wallet_descriptor(&all, 2, 0).unwrap();
+    for n in [301, 26280] {
+        let g = Grid::build(&grid(d, Some(n), TIP));
+        let c = g.cell(0, 0).unwrap();
+        let ring = c.ring().unwrap();
+        assert!(!ring.amber);
+        assert_eq!(ring.arc.is_none(), n == 26280);
+        assert_eq!(
+            texts::tag_word(c.tag.unwrap()),
+            if n == 301 { "Funded" } else { "Open now" }
+        );
+        assert!(g.cell_warn(0, 0).is_none());
+        let s = page(d, n, TIP);
+        assert!(!s.lanes[0].near);
+        assert_eq!(s.rows[0], s.lanes[0].note);
+        assert!(s.rows[0].contains(if n == 301 {
+            "nobody can spend it before"
+        } else {
+            "can be spent now"
+        }));
+    }
+}
+#[test]
+fn lw_grid_variant() {
+    let all = watch();
+    let mut read = grid(wallet_descriptor(&all, 2, 0).unwrap(), Some(301), TIP);
+    let mut other = read.wallets[0].clone();
+    other.s = 1;
+    other.coins[0].confirmations = 26280;
+    read.wallets.push(other);
+    let g = Grid::build(&read);
+    let cell = g.cell(0, 0).unwrap();
+    assert_eq!(cell.first.unwrap().slot, 1);
+    assert_eq!(texts::tag_word(cell.tag.unwrap()), "Open now");
+    let text = g
+        .cell_text(
+            0,
+            0,
+            Dating::Live(Tip {
+                time: TIP.1 as i64,
+                height: TIP.0 as i64,
+            }),
+        )
+        .unwrap();
+    assert!(format!("{text:?}").contains(w::LW_59));
+}
