@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock, CreateError, FileId, FileOps, LockError, LockGuard, OpenError, OpenFile, OsRandom,
     Random, SaveError, SaveServices, StdOps, SystemClock, WriteFile, export_refusal, lock_path,
@@ -1327,7 +1327,7 @@ use refugium_view::create::menu::path::{Field, NbMode, PathKind};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::{CLOSE_QUESTION, CreateApi, CreateModel, HeirCard, Level, Role};
 use refugium_view::restore::RestoreModel;
-use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+use refugium_view::restore::config_dir::{ConfigOs, config_dir};
 use refugium_view::saveload::items::{self, ItemRow};
 use refugium_view::saveload::model::{
     Closing, NewWork, OpenDialog, SaveDialog, SaveLine, SaveSession, Then, close_question,
@@ -1678,8 +1678,9 @@ fn sl1_reserved_name_refused() {
         app.join("Cookie-Paths"),
         app.join("LAST-SAVE-PATH"),
         app.join("Scan-Records.old"),
-        // The two settings files: each is written again over whatever has its name.
-        app.join(refugium_view::dashboard::grid::settings::FILE),
+        // An older version's settings file of the grid.
+        app.join("grid-settings"),
+        // The settings file: it is written again over whatever has its name.
         app.join("App-Settings"),
         // `..` into the app-data folder, through a folder that does not exist.
         app.join("nowhere").join("..").join("LAST-SAVE-PATH"),
@@ -3120,29 +3121,18 @@ fn slp1_texts_match_spec() {
     }
 }
 
-// ---- P2 rows: sl2 and slp2, the last file -------------------------------------
+// ---- what a save does to each file, and where the dialogs start -----------------
 
-/// `StdOps` that journals what happens to each file name and can refuse
-/// the creation of `last-save-path.tmp`.
+/// `StdOps` that journals what happens to each file name.
 struct Journal {
     log: Arc<Mutex<Vec<String>>>,
-    refuse_last: std::sync::atomic::AtomicBool,
 }
 
 impl Journal {
     fn new() -> Arc<Journal> {
         Arc::new(Journal {
             log: Arc::new(Mutex::new(Vec::new())),
-            refuse_last: std::sync::atomic::AtomicBool::new(false),
         })
-    }
-    /// The journal's entries that name the settings file, drained.
-    fn last_entries(&self) -> Vec<String> {
-        let mut log = self.log.lock().unwrap();
-        let all = std::mem::take(&mut *log);
-        all.into_iter()
-            .filter(|e| e.contains("last-save-path"))
-            .collect()
     }
 }
 
@@ -3183,9 +3173,6 @@ impl FileOps for Journal {
     fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
         let name = name_of(path);
         self.log.lock().unwrap().push(format!("create {name}"));
-        if name == "last-save-path.tmp" && self.refuse_last.load(Ordering::SeqCst) {
-            return Err(injected("create"));
-        }
         Ok(Box::new(JournalWrite {
             name,
             log: self.log.clone(),
@@ -3232,114 +3219,21 @@ fn open_closed(svc: &SaveServices, path: &Path) {
     session.close();
 }
 
+/// SL-E48: no file is remembered. After a first save and an open, the config folder holds nothing
+/// and both dialogs start as SL-3 says.
 #[test]
-fn sl2_last_file() {
-    let dir = scratch("p2-last-file");
+fn nt_last_file_not_kept() {
+    let dir = scratch("nt-last-file");
     let svc = std_p1b(&dir);
-    let start = format!("{}{SEP}", app_dir(&svc).display());
-    // Nothing opened or created yet: SL-3's start.
-    assert_eq!(OpenDialog::new(&svc).path(), start);
-    // A first save makes its file the last file.
-    let (a, b) = (dir.join("a.dat"), dir.join("b.dat"));
-    save_closed(&svc, &a);
-    assert_eq!(OpenDialog::new(&svc).path(), text_of(&a));
-    save_closed(&svc, &b);
-    assert_eq!(OpenDialog::new(&svc).path(), text_of(&b));
-    // An open does too.
-    open_closed(&svc, &a);
-    assert_eq!(OpenDialog::new(&svc).path(), text_of(&a));
-    // The file is gone: the folder.
-    let last = app_dir(&svc).join("last-save-path");
-    fs::remove_file(&a).unwrap();
-    assert_eq!(OpenDialog::new(&svc).path(), start);
-    // A settings file written without the line end is read as well.
-    fs::write(&last, text_of(&b)).unwrap();
-    assert_eq!(OpenDialog::new(&svc).path(), text_of(&b));
-    // Empty, unreadable (a folder is in its place) or missing: the folder.
-    fs::write(&last, "").unwrap();
-    assert_eq!(OpenDialog::new(&svc).path(), start);
-    fs::remove_file(&last).unwrap();
-    fs::create_dir(&last).unwrap();
-    assert_eq!(OpenDialog::new(&svc).path(), start);
-    fs::remove_dir(&last).unwrap();
-    assert_eq!(OpenDialog::new(&svc).path(), start);
-}
-
-#[test]
-fn slp2_last_file_written_atomic() {
-    let dir = scratch("p2-written");
-    let journal = Journal::new();
-    let svc = p1b_services(&dir, journal.clone());
-    let last = app_dir(&svc).join("last-save-path");
-    let tmp = app_dir(&svc).join("last-save-path.tmp");
-    let written = [
-        "create last-save-path.tmp",
-        "write last-save-path.tmp",
-        "flush last-save-path.tmp",
-        "rename last-save-path.tmp last-save-path",
-    ];
-    let (a, b) = (dir.join("a.dat"), dir.join("b.dat"));
-    assert!(!last.exists());
-    // After a first save: the path as one UTF-8 line, by tmp, flush, rename.
-    save_closed(&svc, &a);
-    assert_eq!(
-        fs::read_to_string(&last).unwrap(),
-        format!("{}\n", text_of(&a))
-    );
-    assert_eq!(journal.last_entries(), written);
-    assert!(!tmp.exists());
-    // After an open.
-    save_closed(&svc, &b);
-    assert_eq!(
-        fs::read_to_string(&last).unwrap(),
-        format!("{}\n", text_of(&b))
-    );
-    journal.last_entries();
-    open_closed(&svc, &a);
-    assert_eq!(
-        fs::read_to_string(&last).unwrap(),
-        format!("{}\n", text_of(&a))
-    );
-    assert_eq!(journal.last_entries(), written);
-    assert!(!tmp.exists());
-    // A regular file left at last-save-path.tmp (a cut-off record) is replaced (SL-E22).
-    fs::write(&tmp, b"left over").unwrap();
-    journal.last_entries();
-    open_closed(&svc, &b);
-    assert_eq!(
-        fs::read_to_string(&last).unwrap(),
-        format!("{}\n", text_of(&b))
-    );
-    assert!(!tmp.exists(), "the leftover is replaced and renamed away");
-    journal.last_entries();
-    // A settings file that cannot be written does not fail the open, leaves
-    // no .tmp and removes the old line: the Open dialog starts at the last
-    // file or at SL-3's start, never at an older file (SL-8).
-    journal.refuse_last.store(true, Ordering::SeqCst);
-    open_closed(&svc, &b);
-    assert!(!last.exists(), "the old line is removed");
-    assert!(!tmp.exists());
-    // A path that cannot be one line is not kept, and removes the old line.
-    journal.refuse_last.store(false, Ordering::SeqCst);
-    open_closed(&svc, &a);
-    assert!(last.exists());
-    if cfg!(unix) {
-        save_closed(&svc, &dir.join("two\nlines.dat"));
-        assert!(!last.exists(), "the old line is removed");
-    }
-}
-
-#[test]
-fn slp2_save_dialog_ignores_last() {
-    let dir = scratch("p2-save-ignores");
-    let svc = std_p1b(&dir);
-    let start = format!("{}{SEP}", app_dir(&svc).display());
+    let app = app_dir(&svc);
+    let start = format!("{}{SEP}", app.display());
     let a = dir.join("a.dat");
     save_closed(&svc, &a);
-    // The last file is set, and the Open dialog uses it ...
-    assert_eq!(OpenDialog::new(&svc).path(), text_of(&a));
-    // ... the Save dialog starts as SL-3 says.
+    open_closed(&svc, &a);
+    assert_eq!(OpenDialog::new(&svc).path(), start);
     assert_eq!(SaveDialog::new(&svc).path(), start);
+    let held = fs::read_dir(&app).map_or(0, Iterator::count);
+    assert_eq!(held, 0, "{} holds a file", app.display());
 }
 
 // Cross-feature review I-1 (SL-E22): the Open dialog accepts a `.tmp` name; work saved in
@@ -4930,25 +4824,6 @@ fn s2_close_whose_save_finds_the_file_changed_shows_no_button() {
     assert!(!session.close_failed(), "a button for a file that is gone");
     let t20 = texts::fill(texts::T20, &[("file name", "t20.dat")]);
     assert_eq!(session.save_line(true), SaveLine::Changed(t20));
-}
-
-#[test]
-fn s2_stale_last_save_path_tmp_is_removed_and_the_record_written() {
-    // SL-E22: only app-data's last-save-path removes a .tmp it left (a crash between create and rename).
-    let dir = scratch("s2-last-tmp");
-    let svc = p1b_services(&dir, Journal::new());
-    let last = app_dir(&svc).join("last-save-path");
-    let tmp = app_dir(&svc).join("last-save-path.tmp");
-    fs::create_dir_all(app_dir(&svc)).unwrap();
-    fs::write(&tmp, b"left by a crash").unwrap();
-    let a = dir.join("a.dat");
-    save_closed(&svc, &a);
-    assert_eq!(
-        fs::read_to_string(&last).unwrap(),
-        format!("{}\n", text_of(&a)),
-        "a stale .tmp stopped the last-file record"
-    );
-    assert!(!tmp.exists(), "the stale .tmp was left");
 }
 
 // ---- P4 rows: the Restore draft (SL-10) --------------------------------------------
@@ -10443,7 +10318,6 @@ fn slx_save_file_marked_for_backup_exclusion() {
         [
             "rename a.dat.tmp a.dat",
             "exclude a.dat",
-            "rename last-save-path.tmp last-save-path",
             "rename a.dat.tmp a.dat",
             "exclude a.dat",
         ]

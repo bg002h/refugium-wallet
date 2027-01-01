@@ -1,6 +1,6 @@
 //! Restore this round (plan lane D23, D23-4 and D23-5; UI spec §12.1): the
 //! step rail, "What each field accepts", "Step 5, Check" with its state
-//! table, and step 6's watch wallet with the table "Step 6's run state" and
+//! table, and step 6's reading of the chain with the table "Step 6's run state" and
 //! the session facts ([`watch`]). A pure model: the screens show what it
 //! gives and forward the holder's edits; it reads no clock and has no timer
 //! (the elapsed-time display takes the clock values it is given). Check
@@ -25,16 +25,17 @@
 
 pub mod birth;
 pub mod check;
+pub mod config_dir;
 pub mod device;
 mod draft;
-pub mod lock_diag;
 mod not_compared;
+#[cfg(test)]
+mod nt_runs;
 pub mod policy;
 pub mod r2;
 pub mod run;
 mod scan;
 pub use scan::MAX_SCAN_BYTES;
-pub mod scan_record;
 pub mod state;
 pub mod texts;
 pub(crate) mod ties;
@@ -53,7 +54,7 @@ use crate::mr_panel::{self, CallState, LegendContext, Shown};
 pub use check::{
     CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, mr_network, run_check, session_network,
 };
-pub use run::{IMPORT_BATCH, Progress, RunCall, RunDone, run_watch, wallet_name};
+pub use run::{Progress, RunCall, RunDone, run_watch, wallet_name};
 pub use texts::*;
 pub use watch::{Action, Amounts, Kept, Step6, Step6State, WatchStamp};
 
@@ -834,7 +835,7 @@ impl RestoreModel {
         self.kit_notes = None;
         self.roles_known = false;
         self.finish_note = None;
-        self.generation += 1;
+        self.raise_generation();
         self.results = None;
         self.interrupted = None;
         self.current = 5;
@@ -865,7 +866,7 @@ impl RestoreModel {
             self.current = p.current;
             self.kit_notes = p.kit_notes;
             self.roles_known = p.roles_known;
-            self.generation += 1;
+            self.raise_generation();
             self.results = None;
             self.interrupted = None;
         }
@@ -887,7 +888,7 @@ impl RestoreModel {
         let refusals_after = self.first_refusal().is_some();
         if *before != after || refusals_before != refusals_after {
             // Row E1: steps 5 and 6's results cleared.
-            self.generation += 1;
+            self.raise_generation();
             self.results = None;
             self.interrupted = None;
         }

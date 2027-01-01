@@ -112,14 +112,74 @@ pub(crate) struct ShapesSource {
 /// The next shapes-file counter (per process).
 static SHAPES_NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// A new file under the OS temporary directory holding `text` (removed by
-/// [`call`] after the `api::create` call returns).
+/// Whether [`write_temp`] may use memory (SPEC_no_trace 4.8). Tests turn it off.
+static MEMORY_FILES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Tests only: `false` makes every working file a file in the temporary folder, as on a system with
+/// no memory files. For the whole process.
+#[doc(hidden)]
+pub fn set_memory_files(on: bool) {
+    MEMORY_FILES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(target_os = "linux")]
+const MEMORY_DIR: &str = "/proc/self/fd/";
+
+/// `bytes` in a file that is only in this process's memory; `None` when the system gives none.
+#[cfg(target_os = "linux")]
+fn write_memory(prefix: &str, bytes: &[u8]) -> Option<std::path::PathBuf> {
+    use std::io::Write;
+    use std::os::fd::{FromRawFd, IntoRawFd};
+    if !std::path::Path::new(MEMORY_DIR).exists() {
+        return None;
+    }
+    let name = std::ffi::CString::new(prefix).ok()?;
+    // SAFETY: `name` ends with a nul and lives for the call.
+    let fd = unsafe { libc::memfd_create(name.as_ptr(), libc::MFD_CLOEXEC) };
+    if fd < 0 {
+        return None;
+    }
+    // SAFETY: the call gave `fd`, and nothing else has it.
+    let mut f = unsafe { std::fs::File::from_raw_fd(fd) };
+    f.write_all(bytes).ok()?;
+    // Open until [`drop_temp`].
+    Some(std::path::PathBuf::from(format!(
+        "{MEMORY_DIR}{}",
+        f.into_raw_fd()
+    )))
+}
+
+/// Take back a file that [`write_temp`] made: memory is given back, a file is removed.
+fn drop_temp(path: &std::path::Path) {
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = (path.to_str())
+        .and_then(|p| p.strip_prefix(MEMORY_DIR))
+        .and_then(|n| n.parse().ok())
+    {
+        use std::os::fd::FromRawFd;
+        // SAFETY: only `write_memory` makes such a path; it left the number open, and each path is
+        // dropped once.
+        drop(unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) });
+        return;
+    }
+    let _ = std::fs::remove_file(path);
+}
+
+/// A new working file holding `text` (taken back by [`call`] after the `api::create` call
+/// returns).
 fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
     write_temp("refugium-shapes", text.as_bytes())
 }
 
-/// A new file `<prefix>-<pid>-<n>.txt` under the OS temporary directory holding `bytes`.
+/// A new working file holding `bytes`, for [`drop_temp`]: in memory on Linux; elsewhere, and when
+/// there is none, a file `<prefix>-<pid>-<n>.txt` under the OS temporary directory.
 fn write_temp(prefix: &str, bytes: &[u8]) -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "linux")]
+    if MEMORY_FILES.load(std::sync::atomic::Ordering::Relaxed)
+        && let Some(path) = write_memory(prefix, bytes)
+    {
+        return Some(path);
+    }
     use std::io::Write;
     use std::sync::atomic::Ordering;
     // A stale file of the same name (a killed process with a reused pid) is
@@ -393,7 +453,7 @@ pub(crate) fn call(
     let keys = req.keys.keys.clone();
     let o = api.create(req, crate::restore::session_network(), &mut io);
     for f in [shapes, root_record].into_iter().flatten() {
-        let _ = std::fs::remove_file(f);
+        drop_temp(&f);
     }
     let panel = Panel::of(&o, &io);
     let stdout = o.stdout().lines().map(str::to_owned).collect();
@@ -423,7 +483,7 @@ fn call_typed(
     let keys = req.keys.keys.clone();
     let t = api::create_typed(req, crate::restore::session_network(), &mut io);
     for f in [shapes, root_record].into_iter().flatten() {
-        let _ = std::fs::remove_file(f);
+        drop_temp(&f);
     }
     let o = t.outcome;
     let panel = Panel::of(&o, &io);
@@ -466,7 +526,7 @@ fn checked_mint_request(inputs: &Inputs, tip: Tip) -> Result<CreateRequest, Stri
     }
     if inputs.needs_shapes() && req.shapes.is_none() {
         if let Some(f) = &req.root_record {
-            let _ = std::fs::remove_file(f);
+            drop_temp(f);
         }
         return Err(SHAPES_FILE_TEXT.to_owned());
     }
@@ -735,8 +795,68 @@ pub fn run_mint(
 mod write_shapes_tests {
     use super::*;
 
+    /// The switch is one for the process: with `cargo test` these rows share it.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    // Leave the startup default intact for the memory test, even in a shared process.
+    struct DiskFiles(bool);
+
+    impl DiskFiles {
+        fn only() -> Self {
+            Self(MEMORY_FILES.swap(false, std::sync::atomic::Ordering::Relaxed))
+        }
+    }
+
+    impl Drop for DiskFiles {
+        fn drop(&mut self) {
+            set_memory_files(self.0);
+        }
+    }
+
+    /// NT 4.8: the working file is in memory, leaves the temporary folder as it was, and is gone
+    /// after `drop_temp`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn nt_temp_memory() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let ours = || {
+            let mine = format!("refugium-shapes-{}-", std::process::id());
+            std::fs::read_dir(std::env::temp_dir())
+                .unwrap()
+                .filter(|e| {
+                    let name = e.as_ref().unwrap().file_name();
+                    name.to_string_lossy().starts_with(&mine)
+                })
+                .count()
+        };
+        let got = write_shapes("the shapes").unwrap();
+        if !got.starts_with(MEMORY_DIR) {
+            drop_temp(&got);
+            panic!(
+                "expected an in-memory file at startup, got {}",
+                got.display()
+            );
+        }
+        assert_eq!(ours(), 0);
+        // Read twice: each open starts at the first byte.
+        for _ in 0..2 {
+            assert_eq!(std::fs::read(&got).unwrap(), b"the shapes");
+        }
+        drop_temp(&got);
+        assert!(std::fs::read(&got).is_err());
+        // No memory file: today's file, which `drop_temp` removes.
+        let _disk = DiskFiles::only();
+        let got = write_shapes("the shapes").unwrap();
+        assert!(got.starts_with(std::env::temp_dir()), "{}", got.display());
+        assert_eq!(ours(), 1);
+        drop_temp(&got);
+        assert_eq!(ours(), 0);
+    }
+
     #[test]
     fn write_shapes_skips_existing_file() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let _disk = DiskFiles::only();
         let next = SHAPES_NEXT.load(std::sync::atomic::Ordering::Relaxed);
         let stale = std::env::temp_dir().join(format!(
             "refugium-shapes-{}-{}.txt",
@@ -756,6 +876,8 @@ mod write_shapes_tests {
     #[test]
     fn write_shapes_file_is_0600() {
         use std::os::unix::fs::PermissionsExt;
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let _disk = DiskFiles::only();
         let got = write_shapes("x").expect("written");
         let mode = std::fs::metadata(&got).unwrap().permissions().mode() & 0o777;
         let _ = std::fs::remove_file(&got);

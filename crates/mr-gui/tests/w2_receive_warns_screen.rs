@@ -24,7 +24,8 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::local::{address_of, fake};
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{Clock as SaveClock, OpenFile, OsRandom, SaveServices, StdOps};
 use refugium_view::saveload::format::{
     KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK,
@@ -42,9 +43,6 @@ const PLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv
 const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 const TIP_TIME: u64 = 1_790_985_704;
-const N: &str = "watch-52f7710e";
-/// The restore set's export at the scripted tip: mr 922027fe gives 34.
-const DESCRIPTORS: usize = 34;
 
 fn now() -> u64 {
     SystemClock.now()
@@ -55,11 +53,6 @@ pub(crate) fn tip_at(blocks: u64) -> serde_json::Value {
         "chain": "signet", "blocks": blocks, "headers": blocks, "time": now(),
         "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
     })
-}
-
-pub(crate) fn usable(txcount: u64) -> serde_json::Value {
-    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount })
 }
 
 /// The restore set's first exported descriptor (member (0, 0)'s receive
@@ -103,20 +96,19 @@ pub fn member00_address_at(i: u64) -> String {
         .unwrap()
 }
 
-/// A Connect that gives Synced; a Check; a run that imports to Watching; a
-/// Balance read; a Receive read that finds index 0 unused at `a0`.
-fn script(a0: &str) -> ScriptedCore {
-    script_receive(&[(a0.to_owned(), "0.00000000")])
+/// A Connect that gives Synced; a Check; a run that reads an empty chain; a
+/// Balance read; a Receive read that finds index 0 unused.
+fn script() -> ScriptedCore {
+    script_receive_at(324_700, None)
 }
 
-/// [`script`] with the Receive read's Core replies: for each `(address, received)` the
-/// derivation of an index and its received amount, in index order.
-pub fn script_receive(reads: &[(String, &str)]) -> ScriptedCore {
-    script_receive_at(324_700, DESCRIPTORS, reads)
+/// [`script`], but index 0 was paid 0.00100000 and that was spent since.
+pub fn script_receive_paid_zero() -> ScriptedCore {
+    script_receive_at(324_700, Some(&member00_address()))
 }
 
-/// The restore set's export at `height`: how many descriptors mr gives.
-pub fn descriptors_at(height: u32) -> usize {
+/// The restore set's export at `height`: each label and descriptor.
+fn descriptors_at(height: u32) -> Vec<(String, String)> {
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
         .spawn(move || {
@@ -142,48 +134,45 @@ pub fn descriptors_at(height: u32) -> usize {
                 .result
                 .unwrap()
                 .1
-                .len()
+                .into_iter()
+                .map(|w| (w.label, w.descriptor))
+                .collect()
         })
         .unwrap()
         .join()
         .unwrap()
 }
 
-/// [`script_receive`] with the chain at `blocks` and `n` descriptors imported.
-pub fn script_receive_at(blocks: u64, n: usize, reads: &[(String, &str)]) -> ScriptedCore {
-    let tip = || tip_at(blocks);
+/// Address `i` of the first refuge's wallet of `epoch`, as the restore set exports it at `height`.
+pub fn restore_address(height: u32, epoch: u32, i: u32) -> String {
+    let member = format!("member ({epoch}, 0) ");
+    let all = descriptors_at(height);
+    let (_, d) = all.iter().find(|(l, _)| l.starts_with(&member)).unwrap();
+    address_of(d, i).unwrap()
+}
+
+/// [`script`] with the chain at `blocks`; the first address `used` of one of the descriptors was
+/// paid 0.00100000 and that was spent since.
+pub fn script_receive_at(blocks: u32, used: Option<&str>) -> ScriptedCore {
+    let tip = u64::from(blocks);
     let sc = ScriptedCore::new().synced(now());
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array((0..n).map(|_| json!({ "success": true })).collect()),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
-    // Balance read.
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply_text(Method::ListUnspent, "[]");
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
-    // Receive read.
-    sc.reply(Method::GetBlockchainInfo, tip());
-    for (a, received) in reads {
-        sc.reply(Method::DeriveAddresses, json!([a]));
-        sc.reply_text(Method::GetReceivedByAddress, received);
-    }
+    sc.reply(Method::GetBlockchainInfo, tip_at(tip));
+    receive_chain(&sc, blocks, used);
+    common::jobs_at(&sc, 3, tip, TIP_TIME);
     sc
+}
+pub(crate) fn receive_chain(sc: &ScriptedCore, blocks: u32, used: Option<&str>) {
+    let tip = u64::from(blocks);
+    let mut events = Vec::new();
+    if let Some(used) = used {
+        let all = descriptors_at(blocks);
+        let of = |d: &&String| address_of(d, 0).as_deref() == Some(used);
+        let descriptor = all.iter().map(|(_, d)| d).find(of).unwrap();
+        let payment = fake::paid(1, "0.00100000", descriptor, 0, Some(tip - 10));
+        events.push(fake::spent(2, &payment, Some(tip - 5)));
+        events.insert(0, payment);
+    }
+    sc.chain(common::chain_at(tip, TIP_TIME, events));
 }
 
 /// A monotonic clock the test moves by hand ("Test seams", *Clocks*).
@@ -263,8 +252,7 @@ fn receive_with_file(card_in_file: &str) -> (AppWindow, String) {
 
 /// [`receive_with_file`] with the item's step record `record` (none: a file saved before this build).
 fn receive_with_record(card_in_file: &str, record: Option<Vec<u8>>) -> (AppWindow, String) {
-    let a0 = member00_address();
-    receive_with(card_in_file, record, None, script(&a0))
+    receive_with(card_in_file, record, None, script())
 }
 
 /// The saved file's Create item with `record` (a step record) and `walk` (the Open walk's

@@ -5,6 +5,7 @@
 //! clipboard after a refused paste (UI §4.6.1).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use refugium_view::field_guard::{self, FieldClass, Refused};
@@ -14,6 +15,26 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use crate::clipboard::Clipboard;
 use crate::round_timers::ClipboardClear;
 use crate::ui::{FieldEdit, PanelLine, PanelView, RoundBridge};
+
+thread_local! {
+    /// What a "Copy" button put on a clipboard last, and that clipboard.
+    static LAST_COPY: RefCell<Option<(Rc<dyn Clipboard>, String)>> = const { RefCell::new(None) };
+}
+
+fn keep_last_copy(clipboard: &Rc<dyn Clipboard>, text: &str) {
+    LAST_COPY.with(|l| *l.borrow_mut() = Some((clipboard.clone(), text.to_owned())));
+}
+
+/// The app ends (SPEC_no_trace 4.8): empty the clipboard when it still holds exactly the text a
+/// "Copy" button put there last. Another text stays, and with nothing copied nothing is touched.
+pub fn clear_last_copy() {
+    let last = LAST_COPY.with(|l| l.borrow_mut().take());
+    if let Some((clipboard, text)) = last
+        && clipboard.text().as_deref() == Some(text.as_str())
+    {
+        clipboard.clear();
+    }
+}
 
 /// Install the guard, "Copy all" and Receive's "Copy" (excluded from
 /// clipboard history, cleared after 60 seconds: §12.2, §8 step 9) on a
@@ -35,10 +56,14 @@ where
     });
     bridge.on_guard_secret(|text| guard_secret(&text));
     let c = clipboard.clone();
-    bridge.on_copy(move |text| c.set_text(&text));
+    bridge.on_copy(move |text| {
+        c.set_text(&text);
+        keep_last_copy(&c, &text);
+    });
     let clear = ClipboardClear::default();
     bridge.on_copy_excluded(move |text| {
         clipboard.set_text_excluded(&text);
+        keep_last_copy(&clipboard, &text);
         clear.start(clipboard.clone(), text.to_string());
     });
 }

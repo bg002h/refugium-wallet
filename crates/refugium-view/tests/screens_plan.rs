@@ -2244,18 +2244,13 @@ fn watching_descs_in(
     refugium_node::fake::ScriptedCore,
 ) {
     let (mut node, sc) = connected();
-    let n = descs.len();
     let api = SetApi {
         set_id: SET_ID.to_owned(),
         last_line: "verify: passed".to_owned(),
         descriptors: descs,
     };
     check_other(&mut m, &mut node, &sc, &api);
-    listed(&sc);
-    items_4_5(&sc, &[]);
-    import_all(&sc, n);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
+    watched(&mut m, &mut node);
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
     let mut b = BalanceModel::new();
     script_empty_read(&sc);

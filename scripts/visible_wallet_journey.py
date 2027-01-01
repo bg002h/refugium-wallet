@@ -279,7 +279,7 @@ class Walk:
         # A5's save at Watch: the wallet file is saved with no password before it is opened.
         self.stage = "watch-save"
         for _ in range(50):
-            if self.d.find("Save to", ("entry",)) or self.buttons("Create the wallet"):
+            if self.d.find("Save to", ("entry",)):
                 break
             time.sleep(0.3)
         if self.d.find("Save to", ("entry",)):
@@ -288,12 +288,9 @@ class Walk:
             assert exact[-1].do_action(0)
             time.sleep(0.5)
         self.stage = "watch-wallet"
-        # R5 offers "Set up a signing device"; the watch wallet is made by the Open step itself
-        # when "Create the wallet" is still offered.
+        # R5 offers "Set up a signing device" once the chain has been read.
         for _ in range(150):
-            if self.buttons("Create the wallet"):
-                self.press("Create the wallet")
-            elif self.buttons("Open your Refugium"):
+            if self.buttons("Open your Refugium"):
                 break
             time.sleep(0.4)
         self.device_walk()
@@ -358,10 +355,8 @@ class Walk:
             named = [n for n in shown("") if self.address.search(n)]
             if named:
                 break
-            for label in ("Create the wallet", "Check"):
-                if self.buttons(label):
-                    self.press(label)
-                    break
+            if self.buttons("Check"):
+                self.press("Check")
             time.sleep(0.4)
         d.wait(lambda: named, "W4's address")
         assert self.address.search(named[0])[0] == expected, "W4's address is not the oracle's"
@@ -406,6 +401,12 @@ class Walk:
         )
         self.stage = "build-gui-payment"
         self.press("Recheck balance")
+        if self.mature:
+            # The button is off while Refugium Wallet reads the new blocks: 1.26 million of them.
+            time.sleep(2)
+            self.d.wait(
+                lambda: self.buttons("Recheck balance"), "new blocks read", timeout=1800
+            )
         self.press("Send")
         desc = core.rpc("getdescriptorinfo", kit_spend.PAYEE)["descriptor"]
         (dest,) = core.rpc("deriveaddresses", desc)
@@ -593,16 +594,14 @@ def creation(walk, core, expected, skip=False):
     walk.press("It matches")
     walk.press("Done")
     walk.stage = "open-walk-address"
-    # The address is read from Bitcoin Core's watch wallet: Check, then Create the wallet.
+    # The address comes from what was read of the chain: Check.
     named = []
     for _ in range(200):
         named = shown(walk.address.pattern)
         if named:
             break
-        for label in ("Create the wallet", "Check"):
-            if walk.buttons(label):
-                walk.press(label)
-                break
+        if walk.buttons("Check"):
+            walk.press("Check")
         time.sleep(0.4)
     d.wait(lambda: named, "OP-ADDR address")
     address = walk.address.search(named[0])[0]
@@ -722,17 +721,8 @@ def restore_case(case_dir, binaries, xvfb, xd, case, mature=False):
                     [r for r in (case_dir / "public-kit").read_text().splitlines() if r.strip()],
                 )
                 got = walk.receive()
-                wallets = core.rpc("listwallets")
-                assert len(wallets) == 1
-                info = subprocess.check_output(
-                    [
-                        core.bin / "bitcoin-cli",
-                        *core.flags,
-                        f"-rpcwallet={wallets[0]}",
-                        "getwalletinfo",
-                    ]
-                )
-                assert json.loads(info)["private_keys_enabled"] is False
+                # No trace: Refugium Wallet makes no wallet in Bitcoin Core.
+                assert core.rpc("listwallets") == []
                 (case_dir / "address").write_text(got)
                 if case == "spending":
                     walk.payment(core, got, case_dir)

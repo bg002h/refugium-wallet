@@ -1,20 +1,18 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 //! Local settings (C9-11): one file, `app-settings`, in the app-data folder beside the grid's
-//! settings. UTF-8 JSON, `{"v":1,"definitions":true|false,"explained":["<hex>",...]}`, and `"intro_seen":true` once the intro showed. An
-//! "explained" entry is SHA-256("refugium-explained\n" || the set id as mr prints it), lowercase
-//! hex, so the file names no set id in clear. It is written as SL-2 writes (`.tmp`, flush,
+//! settings. UTF-8 JSON, `{"v":1,"definitions":true|false}`, and `"intro_seen":true` once the intro showed. It
+//! says nothing about any Refugium (SPEC_no_trace 4.8): an earlier version's "explained" list still
+//! reads, and the next write drops it. The file is written as SL-2 writes (`.tmp`, flush,
 //! rename); a failure is silent (a convenience). A file that does not parse reads as the
 //! defaults and is replaced at the next write. With no folder the settings live in memory only.
 //! Nothing of it goes into a save file, a plate or a backup.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 const FILE: &str = "app-settings";
 
@@ -24,7 +22,6 @@ struct Settings {
     dashboard_view: String,
     palette: String,
     definitions: bool,
-    explained: BTreeSet<String>,
     /// The three-panel intro showed by itself once on this computer.
     intro_seen: bool,
 }
@@ -35,7 +32,6 @@ impl Default for Settings {
             dashboard_view: "Map".into(),
             palette: "Midnight".into(),
             definitions: true,
-            explained: BTreeSet::new(),
             intro_seen: false,
         }
     }
@@ -50,26 +46,12 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
-/// The key of a set id: SHA-256("refugium-explained\n" || set id), lowercase hex.
-fn key(set_id: &str) -> String {
-    let mut h = Sha256::new();
-    h.update(b"refugium-explained\n");
-    h.update(set_id.as_bytes());
-    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
-}
-
 fn parse(text: &str) -> Option<Settings> {
     let v: Value = serde_json::from_str(text).ok()?;
     if v.get("v")?.as_u64()? != 1 {
         return None;
     }
     let definitions = v.get("definitions")?.as_bool()?;
-    let explained = v
-        .get("explained")?
-        .as_array()?
-        .iter()
-        .map(|s| s.as_str().map(str::to_owned))
-        .collect::<Option<BTreeSet<_>>>()?;
     // Absent in a file written before the intro: not seen.
     let intro_seen = v
         .get("intro_seen")
@@ -95,7 +77,6 @@ fn parse(text: &str) -> Option<Settings> {
             })
             .to_owned(),
         definitions,
-        explained,
         intro_seen,
     })
 }
@@ -104,7 +85,6 @@ fn write(path: &std::path::Path, s: &Settings) -> Option<()> {
     let mut v = json!({
         "v": 1,
         "definitions": s.definitions,
-        "explained": s.explained.iter().collect::<Vec<_>>(),
     });
     // Written only once true, so a file with the intro unseen is as it was before the intro.
     if s.dashboard_view != "Map" {
@@ -198,21 +178,6 @@ pub fn definitions() -> bool {
 /// Turn definitions on or off and keep it.
 pub fn set_definitions(on: bool) {
     update(|s| s.definitions = on);
-}
-
-/// Whether the explainer was shown for the Refugium with this set id on this computer.
-pub fn is_explained(set_id: &str) -> bool {
-    let k = key(set_id);
-    with(|st| st.settings.explained.contains(&k))
-}
-
-/// Record the Refugium with this set id as explained (the explainer's opening calls it; tests
-/// call it to open a dashboard with no explainer).
-pub fn mark_explained(set_id: &str) {
-    let k = key(set_id);
-    update(|s| {
-        s.explained.insert(k.clone());
-    });
 }
 
 /// Whether the three-panel intro was shown on this computer (it shows by itself once, on Start).

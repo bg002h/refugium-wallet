@@ -1,10 +1,8 @@
 //! Send on Bitcoin Core 32 against Send on Core 31: random payments from one wallet on one chain,
-//! built on a node of each. Core 32 makes a version 2 PSBT unless `walletcreatefundedpsbt` is
-//! asked for version 0, and Core 31 refuses the parameter, so the two builds send different
-//! requests. The transaction must not differ: the same inputs with the same sequence numbers, the
+//! built locally against both node versions with identical v0 funding requests. The transaction
+//! must not differ: the same inputs with the same sequence numbers, the
 //! same lock time and version, the same outputs and amounts, the same fee, and the same words on
-//! the screen. Only the order may differ: Core places the change at random, and the inputs stand in
-//! the order the wallet asked for them, which is `listunspent`'s, its own on each node.
+//! the screen. Only the input order and change position may differ.
 //!
 //! `#[ignore]`d and outside `scripts/regtest.sh`'s rows, which run one Core. By hand:
 //! `RW_BITCOIN_BIN=<31.1 bin> RW_BITCOIN32_BIN=<32.x bin> cargo nextest run --locked
@@ -76,7 +74,7 @@ impl Side {
     fn new(r: &Regtest, card: &cards::Minted, plates: &[&str], checks: &[&str]) -> Side {
         let mut s = Session::with_model(r, watch_support::model(&card.card, plates, checks));
         s.check();
-        s.watch_through();
+        s.watch();
         assert_eq!(s.state(), Step6State::Watching);
         Side {
             s,
@@ -390,5 +388,5 @@ fn core32_random_sends_match_core31() {
     let asked = a.asked_versions();
     assert!(!asked.is_empty() && asked.iter().all(Option::is_none));
     let asked = b.asked_versions();
-    assert!(!asked.is_empty() && asked.iter().all(|v| *v == Some(0)));
+    assert!(!asked.is_empty() && asked.iter().all(Option::is_none));
 }

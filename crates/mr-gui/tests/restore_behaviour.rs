@@ -100,8 +100,8 @@ fn check_unless_auto(app: &AppWindow) {
     }
 }
 
-/// Run the event loop until `done` holds (a run waiting at item 3's screen
-/// still holds the job lock, so `settle` would wait for ever).
+/// Run the event loop until `done` holds (a run that reads the chain
+/// holds the job lock, so `settle` would wait for ever).
 fn settle_until(app: &AppWindow, done: fn(&AppWindow) -> bool) {
     let busy = move |a: &AppWindow| !done(a);
     let weak = app.as_weak();
@@ -160,7 +160,7 @@ fn restore_screens_render_model() {
         "Key plates",
         "Seat checks",
         "Check",
-        "Watch wallet",
+        "Watch",
     ]
     .iter()
     .enumerate()
@@ -265,8 +265,12 @@ fn restore_screens_render_model() {
 
 // ---- D23-5: step 6 --------------------------------------------------------------
 
-const N: &str = "watch-52f7710e";
-const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
+const READING: &str = "Bitcoin Core is reading the chain for this Refugium's payments. Amounts and addresses show when it ends.";
+
+/// Step 6 shows the reading of the chain.
+fn reads(app: &AppWindow) -> bool {
+    common::shows_line(app, READING)
+}
 
 /// The restore set typed into steps 2 to 4.
 fn fill_restore_set(b: &RestoreBridge) {
@@ -281,40 +285,12 @@ fn fill_restore_set(b: &RestoreBridge) {
     b.invoke_edit_seat_check(l, SC1.into());
 }
 
-fn usable(txcount: u64) -> serde_json::Value {
-    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-/// The restore set's export at the scripted tip: mr 922027fe gives 34.
-const DESCRIPTORS: usize = 34;
-
 #[test]
 fn restore_rail_six_steps() {
     let sc = script();
-    // Step 6's run: N nowhere, the wallet-file screen, then an import.
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array(
-            (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect(),
-        ),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
+    // Step 6's run, held at its second batch of blocks.
+    sc.chain(common::chain_with(Vec::new()));
+    let go = common::held_run(&sc);
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
     // Synced: step 1 is skipped; the rail shows six steps, each revisitable.
@@ -325,7 +301,7 @@ fn restore_rail_six_steps() {
         "Key plates",
         "Seat checks",
         "Check",
-        "Watch wallet",
+        "Watch",
     ];
     for (i, t) in titles.iter().enumerate() {
         let n = i + 1;
@@ -356,8 +332,9 @@ fn restore_rail_six_steps() {
     check_unless_auto(&app);
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    common::watch_screen(&app);
-    settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
+    press(&app, "Watch this Refugium");
+    common::watch_save(&app);
+    settle_until(&app, reads);
     assert_eq!(b.get_step(), 6, "Watch this Refugium opens step 6");
     for (i, title) in titles.iter().enumerate().take(5).skip(1) {
         let label = format!("Step {}, {title}, reached, done", i + 1);
@@ -366,22 +343,17 @@ fn restore_rail_six_steps() {
             "{label}"
         );
     }
-    assert!(
-        common::shows_line(&app, WALLET_FILE),
-        "the wallet-file screen"
-    );
-    assert!(by_role(&app, AccessibleRole::Button, "Create the wallet").is_some());
-    assert!(by_role(&app, AccessibleRole::Button, "Back").is_some());
-    press(&app, "Create the wallet");
+    assert!(by_role(&app, AccessibleRole::Button, "Cancel").is_some());
+    go.send(()).unwrap();
     settle(&app);
-    assert!(!has_label(&app, WALLET_FILE));
+    assert!(!reads(&app));
     assert!(has_label(&app, "Watching"), "the state Watching");
     let c = by_role(&app, AccessibleRole::Button, "Open your Refugium").unwrap();
     assert!(
         c.accessible_enabled().unwrap_or(false),
         "Continue enabled at Watching"
     );
-    // The run's last call is the birth observation's (W14), after item 7's last `getwalletinfo`.
+    // The run's last call is the birth observation's (W14).
     assert_eq!(sc.calls().last(), Some(&Method::GetBlockHeader));
 }
 
@@ -417,88 +389,13 @@ fn idle(a: &AppWindow) -> bool {
 #[test]
 fn elapsed_display_redraw_no_call() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
-    for case in [
-        "during a run's import",
-        "during item 5c's rescan",
-        "during an item 7 pass after an import",
-    ] {
+    for case in ["during a run", "during 'Read the chain again'"] {
         let sc = script();
-        sc.reply(Method::ListWallets, json!([N]));
-        sc.reply(Method::GetWalletInfo, usable(0));
-        sc.reply(Method::GetWalletInfo, usable(0));
-        let go;
-        let held;
-        match case {
-            "during a run's import" => {
-                sc.reply(
-                    Method::ListDescriptors,
-                    json!({ "wallet_name": N, "descriptors": [] }),
-                );
-                common::start_block(&sc);
-                sc.reply(Method::GetWalletInfo, usable(0));
-                go = sc.hold();
-                held = Method::ImportDescriptors;
-            }
-            "during item 5c's rescan" => {
-                // Every exported descriptor present: the export's own text.
-                // The first run gives the offer (item 5a); "Rescan the
-                // chain" runs from item 2 (rescan ruling 2026-10-21).
-                let descs = restore_set_descriptors();
-                sc.reply(
-                    Method::ListDescriptors,
-                    json!({ "wallet_name": N, "descriptors": descs.clone() }),
-                );
-                sc.reply(Method::ListWallets, json!([N]));
-                sc.reply(Method::GetWalletInfo, usable(0));
-                sc.reply(Method::GetWalletInfo, usable(0));
-                sc.reply(
-                    Method::ListDescriptors,
-                    json!({ "wallet_name": N, "descriptors": descs }),
-                );
-                sc.reply(Method::GetWalletInfo, usable(0));
-                go = sc.hold();
-                held = Method::RescanBlockchain;
-            }
-            _ => {
-                sc.reply(
-                    Method::ListDescriptors,
-                    json!({ "wallet_name": N, "descriptors": [] }),
-                );
-                common::start_block(&sc);
-                sc.reply(Method::GetWalletInfo, usable(0));
-                sc.reply(
-                    Method::ImportDescriptors,
-                    serde_json::Value::Array(
-                        (0..DESCRIPTORS)
-                            .map(|_| json!({ "success": true }))
-                            .collect(),
-                    ),
-                );
-                sc.reply(Method::GetWalletInfo, usable(2));
-                go = sc.hold();
-                held = Method::RescanBlockchain;
-            }
+        if case.contains("again") {
+            common::empty_chain(&sc);
         }
-        match held {
-            Method::ImportDescriptors => sc.reply(
-                Method::ImportDescriptors,
-                serde_json::Value::Array(
-                    (0..DESCRIPTORS)
-                        .map(|_| json!({ "success": true }))
-                        .collect(),
-                ),
-            ),
-            _ => sc.reply(
-                Method::RescanBlockchain,
-                json!({ "start_height": 0, "stop_height": 324_700 }),
-            ),
-        };
-        sc.reply(
-            Method::GetWalletInfo,
-            usable(if case.contains("item 7") { 2 } else { 0 }),
-        );
-        common::observe_empty(&sc);
-
+        sc.chain(common::chain_with(Vec::new()));
+        let go = common::held_run(&sc);
         let clock = TestClock::default();
         crate::common::redirect_config_env();
         let app = AppWindow::new().unwrap();
@@ -525,20 +422,21 @@ fn elapsed_display_redraw_no_call() {
         press(&app, "Watch this Refugium");
         common::watch_save(&app);
         assert!(b.invoke_open_step(6));
-        if case.contains("5c") {
-            pump_until(&app, &format!("{case}: the offer"), |a| {
-                idle(a) && has_label(a, "Rescan the chain")
+        if case.contains("again") {
+            pump_until(&app, &format!("{case}: Watching"), |a| {
+                idle(a) && has_label(a, "Read the chain again")
             });
-            press(&app, "Rescan the chain");
+            press(&app, "Read the chain again");
         }
         let sc2 = sc.clone();
         pump_until(&app, &format!("{case}: the held call"), move |a| {
-            sc2.calls().last() == Some(&held) && has_label(a, "Elapsed: 0 h 00 min")
+            sc2.calls().last() == Some(&Method::GetDescriptorActivity)
+                && has_label(a, "Elapsed: 0 h 00 min")
         });
         assert!(
             has_label(
                 &app,
-                "Core is scanning; this can take hours; keep Refugium Wallet open."
+                "The first reading can take hours. Keep Refugium Wallet open."
             ),
             "{case}"
         );
@@ -571,336 +469,7 @@ fn elapsed_display_redraw_no_call() {
     }
 }
 
-/// The restore set's 34 exported descriptors, as `listdescriptors` entries.
-fn restore_set_descriptors() -> Vec<serde_json::Value> {
-    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
-    std::thread::Builder::new()
-        .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(|| {
-            let req = ExportRequest {
-                card: vec![CARD.to_owned()],
-                keys: KeyRequest {
-                    keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
-                    ..Default::default()
-                },
-                seat_checks: SeatCheckRequest {
-                    seat_check: vec![
-                        mr_codec::seatcheck::parse(SC0).unwrap(),
-                        mr_codec::seatcheck::parse(SC1).unwrap(),
-                    ],
-                },
-                height: Some(324_700),
-                time: Some(TIP_TIME as u32),
-                ..Default::default()
-            };
-            let mut io = ScriptedIo::new("");
-            let o = mr_codec::api::export(req, Network::Signet, &mut io);
-            let d = o.result.unwrap().1;
-            assert_eq!(d.len(), DESCRIPTORS);
-            d.into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
-                .collect()
-        })
-        .unwrap()
-        .join()
-        .unwrap()
-}
-
-// ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
-
-/// UI §12.1 item 5a: the rescan offer (wording ratified, Brian 2026-10-21
-/// ratification batch).
-const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.";
-/// UI §12.2 "The offer note" (wording ratified, Brian 2026-10-21
-/// ratification batch).
-const NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
-
-/// Items 2 to 5 on a loaded N holding every exported descriptor.
-fn script_all_present(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": restore_set_descriptors() }),
-    );
-}
-
-fn rescan_calls(sc: &ScriptedCore) -> usize {
-    sc.calls()
-        .iter()
-        .filter(|m| **m == Method::RescanBlockchain)
-        .count()
-}
-
-/// A new session on a wallet N from an earlier one: Check, then "Watch this
-/// setup", which gives Watching with the offer.
-fn offered_window(sc: &ScriptedCore) -> AppWindow {
-    let app = open_restore(sc);
-    let b = app.global::<RestoreBridge>();
-    fill_restore_set(&b);
-    assert!(b.invoke_open_step(5));
-    check_unless_auto(&app);
-    settle(&app);
-    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this Refugium");
-    common::watch_save(&app);
-    settle(&app);
-    assert_eq!(b.get_step(), 6);
-    assert!(has_label(&app, "Watching"), "the state Watching");
-    assert!(has_label(&app, OFFER), "the offer on step 6");
-    assert_eq!(rescan_calls(sc), 0, "no rescan until pressed");
-    app
-}
-
-#[test]
-fn rescan_ruling_offer_on_step6() {
-    // The offer, its button, Continue; pressing runs exactly one rescan.
-    let sc = script();
-    script_all_present(&sc);
-    let app = offered_window(&sc);
-    let r = by_role(&app, AccessibleRole::Button, "Rescan the chain").expect("the offer's button");
-    assert!(r.accessible_enabled().unwrap_or(false), "enabled");
-    let c = by_role(&app, AccessibleRole::Button, "Open your Refugium").unwrap();
-    assert!(c.accessible_enabled().unwrap_or(false), "Continue enabled");
-    script_all_present(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::RescanBlockchain,
-        json!({ "start_height": 0, "stop_height": 324_700 }),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
-    press(&app, "Rescan the chain");
-    settle(&app);
-    assert_eq!(rescan_calls(&sc), 1, "exactly one rescan: {:?}", sc.calls());
-    assert!(has_label(&app, "Watching"));
-    assert!(!has_label(&app, OFFER), "no offer once the rescan ended");
-    assert!(by_role(&app, AccessibleRole::Button, "Rescan the chain").is_none());
-
-    // Declined: Open your Refugium opens the dashboard, which reads and shows the note.
-    let sc = script();
-    script_all_present(&sc);
-    let tip = json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
-        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
-    });
-    sc.reply(Method::GetBlockchainInfo, tip);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply_text(Method::ListUnspent, "[]");
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
-    let app = offered_window(&sc);
-    press(&app, "Open your Refugium");
-    settle(&app);
-    assert_eq!(route(&app), Route::Dashboard);
-    assert!(has_label(&app, NOTE), "the offer note on Balance");
-    assert!(has_label(&app, "Confirmed"), "Balance shows amounts");
-    assert_eq!(rescan_calls(&sc), 0, "declined: nothing rescans");
-}
-
-// ---- PR D, lock diagnostics (UI erratum D24-E10, ratified, Brian 2026-10-21
-// ratification batch) ------------------------------------------------------------
-
-/// Erratum D24-E10 on the window: "Watch this Refugium" while another Refugium
-/// holds the scan record's lock shows, after the wait, who holds it and a
-/// Cancel button; Cancel refuses the import (row E39) with the cancelled
-/// text and Retry, and nothing is imported.
-#[test]
-fn lock_diag_wait_and_cancel_on_step6() {
-    use std::io::Write;
-
-    use refugium_view::restore::lock_diag::{Holder, this_host, try_lock};
-    use refugium_view::restore::scan_record::FileRecords;
-
-    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("lock-diag-gui");
-    let _ = std::fs::remove_dir_all(&dir);
-    let folder = dir.join("config").join("refugium");
-    std::fs::create_dir_all(&folder).unwrap();
-    let file = folder.join("scan-records");
-    let lock = folder.join("scan-records.lock");
-    // Another Refugium (this process, by its holder line) holds the lock.
-    let mut held = std::fs::OpenOptions::new()
-        .create(true)
-        .read(true)
-        .write(true)
-        .truncate(false)
-        .open(&lock)
-        .unwrap();
-    try_lock(&held).unwrap();
-    held.write_all(Holder::this_process().text().as_bytes())
-        .unwrap();
-
-    let sc = script();
-    // Items 2 to 5 on a loaded N holding nothing, then item 6's txcount read.
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-
-    let (app, installed) = app_installed(&sc);
-    installed.restore.set_scan_records(std::sync::Arc::new(
-        FileRecords::at(file.clone())
-            .with_pacer(std::sync::Arc::new(mr_gui::round_timers::LockPause))
-            .with_show_after(Duration::from_millis(50)),
-    ));
-    app.show().unwrap();
-    shell::start_up_connect(&app);
-    settle(&app);
-    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
-    let b = app.global::<RestoreBridge>();
-    fill_restore_set(&b);
-    assert!(b.invoke_open_step(5));
-    check_unless_auto(&app);
-    settle(&app);
-    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this Refugium");
-    common::watch_save(&app);
-    settle_until(&app, |a| {
-        by_role(a, AccessibleRole::Button, "Cancel").is_some()
-    });
-    let me = Holder::this_process();
-    let lead = format!(
-        "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock file, {}.",
-        lock.display()
-    );
-    assert!(common::shows_line(&app, &lead), "the wait's lead");
-    let holder = format!(
-        "The lock is held by Refugium Wallet process {} on this computer ({}), which is still running.",
-        me.pid,
-        this_host()
-    );
-    assert!(
-        common::shows_line(&app, &holder),
-        "who holds it, still running"
-    );
-    assert!(
-        common::shows_line(
-            &app,
-            "Cancel stops waiting and leaves the scan record as it is."
-        ),
-        "what Cancel does"
-    );
-    let c = by_role(&app, AccessibleRole::Button, "Cancel").unwrap();
-    assert!(c.accessible_enabled().unwrap_or(false), "Cancel enabled");
-    press(&app, "Cancel");
-    settle(&app);
-    let text = format!(
-        "Refugium Wallet did not write its scan record, {}: you cancelled the wait for its lock file. \
-         It did not start the scan: without that record, a scan cut short could later count as \
-         finished. Try again when the other Refugium Wallet has let go of the lock.",
-        file.display()
-    );
-    assert!(common::shows_line(&app, &text), "row E39's cancelled text");
-    assert!(
-        by_role(&app, AccessibleRole::Button, "Retry").is_some(),
-        "Retry (row E6)"
-    );
-    assert!(by_role(&app, AccessibleRole::Button, "Cancel").is_none());
-    assert!(
-        !sc.calls().contains(&Method::ImportDescriptors),
-        "nothing imported: {:?}",
-        sc.calls()
-    );
-    drop(held);
-}
-
-// ---- Ratification batch (Brian 2026-10-21): items 15, 29 and 36 ---------------------
-
-/// Ratification batch item 15 (erratum D24-E10, amended): while step 6
-/// waits for the scan record's lock and the lock file names a process on
-/// this computer that is no longer running, step 6 says another process
-/// holds the lock now, not that the holder stopped.
-#[test]
-fn ratify_item_15_lock_holder_gone_text() {
-    use std::io::Write;
-
-    use refugium_view::restore::lock_diag::{Holder, this_host, try_lock};
-    use refugium_view::restore::scan_record::FileRecords;
-
-    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ratify-item-15-gui");
-    let _ = std::fs::remove_dir_all(&dir);
-    let folder = dir.join("config").join("refugium");
-    std::fs::create_dir_all(&folder).unwrap();
-    let file = folder.join("scan-records");
-    let lock = folder.join("scan-records.lock");
-    // The lock is held, and its file names this process's id with another
-    // start time: a process on this computer that is no longer running.
-    let me = Holder::this_process();
-    let gone = Holder {
-        pid: me.pid,
-        start: Some(me.start.expect("this process's start time") + 1),
-        host: this_host(),
-    };
-    let mut held = std::fs::OpenOptions::new()
-        .create(true)
-        .read(true)
-        .write(true)
-        .truncate(false)
-        .open(&lock)
-        .unwrap();
-    try_lock(&held).unwrap();
-    held.write_all(gone.text().as_bytes()).unwrap();
-
-    let sc = script();
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-
-    let (app, installed) = app_installed(&sc);
-    installed.restore.set_scan_records(std::sync::Arc::new(
-        FileRecords::at(file)
-            .with_pacer(std::sync::Arc::new(mr_gui::round_timers::LockPause))
-            .with_show_after(Duration::from_millis(50)),
-    ));
-    app.show().unwrap();
-    shell::start_up_connect(&app);
-    settle(&app);
-    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
-    let b = app.global::<RestoreBridge>();
-    fill_restore_set(&b);
-    assert!(b.invoke_open_step(5));
-    check_unless_auto(&app);
-    settle(&app);
-    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this Refugium");
-    common::watch_save(&app);
-    settle_until(&app, |a| {
-        by_role(a, AccessibleRole::Button, "Cancel").is_some()
-    });
-    let holder = format!(
-        "The lock file names Refugium Wallet process {} on this computer ({}), which is no longer running, so another process holds the lock now.",
-        me.pid,
-        this_host()
-    );
-    assert!(
-        common::shows_line(&app, &holder),
-        "who holds it, named process gone"
-    );
-    let old = format!(
-        "The lock is held by Refugium Wallet process {} on this computer ({}), which is no longer \
-         running.",
-        me.pid,
-        this_host()
-    );
-    assert!(!common::shows_line(&app, &old), "the old text");
-    press(&app, "Cancel");
-    settle(&app);
-    drop(held);
-}
+// ---- Ratification batch (Brian 2026-10-21): items 29 and 36 -------------------------
 
 /// Ratification batch item 29 (erratum D24-E11): with no card string typed,
 /// step 5's Check is disabled and says why, beside and under it.
@@ -977,27 +546,8 @@ fn restore_every_step_last_control_reachable() {
     let hs = [900.0f32, 700.0];
     let mut errs = Vec::new();
     let sc = script();
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array(
-            (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect(),
-        ),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
+    sc.chain(common::chain_with(Vec::new()));
+    let go = common::held_run(&sc);
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
     for n in 1..=6 {
@@ -1019,77 +569,46 @@ fn restore_every_step_last_control_reachable() {
     check_unless_auto(&app);
     settle(&app);
     errs.extend(common::last_control_errors(&app, "step 5 checked", &hs));
-    common::watch_screen(&app);
-    settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
-    errs.extend(common::last_control_errors(&app, "step 6 wallet file", &hs));
-    press(&app, "Create the wallet");
+    press(&app, "Watch this Refugium");
+    common::watch_save(&app);
+    settle_until(&app, reads);
+    errs.extend(common::last_control_errors(&app, "step 6 reading", &hs));
+    go.send(()).unwrap();
     settle(&app);
     errs.extend(common::last_control_errors(&app, "step 6 Watching", &hs));
     assert!(errs.is_empty(), "{errs:#?}");
 }
 
 // ---- W3b and W3d (walk 2026-11-17): step 6 says what comes next and what
-// the watch wallet holds ----------------------------------------------------------
+// it found -----------------------------------------------------------------------
 
-const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
-const CONTINUE_WAITS: &str =
-    "Open your Refugium works once Bitcoin Core is watching this Refugium.";
-const HOLDS_NONE: &str =
-    "When this run ended, this Refugium's watch wallet in Bitcoin Core held no transactions.";
+const CONTINUE_WAITS: &str = "Open your Refugium works once the chain has been read.";
+const HOLDS_NONE: &str = "This Refugium has no transactions so far.";
 
 #[test]
 fn w3b_w3d_step6_says_what_next() {
     let sc = script();
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array(
-            (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect(),
-        ),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
+    sc.chain(common::chain_with(Vec::new()));
+    let go = common::held_run(&sc);
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
     check_unless_auto(&app);
     settle(&app);
-    common::watch_screen(&app);
-    settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
-    // W3b: the wallet-file screen says what to press, and why Continue is off.
-    assert!(
-        common::shows_line(&app, WALLET_FILE),
-        "the wallet-file screen"
-    );
-    assert!(
-        common::shows_line(&app, WALLET_FILE_NEXT),
-        "W3b: the screen says what comes next"
-    );
+    press(&app, "Watch this Refugium");
+    common::watch_save(&app);
+    settle_until(&app, reads);
+    // W3b: why Continue is off while the chain is read.
     assert!(
         common::shows_line(&app, CONTINUE_WAITS),
         "W3b: why Continue is disabled"
     );
-    press(&app, "Create the wallet");
+    go.send(()).unwrap();
     settle(&app);
     assert!(has_label(&app, "Watching"), "the state Watching");
-    // W3d: Watching says what the watch wallet holds; Continue's reason goes.
-    assert!(
-        common::shows_line(&app, HOLDS_NONE),
-        "W3d: what the wallet holds"
-    );
+    // W3d: Watching says what was found; Continue's reason goes.
+    assert!(common::shows_line(&app, HOLDS_NONE), "W3d: what was found");
     assert!(
         !common::shows_line(&app, CONTINUE_WAITS),
         "no reason once enabled"

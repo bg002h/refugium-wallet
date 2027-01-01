@@ -13,16 +13,11 @@ use crate::reply::{Reason, TipCheck, error_detail};
 /// Check 7's limit: the tip's `time` at most 2 hours before this clock.
 pub const TIP_AGE_LIMIT_SECS: u64 = 2 * 60 * 60;
 
-/// Check 9's text: mr's line, verbatim (`mr_codec::export::rescan_prerequisites`,
-/// `crates/mr-codec/src/export.rs:1181` at 922027fe), then Refugium's.
-pub const PRUNED_TEXT: &str = "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see funds confirmed before its prune height)\nRefugium Wallet needs an unpruned node.";
+/// Check 9's text.
+pub const PRUNED_TEXT: &str = "This Bitcoin Core deletes old blocks (it is pruned), so Refugium Wallet cannot read payments made before its oldest block.\nRefugium Wallet needs an unpruned node.";
 
-/// Check 4's floor.
-pub const MIN_VERSION: u64 = 260_000;
-/// The first Core whose `getblockchaininfo` gives `signet_challenge`.
-pub const CHALLENGE_VERSION: u64 = 290_000;
-/// The challenge line on Core 26.0 to 28.x.
-pub const CHALLENGE_NOT_SHOWN: &str = "Signet challenge: not shown for Core before 29.0";
+/// Check 4's floor, on every network: the first Core with `getdescriptoractivity` (SPEC_no_trace).
+pub const MIN_VERSION: u64 = 290_000;
 
 /// What a Connect gave.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,12 +250,8 @@ pub fn connect(
         return done(out, other_failure(Failure::Http { status: 200 }, port));
     };
     out.version = Some(version);
-    let minimum = if network == Network::testnet4() {
-        280_000
-    } else {
-        MIN_VERSION
-    };
-    if version < minimum {
+    if version < MIN_VERSION {
+        let minimum = MIN_VERSION;
         return done(out, NodeState::TooOld { version, minimum });
     }
     // Checks 5, 6, 7 and 9: getblockchaininfo.
@@ -273,25 +264,16 @@ pub fn connect(
     };
     if info.chain != "testnet4" && info.chain == network.chain() {
         // The challenge line, from this reply, once check 5 passed.
-        out.challenge = if version >= CHALLENGE_VERSION {
-            info.signet_challenge
-                .as_ref()
-                .map(|c| format!("Signet challenge: {c}"))
-        } else {
-            Some(CHALLENGE_NOT_SHOWN.to_owned())
-        };
+        out.challenge = info
+            .signet_challenge
+            .as_ref()
+            .map(|c| format!("Signet challenge: {c}"));
     }
     let tip = match tip_checks(&info, network, clock) {
         Ok(t) => t,
         Err(fail) => return done(out, fail.state()),
     };
-    // Check 8: listwallets.
-    match core.listwallets() {
-        Ok(_) => {}
-        Err(Failure::Rpc { code: -32601, .. }) => return done(out, NodeState::WalletsDisabled),
-        Err(f) => return done(out, other_failure(f, port)),
-    }
-    // Check 9.
+    // Check 9 (check 8 asked for Core's wallets, which the app does not use).
     if info.pruned {
         return done(out, NodeState::Pruned);
     }

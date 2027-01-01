@@ -727,6 +727,10 @@ fn regtest_pw_longest_wait_and_first_block() {
     let a = f.addr(0, 0);
     f.r.cli(&["generatetoaddress", "1", &a]);
     f.r.cli(&["generatetoaddress", "101", &f.funder.clone()]);
+    // Every non-genesis block has changed. Read the replacement chain
+    // explicitly before testing the age of its first coin.
+    f.s.run(|m, n| m.begin_read_again(n));
+    assert_eq!(f.s.state(), refugium_view::restore::Step6State::Watching);
     f.signer_for(&[1], "heir", 3);
     let genesis: Value =
         serde_json::from_str(&f.r.cli(&["getblockheader", &f.r.cli(&["getblockhash", "0"])]))

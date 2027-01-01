@@ -51,7 +51,8 @@ pub const NEW_WAIT_LABEL: &str = "Their new wait ends";
 /// T-VM-33: beside Continue, fee too high.
 pub(crate) const REASON_FEE: &str = refugium_words::variants::CONTINUE_TURNS_ON_WHEN_THE_FEE;
 /// T-VM-35: under the buttons, the PSBT check failed.
-pub const PSBT_CHECK_FAILED: &str = refugium_words::variants::BITCOIN_CORE_BUILT_A_TRANSACTION_THAT;
+pub const PSBT_CHECK_FAILED: &str =
+    refugium_words::variants::REFUGIUM_WALLET_BUILT_A_TRANSACTION_THAT;
 /// T-VM-34: under the buttons, nothing to move at Continue.
 pub(crate) fn empty_set_text(slot: u64) -> String {
     refugium_words::variants::holds_no_confirmed_coins_to_move(vshort(slot))

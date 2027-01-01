@@ -25,7 +25,9 @@ use refugium_view::kits::{
     DOWNLOAD_ADDRESS, HasIt, KIT_SEED_COMMAND, KIT_WRITE_COMMAND, KITS_PAGE, KitsModel, NodeView,
     OpenKits, Pending, Seams, missing_text,
 };
-use refugium_view::saveload::format::{KIND_BACKUP_STATUS, KIND_CARD_TEXT, Record};
+use refugium_view::saveload::format::{
+    KIND_BACKUP_STATUS, KIND_CARD_TEXT, KIND_CHAIN_READ, KIND_GRID_SETTINGS, Record,
+};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use zeroize::Zeroize;
 
@@ -572,6 +574,13 @@ pub(crate) fn item_changed(app: &AppWindow, c: &Shared) {
     }
 }
 
+/// Whether two reads of the item hold the same records, but for those the app writes by itself:
+/// they say nothing of the kits.
+fn same_records(a: &[Record], b: &[Record]) -> bool {
+    let own = |r: &&Record| r.kind != KIND_CHAIN_READ && r.kind != KIND_GRID_SETTINGS;
+    a.iter().filter(own).eq(b.iter().filter(own))
+}
+
 /// Whether the "Kits" button shows, and the page as the item's records now are.
 pub(crate) fn sync(app: &AppWindow, c: &Shared) {
     let show = {
@@ -606,7 +615,7 @@ pub(crate) fn sync(app: &AppWindow, c: &Shared) {
         if let (Some(page), Some(records)) = (kits.page.as_mut(), records)
             && !page.unsaved
             && kits.after.is_none()
-            && page.records != records
+            && !same_records(&page.records, &records)
         {
             let names = match &page.model {
                 Ok(_) => None,

@@ -19,7 +19,7 @@
 //! shown; nothing is dropped, so a later good Refresh that lists them all
 //! again shows them again.
 
-mod amounts;
+pub(crate) mod amounts;
 pub(crate) mod build;
 pub mod fallback;
 pub(crate) mod locked;

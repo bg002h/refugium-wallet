@@ -399,7 +399,7 @@ pub const TESTNET_CHAIN_NOT_BOUND_YET: &str = "Testnet · chain not bound yet";
 pub fn your_node_is_core_this_profile(version: impl std::fmt::Display) -> String {
     format!(
         "Your node is Core {version}: this profile uses testnet3, which Bitcoin Core 28.0 \
-             deprecated; testnet4 needs Core 28.0 or newer."
+             deprecated."
     )
 }
 
@@ -424,7 +424,7 @@ pub const CANNOT_TELL_HEAD: &str = "Review when your heirs could spend coins mov
 pub const COINS_MOVED_FROM: &str = "Coins moved, from ";
 pub const CONTINUE_TURNS_ON_WHEN_THE_FEE: &str =
     "Continue turns on when the fee is below the amount.";
-pub const BITCOIN_CORE_BUILT_A_TRANSACTION_THAT: &str = "Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved.";
+pub const REFUGIUM_WALLET_BUILT_A_TRANSACTION_THAT: &str = "Refugium Wallet built a transaction that does not match what this screen shows, so it did not keep it. Nothing was saved.";
 pub fn holds_no_confirmed_coins_to_move(p1: impl std::fmt::Display) -> String {
     format!(
         "{} holds no confirmed coins to move now. Press Recheck balance on the wallet screen to read again.",

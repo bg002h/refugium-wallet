@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use refugium_view::create::CreateModel;
 use refugium_view::restore::RestoreModel;
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{Clock, OsRandom, SaveServices, StdOps};
 use refugium_view::saveload::format::{KdfParams, Password};
 use refugium_view::saveload::model::{OpenDialog, SaveDialog, SaveSession};

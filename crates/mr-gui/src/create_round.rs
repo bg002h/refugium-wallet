@@ -1336,14 +1336,12 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 ctl.save_open = false;
                 ctl.ask_replace = false;
                 ctl.save_message.clear();
-                // K1: the saved page opens in the system's default browser, after the save.
+                // K1: the app does not open the page: a browser keeps what it opened in its history
+                // (SPEC_no_trace 4.8).
                 if matches!(ctl.save_target, SaveTarget::RestorePage(_))
                     && matches!(result, SaveResult::Saved)
-                    && let Err(e) = ctl.sit.open_in_default_program(Path::new(&path))
                 {
-                    ctl.k1_note = format!(
-                        "The page was saved to {path}; it did not open ({e}). Open it from your file manager."
-                    );
+                    ctl.k1_note = refugium_view::create::texts::restore_page_saved(&path);
                 }
             }
             SaveResult::AskReplace => {

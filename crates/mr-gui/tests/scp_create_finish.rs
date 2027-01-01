@@ -30,7 +30,7 @@ use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, SystemClock};
 use refugium_view::create::{CreateApi, RealApi};
 use refugium_view::fixtures;
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
 };
@@ -480,7 +480,7 @@ fn plates_of(card: &[String], keys: &[String]) -> Vec<String> {
 
 /// The descriptors `api::export` gives for `card`, the Mint's keys as plates, and its seat
 /// checks, at the scripted tip.
-fn descriptors_of(card: Vec<String>, spy: &KeySpy) -> Vec<serde_json::Value> {
+fn descriptors_of(card: Vec<String>, spy: &KeySpy) -> Vec<String> {
     use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo};
     let keys = plates_of(&card, &spy.last_keys());
     let checks: Vec<_> = spy
@@ -508,7 +508,7 @@ fn descriptors_of(card: Vec<String>, spy: &KeySpy) -> Vec<serde_json::Value> {
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| w.descriptor)
                 .collect()
         })
         .unwrap()
@@ -516,49 +516,27 @@ fn descriptors_of(card: Vec<String>, spy: &KeySpy) -> Vec<serde_json::Value> {
         .unwrap()
 }
 
-fn usable(rn: &str) -> serde_json::Value {
-    json!({ "walletname": rn, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-/// The wallet name of the Minted card (`watch-<first eight of the set id>`).
-fn wallet_of(app: &AppWindow) -> String {
-    let id = app.global::<CreateBridge>().get_set_id().to_string();
-    format!("watch-{}", &id[..8])
-}
-
-/// A Check's tip reply, then the calls of a run that finds every descriptor present.
-fn script_check_and_run(sc: &ScriptedCore, rn: &str, descs: &[serde_json::Value]) {
+/// A Check's tip reply, then a run that reads the chain: 0.00150000 on the first descriptor of
+/// `descs`.
+fn script_check_and_run(sc: &ScriptedCore, descs: &[String]) {
     sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::ListWallets, json!([rn]));
-    sc.reply(Method::GetWalletInfo, usable(rn));
-    sc.reply(Method::GetWalletInfo, usable(rn));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": rn, "descriptors": descs }),
-    );
+    script_run(sc, descs);
 }
 
-/// One Balance read that finds `trusted` sBTC (text amounts) on the receive descriptor.
-fn script_read(sc: &ScriptedCore, rn: &str, descs: &[serde_json::Value]) {
-    let d0 = descs[0]["desc"].as_str().unwrap();
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, usable(rn));
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": 0.00150000, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}]",
-            1,
-            json!(d0)
-        ),
-    );
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00150000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
+/// [`script_check_and_run`] without the Check.
+fn script_run(sc: &ScriptedCore, descs: &[String]) {
+    script_chain(sc, descs);
+    common::jobs(sc, 1);
+}
+
+fn script_chain(sc: &ScriptedCore, descs: &[String]) {
+    let coin = refugium_view::local::fake::paid(1, "0.00150000", &descs[0], 3, Some(324_699));
+    sc.chain(common::chain_with(vec![coin]));
+}
+
+/// One Balance read of the same chain.
+fn script_read(sc: &ScriptedCore) {
+    common::jobs(sc, 1);
 }
 
 // ---- the rows -------------------------------------------------------------------------
@@ -579,9 +557,8 @@ fn scp_create_finish_opens_dashboard() {
     let keys = spy.last_keys();
     assert_eq!(keys.len(), 3, "the import's keys (Alice, Bob, Carol)");
     let descs = descriptors_of(card.clone(), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     assert!(
         !enabled(&app, "Open your Refugium"),
         "off until the run stands at Watching"
@@ -595,7 +572,12 @@ fn scp_create_finish_opens_dashboard() {
     pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     assert!(
-        sc.calls()[before..].contains(&Method::ListUnspent),
+        sc.calls()[before..].ends_with(&[
+            Method::GetBlockchainInfo,
+            Method::GetBlockHash,
+            Method::GetDescriptorActivity,
+            Method::GetBlockchainInfo
+        ]),
         "a Recheck read started: {:?}",
         sc.calls()
     );
@@ -642,9 +624,8 @@ fn scp_create_finish_not_restore_input() {
     assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
     let card = card_lines(&app);
     let descs = descriptors_of(card.clone(), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -713,8 +694,7 @@ fn scp_create_finish_not_tied_stays() {
     assert!(common::shows_line(&app, T_EN_05), "T-EN-05 shows");
     let calls = sc.calls();
     assert!(
-        !calls[before..].contains(&Method::ImportDescriptors)
-            && !calls[before..].contains(&Method::ListWallets),
+        !calls[before..].contains(&Method::DeriveAddresses),
         "no run: {calls:?}"
     );
 }
@@ -792,8 +772,7 @@ fn scp_create_finish_not_tied_names_what_was_not_compared() {
     }
     let calls = sc.calls();
     assert!(
-        !calls[before..].contains(&Method::ImportDescriptors)
-            && !calls[before..].contains(&Method::ListWallets),
+        !calls[before..].contains(&Method::DeriveAddresses),
         "no run: {calls:?}"
     );
 }
@@ -829,8 +808,7 @@ fn scp_create_finish_not_everything_compared_stays() {
     assert!(!common::shows_line(&app, T_EN_05), "T-EN-05 does not fit");
     let calls = sc.calls();
     assert!(
-        !calls[before..].contains(&Method::ImportDescriptors)
-            && !calls[before..].contains(&Method::ListWallets),
+        !calls[before..].contains(&Method::DeriveAddresses),
         "no run: {calls:?}"
     );
 }
@@ -862,8 +840,7 @@ fn scp_create_finish_stays_on_failure() {
     );
     let calls = sc.calls();
     assert!(
-        !calls[before..].contains(&Method::ImportDescriptors)
-            && !calls[before..].contains(&Method::ListWallets),
+        !calls[before..].contains(&Method::DeriveAddresses),
         "no run: {calls:?}"
     );
 }
@@ -898,8 +875,7 @@ fn scp_create_finish_opening_untied_starts_no_watch() {
     settle(&app);
     let calls = sc.calls();
     assert!(
-        !calls[before..].contains(&Method::ImportDescriptors)
-            && !calls[before..].contains(&Method::ListWallets),
+        !calls[before..].contains(&Method::DeriveAddresses),
         "no watch: {calls:?}"
     );
 }
@@ -915,9 +891,8 @@ fn finished_dashboard(sc: &ScriptedCore, spy: &Arc<KeySpy>) -> (AppWindow, shell
     minted_preset(&app);
     common::c69_reach_step9(&app, &installed.create, sc, &|a| settle(a));
     let descs = descriptors_of(card_lines(&app), spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(sc, &rn, &descs);
-    script_read(sc, &rn, &descs);
+    script_check_and_run(sc, &descs);
+    script_read(sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1127,9 +1102,8 @@ fn finish_scenario(stage: u8) {
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     let card = card_lines(&app);
     let descs = descriptors_of(card, &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     let before = sc.calls().len();
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
@@ -1137,7 +1111,7 @@ fn finish_scenario(stage: u8) {
     });
     if stage == 1 {
         assert!(
-            sc.calls()[before..].contains(&Method::ListDescriptors),
+            sc.calls()[before..].contains(&Method::GetDescriptorActivity),
             "the run started by itself"
         );
         assert!(enabled(&app, "Open your Refugium"));
@@ -1234,9 +1208,8 @@ fn c69_finish_runs_on_reopen() {
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     // The tick is saved with the item; this window's own run ends at Watching.
     let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1291,9 +1264,8 @@ fn c69_finish_runs_on_reopen_same_window() {
     first_save(&app, &path);
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1341,10 +1313,9 @@ fn c69_finish_runs_on_reopen_same_window() {
 
 // ---- walk fixes 1122, cluster create -------------------------------------------------
 
-/// Create's finish at item 3's screen: the node has no watch wallet, so the run waits for the
-/// holder's answer about Bitcoin Core's wallet file.
+/// Create's finish while its run reads the chain: held at the second batch of blocks.
 #[cfg(unix)]
-fn finish_at_wallet_question() -> (AppWindow, shell::Installed, ScriptedCore) {
+fn finish_while_reading() -> (AppWindow, shell::Installed, ScriptedCore, Go) {
     let sc = script();
     let spy = Arc::new(KeySpy::default());
     let (app, installed) = app_with_api(&sc, None, spy.clone());
@@ -1352,15 +1323,24 @@ fn finish_at_wallet_question() -> (AppWindow, shell::Installed, ScriptedCore) {
     settle(&app);
     minted_preset(&app);
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
     sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    script_chain(&sc, &descs);
+    let go = common::held_run(&sc);
     common::c69_tick_first_address(&app);
-    pump_until(&app, "the wallet-file question", |a| {
-        a.global::<RestoreBridge>().get_s6_kind() == 2
+    pump_until(&app, "the reading", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 1 && has_label(a, "Cancel")
     });
-    (app, installed, sc)
+    let s2 = sc.clone();
+    pump_until(&app, "the held batch", move |_| {
+        s2.calls().last() == Some(&Method::GetDescriptorActivity)
+    });
+    (app, installed, sc, go)
 }
+
+/// Lets the held call go on.
+#[cfg(unix)]
+type Go = std::sync::mpsc::Sender<()>;
 
 /// The number of drawn texts that contain `part`.
 fn texts_with(app: &AppWindow, part: &str) -> usize {
@@ -1370,93 +1350,15 @@ fn texts_with(app: &AppWindow, part: &str) -> usize {
         .count()
 }
 
-/// W-A4 (walk A, walk E): while item 3's question waits on Create's finish, the waiting line shows
-/// once, and says where the two buttons are (below), not "open Restore, step 6".
+/// W-A3 (walk A, walk E): at the end of the finish's run the ready note shows with "Open your
+/// Refugium" enabled; the route stays on Create (SPEC_create_6_9 C9-8 item 4: T-EN-01 opens the
+/// dashboard).
 #[cfg(unix)]
 #[test]
-fn w_a4_wallet_question_line_once_and_below() {
-    let (app, _installed, _sc) = finish_at_wallet_question();
-    assert_eq!(
-        texts_with(
-            &app,
-            "waiting for your answer about Bitcoin Core's wallet file"
-        ),
-        1,
-        "the waiting line shows once"
-    );
-    assert_eq!(
-        texts_with(&app, "open Restore, step 6"),
-        0,
-        "it points away"
-    );
-    assert_eq!(
-        texts_with(&app, "press 'Create the wallet' or 'Back' below."),
-        1,
-        "it names the buttons below"
-    );
-    assert!(
-        has_label(&app, "Create the wallet"),
-        "the buttons are on this page"
-    );
-}
-
-/// Fold rw181 M-1 (review-walk-create-1122): while the question waits on Create's finish, the
-/// Check button's reason (its accessible description) is the one line the page shows, the Create
-/// wording, not Restore's "open Restore, step 6".
-#[cfg(unix)]
-#[test]
-fn fold_rw181_m1_check_button_reason_matches_page() {
-    let (app, _installed, _sc) = finish_at_wallet_question();
-    let b = by_role(&app, AccessibleRole::Button, "Check").expect("no button Check");
-    let d = b.accessible_description().unwrap_or_default().to_string();
-    assert!(
-        d.contains("press 'Create the wallet' or 'Back' below."),
-        "Check's reason: {d:?}"
-    );
-    assert!(!d.contains("open Restore, step 6"), "Check's reason: {d:?}");
-}
-
-/// W-A3 (walk A, walk E): after "Create the wallet" the run reaches Watching and the ready note
-/// shows with "Open your Refugium" enabled; the route stays on Create (SPEC_create_6_9 C9-8 item 4:
-/// T-EN-01 opens the dashboard). Holds on the base too: it pins the decided behaviour, since the
-/// SP-4 item 3 sentence that said the run itself opens the dashboard is stale (corrected in the
-/// spec by this change).
-#[cfg(unix)]
-#[test]
-fn w_a3_answered_question_ends_at_ready_note() {
-    let sc = script();
-    let spy = Arc::new(KeySpy::default());
-    let (app, installed) = app_with_api(&sc, None, spy.clone());
-    shell::start_up_connect(&app);
-    settle(&app);
-    minted_preset(&app);
-    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
-    let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    sc.reply(Method::CreateWallet, json!({ "name": rn, "warning": "" }));
-    sc.reply(Method::GetWalletInfo, usable(&rn));
-    sc.reply(Method::GetWalletInfo, usable(&rn));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": rn, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(&rn));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array(descs.iter().map(|_| json!({ "success": true })).collect()),
-    );
-    sc.reply(Method::GetWalletInfo, usable(&rn));
-    common::observe_empty(&sc);
-    common::c69_tick_first_address(&app);
-    pump_until(&app, "the wallet-file question", |a| {
-        a.global::<RestoreBridge>().get_s6_kind() == 2
-    });
-    assert!(!enabled(&app, "Open your Refugium"), "off while it waits");
-    press(&app, "Create the wallet");
+fn w_a3_finished_run_ends_at_ready_note() {
+    let (app, _installed, _sc, go) = finish_while_reading();
+    assert!(!enabled(&app, "Open your Refugium"), "off while it reads");
+    go.send(()).unwrap();
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
     });
@@ -1483,8 +1385,7 @@ fn w_a2_4_open_reason_after_check() {
     minted_preset(&app);
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1505,7 +1406,7 @@ fn w_a2_4_open_reason_after_check() {
     assert!(!enabled(&app, "Open your Refugium"), "off after the Check");
     assert_eq!(
         app.global::<CreateBridge>().get_bar_reason().as_str(),
-        "Open your Refugium works once Bitcoin Core is watching this Refugium.",
+        "Open your Refugium works once the chain has been read.",
         "the off button says why"
     );
 }
@@ -1561,9 +1462,8 @@ fn c3e_g5_8_finish_back_open_inline() {
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     let card = card_lines(&app);
     let descs = descriptors_of(card, &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1641,7 +1541,7 @@ pub(crate) fn finished_owner_heir_dashboard() -> (
             mediantime: TIP_TIME,
         })
         .expect("the finish's export request");
-    let descs: Vec<serde_json::Value> = std::thread::Builder::new()
+    let descs: Vec<String> = std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
         .spawn(move || {
             let mut io = mr_codec::api::ScriptedIo::new("");
@@ -1650,15 +1550,14 @@ pub(crate) fn finished_owner_heir_dashboard() -> (
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| w.descriptor)
                 .collect()
         })
         .unwrap()
         .join()
         .unwrap();
-    let rn = format!("watch-{}", &source.set_id[..8]);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     create.hold_finish(&app, false);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1706,8 +1605,7 @@ fn g5_n2_create_step9_current_numeral() {
     minted_preset(&app);
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1763,7 +1661,7 @@ fn scp_create_finish_not_tied_offers_no_watch() {
     settle(&app);
     let calls = sc.calls();
     assert!(
-        !calls[before..].contains(&Method::ListWallets),
+        !calls[before..].contains(&Method::DeriveAddresses),
         "a run on 'Checked, not every seat tied': {calls:?}"
     );
 }
@@ -1815,9 +1713,8 @@ fn scp_create_finish_refuses_unmatched_seat_check() {
         .create
         .with_model(&app, |m| m.finish_source())
         .expect("the card");
-    let rn = wallet_of(&app);
     let descs = descriptors_of(held.card.clone(), &spy);
-    script_check_and_run(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
     let before = sc.calls().len();
     common::c69_tick_first_address(&app);
     pump_until(&app, "the Check", |a| {
@@ -1828,8 +1725,7 @@ fn scp_create_finish_refuses_unmatched_seat_check() {
     assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
     let calls = sc.calls();
     assert!(
-        !calls[before..].contains(&Method::ImportDescriptors)
-            && !calls[before..].contains(&Method::ListWallets),
+        !calls[before..].contains(&Method::DeriveAddresses),
         "no import: {calls:?}"
     );
 }
@@ -1850,9 +1746,8 @@ fn scp_create_finish_keys_pinned_at_mint() {
     let card = card_lines(&app);
     let keys = spy.last_keys();
     let descs = descriptors_of(card.clone(), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1910,9 +1805,8 @@ fn c69_journey_preset() {
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     let card = card_lines(&app);
     let descs = descriptors_of(card, &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1939,9 +1833,8 @@ fn plates_page_shows_the_kit_cards_and_the_emergency_line() {
     minted_preset(&app);
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
     let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
-    script_read(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
+    script_read(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
@@ -1986,7 +1879,6 @@ fn scp_create_finish_check_after_a_lost_node_goes_on_to_watching() {
     settle(&app);
     minted_preset(&app);
     let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
     sc.fail(
         Method::GetBlockchainInfo,
         refugium_node::core::Failure::NoReply,
@@ -2007,7 +1899,7 @@ fn scp_create_finish_check_after_a_lost_node_goes_on_to_watching() {
     app.global::<NodeBridge>().invoke_connect();
     settle(&app);
     assert!(!has_label(&app, "Your Refugium is ready"));
-    script_check_and_run(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
     press(&app, "Check");
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
@@ -2015,28 +1907,23 @@ fn scp_create_finish_check_after_a_lost_node_goes_on_to_watching() {
     assert!(has_label(&app, "Your Refugium is ready"), "it goes on");
 }
 
-/// The holder went Back at the wallet-file question: "Watch this Refugium" on Create's page goes on
-/// to Watching there.
+/// The holder stopped the reading: "Go on" on Create's page goes on to Watching there.
 #[cfg(unix)]
 #[test]
-fn scp_create_finish_watch_after_back_goes_on_to_watching() {
-    let (app, installed, sc) = finish_at_wallet_question();
-    let descs = descriptors_of(card_lines(&app), &KeySpy::default());
-    let rn = wallet_of(&app);
-    press(&app, "Back");
-    settle(&app);
+fn scp_create_finish_goes_on_after_cancel() {
+    let (app, installed, sc, go) = finish_while_reading();
+    press(&app, "Cancel");
+    go.send(()).unwrap();
+    pump_until(&app, "the stop", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
     assert!(
         installed.restore.with_model(|m| m.held()),
         "the finish keeps the card"
     );
-    sc.reply(Method::ListWallets, json!([rn]));
-    sc.reply(Method::GetWalletInfo, usable(&rn));
-    sc.reply(Method::GetWalletInfo, usable(&rn));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": rn, "descriptors": descs }),
-    );
-    press(&app, "Watch this Refugium");
+    sc.clear();
+    common::jobs(&sc, 1);
+    press(&app, "Go on");
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
     });
@@ -2055,15 +1942,14 @@ fn scp_create_finish_runs_again_after_a_mint_of_the_same_card() {
     settle(&app);
     minted_preset(&app);
     let descs = descriptors_of(card_lines(&app), &spy);
-    let rn = wallet_of(&app);
-    script_check_and_run(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
     });
     // The Mint's own tip, then the finish's calls.
     sc.reply(Method::GetBlockchainInfo, tip());
-    script_check_and_run(&sc, &rn, &descs);
+    script_check_and_run(&sc, &descs);
     app.global::<CreateBridge>().invoke_mint();
     pump_until(&app, "the second Mint and its finish", |a| {
         idle(a)

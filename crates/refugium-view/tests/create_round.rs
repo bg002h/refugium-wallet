@@ -59,7 +59,7 @@ a gap of 2,222 days: check `--height` and `--time` (`blocks` and `mediantime` in
 `bitcoin-cli getblockchaininfo`) or `--accept-tip`";
 
 const MINT_LINE: &str = "Refugium Wallet is minting the Refugium.";
-const RUN_LINE: &str = "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.";
+const RUN_LINE: &str = "Bitcoin Core is reading the chain for this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
 const SYNCING_10_OF_20: &str =
     "Your node is still syncing (block 10 of 20). Press Mint when it has caught up.";
 const CLEARED: &str = "Cleared: the Refugium changed. Paste this seat's key record again, exported at the path shown.";
@@ -2654,7 +2654,7 @@ fn survivor_toggle_kit_letter_guard() {
 // `<open save file>.tmp` must survive the save file's next save.
 #[test]
 fn xf_card_text_at_save_tmp_survives_autosave() {
-    use refugium_view::restore::scan_record::ConfigEnv;
+    use refugium_view::restore::config_dir::ConfigEnv;
     use refugium_view::saveload::file::{OsRandom, SaveServices, StdOps, SystemClock};
     use refugium_view::saveload::format::KdfParams;
     use refugium_view::saveload::model::{SaveDialog, SaveSession};
@@ -2795,9 +2795,9 @@ inside one `thresh`: one seed then supplies several of the signatures the path r
 quorum is weaker than it looks; pass `--same-seed` to accept";
 
 /// The Core calls the script got after its Connect's (getnetworkinfo,
-/// getblockchaininfo, listwallets).
+/// getblockchaininfo).
 fn calls_after_connect(sc: &ScriptedCore) -> Vec<Method> {
-    sc.calls().into_iter().skip(3).collect()
+    sc.calls().into_iter().skip(2).collect()
 }
 
 /// The `--same-seed` fixture: `2of3-heir`, Advanced (`preset` none), a
@@ -4892,7 +4892,7 @@ fn create_network_signet() {
     let reads = sc
         .events()
         .iter()
-        .skip(4)
+        .skip(3)
         .filter(|e| {
             matches!(
                 e,

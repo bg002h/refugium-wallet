@@ -43,10 +43,6 @@ serde_json = { version = "1.0.151", features = ["raw_value"] }
 # D23-7 (plan lane D23, "D23 crates and seams"): the PSBT's base64 is
 # decoded with the base64 crate at the version already in Cargo.lock.
 base64 = "0.23.1"
-# Erratum D24-E10 (PR D, lock diagnostics): the scan record's lock holder
-# names this computer. gethostname 1.1.0 is already in Cargo.lock (x11rb's),
-# so no crate new to the graph.
-gethostname = "1.1.0"
 # Save/load v0 (SL-2, SL-18 item 3, plan D-13): the file's key derivation,
 # seals, CSPRNG and secret hygiene. getrandom is the 0.3 line the lock already
 # carries for winit and ms-codec; unicode-normalization (NFKD) and zeroize are
@@ -67,9 +63,8 @@ zxcvbn = { version = "3.1.1", default-features = false }
 sha2 = { version = "0.10.9", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
-# Erratum D24-E10: `statfs` (is the config folder on a network file system?)
-# and, on macOS, `proc_pidinfo` (a lock holder's start time). The libc
-# already in Cargo.lock (mr-gui's), so no crate new to the graph.
+# `fsync`, `geteuid` and, on Linux, `memfd_create` (Create's working files, SPEC_no_trace 4.8).
+# The libc already in Cargo.lock (mr-gui's), so no crate new to the graph.
 libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]

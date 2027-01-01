@@ -347,11 +347,7 @@ pub enum Discovery {
 fn chain_matches(state: &NodeState) -> bool {
     matches!(
         state,
-        NodeState::Synced
-            | NodeState::Syncing { .. }
-            | NodeState::TipOld
-            | NodeState::WalletsDisabled
-            | NodeState::Pruned
+        NodeState::Synced | NodeState::Syncing { .. } | NodeState::TipOld | NodeState::Pruned
     )
 }
 

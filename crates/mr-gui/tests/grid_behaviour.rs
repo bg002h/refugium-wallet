@@ -112,15 +112,8 @@ const RPLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgd
 const RPLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
-const RN: &str = "watch-52f7710e";
 
-fn r_usable() -> serde_json::Value {
-    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-fn r_descriptors() -> Vec<serde_json::Value> {
+fn set_descs() -> Vec<String> {
     use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
@@ -147,26 +140,12 @@ fn r_descriptors() -> Vec<serde_json::Value> {
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| w.descriptor)
                 .collect()
         })
         .unwrap()
         .join()
         .unwrap()
-}
-
-fn set_descs() -> Vec<String> {
-    r_descriptors()
-        .into_iter()
-        .map(|d| d["desc"].as_str().unwrap().to_owned())
-        .collect()
-}
-
-fn tip() -> serde_json::Value {
-    json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
-        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
-    })
 }
 
 fn restore_step5(sc: &ScriptedCore) -> AppWindow {
@@ -188,42 +167,15 @@ fn restore_step5(sc: &ScriptedCore) -> AppWindow {
     app
 }
 
+/// A run that finds the two coins of [`common::two_coins`].
 fn script_run(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
-    );
-}
-
-fn script_read(sc: &ScriptedCore, trusted: &str, untrusted: &str) {
     let d = set_descs();
-    let utxo = |n: u64, amount: &str, parent: &str, conf: u64| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": {conf}, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.00150000", &d[0], 2),
-            utxo(2, "0.00050000", &d[1], 2)
-        ),
-    );
-    sc.reply_text(
-        Method::GetBalances,
-        &format!(
-            "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": {untrusted}, \"immature\": 0.00000000}}}}"
-        ),
-    );
+    sc.chain(common::chain_with(common::two_coins(
+        &d[0],
+        &d[1],
+        common::TIP,
+    )));
+    common::jobs(sc, 1);
 }
 
 fn watching(sc: &ScriptedCore) -> AppWindow {
@@ -259,7 +211,7 @@ fn dashboard_at(width: f32) -> AppWindow {
     common::quiet_settings_at(settings_dir());
     let sc = script();
     let app = watching(&sc);
-    script_read(&sc, "0.00200000", "0.00000000");
+    common::jobs(&sc, 1);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, width);
@@ -2132,7 +2084,7 @@ fn three(app: &AppWindow) {
     pump_until(app, "the grid", |_| true);
 }
 
-fn row_names(app: &AppWindow) -> Vec<String> {
+pub(crate) fn row_names(app: &AppWindow) -> Vec<String> {
     let g = app.global::<GridBridge>();
     let mut rows: Vec<_> = g.get_rows().iter().collect();
     rows.sort_by(|a, b| a.y.total_cmp(&b.y));
@@ -2721,7 +2673,7 @@ fn grp_drag_ghost_and_drop_line() {
 // ---- phases 4 and 5: banners, footer, key -----------------------------------------------------
 
 /// A read with a confirmed coin in wallet (0, 0) of epoch 0 (open) and a confirmed coin at slot 1 of the same cell.
-fn banner_read(main: bool, variant: bool) -> refugium_view::dashboard::grid::GridRead {
+pub(crate) fn banner_read(main: bool, variant: bool) -> refugium_view::dashboard::grid::GridRead {
     use refugium_view::dashboard::grid::GridCoin;
     let mut read = multi_read(&["Alpha", "Beta"], &[]);
     let coin = |n: usize, sats: u64| GridCoin {
@@ -2813,12 +2765,6 @@ fn grp_banner_on_screen() {
     pump_until(&app, "dismissed", |_| true);
     assert!(g.get_main_shown() && !g.get_var_shown(), "that banner only");
     assert_eq!(buttons_named(&app, "Dismiss").len(), 1);
-    let dir = settings_dir();
-    let text = std::fs::read_to_string(dir.join("grid-settings")).expect("persisted");
-    assert!(
-        text.contains("dismissed") && !text.contains("52f7710efc8c50c5"),
-        "hashed: {text}"
-    );
     // The same coins at the next read: still hidden.
     mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
     pump_until(&app, "the read", |_| true);
@@ -3424,24 +3370,6 @@ fn grid_tag_inside_wait_cell() {
         }
         assert!(seen > 0, "{width}: the wait cell shows a tag");
     }
-}
-
-/// A test process that reuses the pid of an earlier one (Windows does, fast) must not read the earlier one's saved
-/// order: the folder of the pid holds a stale "Your order" record, and the grid still starts in creation order.
-#[test]
-fn grid_stale_settings_do_not_leak() {
-    let stale = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
-    std::fs::create_dir_all(&stale).unwrap();
-    std::fs::write(
-        stale.join("grid-settings"),
-        "{\"refugia\":{\"a9385c498f3fdba652055541b73c79e88210951e1ad782507f0a013a61112b29\":\
-         {\"dismissed\":[],\"order\":\"yours\",\"yours\":[1,0,2]}},\"v\":1}",
-    )
-    .unwrap();
-    let app = dashboard_at(1440.0);
-    three(&app);
-    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
-    let _ = std::fs::remove_dir_all(&stale);
 }
 
 // ---- canvas-cmp-1122 fixes, PR A (grid): S-4, S-6 and the grid rides ---------------------------------------

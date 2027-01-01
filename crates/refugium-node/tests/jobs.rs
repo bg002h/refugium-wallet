@@ -30,7 +30,7 @@ const LINES: [(JobKind, &str); 7] = [
     ),
     (
         JobKind::Run,
-        "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.",
+        "Bitcoin Core is reading the chain for this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.",
     ),
     (JobKind::Mint, "Refugium Wallet is minting the Refugium."),
     (
@@ -138,13 +138,13 @@ fn job_ends_at_its_last_call_or_its_row() {
             "R8",
             JobKind::Run,
             vec![
-                Method::ListWallets,
-                Method::LoadWallet,
-                Method::GetWalletInfo,
+                Method::GetBlockHash,
+                Method::GetDescriptorActivity,
+                Method::GetBlockHeader,
             ],
             vec![
-                Answer::result(json!([])),
-                Answer::rpc_error(500, -4, "Wallet already loading."),
+                Answer::result(json!("00")),
+                Answer::rpc_error(500, -1, "failed"),
             ],
         ),
         (
@@ -400,12 +400,11 @@ fn node_states_table() {
     }
     // No other event changes the state.
     let others = [
-        ("R6", Reply::GoOnAtItem4),
         (
             "R8",
             Reply::CoreRefused {
-                method: Method::LoadWallet,
-                message: "Wallet already loading.".into(),
+                method: Method::GetDescriptorActivity,
+                message: "failed".into(),
             },
         ),
         (
@@ -742,7 +741,6 @@ fn connected_line_text() {
         info["blocks"] = json!(blocks);
         info["headers"] = json!(blocks);
         sc.reply(Method::GetBlockchainInfo, info);
-        sc.reply(Method::ListWallets, json!([]));
         let mut n = Node::new(Network::signet(), PathBuf::from("c"));
         n.connect_with(&sc.factory(), &FakeClock::new(), &|| PathBuf::from("c"))
             .unwrap();
@@ -771,8 +769,8 @@ fn connected_line_text() {
         "the latest Connect's tip"
     );
     assert_eq!(
-        synced_at(260_000, 999).connected_line().as_deref(),
-        Some("Connected to Bitcoin Core 26.0 on signet, synced to block 999.")
+        synced_at(290_000, 999).connected_line().as_deref(),
+        Some("Connected to Bitcoin Core 29.0 on signet, synced to block 999.")
     );
     assert_eq!(
         synced_at(290_100, 1_234_567).connected_line().as_deref(),

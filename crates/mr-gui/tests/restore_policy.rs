@@ -5,7 +5,9 @@
 //! --for-spend --as policy --keys <@0, @1> --seat-check <@0, @1>`.
 use super::*;
 use mr_gui::ui::PolicyBridge;
+use refugium_node::fake::FakeEvent;
 use refugium_view::balance::title::title_line;
+use refugium_view::local::fake::paid;
 
 const E0: &str = include_str!("goldens/policy_e0.txt");
 const E2: &str = include_str!("goldens/policy_e2.txt");
@@ -59,31 +61,21 @@ fn late_tip() -> serde_json::Value {
 
 /// The replies of one Balance read that finds one coin in each member (e, s) of `at`.
 fn money_in(sc: &ScriptedCore, at: &[(u64, usize)]) {
-    sc.reply(Method::GetBlockchainInfo, late_tip());
-    sc.reply(Method::GetWalletInfo, usable_at(at.len() as u64, LATE));
-    let coins: Vec<String> = at
-        .iter()
-        .enumerate()
-        .map(|(i, (e, s))| {
-            format!(
-                "{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00150000, \
-                 \"confirmations\": 2, \"parent_descs\": [{}]}}",
-                i + 1,
-                json!(descriptor(*e, *s))
-            )
-        })
-        .collect();
-    sc.reply_text(Method::ListUnspent, &format!("[{}]", coins.join(", ")));
-    sc.reply_text(
-        Method::GetBalances,
-        &format!(
-            "{{\"mine\": {{\"trusted\": {:.8}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}",
-            0.0015 * at.len() as f64
-        ),
-    );
-    for _ in at {
-        sc.reply(Method::GetTransaction, json!({ "blocktime": LATE_TIME }));
-    }
+    let coins = (1..)
+        .zip(at)
+        .map(|(n, (e, s))| coin(n, &descriptor(*e, *s)));
+    read(sc, coins.collect());
+}
+
+/// 0.00150000 to `descriptor`, in the first block after the late tip.
+fn coin(n: u32, descriptor: &str) -> FakeEvent {
+    paid(n, "0.00150000", descriptor, 3, Some(LATE + 1))
+}
+
+/// The replies of one Balance read two blocks after the late tip, with `coins`.
+fn read(sc: &ScriptedCore, coins: Vec<FakeEvent>) {
+    sc.chain(common::chain_at(LATE + 2, LATE_TIME, coins));
+    common::jobs_at(sc, 1, LATE + 2, LATE_TIME);
 }
 
 /// A wallet restored at the late tip, at Watching: epoch 2 takes deposits there.
@@ -101,7 +93,7 @@ fn watch(r: Rig) -> Rig {
     settle(app);
     app.global::<SaveLoadBridge>().invoke_save_press();
     pump_saved(app);
-    settle(app);
+    settle_read(app);
     assert!(common::has_label(app, "Watching"));
     r
 }
@@ -369,10 +361,10 @@ fn restored_wallets_copy_and_save_the_policy() {
 fn restored_wallets_policy_waits_for_the_amounts() {
     let r = late("policy-waits");
     let app = &r.app;
-    r.sc.reply(Method::GetBlockchainInfo, late_tip());
-    let mut scanning = usable_at(0, LATE);
-    scanning["scanning"] = json!({ "duration": 5, "progress": 0.25 });
-    r.sc.reply(Method::GetWalletInfo, scanning);
+    let mut syncing = late_tip();
+    syncing["blocks"] = json!(10);
+    syncing["headers"] = json!(20);
+    r.sc.reply(Method::GetBlockchainInfo, syncing);
     press_button(app, "Open your Refugium");
     settle(app);
     app.global::<ShellBridge>()
@@ -381,7 +373,7 @@ fn restored_wallets_policy_waits_for_the_amounts() {
     assert!(!b.get_show_enabled() && !b.get_copy_enabled() && !b.get_save_enabled());
     assert_eq!(
         b.get_reason(),
-        "Bitcoin Core is scanning this Refugium's wallet: 25 %. Press Recheck balance when it has finished."
+        "Your node is still syncing (block 10 of 20). Press Recheck balance when it has caught up."
     );
     money_in(&r.sc, &[(0, 0)]);
     app.global::<mr_gui::ui::BalanceBridge>().invoke_refresh();
@@ -401,8 +393,8 @@ const OPEN_KEY_CHECKS: [&str; 4] = [
     "be5581c0f2229f11:@3=sc:f5be-f06b-c62c-5544-ec21-2080-2856-299a",
 ];
 
-/// The export of [`OPEN_KEY_CARD`] at the late tip: how many descriptors, and wallet (0, 0)'s.
-fn open_key_export() -> (usize, String) {
+/// Wallet (0, 0)'s descriptor of [`OPEN_KEY_CARD`]'s export at the late tip.
+fn open_key_descriptor() -> String {
     use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
@@ -438,13 +430,11 @@ fn open_key_export() -> (usize, String) {
                 .result
                 .unwrap()
                 .1;
-            let first = all
-                .iter()
+            all.iter()
                 .find(|w| !w.change && w.label.starts_with("member (0, 0) "))
                 .unwrap()
                 .descriptor
-                .clone();
-            (all.len(), first)
+                .clone()
         })
         .unwrap()
         .join()
@@ -455,36 +445,10 @@ fn open_key_export() -> (usize, String) {
 /// now says who can spend now, once.
 #[test]
 fn restored_wallets_wait_page_names_a_key_that_can_spend_now() {
-    let name = "watch-be5581c0";
-    let named = |tx: u64| {
-        let mut v = usable_at(tx, LATE);
-        v["walletname"] = json!(name);
-        v
-    };
-    let (n, first) = open_key_export();
     let sc = ScriptedCore::new().synced(now());
     sc.reply(Method::GetBlockchainInfo, late_tip());
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    sc.reply(Method::CreateWallet, json!({ "name": name, "warning": "" }));
-    sc.reply(Method::GetWalletInfo, named(0));
-    sc.reply(Method::GetWalletInfo, named(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": name, "descriptors": [] }),
-    );
-    sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 300_000)));
-    sc.reply(
-        Method::GetBlockHeader,
-        json!({ "height": 300_000, "mediantime": TIP_TIME - 24_700 * 600 }),
-    );
-    sc.reply(Method::GetWalletInfo, named(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array((0..n).map(|_| json!({ "success": true })).collect()),
-    );
-    sc.reply(Method::GetWalletInfo, named(0));
-    common::observe_empty(&sc);
+    sc.chain(common::chain_at(LATE, LATE_TIME, Vec::new()));
+    common::jobs_at(&sc, 1, LATE, LATE_TIME);
     let r = rig_in("wait-open-key", sc);
     let app = &r.app;
     let b = app.global::<RestoreBridge>();
@@ -502,21 +466,7 @@ fn restored_wallets_wait_page_names_a_key_that_can_spend_now() {
     }
     let r = watch(r);
     let app = &r.app;
-    r.sc.reply(Method::GetBlockchainInfo, late_tip());
-    r.sc.reply(Method::GetWalletInfo, named(1));
-    r.sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00150000, \"confirmations\": 10, \"parent_descs\": [{}]}}]",
-            1,
-            json!(first)
-        ),
-    );
-    r.sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00150000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
-    r.sc.reply(Method::GetTransaction, json!({ "blocktime": LATE_TIME }));
+    read(&r.sc, vec![coin(1, &open_key_descriptor())]);
     press_button(app, "Open your Refugium");
     settle(app);
     page(app, 0);

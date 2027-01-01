@@ -14,14 +14,7 @@ use crate::cookie::Cookie;
 pub enum Method {
     GetNetworkInfo,
     GetBlockchainInfo,
-    ListWallets,
-    ListWalletDir,
-    LoadWallet,
-    CreateWallet,
-    ImportDescriptors,
-    RescanBlockchain,
     GetWalletInfo,
-    ListDescriptors,
     ListUnspent,
     GetTransaction,
     GetBalances,
@@ -34,6 +27,10 @@ pub enum Method {
     GetBlockHash,
     GetBlockHeader,
     ListSinceBlock,
+    GetDescriptorActivity,
+    GetTxOut,
+    GetRawTransaction,
+    UtxoUpdatePsbt,
 }
 
 impl Method {
@@ -42,14 +39,7 @@ impl Method {
         match self {
             Method::GetNetworkInfo => "getnetworkinfo",
             Method::GetBlockchainInfo => "getblockchaininfo",
-            Method::ListWallets => "listwallets",
-            Method::ListWalletDir => "listwalletdir",
-            Method::LoadWallet => "loadwallet",
-            Method::CreateWallet => "createwallet",
-            Method::ImportDescriptors => "importdescriptors",
-            Method::RescanBlockchain => "rescanblockchain",
             Method::GetWalletInfo => "getwalletinfo",
-            Method::ListDescriptors => "listdescriptors",
             Method::ListUnspent => "listunspent",
             Method::GetTransaction => "gettransaction",
             Method::GetBalances => "getbalances",
@@ -62,6 +52,10 @@ impl Method {
             Method::GetBlockHash => "getblockhash",
             Method::GetBlockHeader => "getblockheader",
             Method::ListSinceBlock => "listsinceblock",
+            Method::GetDescriptorActivity => "getdescriptoractivity",
+            Method::GetTxOut => "gettxout",
+            Method::GetRawTransaction => "getrawtransaction",
+            Method::UtxoUpdatePsbt => "utxoupdatepsbt",
         }
     }
 }
@@ -115,8 +109,7 @@ pub trait Core {
     /// positional parameters.
     fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult;
 
-    /// One call with named parameters (a JSON-RPC `params` object), as
-    /// `createwallet` takes them (UI §12.1 step 6 item 3).
+    /// One call with named parameters (a JSON-RPC `params` object).
     fn call_named(
         &mut self,
         wallet: Option<&str>,
@@ -138,37 +131,9 @@ pub trait Core {
     fn getblockchaininfo(&mut self) -> CallResult {
         self.call(None, Method::GetBlockchainInfo, vec![])
     }
-    /// `listwallets` (check 8; a run's first call).
-    fn listwallets(&mut self) -> CallResult {
-        self.call(None, Method::ListWallets, vec![])
-    }
-    /// `listwalletdir`.
-    fn listwalletdir(&mut self) -> CallResult {
-        self.call(None, Method::ListWalletDir, vec![])
-    }
-    /// `loadwallet`.
-    fn loadwallet(&mut self, params: Vec<Value>) -> CallResult {
-        self.call(None, Method::LoadWallet, params)
-    }
-    /// `createwallet`, with named parameters.
-    fn createwallet(&mut self, params: Map<String, Value>) -> CallResult {
-        self.call_named(None, Method::CreateWallet, params)
-    }
-    /// `importdescriptors`.
-    fn importdescriptors(&mut self, wallet: &str, params: Vec<Value>) -> CallResult {
-        self.call(Some(wallet), Method::ImportDescriptors, params)
-    }
-    /// `rescanblockchain`.
-    fn rescanblockchain(&mut self, wallet: &str, params: Vec<Value>) -> CallResult {
-        self.call(Some(wallet), Method::RescanBlockchain, params)
-    }
     /// `getwalletinfo`.
     fn getwalletinfo(&mut self, wallet: &str) -> CallResult {
         self.call(Some(wallet), Method::GetWalletInfo, vec![])
-    }
-    /// `listdescriptors`.
-    fn listdescriptors(&mut self, wallet: &str) -> CallResult {
-        self.call(Some(wallet), Method::ListDescriptors, vec![])
     }
     /// `listunspent`.
     fn listunspent(&mut self, wallet: &str, params: Vec<Value>) -> CallResult {

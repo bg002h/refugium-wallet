@@ -12,20 +12,18 @@ mod watch_support;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use base64::Engine;
 use mr_codec::api::Network as MrNetwork;
-use refugium_node::core::{Failure, Method};
-use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, SystemClock};
 use refugium_view::balance::{BalanceModel, ClockTime, RealAddressApi};
 use refugium_view::create::SaveResult;
 use refugium_view::restore::Step6State;
 use refugium_view::send::{self, SendModel};
 use regtest_support::*;
-use serde_json::{Map, Value, json};
-use watch_support::{N, model};
+use serde_json::Value;
+use watch_support::{SET_ID, model};
 
 const AT: ClockTime = ClockTime {
     hour: 14,
@@ -56,6 +54,28 @@ fn build(s: &mut Session, send: &mut SendModel, b: &BalanceModel) {
     send.finish_build(&mut s.node, done);
 }
 
+/// Opening Receive, on a `STACK_BYTES` thread.
+fn receive_read(s: &mut Session, b: &mut BalanceModel) {
+    let call = b.begin_receive(&s.m, &mut s.node).unwrap();
+    let mut core = s.core(call.values());
+    let done = std::thread::scope(|t| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(t, || {
+                refugium_view::balance::run_receive(
+                    call,
+                    core.as_mut(),
+                    &SystemClock,
+                    &RealAddressApi,
+                )
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    });
+    b.finish_receive(&s.m, &mut s.node, done);
+}
+
 /// A wallet of the test's own with 101 blocks mined to it; its address.
 fn funder(r: &Regtest) -> String {
     r.cli(&["createwallet", "funder"]);
@@ -64,24 +84,14 @@ fn funder(r: &Regtest) -> String {
     a
 }
 
-fn pay(r: &Regtest, to: &str, amount: &str) {
-    r.cli(&["-rpcwallet=funder", "sendtoaddress", to, amount]);
-}
-
-/// Wallet N's outputs with 1 confirmation or more, once it lists `n`.
-fn confirmed(r: &Regtest, n: usize) -> Vec<Value> {
-    let until = Instant::now() + Duration::from_secs(60);
-    loop {
-        let v: Value =
-            serde_json::from_str(&r.cli(&[&format!("-rpcwallet={N}"), "listunspent", "1"]))
-                .unwrap();
-        let list = v.as_array().unwrap().clone();
-        if list.len() >= n {
-            return list;
-        }
-        assert!(Instant::now() < until, "wallet N did not see {n} outputs");
-        std::thread::sleep(Duration::from_millis(100));
-    }
+/// Pay `amount` to `to`; the payment's output.
+fn pay(r: &Regtest, to: &str, amount: &str) -> (String, u64) {
+    let txid = r.cli(&["-rpcwallet=funder", "sendtoaddress", to, amount]);
+    let tx: Value = serde_json::from_str(&r.cli(&["getrawtransaction", &txid, "true"])).unwrap();
+    let outs = tx["vout"].as_array().unwrap();
+    let paid = outs.iter().find(|o| o["scriptPubKey"]["address"] == to);
+    let vout = paid.unwrap()["n"].as_u64().unwrap();
+    (txid, vout)
 }
 
 /// mr's address of the kept export's descriptor `i` at `index`, on regtest.
@@ -134,20 +144,12 @@ fn regtest_send_psbt_member_inputs_only() {
     // Member (0, 0) at its receive address and at its change address of
     // index 0; member (0, 1) at its receive address.
     let (recv0, change0, recv1) = (mr_addr(&s, 0, 0), mr_addr(&s, 1, 0), mr_addr(&s, 2, 0));
-    pay(&r, &recv0, "0.00100000");
-    pay(&r, &change0, "0.00050000");
+    let member00 = BTreeSet::from([
+        pay(&r, &recv0, "0.00100000"),
+        pay(&r, &change0, "0.00050000"),
+    ]);
     pay(&r, &recv1, "0.00300000");
     r.cli(&["generatetoaddress", "1", &fa]);
-    let all = confirmed(&r, 3);
-    let member00: Vec<Value> = all
-        .iter()
-        .filter(|o| {
-            let a = o["address"].as_str().unwrap();
-            a == recv0 || a == change0
-        })
-        .cloned()
-        .collect();
-    assert_eq!(member00.len(), 2);
 
     let mut b = BalanceModel::new();
     balance_read(&mut s, &mut b);
@@ -178,7 +180,7 @@ fn regtest_send_psbt_member_inputs_only() {
     let vin = d["tx"]["vin"].as_array().unwrap();
     assert_eq!(
         outpoints(vin),
-        outpoints(&member00),
+        member00,
         "only member (0, 0)'s inputs, the change-chain output among them"
     );
     // The change: member (0, 0)'s change chain at its first unused index (1).
@@ -219,7 +221,6 @@ fn regtest_send_everything_no_change() {
     let fa = funder(&r);
     pay(&r, &mr_addr(&s, 0, 0), "0.00100000");
     r.cli(&["generatetoaddress", "1", &fa]);
-    confirmed(&r, 1);
 
     let mut b = BalanceModel::new();
     balance_read(&mut s, &mut b);
@@ -251,87 +252,66 @@ fn regtest_send_everything_no_change() {
     assert_eq!(d["tx"]["vout"].as_array().unwrap().len(), 1);
 }
 
+/// The rule itself (SPEC_no_trace 1): Connect, Restore, Balance, Receive and a Build, and then Bitcoin
+/// Core's own log and folders tell nothing of this Refugium. The test makes no wallet in this node:
+/// Core logs a wallet's payments with their txid.
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
-fn regtest_amount_strings_accepted() {
-    let Some(r) = Regtest::start("send-strings") else {
+fn regtest_nt_leaves_nothing() {
+    let Some(r) = Regtest::start("leaves-nothing") else {
         return;
     };
+    let wallets = || {
+        let mut names: Vec<String> = std::fs::read_dir(r.datadir.join("regtest/wallets"))
+            .map(|d| {
+                d.map(|e| e.unwrap().file_name().into_string().unwrap())
+                    .collect()
+            })
+            .unwrap_or_default();
+        names.sort();
+        (names, r.cli(&["listwalletdir"]), r.cli(&["listwallets"]))
+    };
+    let before = wallets();
     let mut s = first_session(&r);
-    let fa = funder(&r);
-    pay(&r, &mr_addr(&s, 0, 0), "1.00000000");
-    r.cli(&["generatetoaddress", "1", &fa]);
-    let utxo = confirmed(&r, 1)[0].clone();
-    let to = r.cli(&["-rpcwallet=funder", "getnewaddress"]);
-    let change = mr_addr(&s, 1, 0);
+    let ours = mr_addr(&s, 0, 0);
+    let mined: Value = serde_json::from_str(&r.cli(&["generatetoaddress", "1", &ours])).unwrap();
+    let block = r.cli(&["getblock", mined[0].as_str().unwrap()]);
+    let block: Value = serde_json::from_str(&block).unwrap();
+    let txid = block["tx"][0].as_str().unwrap().to_owned();
+    r.mine(100);
 
-    // `walletcreatefundedpsbt` as Send calls it, on wallet N, with this
-    // output amount and fee rate (each as given: a JSON string, or a number).
-    let mut call = |amount: Value, fee: Value| -> Result<(), String> {
-        let ticket = s.node.begin_job(JobKind::Build).unwrap();
-        let mut core = s.core(ticket.values());
-        let mut p = Map::new();
-        p.insert(
-            "inputs".into(),
-            json!([{ "txid": utxo["txid"], "vout": utxo["vout"] }]),
-        );
-        p.insert("outputs".into(), json!([{ to.as_str(): amount }]));
-        p.insert("locktime".into(), json!(0));
-        p.insert(
-            "options".into(),
-            json!({ "add_inputs": false, "changeAddress": change, "fee_rate": fee,
-                    "replaceable": true }),
-        );
-        p.insert("bip32derivs".into(), json!(true));
-        let res = core.call_named(Some(N), Method::WalletCreateFundedPsbt, p);
-        s.node.abandon(ticket);
-        match res {
-            Ok(_) => Ok(()),
-            Err(Failure::Rpc { message, .. }) => Err(message),
-            Err(f) => panic!("{f:?}"),
+    let mut b = BalanceModel::new();
+    balance_read(&mut s, &mut b);
+    receive_read(&mut s, &mut b);
+    let mut send = SendModel::new();
+    assert!(send.choose_from(&b, &s.m, &s.node, 0));
+    assert!(!send.edit_pay_to("bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080"));
+    assert!(!send.edit_amount("0.5"));
+    assert!(!send.edit_fee("2"));
+    build(&mut s, &mut send, &b);
+    let v = send.view(&b, &s.m, &s.node, Duration::ZERO);
+    assert!(v.review.is_some(), "{:?} {:?}", v.result, v.shown);
+
+    // What a reader of Core's files would look for: this program's name for the Refugium, its set id,
+    // its payment, and the addresses and scripts of each chain's first five indexes.
+    let mut marks = vec!["watch-".to_owned(), SET_ID[..8].to_owned(), txid];
+    let kept = s.m.kept(&s.node).unwrap();
+    for d in &kept.descriptors {
+        for a in mr_codec::export::addresses(&d.descriptor, [0, 4], MrNetwork::Regtest).unwrap() {
+            let a: Value = serde_json::from_str(&r.cli(&["validateaddress", &a])).unwrap();
+            marks.push(a["address"].as_str().unwrap().to_owned());
+            marks.push(a["scriptPubKey"].as_str().unwrap().to_owned());
         }
-    };
-
-    // Accepted, as §12.3 "Amounts" lists them.
-    for fee in ["1.5", "1.234", "1.500", "1000.000"] {
-        assert_eq!(call(json!("0.00150000"), json!(fee)), Ok(()), "fee {fee}");
     }
-    // Refused with "Invalid amount".
-    let refused = |r: Result<(), String>, case: &str| {
-        let m = r.expect_err(case);
-        assert!(m.contains("Invalid amount"), "{case}: {m}");
-    };
-    refused(
-        call(json!(0.1_f64 + 0.2_f64), json!("1.500")),
-        "0.30000000000000004 (an f64 sum)",
-    );
-    refused(call(json!("0.001500001"), json!("1.500")), "0.001500001");
-    refused(call(json!("00.00150000"), json!("1.500")), "00.00150000");
-    for fee in ["1.2345", "007", "1,5", " 1.5"] {
-        refused(
-            call(json!("0.00150000"), json!(fee)),
-            &format!("fee {fee:?}"),
-        );
+    assert_eq!(wallets(), before);
+    drop((s, b, send));
+    r.stop();
+    let log = std::fs::read_to_string(r.datadir.join("regtest/debug.log")).unwrap();
+    assert!(log.contains("UpdateTip"), "the log is the node's");
+    for m in &marks {
+        assert!(!log.contains(m.as_str()), "debug.log holds {m}");
     }
-    // Send's own strings for the same values are accepted.
-    assert_eq!(
-        call(
-            json!(send::amount_string(30_000_000)),
-            json!(send::fee_string(send::parse_fee("007").unwrap()))
-        ),
-        Ok(()),
-        "\"0.30000000\" at \"7.000\""
-    );
-    assert_eq!(
-        call(
-            json!(send::amount_string(send::parse_amount("0.0015").unwrap())),
-            json!(send::fee_string(send::parse_fee("1.5").unwrap()))
-        ),
-        Ok(()),
-        "\"0.00150000\" at \"1.500\""
-    );
 }
-
 // ---- FIX_xr_send_change_refuge: a card with two refuges ----------------------------
 
 /// Two refuges on one card, minted by `mr create` (mnemonic-refugium fe4e09b8,
@@ -355,8 +335,9 @@ const TWO_SC: [&str; 4] = [
     "4bd0732aa9c679de:@3=sc:7215-771c-6e5a-13c6-43bc-649c-c937-bd27",
 ];
 
-/// A session on [`TWO`] that reaches Watching by an import.
+/// A session on [`TWO`] that reaches Watching.
 fn two_refuge_session(r: &Regtest) -> Session {
+    assert!(Network::regtest().bind_session());
     let mut node = Node::new(Network::regtest(), r.cookie());
     node.edit_port(&r.rpc_port.to_string());
     node.edit_cookie_file(r.cookie().to_str().unwrap());
@@ -369,7 +350,7 @@ fn two_refuge_session(r: &Regtest) -> Session {
     };
     s.connect();
     s.check();
-    s.watch_through();
+    s.watch();
     assert_eq!(
         s.state(),
         Step6State::Watching,
@@ -377,21 +358,6 @@ fn two_refuge_session(r: &Regtest) -> Session {
         s.m.step6(&s.node, Duration::ZERO).lines
     );
     s
-}
-
-/// Wallet `w`'s outputs with 1 confirmation or more, once it lists `n`.
-fn confirmed_in(r: &Regtest, w: &str, n: usize) {
-    let until = Instant::now() + Duration::from_secs(60);
-    loop {
-        let v: Value =
-            serde_json::from_str(&r.cli(&[&format!("-rpcwallet={w}"), "listunspent", "1"]))
-                .unwrap();
-        if v.as_array().unwrap().len() >= n {
-            return;
-        }
-        assert!(Instant::now() < until, "wallet {w} did not see {n} outputs");
-        std::thread::sleep(Duration::from_millis(100));
-    }
 }
 
 /// s10 C-1 (Brian 2026-11-11: change stays in its refuge): a partial spend
@@ -425,7 +391,6 @@ fn regtest_send_change_stays_in_its_refuge() {
     let fa = funder(&r);
     pay(&r, &mr_addr(&s, 2, 0), "0.01000000");
     r.cli(&["generatetoaddress", "1", &fa]);
-    confirmed_in(&r, &kept.wallet, 1);
 
     let mut b = BalanceModel::new();
     balance_read(&mut s, &mut b);

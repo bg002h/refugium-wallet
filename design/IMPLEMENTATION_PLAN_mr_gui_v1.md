@@ -1611,6 +1611,8 @@ crash-dump control; a check that the portal folder and file choosers still open 
 
 **A5c. Save-file tiers.** The save file's layout has a section reserved for tier 2, private key material under a second password (SPEC_save_file_tiers_v0_2). Depends: A5a, Brian. Done when: its spec's rows pass.
 
+**A5d. No trace.** Refugium Wallet makes no wallet in Bitcoin Core and keeps what it reads in the save file only (SPEC_no_trace_v0_2). Depends: A5a, gate M0. Done when: its spec's rows pass.
+
 **A6. Payload manifest and digest.** From the minted strings: the ordered manifest, the
 cut at card boundaries (never splitting a card, chunked cards included), the 255-record
 cap, the digest computed through `pack` → `open` → `public_data_hash` and refused if it
@@ -3839,7 +3841,7 @@ Regtest rows, `crates/refugium-view/tests/regtest_send.rs` (`#[ignore]`; PMD-1):
 |---|---|---|---|
 | `regtest_send_psbt_member_inputs_only` | SND-11, SND-13, SND-14; plan review r3 tests I-4 | fund member (0, 0) at its receive address and at its change address of index 0, build, save; `decodepsbt` of the saved file shows only that member's inputs, the change-chain output among them, the change at member (0, 0)'s change chain, `bip32_derivs` present | inputs matched against the receive descriptor alone (the change-chain output missing) |
 | `regtest_send_everything_no_change` | SND-11 | one output, no change || "Send everything" without `subtractFeeFromOutputs` (Core refuses: the inputs do not cover the fee) |
-| `regtest_amount_strings_accepted` | SND-7 | the spec's accepted and refused strings, run against Core 31.1 exactly as §12.3 "Amounts" lists them || amounts sent as JSON numbers built through `f64` (`0.30000000000000004`, which Core answers "Invalid amount") |
+| `regtest_amount_strings_accepted` (gone with A5d) | SND-7 | the spec's accepted and refused strings, run against Core 31.1 exactly as §12.3 "Amounts" lists them || amounts sent as JSON numbers built through `f64` (`0.30000000000000004`, which Core answers "Invalid amount") |
 
 GREEN: every row passes. Commits: RED; GREEN; fold.
 
@@ -4123,7 +4125,7 @@ has at least one test; the totals are under the table.
 | Send (§12.3) | SND-4 | `send_payto_invalid` (D23-7); `send_payto_checked_by_build_only` (D23-7); `send_payto_trim` (D23-7) |
 | Send (§12.3) | SND-5 | `send_amount_field` (D23-7); `send_everything` (D23-7) |
 | Send (§12.3) | SND-6 | `send_fee_field` (D23-7) |
-| Send (§12.3) | SND-7 | `send_amount_strings` (D23-7); `regtest_amount_strings_accepted` (D23-7) |
+| Send (§12.3) | SND-7 | `send_amount_strings` (D23-7); `regtest_amount_strings_accepted` (D23-7) (gone with A5d) |
 | Send (§12.3) | SND-8 | `send_payto_getaddressinfo_on_n` (D23-7); `send_payto_ismine_warning` (D23-7) |
 | Send (§12.3) | SND-9 | `send_payto_invalid` (D23-7); `send_build_enabled` (D23-7); `send_build_order` (D23-7); `send_fields_after_error` (D23-7); `send_build_sum_changed` (D23-7); `send_change_drops_psbt` (D23-7); `send_node_not_reachable_drops_unsaved` (D23-7) |
 | Send (§12.3) | SND-10 | `send_build_order` (D23-7); `send_change_address` (D23-7) |
@@ -4543,6 +4545,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | A5a | A0 |
 | A5b | A0, M0d, A5a |
 | A5c | A5a, Brian |
+| A5d | A5a, gate M0 of SPEC_no_trace_v0_2 (passed 2026-12-30) |
 | A8 | A0 |
 | A6 | A0, E1, E2, M0b |
 | A7 | A0, M-1 |
@@ -4566,7 +4569,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | U4 | G, U1, S2, S4, S5, S6, U0 |
 | U5 | G, U1, A11, M0g, U0 |
 | U6 | G, U1, A2, A4, A9, M0g, U0 |
-| R1 | U1 to U6, U0, A0, A0d, §9 item 4, O-10 (§9 item 1), A5c, Brian |
+| R1 | U1 to U6, U0, A0, A0d, §9 item 4, O-10 (§9 item 1), A5c, A5d, Brian |
 | R2 | R1, S7, S4, S5, S6, F9b, E3b, U0, U3 to U6, M0e or fallback, S7b, Brian |
 | R3 | R2, S7b, Brian |
 | R4 | R3, S7, Brian |

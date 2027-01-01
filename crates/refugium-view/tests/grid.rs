@@ -1684,7 +1684,7 @@ fn grp_ring_cases() {
 // ---- step 3.1: orders and the settings file -------------------------------------------------
 
 use refugium_view::dashboard::grid::order::{Order, OrderState};
-use refugium_view::dashboard::grid::settings::{Record, Store, dismissed_entry, key};
+use refugium_view::dashboard::grid::settings::dismissed_entry;
 
 /// GR-9.1: Soonest to open: a refuge with no coins last, ties in creation order; Largest balance by row total.
 #[test]
@@ -1789,160 +1789,6 @@ fn grid_new_refuge_joins_end() {
         vec![1, 0, 2],
         "a repeat or an unknown index is dropped"
     );
-}
-
-fn scratch(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("grid-settings-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    if let Err(e) = std::fs::create_dir_all(&d) {
-        panic!("a scratch folder: {e}");
-    }
-    d
-}
-
-/// GR-9.8, GR-21 item 6: Your order survives a reopen; the file holds neither the set id nor a refuge name in clear;
-/// it parses as the JSON of GR-21 item 6 under SHA-256("refugium-grid\n" + the set id); a file that does not parse
-/// reads as absent and is replaced at the next write.
-#[test]
-fn grid_order_remembered_hashed() {
-    let dir = scratch("hashed");
-    let set_id = "52f7710efc8c50c5";
-    let mut st = Store::open(Some(&dir));
-    st.set(
-        set_id,
-        Record {
-            order: Order::Yours,
-            yours: vec![2, 0, 1],
-            dismissed: vec![],
-        },
-    );
-    let again = Store::open(Some(&dir));
-    let r = again.record(set_id);
-    assert_eq!(r.order, Order::Yours);
-    assert_eq!(r.yours, vec![2, 0, 1]);
-    let text = std::fs::read_to_string(dir.join("grid-settings")).expect("the file");
-    assert!(!text.contains(set_id), "no set id in clear");
-    for name in ["Family vault", "Long horizon", "Rainy-day refuge"] {
-        assert!(!text.contains(name), "no refuge name in clear");
-    }
-    let v: serde_json::Value = serde_json::from_str(&text).expect("JSON");
-    assert_eq!(v["v"], 1);
-    assert_eq!(v["refugia"][key(set_id)]["order"], "yours");
-    assert_eq!(
-        v["refugia"][key(set_id)]["yours"],
-        serde_json::json!([2, 0, 1])
-    );
-    // The key is SHA-256("refugium-grid\n" + set id), lowercase hex.
-    assert_eq!(key(set_id).len(), 64);
-    assert!(
-        key(set_id)
-            .chars()
-            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
-    );
-    // A file that does not parse is absent, and replaced at the next write.
-    std::fs::write(dir.join("grid-settings"), "{ not json").expect("write");
-    let mut st = Store::open(Some(&dir));
-    assert_eq!(st.record(set_id), Record::default(), "absent");
-    st.set(
-        set_id,
-        Record {
-            order: Order::Largest,
-            ..Record::default()
-        },
-    );
-    let text = std::fs::read_to_string(dir.join("grid-settings")).expect("the file");
-    assert!(
-        serde_json::from_str::<serde_json::Value>(&text).is_ok(),
-        "replaced"
-    );
-    assert_eq!(Store::open(Some(&dir)).record(set_id).order, Order::Largest);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// GR-21 item 6: written as `.tmp`, flush, rename; failures silent; a write keeps the other Refugia's records; a file
-/// with another `v` is absent; a txid in the dismissed hash is hex; a folder the `.tmp` cannot be created in leaves the
-/// choice applying for the session, nothing shown, nothing panicking, no file.
-#[test]
-fn grp_settings_file_robustness() {
-    let dir = scratch("robust");
-    let (a, b) = ("52f7710efc8c50c5", "aaaaaaaaaaaaaaaa");
-    let mut st = Store::open(Some(&dir));
-    st.set(
-        a,
-        Record {
-            order: Order::Soonest,
-            yours: vec![1, 0],
-            dismissed: vec![dismissed_entry(a, &"ab".repeat(32), 1)],
-        },
-    );
-    assert!(
-        !dir.join("grid-settings.tmp").exists(),
-        "the .tmp is renamed away"
-    );
-    let mut other = Store::open(Some(&dir));
-    // This process has already read A when another changes it. Its write
-    // to B must leave the new value of A alone.
-    st.set(
-        a,
-        Record {
-            order: Order::Largest,
-            ..st.record(a)
-        },
-    );
-
-    other.set(
-        b,
-        Record {
-            order: Order::Largest,
-            ..Record::default()
-        },
-    );
-    let newer = Store::open(Some(&dir));
-    assert_eq!(newer.record(a).order, Order::Largest);
-    assert_eq!(newer.record(b).order, Order::Largest);
-    st.set(
-        a,
-        Record {
-            order: Order::Soonest,
-            ..st.record(a)
-        },
-    );
-    let both = Store::open(Some(&dir));
-    assert_eq!(
-        both.record(a).order,
-        Order::Soonest,
-        "a write keeps the other Refugia's records"
-    );
-    assert_eq!(both.record(b).order, Order::Largest);
-    let e = dismissed_entry(a, &"ab".repeat(32), 1);
-    assert_eq!(e.len(), 64);
-    assert!(
-        e.chars()
-            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
-        "hex"
-    );
-    assert_ne!(e, dismissed_entry(a, &"ab".repeat(32), 2));
-    // Another `v`: absent.
-    std::fs::write(dir.join("grid-settings"), r#"{"v":2,"refugia":{}}"#).expect("write");
-    assert_eq!(Store::open(Some(&dir)).record(a), Record::default());
-    // A folder path through a regular file: the choice applies for the session, no file, no panic.
-    let file = dir.join("a-file");
-    std::fs::write(&file, "x").expect("write");
-    let mut st = Store::open(Some(&file.join("sub")));
-    st.set(
-        a,
-        Record {
-            order: Order::Largest,
-            ..Record::default()
-        },
-    );
-    assert_eq!(
-        st.record(a).order,
-        Order::Largest,
-        "applies for the session"
-    );
-    assert!(!file.join("sub").exists(), "no file appears");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 // ---- step 4.1: the arrival banners ----------------------------------------------------------
@@ -2677,26 +2523,15 @@ fn grp_banner_texts_and_set() {
         1,
         "the unlisted coin leaves the set"
     );
-    // The settings write failing: the dismissal still hides the banner for the session.
-    let dir = scratch("banner-write");
-    let file = dir.join("a-file");
-    std::fs::write(&file, "x").expect("write");
-    let mut st = Store::open(Some(&file.join("sub")));
-    st.set(
-        &fx.read.set_id,
-        Record {
-            dismissed: both.clone(),
-            ..Record::default()
-        },
+    // A dismissed entry is a hash in lowercase hex, another one for each output (GR-21 item 6).
+    let e = dismissed_entry("52f7710efc8c50c5", &"ab".repeat(32), 1);
+    assert_eq!(e.len(), 64);
+    assert!(
+        e.chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
+        "hex"
     );
-    let kept = st.record(&fx.read.set_id).dismissed;
-    assert_eq!(kept, both, "applies for the session");
-    assert_eq!(
-        banners(&fx.read, &kept),
-        Default::default(),
-        "nothing is shown"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_ne!(e, dismissed_entry("52f7710efc8c50c5", &"ab".repeat(32), 2));
 }
 
 /// W-A1 (architect ruling): Move forward has a target per cell: cell (2, 1) with d = 1 targets

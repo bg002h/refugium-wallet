@@ -65,19 +65,14 @@ fn left_wallet_check() {
     }
 }
 
-/// The run's end: to Watching, or to the wallet-file screen (`screen`), which nobody can answer
-/// once the wallet is left.
-fn run(left: bool, screen: bool) -> (RestoreModel, Node, ScriptedCore) {
+/// The run's end.
+fn run(left: bool) -> (RestoreModel, Node, ScriptedCore) {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
     let call = m.begin_watch(&mut node).unwrap();
     open_other(&mut m, left);
-    if screen {
-        to_screen(&sc);
-    } else {
-        script_import_run(&sc);
-    }
+    script_run(&sc);
     let mut progress = Vec::new();
     let done = run_watch(call, &mut sc.clone(), &CLOCK, &mut |p| progress.push(p));
     for p in progress {
@@ -89,16 +84,11 @@ fn run(left: bool, screen: bool) -> (RestoreModel, Node, ScriptedCore) {
 
 #[test]
 fn left_wallet_scan() {
-    let (m, node, _) = run(false, false);
+    let (m, node, _) = run(false);
     assert_eq!(m.amounts(&node), Amounts::Watching);
     assert!(m.wallet_state().is_some_and(|w| w.birth.is_some()));
-    let (m, node, _) = run(true, false);
+    let (m, node, _) = run(true);
     untouched("a scan", &m, &node);
-
-    let (_, node, _) = run(false, true);
-    assert_eq!(node.running(), Some(JobKind::Run), "it waits for an answer");
-    let (m, node, _) = run(true, true);
-    untouched("a run at the wallet-file screen", &m, &node);
 }
 
 /// The catch-up, the rescan and "Nothing is missing" change the held wallet's own state: a wallet
@@ -124,7 +114,7 @@ fn left_wallet_scan_of_creates_finish() {
     let call = m.begin_watch(&mut node).unwrap();
     // The header's Close ends Create's wallet while Bitcoin Core still scans for it.
     m.release_held();
-    script_import_run(&sc);
+    script_run(&sc);
     let done = run_watch(call, &mut sc.clone(), &CLOCK, &mut |_| {});
     m.finish_run(&mut node, done);
     untouched("the scan of Create's finish", &m, &node);
@@ -341,7 +331,7 @@ fn deep_read_the_same_file_opened_twice() {
     let call = m.begin_watch(&mut node).unwrap();
     m.clear();
     assert!(m.from_draft(&file));
-    script_import_run(&sc);
+    script_run(&sc);
     let done = run_watch(call, &mut sc.clone(), &CLOCK, &mut |_| {});
     m.finish_run(&mut node, done);
     assert_eq!(m.to_draft(), file);
@@ -350,7 +340,7 @@ fn deep_read_the_same_file_opened_twice() {
     sc.clear();
     check_fast(&mut m, &mut node, &sc);
     let call = m.begin_watch(&mut node).unwrap();
-    script_import_run(&sc);
+    script_run(&sc);
     let done = run_watch(call, &mut sc.clone(), &CLOCK, &mut |_| {});
     m.finish_run(&mut node, done);
     assert_eq!(m.amounts(&node), Amounts::Watching, "its own scan counts");

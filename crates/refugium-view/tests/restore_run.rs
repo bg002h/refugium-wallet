@@ -1,6 +1,6 @@
 //! Plan lane D23, D23-5, `restore_run.rs`: UI spec §12.1's table "Step 6's
-//! run state", one test per row (E1 to E9, E11 to E14, E18, E20, E22 to E26,
-//! E29, E30, E33, E34), the session facts and two journeys. Each test sets
+//! run state", one test per row (E1 to E6, E13, E18, E22 to E26,
+//! E29, E33, E34), the session facts and two journeys. Each test sets
 //! the row's Before, applies its Event, and asserts its After, its screen and
 //! text, the session facts, and steps 5 and 6's results; one case per
 //! alternative of its Before and Event, named in each assertion message, and
@@ -15,17 +15,19 @@
 
 mod watch_support;
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use refugium_node::core::{Failure, Method};
-use refugium_node::fake::{Event, ScriptedCore};
-use refugium_node::job::{JobKind, JobRun, RUN_WAITS_LINE};
+use refugium_node::fake::ScriptedCore;
+use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{Node, NodeState};
 use refugium_node::reply::{Reason, Reply};
 use refugium_view::create::CreateModel;
 use refugium_view::mr_panel;
+use refugium_view::restore::config_dir::{ConfigEnv, ConfigOs, config_dir};
 use refugium_view::restore::{self, Amounts, RestoreModel, Step5State, Step6State};
-use serde_json::{Value, json};
+use serde_json::Value;
 use watch_support::*;
 
 const Z: Duration = Duration::ZERO;
@@ -39,20 +41,6 @@ fn watch_action(m: &RestoreModel, node: &Node) -> restore::Action {
     assert_eq!(s.state, Step6State::Ready);
     assert_eq!(labels(&s), ["Watch this Refugium"]);
     s.actions[0].clone()
-}
-
-fn imports(sc: &ScriptedCore) -> Vec<usize> {
-    sc.events()
-        .into_iter()
-        .filter_map(|e| match e {
-            Event::Call {
-                method: Method::ImportDescriptors,
-                params,
-                ..
-            } => params[0].as_array().map(Vec::len),
-            _ => None,
-        })
-        .collect()
 }
 
 /// Steps 5 and 6's results are cleared, as row E1: no step 5 result, step 6
@@ -73,16 +61,6 @@ fn fail_or_reply(sc: &ScriptedCore, method: Method, r: Result<Value, Failure>) {
         Ok(v) => sc.reply(method, v),
         Err(f) => sc.fail(method, f),
     };
-}
-
-fn import_failed(sc: &ScriptedCore) {
-    listed(sc);
-    items_4_5(sc, &[]);
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        json!([{ "success": false, "error": { "code": -5, "message": "no" } }]),
-    );
 }
 
 fn refuse(code: i64, message: &str) -> Failure {
@@ -110,7 +88,6 @@ fn run_e01_input_change_clears_results() {
             "{case}: §12.2's check-again text"
         );
         assert_eq!(m.session_setup(), Some(SET_ID), "{case}: unchanged");
-        assert!(m.scanned(&node), "{case}: \"scanned\" unchanged");
     }
     // Violated: a job runs, the fields are disabled (row E2).
     let (m, mut node, _sc) = watching_fast();
@@ -169,11 +146,7 @@ fn run_e02_open_step_during_job_disabled() {
                 sc.clear();
             }
             JobKind::Run => {
-                listed(&sc);
-                let go = sc.hold();
-                items_4_5(&sc, &desc_texts(&descriptors()));
-                let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-                live.wait_call(&sc, Method::GetWalletInfo, &mut m, Z);
+                let (go, live) = held_run(&mut m, &mut node, &sc, 0, |m, n| m.begin_watch(n));
                 assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 go.send(()).unwrap();
                 live.finish(&mut m, &mut node, Z);
@@ -200,32 +173,8 @@ fn run_e02_open_step_during_job_disabled() {
             }
         }
     }
-    // A run waiting at item 3's screen: it waits for that screen's answer;
-    // step 6 shows the screen again when opened.
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    to_screen(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
-    let calls = sc.calls().len();
-    // Nothing runs while it waits, so the Run's line says what the holder
-    // does next (D24-E5, walk1 M-2).
-    assert_open_disabled(
-        "a run at item 3's screen",
-        &mut m,
-        &node,
-        JobKind::Run,
-        RUN_WAITS_LINE,
-    );
-    assert!(m.open_step(6));
-    let s = m.step6(&node, Z);
-    assert_eq!(s.state, Step6State::WalletFile, "the screen again");
-    assert_eq!(s.lines, [WALLET_FILE, WALLET_FILE_NEXT]);
-    assert_eq!(sc.calls().len(), calls, "no call while it waits");
     // Violated: no job runs (row E3): the fields are enabled.
-    assert!(m.back_at_wallet_file(&mut node));
-    assert_eq!(node.job_line(), None, "the run ended: no line");
+    assert_eq!(node.job_line(), None, "no job: no line");
     assert!(m.open_step(3));
     assert!(m.inputs_gate(&node).enabled, "violated: no job");
 }
@@ -246,13 +195,12 @@ fn run_e03_open_step_no_job() {
     let w = watch_action(&m, &node);
     assert!(w.gate.enabled, "no run yet: {:?}", w.gate.reason);
     // After a run: its state.
-    import_failed(&sc);
-    watch(&mut m, &mut node, &sc);
+    end_run(&mut m, &mut node, &sc, "Core refused");
     assert!(m.open_step(2));
     assert!(m.open_step(6));
     let s = m.step6(&node, Z);
-    assert_eq!(s.state, Step6State::ImportFailed, "the latest run's state");
-    assert_eq!(labels(&s), ["Try again"]);
+    assert_eq!(s.state, Step6State::CoreRefused, "the latest run's state");
+    assert_eq!(labels(&s), ["Retry"]);
     // A new Check: no run has started since step 5's results.
     check_fast(&mut m, &mut node, &sc);
     assert!(m.open_step(6));
@@ -307,9 +255,7 @@ fn run_e04_check() {
         Amounts::Watching,
         "with: Balance keeps the kept results"
     );
-    listed(&sc);
-    items_4_5(&sc, &desc_texts(&descriptors()[..4]));
-    watch(&mut m, &mut node, &sc);
+    watched(&mut m, &mut node);
     assert_eq!(
         m.kept(&node).unwrap().descriptors.len(),
         4,
@@ -345,8 +291,7 @@ fn run_e05_watch_this_setup() {
             let first = setup != "no session's setup yet";
             if first {
                 check_fast(&mut m, &mut node, &sc);
-                script_import_run(&sc);
-                watch(&mut m, &mut node, &sc);
+                watched(&mut m, &mut node);
                 assert_eq!(m.session_setup(), Some(SET_ID));
             }
             check_other(&mut m, &mut node, &sc, &api);
@@ -358,24 +303,11 @@ fn run_e05_watch_this_setup() {
             assert_eq!(m.step5(&node).state, want, "{case}");
             let w = watch_action(&m, &node);
             assert!(w.gate.enabled, "{case}: {:?}", w.gate.reason);
-            let before = sc.calls().len();
-            let go = sc.hold();
-            if first {
-                script_watching_run(&sc);
-            } else {
-                script_rescan_run(&sc);
-            }
-            let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-            live.wait_call(&sc, Method::ListWallets, &mut m, Z);
+            let (go, live) = held_run(&mut m, &mut node, &sc, 0, |m, n| m.begin_watch(n));
             assert_eq!(
                 node.running(),
                 Some(JobKind::Run),
                 "{case}: a run in progress"
-            );
-            assert_eq!(
-                calls_from(&sc, before),
-                [Method::ListWallets],
-                "{case}: at item 2"
             );
             assert_eq!(m.step6(&node, Z).state, Step6State::InProgress, "{case}");
             let kept = m.kept(&node).expect("kept results");
@@ -448,31 +380,15 @@ fn run_e29_other_setup() {
     assert!(m.watch_gate(&node).enabled, "violated: the same set id");
 }
 
-// ---- E6 to E9, E30 ---------------------------------------------------------------------
+// ---- E6 ---------------------------------------------------------------------------------
 
 #[test]
-fn run_e06_try_again_retry_kept_results() {
-    for case in ["Try again", "Retry", "Check again"] {
+fn run_e06_go_on_retry_kept_results() {
+    for (case, end, want) in [("Go on", "Stopped", 34), ("Retry", "Core refused", 0)] {
         let (mut node, sc) = connected();
         let mut m = restore_set();
         check_fast(&mut m, &mut node, &sc);
-        match case {
-            "Try again" => import_failed(&sc),
-            "Retry" => {
-                listed(&sc);
-                sc.fail(Method::GetWalletInfo, refuse(-4, "Wallet already loading."));
-            }
-            _ => {
-                listed(&sc);
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.reply(
-                    Method::GetWalletInfo,
-                    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-                            "txcount": 0, "scanning": { "duration": 5, "progress": 0.5 } }),
-                );
-            }
-        }
-        watch(&mut m, &mut node, &sc);
+        end_run(&mut m, &mut node, &sc, end);
         let s = m.step6(&node, Z);
         assert_eq!(labels(&s), [case], "{case}");
         assert!(s.actions[0].gate.enabled, "{case}");
@@ -481,26 +397,26 @@ fn run_e06_try_again_retry_kept_results() {
         check_other(&mut m, &mut node, &sc, &SetApi::restore().first(4));
         assert!(m.again_gate(&node).enabled, "{case}");
         let before = sc.calls().len();
-        script_import_run(&sc);
+        script_run(&sc);
         again(&mut m, &mut node, &sc);
+        sc.clear();
+        // The addresses are compared once for each reading of these descriptors: a run that ended
+        // before that compares them now.
+        let asked = calls_from(&sc, before);
+        let derived = asked.iter().filter(|c| **c == Method::DeriveAddresses);
         assert_eq!(
-            calls_from(&sc, before)[0],
-            Method::ListWallets,
-            "{case}: from item 2"
-        );
-        assert_eq!(
-            imports(&sc).last(),
-            Some(&34),
+            derived.count(),
+            want,
             "{case}: the kept results' 34 descriptors"
         );
-        assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "{case}");
+        assert_eq!(m.kept(&node).unwrap().descriptors.len(), 34, "{case}");
+        assert_eq!(m.amounts(&node), Amounts::Watching, "{case}");
     }
     // Violated: no kept results (after row E1); a job runs.
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    import_failed(&sc);
-    watch(&mut m, &mut node, &sc);
+    end_run(&mut m, &mut node, &sc, "Core refused");
     assert!(m.again_gate(&node).enabled);
     let t = node.begin_job(JobKind::ReceiveRead).unwrap();
     let g = m.again_gate(&node);
@@ -512,339 +428,35 @@ fn run_e06_try_again_retry_kept_results() {
     assert!(m.begin_again(&mut node).is_err());
 }
 
-#[test]
-fn run_e07_create_the_wallet() {
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    to_screen(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
-    assert_eq!(node.job_line(), Some(RUN_WAITS_LINE), "waiting (D24-E5)");
-    let before = sc.calls().len();
-    create(&sc);
-    items_4_5(&sc, &[]);
-    import_all(&sc, 34);
-    // "Create the wallet": the run goes on, with the Run's own line.
-    let live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_create_the_wallet(n));
-    assert_eq!(node.job_line(), Some(JobKind::Run.line()), "going on");
-    live.finish(&mut m, &mut node, Z);
-    let calls = calls_from(&sc, before);
-    assert_eq!(
-        calls[..2],
-        [Method::CreateWallet, Method::GetWalletInfo],
-        "createwallet, then item 4"
-    );
-    assert_eq!(m.step6(&node, Z).state, Step6State::Watching);
-    // The screen is not shown again this session.
-    check_fast(&mut m, &mut node, &sc);
-    to_screen(&sc);
-    create(&sc);
-    items_4_5(&sc, &desc_texts(&descriptors()));
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "no screen");
-    // Violated: not at item 3's screen.
-    let mut core = sc.clone();
-    assert!(
-        m.create_the_wallet(&mut node, &mut core, &CLOCK, Z)
-            .is_err(),
-        "violated"
-    );
-}
-
-#[test]
-fn run_e08_back_at_wallet_file_screen() {
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    to_screen(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
-    let events = sc.events().len();
-    assert!(m.back_at_wallet_file(&mut node));
-    assert_eq!(sc.events().len(), events, "no call, no wallet");
-    assert_eq!(node.running(), None, "no run");
-    let w = watch_action(&m, &node);
-    assert!(w.gate.enabled, "Watch this Refugium again, enabled");
-    assert_eq!(
-        m.step5(&node).state,
-        Step5State::Checked,
-        "step 5's state stays"
-    );
-    assert!(m.kept(&node).is_none(), "no longer kept results");
-    assert_eq!(m.amounts(&node), Amounts::CheckAgain);
-    assert_eq!(m.session_setup(), None, "no session's setup");
-    // Row E5 again shows the screen again: no wallet was created.
-    to_screen(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
-    assert!(
-        m.kept(&node).is_some(),
-        "row E5 made them kept results again"
-    );
-    assert!(m.back_at_wallet_file(&mut node));
-    // Violated: not at item 3's screen.
-    assert!(!m.back_at_wallet_file(&mut node), "violated");
-}
-
-#[test]
-fn run_e09_wallet_unusable() {
-    for (case, keys, desc) in [
-        ("private_keys_enabled true", true, true),
-        ("descriptors false", false, false),
-    ] {
-        let (mut node, sc) = connected();
-        let mut m = restore_set();
-        check_fast(&mut m, &mut node, &sc);
-        listed(&sc);
-        sc.reply(
-            Method::GetWalletInfo,
-            json!({ "walletname": N, "private_keys_enabled": keys, "descriptors": desc,
-                    "scanning": false, "txcount": 0 }),
-        );
-        watch(&mut m, &mut node, &sc);
-        let s = m.step6(&node, Z);
-        assert_eq!(s.state, Step6State::WalletUnusable, "{case}");
-        assert_eq!(s.lines, [unusable(N)], "{case}");
-        assert_eq!(node.running(), None, "{case}: no run");
-        assert_eq!(
-            m.step5(&node).state,
-            Step5State::Checked,
-            "{case}: unchanged"
-        );
-        assert!(m.kept(&node).is_some(), "{case}: unchanged");
-        assert_eq!(
-            m.amounts(&node),
-            Amounts::RunEnded(Step6State::WalletUnusable),
-            "{case}"
-        );
-    }
-    // Violated: a usable wallet goes on to item 5.
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    script_rescan_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "violated");
-}
-
-#[test]
-fn run_e30_scanning() {
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    listed(&sc);
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(
-        Method::GetWalletInfo,
-        json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-                "txcount": 0, "scanning": { "duration": 30, "progress": 0.2 } }),
-    );
-    watch(&mut m, &mut node, &sc);
-    let s = m.step6(&node, Z);
-    assert_eq!(s.state, Step6State::Scanning);
-    assert_eq!(s.lines, [scanning(20)]);
-    assert_eq!(labels(&s), ["Check again"]);
-    assert_eq!(node.running(), None, "no run: nothing waits for the scan");
-    assert_eq!(sc.calls().last(), Some(&Method::GetWalletInfo));
-    assert!(m.kept(&node).is_some(), "unchanged");
-    // Violated: `scanning` false, item 5 goes on.
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    script_rescan_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert!(sc.calls().contains(&Method::ListDescriptors), "violated");
-}
-
-// ---- E11 to E14 --------------------------------------------------------------------------
-
-/// A run on N holding every descriptor, "scanned" not held: Watching with the
-/// rescan offer and no `rescanblockchain` (item 5a, row E11; rescan ruling
-/// 2026-10-21).
-fn assert_offers(case: &str, m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
-    assert!(!m.scanned(node), "{case}: \"scanned\" does not hold");
-    assert!(m.watch_gate(node).enabled, "{case}");
-    let before = sc.calls().len();
-    script_watching_run(sc);
-    watch(m, node, sc);
-    assert!(
-        !calls_from(sc, before).contains(&Method::RescanBlockchain),
-        "{case}: no rescan by itself"
-    );
-    let s = m.step6(node, Z);
-    assert_eq!(s.state, Step6State::Watching, "{case}");
-    assert_eq!(s.lines, [OFFER], "{case}: the offer");
-    assert!(s.amber, "{case}: in amber");
-    assert_eq!(labels(&s), ["Rescan the chain"], "{case}");
-    assert!(s.continue_enabled, "{case}: Continue enabled");
-    assert_eq!(m.amounts(node), Amounts::Watching, "{case}");
-    assert_eq!(m.session_setup(), Some(SET_ID), "{case}");
-    assert!(!m.scanned(node), "{case}: unchanged");
-}
-
-#[test]
-fn run_e11_offer_no_rescan() {
-    // "scanned" not held at session start (a wallet from an earlier session).
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    assert_offers("session start", &mut m, &mut node, &sc);
-
-    // After row E14 cleared it (an import that failed; its descriptors were added).
-    let (mut m, mut node, sc) = watching_fast();
-    check_fast(&mut m, &mut node, &sc);
-    listed(&sc);
-    items_4_5(&sc, &desc_texts(&descriptors())[1..]);
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        json!([{ "success": false, "error": { "code": -1, "message": "Rescan aborted by user." } }]),
-    );
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::ImportFailed);
-    check_fast(&mut m, &mut node, &sc);
-    assert_offers("after row E14", &mut m, &mut node, &sc);
-
-    // Violated: "scanned" held (row E12), also after row E18 then Retry
-    // (rescan ruling 2026-10-21: row E18 leaves it).
-    for case in ["held", "after row E18"] {
-        let (mut m, mut node, sc) = watching_fast();
-        if case == "after row E18" {
-            fake_job(
-                &mut node,
-                &sc,
-                JobKind::BalanceRead,
-                Method::GetBlockchainInfo,
-                Err(Failure::NoReply),
-            )
-            .unwrap_err();
-            reconnect(&mut node);
-        }
-        check_fast(&mut m, &mut node, &sc);
-        script_watching_run(&sc);
-        watch(&mut m, &mut node, &sc);
-        assert!(
-            !sc.calls().contains(&Method::RescanBlockchain),
-            "violated, {case}"
-        );
-        assert!(
-            m.step6(&node, Z).lines.is_empty(),
-            "violated, {case}: no offer"
-        );
-    }
-}
-
-#[test]
-fn run_e12_watching_scanned() {
-    let (mut m, mut node, sc) = watching_fast();
-    check_fast(&mut m, &mut node, &sc);
-    let before = sc.calls().len();
-    script_watching_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(
-        calls_from(&sc, before),
-        [
-            Method::ListWallets,
-            Method::GetWalletInfo,
-            Method::GetWalletInfo,
-            Method::ListDescriptors
-        ],
-        "no rescanblockchain"
-    );
-    let s = m.step6(&node, Z);
-    assert_eq!(s.state, Step6State::Watching);
-    assert!(s.continue_enabled);
-    assert!(m.scanned(&node));
-    assert!(s.lines.is_empty(), "no offer");
-    assert!(s.actions.is_empty(), "no button");
-    // Violated: not held (a new session): row E11 offers; still no rescan.
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    script_watching_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert!(!sc.calls().contains(&Method::RescanBlockchain), "violated");
-    assert_eq!(m.step6(&node, Z).lines, [OFFER], "violated: the offer");
-}
+// ---- E13 ---------------------------------------------------------------------------------
 
 #[test]
 fn run_e13_end_without_error() {
-    for case in [
-        "an import (items 6 and 7)",
-        "item 5c's pass (items 5c and 7)",
-    ] {
-        let (mut node, sc) = connected();
-        let mut m = restore_set();
-        check_fast(&mut m, &mut node, &sc);
-        if case.starts_with("an import") {
-            script_import_run(&sc);
-            watch(&mut m, &mut node, &sc);
-        } else {
-            // The offer (row E11), then "Rescan the chain" (rows E35, E36).
-            script_watching_run(&sc);
-            watch(&mut m, &mut node, &sc);
-            script_rescan_run(&sc);
-            rescan_now(&mut m, &mut node, &sc);
-        }
-        let s = m.step6(&node, Z);
-        assert_eq!(s.state, Step6State::Watching, "{case}");
-        assert!(m.scanned(&node), "{case}: \"scanned\" set");
-        assert_eq!(
-            m.step5(&node).state,
-            Step5State::Checked,
-            "{case}: unchanged"
-        );
-        assert!(m.kept(&node).is_some(), "{case}");
-        assert_eq!(m.amounts(&node), Amounts::Watching, "{case}");
-        assert_eq!(node.running(), None, "{case}: no run");
-    }
-    // Violated: an error ends it (row E22): no Watching, "scanned" not set.
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    script_watching_run(&sc);
+    script_run(&sc);
     watch(&mut m, &mut node, &sc);
-    listed(&sc);
-    items_4_5(&sc, &desc_texts(&descriptors()));
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.fail(Method::RescanBlockchain, refuse(-1, "Rescan aborted."));
-    rescan_now(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::CoreRefused, "violated");
-    assert!(!m.scanned(&node), "violated");
-}
-
-#[test]
-fn run_e14_import_failed() {
-    let (mut m, mut node, sc) = watching_fast();
-    assert!(m.scanned(&node));
-    check_fast(&mut m, &mut node, &sc);
-    listed(&sc);
-    items_4_5(&sc, &desc_texts(&descriptors())[1..]);
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        json!([{ "success": false, "error": { "code": -5, "message": "no" } }]),
-    );
-    watch(&mut m, &mut node, &sc);
-    let s = m.step6(&node, Z);
-    assert_eq!(s.state, Step6State::ImportFailed);
-    assert_eq!(s.lines, [IMPORT_FAILED, "no"]);
-    assert_eq!(labels(&s), ["Try again"]);
-    assert!(!m.scanned(&node), "\"scanned\" stays cleared");
-    assert!(m.kept(&node).is_some(), "unchanged");
-    assert_eq!(
-        m.amounts(&node),
-        Amounts::RunEnded(Step6State::ImportFailed)
-    );
-    // Violated: every entry `success` true: Watching.
-    let (mut m, mut node, sc) = watching_fast();
-    check_fast(&mut m, &mut node, &sc);
-    listed(&sc);
-    items_4_5(&sc, &desc_texts(&descriptors())[1..]);
-    import_all(&sc, 1);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "violated");
+    assert_eq!(m.step6(&node, Z).state, Step6State::Watching);
+    assert_eq!(m.step5(&node).state, Step5State::Checked, "unchanged");
+    assert!(m.kept(&node).is_some());
+    assert_eq!(m.amounts(&node), Amounts::Watching);
+    assert_eq!(node.running(), None, "no run");
+    // Violated: something else ended it: no Watching.
+    for (case, state) in ENDS.into_iter().zip([
+        Step6State::Stopped,
+        Step6State::AddressMismatch,
+        Step6State::CoreRefused,
+    ]) {
+        let (mut node, sc) = connected();
+        let mut m = restore_set();
+        check_fast(&mut m, &mut node, &sc);
+        let lines = end_run(&mut m, &mut node, &sc, case);
+        assert_eq!(m.step6(&node, Z).lines, lines, "violated: {case}");
+        assert_eq!(m.step6(&node, Z).state, state, "violated: {case}");
+        assert_eq!(m.amounts(&node), Amounts::RunEnded(state), "{case}");
+        assert!(m.kept(&node).is_some(), "{case}");
+    }
 }
 
 // ---- E18 ---------------------------------------------------------------------------------
@@ -881,23 +493,13 @@ fn reply_rows() -> [(&'static str, Failure, Reason); 6] {
     ]
 }
 
-fn assert_e18(
-    case: &str,
-    m: &RestoreModel,
-    c: &CreateModel,
-    node: &Node,
-    reason: &Reason,
-    scanned: bool,
-) {
+fn assert_e18(case: &str, m: &RestoreModel, c: &CreateModel, node: &Node, reason: &Reason) {
     assert_eq!(
         node.state(),
         &NodeState::NotReachable(reason.clone()),
         "{case}"
     );
     assert_eq!(node.running(), None, "{case}: the job has ended");
-    // Rescan ruling 2026-10-21: row E18 leaves "scanned"; a run's import
-    // has cleared it when it started.
-    assert_eq!(m.scanned(node), scanned, "{case}: \"scanned\"");
     assert_eq!(
         m.session_setup(),
         Some(SET_ID),
@@ -924,7 +526,6 @@ fn run_e18_node_not_reachable() {
             let (mut m, mut node, sc) = watching_fast();
             let mut c = create_example();
             mint(&mut c, &mut node, &sc, "aaaaaaaaaaaaaaaa");
-            assert!(m.scanned(&node));
             match job {
                 JobKind::Check => {
                     sc.fail(Method::GetBlockchainInfo, failure);
@@ -937,8 +538,7 @@ fn run_e18_node_not_reachable() {
                     );
                 }
                 JobKind::Run => {
-                    // Its item 2 call, before item 6 would clear "scanned".
-                    sc.fail(Method::ListWallets, failure);
+                    script_failing(&sc, Method::GetBlockchainInfo, failure);
                     watch(&mut m, &mut node, &sc);
                 }
                 JobKind::Mint => {
@@ -958,11 +558,10 @@ fn run_e18_node_not_reachable() {
                 }
             }
             sc.clear();
-            assert_e18(&case, &m, &c, &node, &reason, true);
+            assert_e18(&case, &m, &c, &node, &reason);
         }
     }
-    // A run's cookie read after item 7 (rows R12 and R13): item 6 has
-    // already cleared "scanned", so it is not set and there is no Watching.
+    // A run's cookie read after its last block (rows R12 and R13): there is no Watching.
     for (row, failure, reason) in [
         (
             "R12",
@@ -971,17 +570,18 @@ fn run_e18_node_not_reachable() {
         ),
         ("R13", Failure::CookieChanged, Reason::U7),
     ] {
-        let case = format!("a run's cookie read after item 7, row {row}");
+        let case = format!("a run's cookie read after its last block, row {row}");
         let (mut m, mut node, sc) = watching_fast();
         let mut c = create_example();
         mint(&mut c, &mut node, &sc, "aaaaaaaaaaaaaaaa");
         check_fast(&mut m, &mut node, &sc);
-        listed(&sc);
-        items_4_5(&sc, &desc_texts(&descriptors())[1..]);
-        import_all_to_cookie(&sc, 1);
+        sc.chain(empty_chain(TIP_HEIGHT));
+        for _ in 0..2 {
+            sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+        }
         sc.cookie_check(Err(failure));
         watch(&mut m, &mut node, &sc);
-        assert_e18(&case, &m, &c, &node, &reason, false);
+        assert_e18(&case, &m, &c, &node, &reason);
     }
     // Violated: a Connect's check 2 gets no reply: the checks table (row N3)
     // gives Node not reachable, and row E25 clears.
@@ -994,101 +594,34 @@ fn run_e18_node_not_reachable() {
         &NodeState::NotReachable(Reason::U2 { port: 38332 }),
         "violated"
     );
-    assert!(m.scanned(&node), "violated: row E25 leaves \"scanned\"");
     assert!(m.kept(&node).is_none(), "violated: row E25");
     assert!(m.open_step(5));
 }
 
-// ---- E20, E22, E23 --------------------------------------------------------------------------
-
-#[test]
-fn run_e20_r6_loaded() {
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    let before = sc.calls().len();
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [{ "name": N }] }));
-    sc.fail(
-        Method::LoadWallet,
-        refuse(-35, &format!("Wallet \"{N}\" is already loaded.")),
-    );
-    items_4_5(&sc, &desc_texts(&descriptors()));
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(
-        calls_from(&sc, before)[2..4],
-        [Method::LoadWallet, Method::GetWalletInfo],
-        "-35: item 4 next"
-    );
-    assert_eq!(m.step6(&node, Z).state, Step6State::Watching);
-    // Violated: -35 to importdescriptors is row R8: Core refused (row E22).
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    listed(&sc);
-    items_4_5(&sc, &[]);
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.fail(Method::ImportDescriptors, refuse(-35, "x"));
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::CoreRefused, "violated");
-}
+// ---- E22, E23 ------------------------------------------------------------------------------
 
 #[test]
 fn run_e22_r8_core_refused() {
-    for (method, failure) in [
-        (Method::ListWallets, refuse(-1, "listwallets failed")),
-        (Method::LoadWallet, refuse(-4, "Wallet already loading.")),
-        (
-            Method::ImportDescriptors,
-            refuse(
-                -4,
-                "Wallet is currently rescanning. Abort existing rescan or wait.",
-            ),
-        ),
-        (Method::RescanBlockchain, refuse(-1, "Rescan aborted.")),
+    for method in [
+        Method::GetBlockchainInfo,
+        Method::DeriveAddresses,
+        Method::GetBlockHash,
+        Method::GetDescriptorActivity,
     ] {
         let case = format!("row R8 to {}", method.name());
         let (mut node, sc) = connected();
         let mut m = restore_set();
         check_fast(&mut m, &mut node, &sc);
-        let message = match &failure {
-            Failure::Rpc { message, .. } => message.clone(),
-            _ => unreachable!(),
-        };
-        match method {
-            Method::ListWallets => sc.fail(Method::ListWallets, failure),
-            Method::LoadWallet => {
-                sc.reply(Method::ListWallets, json!([]));
-                sc.reply(Method::ListWalletDir, json!({ "wallets": [{ "name": N }] }));
-                sc.fail(Method::LoadWallet, failure)
-            }
-            Method::ImportDescriptors => {
-                listed(&sc);
-                items_4_5(&sc, &[]);
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.fail(Method::ImportDescriptors, failure)
-            }
-            _ => {
-                // Item 5c's rescan: the offer first, then "Rescan the
-                // chain" (rescan ruling 2026-10-21).
-                script_watching_run(&sc);
-                watch(&mut m, &mut node, &sc);
-                listed(&sc);
-                items_4_5(&sc, &desc_texts(&descriptors()));
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.fail(Method::RescanBlockchain, failure)
-            }
-        };
-        if method == Method::RescanBlockchain {
-            rescan_now(&mut m, &mut node, &sc);
-        } else {
-            watch(&mut m, &mut node, &sc);
-        }
+        script_failing(&sc, method, refuse(-1, "no answer today"));
+        watch(&mut m, &mut node, &sc);
         let s = m.step6(&node, secs(600));
         assert_eq!(s.state, Step6State::CoreRefused, "{case}");
         assert_eq!(
             s.lines,
-            [format!("Bitcoin Core refused {}: {message}", method.name())],
+            [format!(
+                "Bitcoin Core refused {}: no answer today",
+                method.name()
+            )],
             "{case}"
         );
         assert_eq!(labels(&s), ["Retry"], "{case}");
@@ -1119,37 +652,8 @@ fn run_e23_r11_result_used() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    let before = sc.calls().len();
-    listed(&sc);
-    items_4_5(&sc, &[]);
-    sc.reply(Method::GetWalletInfo, walletinfo(1));
-    sc.reply(Method::ImportDescriptors, import_ok(34));
-    sc.reply(Method::GetWalletInfo, walletinfo(2));
-    sc.reply(Method::RescanBlockchain, rescan_ok());
-    sc.reply(Method::GetWalletInfo, walletinfo(2));
-    observe_empty(&sc);
+    script_run(&sc);
     watch(&mut m, &mut node, &sc);
-    assert_eq!(
-        calls_from(&sc, before),
-        [
-            Method::ListWallets,
-            Method::GetWalletInfo,
-            Method::GetWalletInfo,
-            Method::ListDescriptors,
-            Method::GetBlockHash,
-            Method::GetBlockHeader,
-            Method::GetWalletInfo,
-            Method::ImportDescriptors,
-            Method::GetWalletInfo,
-            Method::RescanBlockchain,
-            Method::GetWalletInfo,
-            Method::GetBlockchainInfo,
-            Method::ListSinceBlock,
-            Method::GetBlockHash,
-            Method::GetBlockHeader,
-        ],
-        "each item's reply used once, the next item runs"
-    );
     assert_eq!(m.step6(&node, Z).state, Step6State::Watching);
     // Violated: row R11 to a non-run job (row E26): the job's own.
     let (m, mut node, sc) = watching_fast();
@@ -1220,7 +724,6 @@ fn assert_job_ended_synced(
         JobKind::Mint => assert!(c.mint_gate(node).enabled, "{case}: Mint enabled again"),
         _ => {}
     }
-    assert!(m.scanned(node), "{case}: unchanged");
     assert!(m.kept(node).is_some(), "{case}: unchanged");
     assert_eq!(m.session_setup(), Some(SET_ID), "{case}");
     assert_eq!(m.amounts(node), Amounts::Watching, "{case}");
@@ -1298,8 +801,7 @@ fn run_e24_r10_job_error() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    listed(&sc);
-    sc.fail(Method::GetWalletInfo, refuse(-1, "boom"));
+    script_failing(&sc, Method::GetBlockchainInfo, refuse(-1, "boom"));
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::CoreRefused, "violated");
 }
@@ -1397,7 +899,7 @@ fn run_e33_r9_not_built() {
     );
     assert_eq!(
         r.text().as_deref(),
-        Some("Bitcoin Core refused: Insufficient funds")
+        Some("The payment was not built: Insufficient funds")
     );
     assert_eq!(
         node.running(),
@@ -1405,7 +907,6 @@ fn run_e33_r9_not_built() {
         "the Build ends: Build PSBT enabled again"
     );
     assert_eq!(node.state(), &NodeState::Synced);
-    assert!(m.scanned(&node), "unchanged");
     assert!(m.kept(&node).is_some(), "unchanged");
     // Violated: an R9-class error to decodepsbt is row R10 (row E24).
     let (_m, mut node, sc) = watching_fast();
@@ -1426,17 +927,12 @@ fn run_e25_connect() {
         for gives in ["Synced", "Node not reachable"] {
             let case = format!("{way}, giving {gives}");
             let (mut m, mut node, _sc) = watching_fast();
-            assert!(m.scanned(&node));
             assert!(m.open_step(5));
             if gives == "Synced" {
                 reconnect(&mut node);
             } else {
                 connect_not_reachable(&mut node);
             }
-            assert!(
-                m.scanned(&node),
-                "{case}: \"scanned\" stays (rescan ruling 2026-10-21)"
-            );
             assert_eq!(m.session_setup(), Some(SET_ID), "{case}: unchanged");
             assert_cleared(&case, &m, &node);
             if gives == "Synced" {
@@ -1496,7 +992,6 @@ fn run_e26_r11_no_run() {
                 .unwrap();
             }
         }
-        assert!(m.scanned(&node), "{case}: \"scanned\" unchanged");
         assert_eq!(m.kept(&node), kept, "{case}: kept results unchanged");
         assert_eq!(
             m.amounts(&node),
@@ -1508,7 +1003,7 @@ fn run_e26_r11_no_run() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    script_watching_run(&sc);
+    script_run(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "violated");
 }
@@ -1520,26 +1015,18 @@ fn run_facts_session() {
     // Not held at session start.
     let (mut node, sc) = connected();
     let mut m = restore_set();
-    assert!(!m.scanned(&node), "session start");
     assert_eq!(m.session_setup(), None, "session start");
     check_fast(&mut m, &mut node, &sc);
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert!(m.scanned(&node), "row E13 sets it");
-    assert_eq!(m.session_setup(), Some(SET_ID), "the first run past item 4");
+    assert_eq!(m.session_setup(), None, "a Check sets none");
+    end_run(&mut m, &mut node, &sc, "Core refused");
+    assert_eq!(m.session_setup(), Some(SET_ID), "the first run that starts");
 
-    // The session's setup is never cleared: rows E1, E8, E18, E25.
-    for case in ["E1", "E8", "E18", "E25"] {
+    // The session's setup is never cleared: rows E1, E18, E25.
+    for case in ["E1", "E18", "E25"] {
         let (mut m, mut node, sc) = watching_fast();
         match case {
             "E1" => {
                 m.edit_seat_check(0, "");
-            }
-            "E8" => {
-                check_fast(&mut m, &mut node, &sc);
-                to_screen(&sc);
-                watch(&mut m, &mut node, &sc);
-                assert!(m.back_at_wallet_file(&mut node));
             }
             "E18" => {
                 fake_job(
@@ -1556,40 +1043,9 @@ fn run_facts_session() {
         assert_eq!(m.session_setup(), Some(SET_ID), "row {case}");
     }
 
-    // "scanned" cleared at item 6's first call, from "scanned" held; rows
-    // E18 and E25 leave it (rescan ruling 2026-10-21).
-    let (mut m, mut node, sc) = watching_fast();
-    check_fast(&mut m, &mut node, &sc);
-    listed(&sc);
-    items_4_5(&sc, &desc_texts(&descriptors())[1..]);
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    let go = sc.hold();
-    sc.reply(Method::ImportDescriptors, import_ok(1));
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    observe_empty(&sc);
-    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-    live.wait_call(&sc, Method::ImportDescriptors, &mut m, Z);
-    assert!(!m.scanned(&node), "item 6's first call");
-    go.send(()).unwrap();
-    live.finish(&mut m, &mut node, Z);
-    assert!(m.scanned(&node), "set again by row E13");
-    let (m, mut node, sc) = watching_fast();
-    fake_job(
-        &mut node,
-        &sc,
-        JobKind::Build,
-        Method::GetBlockchainInfo,
-        Err(Failure::CookieChanged),
-    )
-    .unwrap_err();
-    assert!(m.scanned(&node), "row E18 leaves it");
-    let (m, mut node, _sc) = watching_fast();
-    reconnect(&mut node);
-    assert!(m.scanned(&node), "row E25 leaves it");
-    // One set of facts for the session: a Check of another setup changes neither.
+    // A Check of another setup does not change it.
     let (mut m, mut node, sc) = watching_fast();
     check_other(&mut m, &mut node, &sc, &SetApi::other(2));
-    assert!(m.scanned(&node), "another setup's Check");
     assert_eq!(m.session_setup(), Some(SET_ID));
 }
 
@@ -1604,8 +1060,7 @@ fn run_one_setup_mint_free() {
     // A Check and "Watch this Refugium" of set id B: allowed; B is the session's setup.
     check_fast(&mut m, &mut node, &sc);
     assert!(m.watch_gate(&node).enabled, "B allowed after a Mint of A");
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
+    watched(&mut m, &mut node);
     assert_eq!(m.session_setup(), Some(SET_ID));
     // A Mint of set id C: allowed; the session's setup stays B.
     assert!(c.mint_gate(&node).enabled, "Mint allowed");
@@ -1621,38 +1076,26 @@ fn run_journey_seat_checks_then_restart() {
     let mut m = restore_set_untied();
     check_other(&mut m, &mut node, &sc, &SetApi::restore().untied());
     assert_eq!(m.step5(&node).state, Step5State::NotEveryTied);
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert!(m.scanned(&node));
-    // Seat checks added (row E1, which leaves "scanned").
+    watched(&mut m, &mut node);
+    // Seat checks added (row E1).
     for s in [SC0, SC1] {
         let i = m.add_seat_check();
         m.edit_seat_check(i, s);
     }
     assert!(m.kept(&node).is_none(), "E1");
-    assert!(m.scanned(&node), "E1 leaves it");
     // Core restarts before Check: the Check's tip read meets row R13 (E18).
     sc.fail(Method::GetBlockchainInfo, Failure::CookieChanged);
     let mut core = sc.clone();
     big(|| m.check(&mut node, &mut core, &CLOCK, &SetApi::restore())).unwrap();
     sc.clear();
     assert_eq!(node.state(), &NodeState::NotReachable(Reason::U7));
-    assert!(m.scanned(&node), "E18 leaves it (rescan ruling 2026-10-21)");
-    // Retry, Check and "Watch this Refugium": Watching, no rescan, no offer
-    // (item 5b, row E12).
+    // Retry, Check and "Watch this Refugium": Watching.
     reconnect(&mut node);
     check_fast(&mut m, &mut node, &sc);
     assert_eq!(m.step5(&node).state, Step5State::Checked);
-    let before = sc.calls().len();
-    script_watching_run(&sc);
+    script_run(&sc);
     watch(&mut m, &mut node, &sc);
-    assert!(
-        !calls_from(&sc, before).contains(&Method::RescanBlockchain),
-        "JR-21: no rescan"
-    );
-    let s = m.step6(&node, Z);
-    assert_eq!(s.state, Step6State::Watching, "JR-21");
-    assert!(s.lines.is_empty(), "JR-21: no offer");
+    assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "JR-21");
 }
 
 #[test]
@@ -1660,8 +1103,7 @@ fn run_journey_seat_checks_same_setup() {
     let (mut node, sc) = connected();
     let mut m = restore_set_untied();
     check_other(&mut m, &mut node, &sc, &SetApi::restore().untied());
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
+    watched(&mut m, &mut node);
     assert_eq!(m.step6(&node, Z).state, Step6State::Watching);
     for s in [SC0, SC1] {
         let i = m.add_seat_check();
@@ -1674,15 +1116,51 @@ fn run_journey_seat_checks_same_setup() {
         "the same set id"
     );
     assert!(m.watch_gate(&node).enabled, "row E5");
-    let before = sc.calls().len();
-    script_watching_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "row E12");
-    let calls = calls_from(&sc, before);
-    assert!(!calls.contains(&Method::RescanBlockchain), "no rescan");
-    assert!(
-        !calls.contains(&Method::ImportDescriptors),
-        "nothing missing"
-    );
-    assert!(m.scanned(&node));
+    watched(&mut m, &mut node);
+    assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "row E13");
+}
+
+// ---- the app's own folder ---------------------------------------------------------------
+
+/// The folder of the app's own files (UI §4.2.1 "Remembered cookie files", R-5).
+#[test]
+fn config_dir_is_the_apps_folder() {
+    let env = ConfigEnv {
+        xdg_config_home: Some("/x".into()),
+        home: Some("/h".into()),
+        appdata: Some("C:\\A".into()),
+    };
+    let no_xdg = ConfigEnv {
+        xdg_config_home: None,
+        ..env.clone()
+    };
+    for (case, os, e, want) in [
+        (
+            "XDG_CONFIG_HOME",
+            ConfigOs::Unix,
+            &env,
+            PathBuf::from("/x/refugium"),
+        ),
+        (
+            "HOME only",
+            ConfigOs::Unix,
+            &no_xdg,
+            PathBuf::from("/h/.config/refugium"),
+        ),
+        (
+            "macOS",
+            ConfigOs::MacOs,
+            &env,
+            PathBuf::from("/h/Library/Application Support/Refugium"),
+        ),
+        (
+            "Windows",
+            ConfigOs::Windows,
+            &env,
+            PathBuf::from("C:\\A").join("Refugium"),
+        ),
+    ] {
+        assert_eq!(config_dir(os, e), Some(want), "{case}");
+    }
+    assert_eq!(config_dir(ConfigOs::Unix, &ConfigEnv::default()), None);
 }

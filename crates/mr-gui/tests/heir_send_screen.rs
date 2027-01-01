@@ -3,26 +3,16 @@
 use super::*;
 use mr_gui::ui::SendBridge;
 
+/// The chain's last block: the reading starts at block 300,000, and a coin that has rested 65,535
+/// blocks is newer.
+const BLOCKS: u64 = 400_000;
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-/// Core's PSBT: (txid 1, vout 0) of 0.30000000 sBTC with sequence 65,535, all of it less 402
-/// satoshis to [`PAY`]; version 2, locktime 0. Written out by hand from BIP 174.
-const PSBT_B64: &str = "cHNidP8BAFICAAAAAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAe7ByQEAAAAAFgAUdR526BmRltRUlBxF0bOjI/FDO9YAAAAAAAEBK4DDyQEAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAA==";
 const REST: &str = "An heir whose money must rest 65,535 blocks (409 to 501 days), alone";
 const TODAY: &str = "Those who can spend at any time: 3-of-5";
 
-fn coin(n: u64, amount: &str, confirmations: u64, parent: &str) -> String {
-    format!(
-        "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-         \"confirmations\": {confirmations}, \"spendable\": false, \"solvable\": true, \
-         \"scriptPubKey\": \"0020{}\", \"parent_descs\": [{}], \"safe\": true}}",
-        "07".repeat(32),
-        json!(parent)
-    )
-}
-
-/// The family's Refugium, watched, with `coins` (amount, confirmations) in Estate's wallet of
-/// epoch 0, and that wallet's Send open. Gives the coins as `listunspent` lists them.
-fn estate_send(name: &str, coins: &[(&str, u64)]) -> (Win, ScriptedCore, String) {
+/// The heir's wallet of the "Estate" refuge open in Send at block 400,000, holding `coins`
+/// (amount, confirmations).
+fn estate_send(name: &str, coins: &[(&str, u64)]) -> (Win, ScriptedCore) {
     member_send(name, coins, family_with_notes(), 2, "Estate 3of5")
 }
 fn member_send(
@@ -31,51 +21,24 @@ fn member_send(
     records: Vec<Record>,
     shape: i32,
     title: &str,
-) -> (Win, ScriptedCore, String) {
-    const BLOCKS: u32 = 331_300;
-    let set = support::model_of(&records).record().set.clone();
-    let wallet = format!("watch-{}", &set[..8]);
-    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
-        "scanning": false, "txcount": 1,
-        "lastprocessedblock": { "hash": format!("{BLOCKS:064x}"), "height": BLOCKS } });
-    let listed = descriptors_for(&records, BLOCKS, u32::try_from(now() - 600).unwrap());
-    let parent = listed
+) -> (Win, ScriptedCore) {
+    let all = descriptors_for(&records, BLOCKS as u32);
+    let estate = all
         .iter()
-        .find(|d| {
-            let label = d["label"].as_str().unwrap_or_default();
-            label.starts_with("member (0, 0) ") && label.contains(&format!("; shape {shape} (id "))
+        .find(|w| {
+            w.label.starts_with("member (0, 0) ")
+                && w.label.contains(&format!("; shape {shape} (id "))
         })
-        .and_then(|d| d["desc"].as_str())
-        .unwrap()
-        .to_owned();
-    let list: Vec<String> = (1..)
-        .zip(coins)
-        .map(|(n, (amount, conf))| coin(n, amount, *conf, &parent))
-        .collect();
-    let list = format!("[{}]", list.join(", "));
+        .unwrap();
+    let coins = (1..).zip(coins).map(|(n, (amount, conf))| {
+        let height = BLOCKS + 1 - conf;
+        paid(n, amount, &estate.descriptor, 0, Some(height))
+    });
     let sc = ScriptedCore::new().synced(now());
-    sc.reply(Method::GetBlockchainInfo, chain(u64::from(BLOCKS)));
-    sc.reply(Method::ListWallets, json!([wallet]));
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": wallet, "descriptors": listed }),
-    );
-    balance_reply(&sc, &usable, u64::from(BLOCKS), &list, "0.40000000");
-    for _ in coins {
-        sc.reply(
-            Method::GetTransaction,
-            json!({ "blocktime": now() - 9_000 }),
-        );
-    }
-    if title == "Days" {
-        sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 9)));
-        sc.reply(
-            Method::GetBlockHeader,
-            json!({"mediantime":now()-32_000_000}),
-        );
-    }
+    // The Check of the file's opening, the reading and the Balance read.
+    sc.reply(Method::GetBlockchainInfo, chain(BLOCKS));
+    holds(&sc, BLOCKS, coins.collect());
+    reads_at(&sc, 2, BLOCKS);
     let w = kits_page_on(name, records, &sc);
     w.app
         .global::<ShellBridge>()
@@ -84,7 +47,7 @@ fn member_send(
     press(&w, "Send");
     assert!(route(&w) == Route::RoundSend);
     assert!(w.app.global::<SendBridge>().get_enabled());
-    (w, sc, list)
+    (w, sc)
 }
 
 fn family_with_notes() -> Vec<Record> {
@@ -123,7 +86,7 @@ fn laid_out(w: &Win, width: f32) {
 
 #[test]
 fn rp_screen() {
-    let (w, sc, list) = estate_send(
+    let (w, sc) = estate_send(
         "rp-screen",
         &[("0.30000000", 65_535), ("0.10000000", 20_000)],
     );
@@ -139,7 +102,7 @@ fn rp_screen() {
         "Rested long enough: 1 of 2 sums, 0.30000000 sBTC."
     );
     assert!(
-        lines[1].starts_with("0.10000000 sBTC rests until block 376,836, estimated between "),
+        lines[1].starts_with("0.10000000 sBTC rests until block 445,536, estimated between "),
         "{lines:?}"
     );
     assert!(common::shows_line(app, lines[1]));
@@ -168,29 +131,7 @@ fn rp_screen() {
     assert!(s.get_build_enabled(), "{}", s.get_build_reason());
 
     sc.clear();
-    sc.reply(Method::GetBlockchainInfo, chain(331_300));
-    sc.reply(
-        Method::ValidateAddress,
-        json!({ "isvalid": true, "address": PAY }),
-    );
-    sc.reply(
-        Method::GetAddressInfo,
-        json!({ "address": PAY, "ismine": false }),
-    );
-    sc.reply_text(Method::ListUnspent, &list);
-    sc.reply_text(
-        Method::WalletCreateFundedPsbt,
-        &format!("{{\"psbt\": \"{PSBT_B64}\", \"fee\": 0.00000402, \"changepos\": -1}}"),
-    );
-    sc.reply_text(
-        Method::DecodePsbt,
-        &format!(
-            "{{\"tx\": {{\"vin\": [{{\"txid\": \"{:064x}\", \"vout\": 0}}], \"vout\": [{{\"value\": 0.29999598, \
-             \"n\": 0, \"scriptPubKey\": {{\"address\": \"{PAY}\"}}}}]}}, \
-             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.30000000}}}}], \"fee\": 0.00000402}}",
-            1u64
-        ),
-    );
+    reads_at(&sc, 1, BLOCKS);
     press(&w, "Build PSBT");
     pump_until(app, "the Build", |a| {
         let s = a.global::<SendBridge>();
@@ -230,7 +171,7 @@ fn rp_screen_none_rested() {
     let why = rest.accessible_description().unwrap();
     assert!(
         why.starts_with(
-            "No sum has rested long enough yet. The first one can be paid from block 331,302, "
+            "No sum has rested long enough yet. The first one can be paid from block 400,002, "
         ),
         "{why}"
     );
@@ -284,7 +225,7 @@ fn pw_screen() {
         let records = minted(include_str!(
             "../../refugium-view/tests/goldens/kits/v4.create.txt"
         ));
-        let (w, _, _) = member_send(
+        let (w, _) = member_send(
             &format!("pw-{shape}"),
             &[("0.40000000", 65535)],
             records,

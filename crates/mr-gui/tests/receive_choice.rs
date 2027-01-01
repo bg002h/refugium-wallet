@@ -229,32 +229,14 @@ const CHECKS: [&str; 4] = [
 
 fn pair() -> (AppWindow, ScriptedCore, Vec<mr_codec::api::WatchDescriptor>) {
     let descriptors = two_descriptors(AXIS, PLATES, CHECKS);
-    let name = "watch-556cf868";
-    let mut info = t_usable();
-    info["walletname"] = json!(name);
     let sc = script();
-    sc.reply(Method::ListWallets, json!([name]));
-    sc.reply(Method::GetWalletInfo, info.clone());
-    sc.reply(Method::GetWalletInfo, info.clone());
-    let listed: Vec<_> = descriptors
-        .iter()
-        .map(|w| json!({"desc":w.descriptor}))
-        .collect();
-    sc.reply(
-        Method::ListDescriptors,
-        json!({"wallet_name":name,"descriptors":listed}),
-    );
+    sc.chain(common::chain_with(vec![]));
+    common::jobs(&sc, 1);
     mr_gui::balance_round::set_test_api(Some(Arc::new(ShapeFake {
         d: vec![Epoch(1), Epoch(1)],
     })));
     let app = watch_pair(&sc, AXIS, PLATES, CHECKS);
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, info);
-    sc.reply_text(Method::ListUnspent, "[]");
-    sc.reply(
-        Method::GetBalances,
-        json!({"mine":{"trusted":0,"untrusted_pending":0,"immature":0}}),
-    );
+    read_job(&sc);
     press(&app, "Open your Refugium");
     pump_until(&app, "read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, 1440.);
@@ -268,9 +250,7 @@ fn pair_pay(sc: &ScriptedCore, ds: &[mr_codec::api::WatchDescriptor], k: usize) 
         mr_codec::export::addresses(&d.descriptor, [0, 0], mr_codec::api::Network::Signet)
             .unwrap()
             .remove(0);
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([address]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    hand_out(sc, &address);
     address
 }
 #[test]
@@ -373,7 +353,7 @@ fn rc_kind_changed_on_screen() {
     open_picker(&app);
     press(&app, &picker_rows(&app)[0].0);
     wait_address(&app);
-    script_read(&sc, "0.00200000", "0.00000000");
+    script_read(&sc);
     READ_BLOCKS.store(800_001, Ordering::SeqCst);
     sc.reply(Method::GetBlockchainInfo, tip());
     press(&app, "Recheck balance");
@@ -392,9 +372,7 @@ fn rc_kind_changed_on_screen() {
     assert!(enabled(&app, "Receive") && b.get_address().is_empty());
 }
 
-use crate::balance_behaviour::{
-    EPOCH_ONE_ADDRESS_0 as ZERO, EPOCH_ONE_ADDRESS_1 as ONE, EpochOne, HEIGHT,
-};
+use crate::balance_behaviour::{EpochOne, HEIGHT};
 use crate::w2_receive_warns_screen as w2;
 
 fn limited(part: bool) -> (AppWindow, ScriptedCore) {
@@ -414,16 +392,19 @@ fn limited(part: bool) -> (AppWindow, ScriptedCore) {
             RcvCondition::OtherWallet
         }
     );
-    let sc = w2::script_receive_at(HEIGHT.into(), w2::descriptors_at(HEIGHT), &[]);
-    sc.reply(Method::DeriveAddresses, json!([ZERO]));
-    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochOne)));
+    let sc = w2::script_receive_at(HEIGHT, None);
+    let given = [0, 1].map(|i| w2::restore_address(HEIGHT, 1, i));
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochOne(given))));
     let (app, _) = w2::receive_with(w2::CARD, None, Some(common::walk_bytes(&walk)), sc.clone());
     mr_gui::balance_round::set_test_api(None);
     pump_until(&app, "read", |a| idle(a) && has_label(a, "Confirmed"));
     open_picker(&app);
     press(&app, &picker_rows(&app)[0].0);
     wait_address(&app);
-    assert_eq!(app.global::<BalanceBridge>().get_address().as_str(), ZERO);
+    assert_eq!(
+        app.global::<BalanceBridge>().get_address().as_str(),
+        w2::restore_address(HEIGHT, 1, 0)
+    );
     (app, sc)
 }
 #[test]
@@ -441,21 +422,14 @@ fn compare(app: &AppWindow) {
     settle(app);
 }
 fn recheck(app: &AppWindow, sc: &ScriptedCore, paid: bool) {
-    let t = w2::tip_at(HEIGHT.into());
-    sc.reply(Method::GetBlockchainInfo, t.clone());
-    sc.reply(Method::GetWalletInfo, w2::usable(0));
-    sc.reply_text(Method::ListUnspent, "[]");
-    sc.reply(
-        Method::GetBalances,
-        json!({"mine":{"trusted":0,"untrusted_pending":0,"immature":0}}),
-    );
-    sc.reply(Method::GetBlockchainInfo, t);
-    sc.reply(Method::DeriveAddresses, json!([ZERO]));
+    let zero = w2::restore_address(HEIGHT, 1, 0);
+    // The reader has already covered HEIGHT. Append both the payment
+    // and the spend in new blocks, leaving the existing chain intact.
+    let tip = if paid { HEIGHT + 11 } else { HEIGHT };
     if paid {
-        sc.reply_text(Method::GetReceivedByAddress, "0.00100000");
-        sc.reply(Method::DeriveAddresses, json!([ONE]));
-        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+        w2::receive_chain(sc, tip, Some(&zero));
     }
+    common::jobs_at(sc, 2, tip.into(), TIP_TIME);
     let offset = sc.calls().len();
     press(app, "Recheck balance");
     pump_until(app, "new address read", |a| {
@@ -463,7 +437,11 @@ fn recheck(app: &AppWindow, sc: &ScriptedCore, paid: bool) {
     });
     assert_eq!(
         app.global::<BalanceBridge>().get_address().as_str(),
-        if paid { ONE } else { ZERO }
+        if paid {
+            w2::restore_address(HEIGHT, 1, 1)
+        } else {
+            w2::restore_address(HEIGHT, 1, 0)
+        }
     );
 }
 #[test]
@@ -483,8 +461,7 @@ fn rc_limit_compared() {
     recheck(&app, &sc, true);
     assert!(!b.get_recv_compared_shown());
     back(&app);
-    sc.reply(Method::GetBlockchainInfo, w2::tip_at(HEIGHT.into()));
-    sc.reply(Method::DeriveAddresses, json!([ZERO]));
+    common::jobs_at(&sc, 1, (HEIGHT + 11).into(), TIP_TIME);
     open_picker(&app);
     let rows = picker_rows(&app);
     press(
@@ -498,7 +475,7 @@ fn rc_limit_compared() {
     wait_address(&app);
     assert_eq!(app.global::<ShellBridge>().get_wallet_e(), 2);
     assert!(b.get_recv_compared_shown() && !b.get_recv_compared());
-    assert_eq!(b.get_address().as_str(), ZERO);
+    assert_eq!(b.get_address().as_str(), w2::restore_address(HEIGHT, 2, 0));
 }
 
 /// Same fallback words. The second name's suffix must travel with the shape.
@@ -587,21 +564,9 @@ fn locked_dashboard(near: bool) -> (AppWindow, ScriptedCore, Vec<mr_codec::api::
         .result
         .unwrap()
         .1;
-    let name = "watch-936730bb";
-    let mut info = t_usable();
-    info["walletname"] = json!(name);
     let sc = script();
-    sc.reply(Method::ListWallets, json!([name]));
-    sc.reply(Method::GetWalletInfo, info.clone());
-    sc.reply(Method::GetWalletInfo, info.clone());
-    let listed: Vec<_> = descriptors
-        .iter()
-        .map(|w| json!({"desc":w.descriptor}))
-        .collect();
-    sc.reply(
-        Method::ListDescriptors,
-        json!({"wallet_name":name,"descriptors":listed}),
-    );
+    sc.chain(common::chain_with(vec![]));
+    common::jobs(&sc, 1);
     mr_gui::balance_round::set_test_api(Some(Arc::new(ShapeFake {
         d: vec![Epoch(u64::from(near)); 7],
     })));
@@ -614,13 +579,12 @@ fn locked_dashboard(near: bool) -> (AppWindow, ScriptedCore, Vec<mr_codec::api::
     if near {
         READ_BLOCKS.store(380000, std::sync::atomic::Ordering::SeqCst);
     }
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, info);
-    sc.reply_text(Method::ListUnspent, "[]");
-    sc.reply(
-        Method::GetBalances,
-        json!({"mine":{"trusted":0,"untrusted_pending":0,"immature":0}}),
-    );
+    sc.chain(common::chain_at(
+        READ_BLOCKS.load(Ordering::SeqCst),
+        TIP_TIME,
+        vec![],
+    ));
+    read_job(&sc);
     press(&app, "Open your Refugium");
     pump_until(&app, "read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, 1440.);
@@ -657,9 +621,7 @@ fn lw_receive_loaded_card() {
     let expected = mr_codec::export::addresses(&d.descriptor, [0, 0], Network::Signet)
         .unwrap()
         .remove(0);
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([expected]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    hand_out(&sc, &expected);
     press(&app, &row.0);
     wait_address(&app);
     let b = app.global::<BalanceBridge>();
@@ -700,9 +662,7 @@ fn lw_receive_chosen_inside_lead() {
         mr_codec::export::addresses(&d.descriptor, [0, 0], mr_codec::api::Network::Signet)
             .unwrap()
             .remove(0);
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([expected]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    hand_out(&sc, &expected);
     press(&app, "Receive");
     wait_address(&app);
     assert_eq!(b.get_address().as_str(), expected);

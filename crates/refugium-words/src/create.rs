@@ -933,11 +933,6 @@ pub const READY_TITLE: &str = "Your Refugium is ready";
 pub const READY_LINE: &str =
     "Every step is done. The dashboard shows where your bitcoin rests and what needs you next.";
 
-/// W-A4 (walk A, walk E): Create's finish shows the wallet-file question's two buttons below, so
-/// the run's waiting line points there, not away to Restore's step 6. Logged choice (speed
-/// ruling 2026-11-22), for design/WORDING_REVIEW.md.
-pub const RUN_WAITS_LINE_CREATE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: press 'Create the wallet' or 'Back' below.";
-
 /// SH-5: the note on the sitting page, naming the saved file.
 pub fn approve_saved_note(file_name: &str) -> String {
     format!(
@@ -1052,7 +1047,9 @@ pub const PHOTOGRAPH_THIS_PAGE_IT_HOLDS_NO: &str =
     "Photograph this page; it holds no secret. Then close it and check your photo.";
 pub const GENERAL_WARNING: &str = "If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit.";
 pub fn choose_where_to_save_s_wallet(kit: impl std::fmt::Display) -> String {
-    format!("Choose where to save {kit}'s wallet restore page, then print it from your browser.")
+    format!(
+        "Choose where to save {kit}'s wallet restore page, then print it from a private window of your browser."
+    )
 }
 pub fn seed_has_a_passphrase_anyone_holding(letter: impl std::fmt::Display) -> String {
     format!(
@@ -1846,6 +1843,14 @@ pub fn alone_after_each_deposit(p1: impl std::fmt::Display) -> String {
 
 // Words of refugium-view `create/sitting.rs` (Studio P0, B-18).
 pub const CHOOSE_THE_SITTING_FOLDER: &str = "Choose the sitting folder…";
+/// After "Print wallet restore page" saved the page (SPEC_no_trace 4.8).
+pub fn restore_page_saved(path: impl std::fmt::Display) -> String {
+    format!(
+        "The page was saved to {path}. Open it in a private window of your browser to print it: a normal window keeps it in the browser's history."
+    )
+}
+/// Export asked for the sitting folder and got none (SPEC_no_trace 4.8).
+pub const NO_SITTING_FOLDER: &str = "No folder was chosen, so nothing was exported. If no window opened to choose one, this desktop has no file chooser: install xdg-desktop-portal or zenity, then try again.";
 pub const IT_HAS_NO_ROOT_1: &str = "it has no root 1";
 pub const IT_HAS_A_ROOT_1_AND: &str = "it has a root 1, and the plan has none";
 pub const ROOT_1S_LETTERS_DIFFER: &str = "root 1's letters differ";
@@ -2259,7 +2264,8 @@ pub fn only_the_first_address_is_shown(name: impl std::fmt::Display) -> String {
 }
 pub const THIS_REFUGE: &str = "this refuge";
 pub const CONNECT_YOUR_NODE: &str = "Connect your node";
-pub const PRESS_CREATE_THE_WALLET_TO_WATCH: &str = "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.";
+pub const PRESS_WATCH_TO_READ: &str =
+    "Press Watch this Refugium to read its payments. The devices are set up after that.";
 pub const TO_SPEND_LOAD_EACH_SEED_INTO: &str = "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
 pub fn backups_were_skipped_in_the_sitting(rest: impl std::fmt::Display) -> String {
     format!(

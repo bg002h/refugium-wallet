@@ -3808,10 +3808,9 @@ component FinishBlock inherits VerticalLayout {
                 clicked => { RestoreBridge.check(); }
             }
         }
-        // W-A4: while item 3's question waits, its own text and the bar's reason say so once.
         // G5-8: the plain Check and its reason stay hidden once the run stands at Watching.
-        if !CreateBridge.run-watching && RestoreBridge.finish-check-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-check-reason; }
-        if RestoreBridge.finish-watch-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-watch-reason; }
+        if !CreateBridge.run-watching && RestoreBridge.finish-check-reason != "": Muted { text: RestoreBridge.finish-check-reason; }
+        if RestoreBridge.finish-watch-reason != "": Muted { text: RestoreBridge.finish-watch-reason; }
         if RestoreBridge.s6-state-name != "": Text {
             text: RestoreBridge.s6-state-name;
             font-family: Theme.body;
@@ -3825,10 +3824,6 @@ component FinishBlock inherits VerticalLayout {
             font-size: Theme.body-size;
             color: Theme.text;
         }
-        if RestoreBridge.s6-amber && RestoreBridge.s6-lines.length > 0: create-finish-s6-amber := SelectableNotice {
-            text: RestoreBridge.s6-lines[0];
-            font-size: Theme.body-size;
-        }
         if RestoreBridge.s6-rest != "": create-finish-s6-lines := SelectableText {
             text: RestoreBridge.s6-rest;
             font-family: Theme.body;
@@ -3841,7 +3836,7 @@ component FinishBlock inherits VerticalLayout {
             alignment: start;
             for a[i] in RestoreBridge.s6-actions: WizButton {
                 label: a.label;
-                primary: i == 0 && RestoreBridge.s6-kind != 4;
+                primary: i == 0 && RestoreBridge.s6-kind != 4 && RestoreBridge.s6-kind != 1;
                 enabled: a.enabled;
                 reason: a.reason;
                 clicked => { RestoreBridge.s6-action(i); }

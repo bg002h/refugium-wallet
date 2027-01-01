@@ -6,8 +6,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -16,10 +16,11 @@ use mr_codec::api::{
     WatchDescriptor,
 };
 use refugium_node::core::{Failure, Method};
-use refugium_node::fake::{Event, ScriptedCore};
+use refugium_node::fake::{Event, FakeChain, ScriptedCore};
 use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{Clock, Network, Node, NodeState};
 use refugium_view::create::{CreateModel, Gate};
+use refugium_view::local::address_of;
 use refugium_view::restore::{self, Progress, RealApi, RestoreApi, RestoreModel, RunCall, RunDone};
 use serde_json::{Value, json};
 
@@ -52,34 +53,12 @@ pub const TIP_TIME: u64 = 1_790_985_704;
 
 // ---- texts, verbatim from UI spec §12.1 and §4.2.1 ------------------------------
 
-pub const RUN_LINE: &str = "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.";
-pub const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
-/// [W3b] The line under it.
-pub const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
-/// §12.1 item 5c: the rescan text (rescan ruling 2026-10-21).
-pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without -blockfilterindex=1). Amounts and addresses show when it ends.";
-/// §12.1 item 5a: the rescan offer (rescan ruling 2026-10-21).
-pub const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.";
-pub const IMPORTING: &str =
-    "Bitcoin Core is importing this Refugium's descriptors and scanning the chain for them.";
-pub const BLOCKFILTER: &str = "a node with -blockfilterindex=1 (Core v25 or later) makes the \
-repeated passes cheap; building that index on an existing node itself takes hours, and each \
-rescan takes hours without it";
-pub const AGAIN: &str = "Bitcoin Core is scanning again: it found transactions.";
-pub const KEEP_OPEN: &str = "Core is scanning; this can take hours; keep Refugium Wallet open.";
-pub const IMPORT_FAILED: &str = "Bitcoin Core could not import a descriptor:";
-
-pub fn unusable(n: &str) -> String {
-    format!(
-        "Your node has a wallet named {n} that is not a watch-only descriptor wallet. Refugium Wallet will not use it; rename or unload it in Bitcoin Core."
-    )
-}
-
-pub fn scanning(p: u32) -> String {
-    format!(
-        "Bitcoin Core is already scanning the chain for this Refugium's wallet (not started by this run): {p} %. Press Check again when it has finished."
-    )
-}
+pub const RUN_LINE: &str = "Bitcoin Core is reading the chain for this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
+pub const READING: &str = "Bitcoin Core is reading the chain for this Refugium's payments. Amounts and addresses show when it ends.";
+pub const KEEP_OPEN: &str = "The first reading can take hours. Keep Refugium Wallet open.";
+pub const STOPPED_FIRST: &str =
+    "You stopped the reading before the first block. Press 'Go on' to start it.";
+pub const ADDRESSES_DIFFER: &str = "Refugium Wallet and Bitcoin Core work out different addresses for this Refugium, so it shows no amounts and no addresses. This is a fault in one of the two programs. Do not send money to this Refugium until it is found.";
 
 pub fn one_setup(first8: &str) -> String {
     format!(
@@ -111,7 +90,7 @@ pub fn chain_info(chain: &str, blocks: u64, headers: u64, time: u64, mediantime:
     json!({
         "chain": chain, "blocks": blocks, "headers": headers, "time": time,
         "mediantime": mediantime, "initialblockdownload": false, "pruned": false,
-        "signet_challenge": "512103ad",
+        "signet_challenge": "512103ad", "bestblockhash": format!("{blocks:064x}"),
     })
 }
 
@@ -134,8 +113,7 @@ pub fn connected_on(version: u64) -> (Node, ScriptedCore) {
     let sc = ScriptedCore::new();
     sc.cookie("__cookie__:aaaa")
         .reply(Method::GetNetworkInfo, json!({ "version": version }))
-        .reply(Method::GetBlockchainInfo, tip_reply(100, TIP_TIME))
-        .reply(Method::ListWallets, json!([]));
+        .reply(Method::GetBlockchainInfo, tip_reply(100, TIP_TIME));
     let mut node = Node::new(Network::signet(), resolve());
     node.connect_with(&sc.factory(), &CLOCK, &resolve).unwrap();
     assert_eq!(node.state(), &NodeState::Synced);
@@ -175,7 +153,7 @@ pub fn calls_from(sc: &ScriptedCore, skip: usize) -> Vec<Method> {
     sc.calls().into_iter().skip(skip).collect()
 }
 
-/// The events after the first `skip` (the Connect's are 1 cookie read and 3 calls).
+/// The events after the first `skip` (the Connect's are 1 cookie read and 2 calls).
 pub fn events_from(sc: &ScriptedCore, skip: usize) -> Vec<Event> {
     sc.events().into_iter().skip(skip).collect()
 }
@@ -420,133 +398,109 @@ pub fn walletinfo(txcount: u64) -> Value {
 /// read).
 pub const TIP_HASH: &str = "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514";
 
-pub fn listdescriptors(d: &[String]) -> Value {
-    let v: Vec<Value> = d.iter().map(|x| json!({ "desc": x })).collect();
-    json!({ "wallet_name": N, "descriptors": v })
-}
-
-/// `importdescriptors`' result: `n` entries, each `success` true.
-pub fn import_ok(n: usize) -> Value {
-    Value::Array((0..n).map(|_| json!({ "success": true })).collect())
-}
-
-pub fn rescan_ok() -> Value {
-    json!({ "start_height": 0, "stop_height": TIP_HEIGHT })
-}
-
-/// Items 2 and 3 when N is already loaded: `listwallets` lists it.
-pub fn listed(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([N]));
-}
-
-/// Items 2 and 3 when N is in the wallet dir, unloaded: `loadwallet`.
-pub fn load(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [{ "name": N }] }));
-    sc.reply(Method::LoadWallet, json!({ "name": N }));
-}
-
-/// Items 2 and 3 up to the wallet-file screen: N nowhere.
-pub fn to_screen(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-}
-
-pub fn create(sc: &ScriptedCore) {
-    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
-}
-
-/// Items 4 and 5 (`scanning` false) and `listdescriptors` holding `present`.
-pub fn items_4_5(sc: &ScriptedCore, present: &[String]) {
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(Method::ListDescriptors, listdescriptors(present));
-    // A descriptor missing: the run finds its first import's start before item 6 (MOH R4).
-    if desc_texts(&descriptors())
-        .iter()
-        .any(|d| !present.contains(d))
-    {
-        start_block(sc);
+/// An empty chain up to block `tip`: Bitcoin Core's side of a reading.
+pub fn empty_chain(tip: u64) -> FakeChain {
+    FakeChain {
+        tip,
+        fork: None,
+        time: TIP_TIME,
+        events: Vec::new(),
+        derive: Arc::new(|text, index| address_of(text, index).unwrap_or_default()),
     }
 }
 
-/// MOH R4: a first import with no birth and no month starts at the network's floor (signet,
-/// 300,000: the session tip is above it): the one block asked for its median time, the
-/// import's timestamp.
-pub fn start_block(sc: &ScriptedCore) {
-    sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 300_000)));
-    sc.reply(
-        Method::GetBlockHeader,
-        json!({ "height": 300_000, "mediantime": TIP_TIME }),
-    );
+/// A run that reads an empty chain up to [`TIP_HEIGHT`]: the reading asks for the tip twice, the
+/// birth observation once more.
+pub fn script_run(sc: &ScriptedCore) {
+    sc.chain(empty_chain(TIP_HEIGHT));
+    for _ in 0..3 {
+        sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+    }
 }
 
-/// MOH 5.3: the birth observation at the end of a first scan that started at the floor: the tip,
-/// no transaction, the block T - 144 that dates the birth it rolls to.
-pub fn observe_empty(sc: &ScriptedCore) {
-    sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
-    sc.reply(
-        Method::ListSinceBlock,
-        json!({ "transactions": [], "removed": [], "lastblock": TIP_HASH }),
-    );
-    sc.reply(
-        Method::GetBlockHash,
-        json!(format!("{:064x}", TIP_HEIGHT - 144)),
-    );
-    sc.reply(
-        Method::GetBlockHeader,
-        json!({ "height": TIP_HEIGHT - 144, "mediantime": TIP_TIME - 144 * 600 }),
-    );
+/// [`script_run`], but Bitcoin Core answers `method` with `failure`. The reading asks for
+/// addresses first, then for the tip, then for blocks.
+pub fn script_failing(sc: &ScriptedCore, method: Method, failure: Failure) {
+    sc.chain(empty_chain(TIP_HEIGHT));
+    if !matches!(method, Method::DeriveAddresses | Method::GetBlockchainInfo) {
+        sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+    }
+    sc.fail(method, failure);
 }
 
-/// Item 6 for `missing` descriptors in one call, then item 7 with no pass.
-pub fn import_all(sc: &ScriptedCore, missing: usize) {
-    import_all_to_cookie(sc, missing);
-    observe_empty(sc);
+/// A run that `begin` starts, held while Bitcoin Core reads its first blocks; after `batches` of
+/// them (0 or 1). It goes on when the sender is used.
+pub fn held_run(
+    m: &mut RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    batches: usize,
+    begin: impl FnOnce(&mut RestoreModel, &mut Node) -> Result<RunCall, Gate>,
+) -> (Sender<()>, Live) {
+    sc.chain(empty_chain(TIP_HEIGHT));
+    let tip = || sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+    tip();
+    let first = sc.hold();
+    let second = (batches == 1).then(|| sc.hold());
+    tip();
+    tip();
+    let mut live = Live::start(m, node, sc, begin);
+    live.wait_call(sc, Method::GetDescriptorActivity, m, Duration::ZERO);
+    match second {
+        None => (first, live),
+        Some(second) => {
+            first.send(()).unwrap();
+            live.wait_call(sc, Method::GetDescriptorActivity, m, Duration::ZERO);
+            (second, live)
+        }
+    }
 }
 
-/// [`import_all`] up to item 7's last reply: the cookie read comes next (script it, then the
-/// observation).
-pub fn import_all_to_cookie(sc: &ScriptedCore, missing: usize) {
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(Method::ImportDescriptors, import_ok(missing));
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
+/// How a run can end before Watching.
+pub const ENDS: [&str; 3] = ["Stopped", "Addresses differ", "Core refused"];
+
+/// A run from "Watch this Refugium" that ends as `case` says; the lines of that state.
+pub fn end_run(
+    m: &mut RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    case: &str,
+) -> Vec<String> {
+    let mut chain = empty_chain(TIP_HEIGHT);
+    let line = match case {
+        "Stopped" => {
+            sc.chain(chain);
+            let mut core = sc.clone();
+            let call = m.begin_watch(node).unwrap();
+            assert!(m.cancel_run());
+            let done = restore::run_watch(call, &mut core, &CLOCK, &mut |_| {});
+            m.finish_run(node, done);
+            sc.clear();
+            return vec![STOPPED_FIRST.to_owned()];
+        }
+        "Addresses differ" => {
+            chain.derive = Arc::new(|_, _| "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned());
+            sc.chain(chain);
+            ADDRESSES_DIFFER
+        }
+        _ => {
+            sc.chain(chain);
+            let failure = Failure::Rpc {
+                code: -1,
+                message: "no blocks".to_owned(),
+            };
+            sc.fail(Method::GetBlockchainInfo, failure);
+            "Bitcoin Core refused getblockchaininfo: no blocks"
+        }
+    };
+    watch(m, node, sc);
+    sc.clear();
+    vec![line.to_owned()]
 }
 
-/// Item 5a's pass with no second pass.
-pub fn rescan_5a(sc: &ScriptedCore) {
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(Method::RescanBlockchain, rescan_ok());
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    observe_empty(sc);
-}
-
-/// A whole first run on a loaded N with nothing in it: import, Watching (E13).
-pub fn script_import_run(sc: &ScriptedCore) {
-    listed(sc);
-    items_4_5(sc, &[]);
-    import_all(sc, descriptors().len());
-}
-
-/// A whole run from "Rescan the chain" (row E35) on a loaded N holding
-/// every descriptor: item 5c's rescan, Watching (E36, E13).
-pub fn script_rescan_run(sc: &ScriptedCore) {
-    listed(sc);
-    items_4_5(sc, &desc_texts(&descriptors()));
-    rescan_5a(sc);
-}
-
-/// A whole run on a loaded N holding every descriptor, "scanned" held:
-/// Watching with no call after `listdescriptors` (E12).
-pub fn script_watching_run(sc: &ScriptedCore) {
-    listed(sc);
-    items_4_5(sc, &desc_texts(&descriptors()));
-}
-
-/// "Rescan the chain" (row E35), run on this thread.
-pub fn rescan_now(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
-    let mut core = sc.clone();
-    m.rescan(node, &mut core, &CLOCK, Duration::ZERO).unwrap();
+/// Step 6 at Watching on step 5's results, with no Core call and nothing read.
+pub fn watched(m: &mut RestoreModel, node: &mut Node) {
+    m.stand_in_watched(node).unwrap();
 }
 
 /// "Watch this Refugium" (row E5), run on this thread.
@@ -555,21 +509,13 @@ pub fn watch(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     m.watch(node, &mut core, &CLOCK, Duration::ZERO).unwrap();
 }
 
-/// Try again, Retry or Check again (row E6), run on this thread.
+/// Go on, or Retry (row E6), run on this thread.
 pub fn again(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     let mut core = sc.clone();
     m.again(node, &mut core, &CLOCK, Duration::ZERO).unwrap();
 }
 
-/// "Create the wallet" (row E7), run on this thread.
-pub fn create_the_wallet(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
-    let mut core = sc.clone();
-    m.create_the_wallet(node, &mut core, &CLOCK, Duration::ZERO)
-        .unwrap();
-}
-
-/// The restore set checked and watched to Watching by an import (row E13):
-/// "scanned" held, kept results, the session's setup.
+/// The restore set checked and at Watching ([`watched`]): kept results, the session's setup.
 pub fn watching() -> (RestoreModel, Node, ScriptedCore) {
     watching_with(check)
 }
@@ -592,13 +538,11 @@ pub fn watching_model(
 ) -> (RestoreModel, Node, ScriptedCore) {
     let (mut node, sc) = connected();
     check(&mut m, &mut node, &sc);
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
+    watched(&mut m, &mut node);
     assert_eq!(
         m.step6(&node, Duration::ZERO).state,
         restore::Step6State::Watching
     );
-    assert!(m.scanned(&node));
     assert!(m.kept(&node).is_some());
     (m, node, sc)
 }
@@ -678,7 +622,7 @@ pub struct Live {
 }
 
 impl Live {
-    /// Start a run `begin` gives (E5, E6 or E7), on the scripted Core.
+    /// Start a run `begin` gives (E5 or E6), on the scripted Core.
     pub fn start(
         m: &mut RestoreModel,
         node: &mut Node,

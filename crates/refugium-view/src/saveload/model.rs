@@ -9,13 +9,12 @@ use super::file::{
     CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
 use super::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_KITS,
+    Body, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_KITS,
     KIND_MINT_REPLAY, KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, KIND_STEP_RECORD,
     Password, Record,
 };
 use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
-use super::last;
 use super::texts::{
     FH_SAVED, HOLDS_KEY, SAVE_HOLDS_KEY, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13,
     T14, T15, T15_RESTORE, T16, T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23,
@@ -26,7 +25,7 @@ use super::texts::{
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
-use crate::restore::scan_record::{ConfigOs, config_dir};
+use crate::restore::config_dir::{ConfigOs, config_dir};
 use zeroize::{Zeroize, Zeroizing};
 
 mod overview;
@@ -93,7 +92,7 @@ fn start_text(svc: &SaveServices) -> String {
 
 /// The typed path, used as typed; a relative path is relative to the home
 /// directory (SL-3).
-pub(super) fn typed_path(svc: &SaveServices, text: &str) -> PathBuf {
+fn typed_path(svc: &SaveServices, text: &str) -> PathBuf {
     let p = PathBuf::from(text);
     match (&svc.env.home, p.is_relative()) {
         (Some(h), true) => PathBuf::from(h).join(p),
@@ -607,12 +606,7 @@ impl CreateJob {
             ),
             First::Item(kind, records, _, _) => (kind, records),
         };
-        let made = OpenFile::create(&self.svc, &self.path, self.password, kind, records);
-        // SL-8: the new file is the last file; on this worker, not the event loop.
-        if made.is_ok() {
-            last::write(&self.svc, &self.path);
-        }
-        made
+        OpenFile::create(&self.svc, &self.path, self.password, kind, records)
     }
 }
 
@@ -631,11 +625,10 @@ pub struct OpenDialog {
 }
 
 impl OpenDialog {
-    /// A new dialog, "Open from" at the last file when it still exists
-    /// (SL-8), else at SL-3's start.
+    /// A new dialog, "Open from" at SL-3's start, as "Save to": no file is remembered (SL-E48).
     pub fn new(svc: &SaveServices) -> OpenDialog {
         OpenDialog {
-            path: last::read(svc).unwrap_or_else(|| start_text(svc)),
+            path: start_text(svc),
             password: Zeroizing::default(),
             message: None,
             busy: false,
@@ -888,13 +881,7 @@ pub struct OpenJob {
 impl OpenJob {
     /// Run it.
     pub fn run(self) -> Result<OpenFile, OpenError> {
-        let opened = OpenFile::open(&self.svc, &self.path, self.password)
-            .and_then(OpenFile::refuse_private_key);
-        // SL-8: the opened file is the last file; on this worker, not the event loop.
-        if opened.is_ok() {
-            last::write(&self.svc, &self.path);
-        }
-        opened
+        OpenFile::open(&self.svc, &self.path, self.password).and_then(OpenFile::refuse_private_key)
     }
 }
 
@@ -1003,6 +990,8 @@ pub struct SaveSession {
     running: bool,
     /// The path of the file the running save job was started with.
     running_path: Option<PathBuf>,
+    /// The body of the file the running save job holds, for what is read meanwhile.
+    while_saving: Option<Body>,
     /// The draft the last successful save (or the open) wrote.
     last_written: Option<Zeroizing<Vec<u8>>>,
     /// The filled SL-7 text of the last save, when it failed.
@@ -1064,6 +1053,7 @@ impl SaveSession {
             file_name: String::new(),
             running: false,
             running_path: None,
+            while_saving: None,
             last_written: None,
             last_error: None,
             latch: None,
@@ -1109,6 +1099,7 @@ impl SaveSession {
         self.file_name = file_name_of(file.path());
         self.file = Some(file);
         self.running = false;
+        self.while_saving = None;
         self.last_written = Some(draft);
         self.last_error = None;
         self.latch = None;
@@ -1124,8 +1115,8 @@ impl SaveSession {
     /// W2-V-07 for a Receive read of `card` (its strings): the warnings of the saved minted
     /// Create items of the open file (none while no file is open or a save holds it).
     pub fn receive_warnings(&self, card: &[String]) -> Vec<String> {
-        self.file.as_ref().map_or_else(Vec::new, |f| {
-            crate::balance::receive_warnings(f.body(), card)
+        self.body().map_or_else(Vec::new, |body| {
+            crate::balance::receive_warnings(body, card)
         })
     }
 
@@ -1137,16 +1128,32 @@ impl SaveSession {
         refuge: usize,
         epoch: u64,
     ) -> Option<crate::create::walk::ReceiveNote> {
-        self.file
-            .as_ref()
-            .and_then(|f| crate::balance::receive_limit(f.body(), card, refuge, epoch))
+        crate::balance::receive_limit(self.body()?, card, refuge, epoch)
     }
 
     /// What holds Receive of `card` off (E18) by the open file's saved kits record.
     pub fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
-        self.file
-            .as_ref()
-            .and_then(|f| crate::balance::receive_gate(f.body(), card))
+        crate::balance::receive_gate(self.body()?, card)
+    }
+
+    /// The open file's body; while a save job holds the file, as it was before that save.
+    fn body(&self) -> Option<&Body> {
+        (self.file.as_ref())
+            .map(OpenFile::body)
+            .or(self.while_saving.as_ref())
+    }
+
+    /// The open item's record of `kind`, also while a save runs.
+    pub fn held_record(&self, kind: u16) -> Option<Vec<u8>> {
+        let id = self.item?;
+        let item = self.body()?.items.iter().find(|i| i.id == id)?;
+        let record = item.records.iter().find(|r| r.kind == kind)?;
+        Some(record.data.clone())
+    }
+
+    /// Which item of which file is open, also while a save runs.
+    pub fn item_key(&self) -> Option<crate::local::ItemKey> {
+        Some((self.last_known_path()?, self.item?))
     }
 
     /// The open file's full path, `None` before a file is open (MOH A5: its folder and stem name
@@ -1575,6 +1582,7 @@ impl SaveSession {
     ) -> Option<SaveJob> {
         let file = self.file.take()?;
         self.running_path = Some(file.path().to_path_buf());
+        self.while_saving = Some(file.body().clone());
         self.running = true;
         self.close_failed = false;
         Some(SaveJob {
@@ -1588,15 +1596,19 @@ impl SaveSession {
     /// Start the write of `record` as the open item's kits record; `None` with no open item,
     /// while a save runs, or when the file holds more than one Refugium.
     pub fn begin_kits(&mut self, record: Vec<u8>) -> Option<SaveJob> {
+        self.begin_record(KIND_KITS, record)
+    }
+
+    /// Start the write of `data` as the open item's record of `kind`, one of
+    /// [`super::file::OWN_KINDS`]; `None` as at [`SaveSession::begin_kits`]. Its result goes to
+    /// [`SaveSession::finish_kits`].
+    pub fn begin_record(&mut self, kind: u16, data: Vec<u8>) -> Option<SaveJob> {
         let item = self.item?;
         if self.running || self.several {
             return None;
         }
-        let record = Record {
-            kind: KIND_KITS,
-            tier: 2,
-            data: record,
-        };
+        let tier = if kind == KIND_KITS { 2 } else { 1 };
+        let record = Record { kind, tier, data };
         self.start(Action::SaveKits(item), Zeroizing::default(), vec![record])
     }
 
@@ -1605,6 +1617,7 @@ impl SaveSession {
     /// window closes as at any save ([`SaveSession::finish_save`]).
     pub fn finish_kits(&mut self, done: SaveDone) -> Result<(), String> {
         let path = done.file.path().to_path_buf();
+        self.while_saving = None;
         let failure = match done.result {
             Ok(_) => {
                 self.running = false;
@@ -1647,6 +1660,7 @@ impl SaveSession {
             result,
         } = done;
         self.running = false;
+        self.while_saving = None;
         self.close_failed = false;
         let path = file.path().to_path_buf();
         let shape = action.shape(self.shape);
@@ -1719,6 +1733,7 @@ impl SaveSession {
             file.close();
         }
         self.running = false;
+        self.while_saving = None;
         self.item = None;
         self.shape = Shape::Create;
         self.last_written = None;
@@ -2986,7 +3001,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("home")).unwrap();
         let mut svc = bare_services();
         let cfg = dir.join("cfg").to_string_lossy().into_owned();
-        svc.env = crate::restore::scan_record::ConfigEnv {
+        svc.env = crate::restore::config_dir::ConfigEnv {
             xdg_config_home: Some(cfg.clone()),
             home: Some(dir.join("home").to_string_lossy().into_owned()),
             appdata: Some(cfg),

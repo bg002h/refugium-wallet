@@ -29,11 +29,8 @@ fn after_mint(w: &slint::Weak<AppWindow>, c: &Shared, f: impl FnOnce(&mut Create
     };
     redraw(w, c);
     // Taking the exchange back releases what Create's finish gave Restore, as a new Mint does
-    // (SP-4 item 3); a run of the finish waiting at item 3's screen is given back first.
+    // (SP-4 item 3).
     if let (true, false, Some(r), Some(app)) = (was, now, restore, w.upgrade()) {
-        if r.with_model(refugium_view::restore::RestoreModel::held) {
-            r.back_at_wallet_file();
-        }
         r.release_finish(&app);
     }
 }

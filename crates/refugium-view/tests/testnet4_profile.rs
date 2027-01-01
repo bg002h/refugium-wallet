@@ -3,7 +3,7 @@ use mr_codec::api::Network as CodecNetwork;
 use refugium_node::node::Network;
 use refugium_view::balance::amount;
 use refugium_view::create::CreateModel;
-use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+use refugium_view::restore::config_dir::{ConfigEnv, ConfigOs, config_dir};
 use refugium_view::restore::{RestoreModel, session_network};
 use refugium_view::saveload::format::KIND_NETWORK;
 

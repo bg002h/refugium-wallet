@@ -23,6 +23,8 @@ struct Regtest {
     rpc_port: u16,
     p2p_port: u16,
     child: Option<Child>,
+    /// More arguments of bitcoind.
+    more: &'static [&'static str],
 }
 
 fn free_port() -> u16 {
@@ -45,6 +47,10 @@ fn core_bin() -> PathBuf {
 
 impl Regtest {
     fn start(name: &str) -> Regtest {
+        Self::start_with(name, &[])
+    }
+
+    fn start_with(name: &str, more: &'static [&'static str]) -> Regtest {
         let bin = core_bin();
         // `free_port` frees its port before bitcoind binds it, so a parallel row
         // can take the same one: then this bitcoind exits at start, and the
@@ -58,6 +64,7 @@ impl Regtest {
                 rpc_port: free_port(),
                 p2p_port: free_port(),
                 child: None,
+                more,
             };
             match r.try_launch() {
                 Ok(()) => return r,
@@ -83,6 +90,7 @@ impl Regtest {
             .arg(format!("-rpcport={}", self.rpc_port))
             .arg(format!("-port={}", self.p2p_port))
             .args(["-server", "-listen=0", "-txindex=0", "-fallbackfee=0.0001"])
+            .args(self.more)
             .stdout(Stdio::null())
             .stderr(std::fs::File::create(&errfile).unwrap())
             .spawn()
@@ -190,18 +198,15 @@ fn regtest_core31_checks_pass() {
 
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
-fn regtest_core26_checks_pass() {
-    let r = Regtest::start("core26");
+fn regtest_core29_checks_pass() {
+    // A node without wallets will do.
+    let r = Regtest::start_with("core29", &["-disablewallet"]);
     r.mine_one();
     let mut n = node_on(&r);
     connect(&mut n);
     assert_eq!(*n.state(), NodeState::Synced, "{:?}", n.state().text());
     assert_eq!(n.version(), Some(expected_version()), "RW_CORE_VERSION");
-    assert_eq!(n.version(), Some(260_000), "Core 26.0");
-    assert_eq!(
-        n.challenge_line(),
-        Some("Signet challenge: not shown for Core before 29.0")
-    );
+    assert_eq!(n.version(), Some(290_000), "Core 29.0");
 }
 
 /// A fake Balance read's first call on `n`.
