@@ -85,6 +85,7 @@ built() {
   if in_steps P1; then
     rev=$(grep -E '^mr-codec' Cargo.toml | grep -oE 'rev = "[0-9a-f]+"' | grep -oE '[0-9a-f]{7,}')
     [ "${#rev}" -eq 40 ] && ok "mr-codec pinned by 40-hex rev $rev" || fail "mr-codec is not pinned by a 40-hex rev (got '$rev')"
+    # old on purpose: P1 checks that the wallet has moved off this revision.
     [ "$rev" != f2ec1a65e212bb233834464d34a681cef3f51cbb ] && ok "the pin moved off f2ec1a65" || fail "the pin is still f2ec1a65 (P1 moves it to mr master's merge of mr#201)"
     grep -q "rev=$rev" Cargo.lock && ok "Cargo.lock agrees" || fail "Cargo.lock does not name rev $rev"
     if git grep -nE 'branch *=' -- Cargo.toml | grep -q mr-codec; then fail "mr-codec pinned to a branch"; fi
