@@ -291,6 +291,12 @@ pub fn install(
     install_send(app, &ctl);
     install_action(app, &ctl);
     policy::install(app, &ctl);
+    let weak = Rc::downgrade(&ctl);
+    restore.set_device_saver(Rc::new(move |app, name, bytes, done| {
+        if let Some(c) = weak.upgrade() {
+            policy::open_device_save(app, &c, name, bytes, done);
+        }
+    }));
 
     let read = |c: Shared, w: slint::Weak<AppWindow>| {
         move || {

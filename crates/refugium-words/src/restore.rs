@@ -316,11 +316,8 @@ pub const MR_DID_NOT_FINISH_2: &str = "mr did not finish";
 pub fn registration_saved(path: impl std::fmt::Display) -> String {
     format!("Saved the registration file to {path}.")
 }
-/// `taken`: the file of the wallet's name that belongs to something else.
-pub fn registration_saved_beside(path: impl std::fmt::Display, taken: &str) -> String {
-    format!(
-        "Saved the registration file to {path}. The file {taken} beside it is not of this wallet and was left as it is."
-    )
+pub fn registration_not_saved(error: impl std::fmt::Display) -> String {
+    format!("The registration file was not saved: {error}.")
 }
 pub const SHOW_THE_FIRST_ADDRESS_2: &str = "Show the first address";
 

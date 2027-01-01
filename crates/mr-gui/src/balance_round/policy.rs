@@ -1,7 +1,8 @@
 //! The policy card of a wallet's page (`rw-restore-shows-device-policy`): binds refugium-view's
 //! `restore::policy` to `PolicyBridge`. It lives beside Balance, at whose latest read the policy is
 //! made. The policy is made on a worker thread when the page opens, so that a button `mr`'s answer
-//! turns off is off before it is pressed, and again when what it is made from changes.
+//! turns off is off before it is pressed, and again when what it is made from changes. Its save dialog
+//! also takes a signing device's registration file from Restore ([`open_device_save`]).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::Path;
@@ -20,6 +21,7 @@ use refugium_view::saveload::file::{self, StdOps};
 use slint::ComponentHandle;
 
 use super::{Shared, shown_wallet, strings};
+use crate::restore_round::SavedAt;
 use crate::ui::{AppWindow, PolicyBridge, RoundBridge, ShellBridge};
 use crate::{diag, worker};
 
@@ -36,14 +38,41 @@ pub(super) struct PolicyCtl {
     running: bool,
     tx: Sender<Made>,
     rx: Receiver<Made>,
-    /// The policy whose save dialog is open: what the holder saw is what is written.
-    saving: Option<Policy>,
+    /// What the open save dialog writes.
+    saving: Option<Saving>,
     ask_replace: bool,
     /// The path the replace question named: "Replace" writes only it.
     asked: Option<String>,
     message: String,
     /// T-DP-07 after a save.
     saved: String,
+}
+
+/// What the save dialog writes.
+enum Saving {
+    /// The card's policy: what the holder saw is what is written.
+    Policy(Policy),
+    /// A signing device's registration file, from Restore's device panel.
+    Device {
+        bytes: Vec<u8>,
+        /// Called with the path once the file is saved.
+        done: SavedAt,
+    },
+}
+
+impl Saving {
+    fn save(&self, path: &Path, replace: bool) -> SaveResult {
+        match self {
+            Saving::Policy(p) => p.save(path, replace),
+            Saving::Device { .. } if !replace && path.exists() => SaveResult::AskReplace,
+            Saving::Device { bytes, .. } => match file::write_private(path, bytes) {
+                Ok(()) => SaveResult::Saved,
+                Err(e) => {
+                    SaveResult::Failed(refugium_view::restore::texts::registration_not_saved(e))
+                }
+            },
+        }
+    }
 }
 
 impl PolicyCtl {
@@ -133,12 +162,9 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared) {
             let Some(policy) = ctl.policy.policy().filter(|p| p.file.is_ok()).cloned() else {
                 return;
             };
-            let path = ctl.home.join(&policy.file_name);
-            app.global::<PolicyBridge>()
-                .set_save_path(path.display().to_string().into());
-            ctl.policy.close_save();
             ctl.policy.saved.clear();
-            ctl.policy.saving = Some(policy);
+            let name = policy.file_name.clone();
+            open_save(&app, &mut ctl, &name, Saving::Policy(policy));
         }
         redraw(&w, &c);
     });
@@ -181,29 +207,56 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared) {
     });
 }
 
+/// Open the dialog at `<home>/<file_name>`.
+fn open_save(app: &AppWindow, ctl: &mut super::Ctl, file_name: &str, what: Saving) {
+    let path = ctl.home.join(file_name);
+    app.global::<PolicyBridge>()
+        .set_save_path(path.display().to_string().into());
+    ctl.policy.close_save();
+    ctl.policy.saving = Some(what);
+}
+
+/// Restore's device panel: ask where a signing device's registration file goes, write it there and
+/// call `done` with the path.
+pub(super) fn open_device_save(
+    app: &AppWindow,
+    c: &Shared,
+    file_name: &str,
+    bytes: Vec<u8>,
+    done: SavedAt,
+) {
+    let what = Saving::Device { bytes, done };
+    open_save(app, &mut c.borrow_mut(), file_name, what);
+    redraw(&app.as_weak(), c);
+}
+
 /// The dialog's "Save", or the replace question's "Replace".
 fn save(app: &AppWindow, c: &Shared, replace: bool) {
     let path = app.global::<PolicyBridge>().get_save_path().to_string();
+    let mut saved = None;
     {
         let p = &mut c.borrow_mut().policy;
         let replace = replace && p.asked.as_deref() == Some(path.as_str());
         p.asked = None;
-        let Some(policy) = p.saving.as_ref() else {
+        let Some(what) = p.saving.as_ref() else {
             return;
         };
         let result = match file::export_refusal(&StdOps, Path::new(&path)) {
             Some(t) => SaveResult::Failed(t),
-            None => policy.save(Path::new(&path), replace),
+            None => what.save(Path::new(&path), replace),
         };
         match result {
             SaveResult::Saved => {
+                match p.saving.take() {
+                    Some(Saving::Device { done, .. }) => saved = Some(done),
+                    _ => p.saved = words::policy_saved(&path),
+                }
                 p.close_save();
-                p.saved = words::policy_saved(&path);
             }
             SaveResult::NothingToSave | SaveResult::Waits => p.close_save(),
             SaveResult::AskReplace => {
                 p.ask_replace = true;
-                p.asked = Some(path);
+                p.asked = Some(path.clone());
                 p.message.clear();
             }
             SaveResult::Failed(t) => {
@@ -213,6 +266,9 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
         }
     }
     redraw(&app.as_weak(), c);
+    if let Some(done) = saved {
+        done(app, &path);
+    }
 }
 
 /// Draw this card and nothing else of the page.
@@ -244,7 +300,10 @@ pub(super) fn draw(
         p.open = false;
         p.made = None;
         p.saved.clear();
-        p.close_save();
+        // A device's file is not of the wallet shown here.
+        if !matches!(p.saving, Some(Saving::Device { .. })) {
+            p.close_save();
+        }
     }
     let b = app.global::<PolicyBridge>();
     b.set_save_open(p.saving.is_some());

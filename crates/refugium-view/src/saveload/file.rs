@@ -1405,30 +1405,14 @@ fn encode_without_chain(body: &mut Body, spare: bool) -> Option<SecretBytes> {
 pub struct Registration {
     /// The wallet's name, as somebody typed it.
     pub name: String,
-    /// What tells this wallet from another of its name: the first digits of its set id.
-    pub set: String,
     /// The file: `mr`'s policy in the Coldcard form.
     pub bytes: Vec<u8>,
 }
 
-/// Where a registration file was written.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Registered {
-    /// The file.
-    pub path: PathBuf,
-    /// Its first choice of a name, while something that is not this wallet's has it.
-    pub taken: Option<String>,
-}
-
-impl Registered {
-    /// The line that says so.
-    pub fn line(&self) -> String {
-        match &self.taken {
-            None => refugium_words::restore::registration_saved(self.path.display()),
-            Some(name) => {
-                refugium_words::restore::registration_saved_beside(self.path.display(), name)
-            }
-        }
+impl Registration {
+    /// The name its save dialog offers: the wallet's name as one plain file name.
+    pub fn file_name(&self) -> String {
+        format!("{}.json", plain_file_name(&self.name))
     }
 }
 
@@ -1473,64 +1457,6 @@ pub(crate) fn plain_file_name(name: &str) -> String {
         return format!("wallet-{plain}").trim_end_matches('-').to_owned();
     }
     plain.to_owned()
-}
-
-/// The keys of a registration file, in one order; `None` for any other file.
-fn registered_keys(file: &[u8]) -> Option<Vec<String>> {
-    let v: serde_json::Value = serde_json::from_slice(file).ok()?;
-    v.get("desc_template")?.as_str()?;
-    let mut keys = v
-        .get("keys_info")?
-        .as_array()?
-        .iter()
-        .map(|k| k.as_str().map(str::to_owned))
-        .collect::<Option<Vec<_>>>()?;
-    keys.sort();
-    (!keys.is_empty()).then_some(keys)
-}
-
-/// Write a device registration file in `dir`, whole and private, under the wallet's name as one
-/// plain file name ([`plain_file_name`]). The wallet's own file is replaced: a second device takes
-/// the same file, and later dates, with the same keys, need a new one. Anything else of that name
-/// stays, the file of another wallet and a link among them; this one then goes beside it under a
-/// name with the set id's first digits.
-pub fn write_registration(dir: &Path, file: &Registration) -> io::Result<Registered> {
-    let ours = registered_keys(&file.bytes).ok_or(io::ErrorKind::InvalidInput)?;
-    let name = plain_file_name(&file.name);
-    let set = plain_file_name(&file.set);
-    let first = format!("{name}.json");
-    let names: Vec<String> = [first.clone(), format!("{name}-{set}.json")]
-        .into_iter()
-        .chain((2..100).map(|n| format!("{name}-{set}-{n}.json")))
-        .collect();
-    let is_file = |path: &Path| fs::symlink_metadata(path).is_ok_and(|m| m.is_file());
-    let old = names.iter().find(|n| {
-        let path = dir.join(n);
-        is_file(&path) && fs::read(&path).is_ok_and(|f| registered_keys(&f).as_ref() == Some(&ours))
-    });
-    let free = || {
-        names.iter().find(|n| {
-            fs::symlink_metadata(dir.join(n)).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
-        })
-    };
-    let to = old.or_else(free).ok_or(io::ErrorKind::AlreadyExists)?;
-    let path = dir.join(to);
-    // Whatever a name holds, the file stands in `dir` itself.
-    if path.parent() != Some(dir) || path.file_name() != Some(std::ffi::OsStr::new(to)) {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
-    temp.write_all(&file.bytes)?;
-    sync_export(temp.as_file())?;
-    if old.is_some() {
-        temp.persist(&path).map_err(|e| e.error)?;
-    } else {
-        temp.persist_noclobber(&path).map_err(|e| e.error)?;
-    }
-    Ok(Registered {
-        path,
-        taken: (*to != first && fs::symlink_metadata(dir.join(&first)).is_ok()).then_some(first),
-    })
 }
 
 #[cfg(test)]

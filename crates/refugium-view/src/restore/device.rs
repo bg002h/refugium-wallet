@@ -859,10 +859,8 @@ impl RestoreModel {
         let json = serde_json::json!({
             "name": name, "desc_template": desc_template, "keys_info": keys_info,
         });
-        let set = self.step5(node).set_id.unwrap_or_default();
         Ok(crate::saveload::file::Registration {
             name,
-            set: set.chars().take(8).collect(),
             bytes: serde_json::to_vec_pretty(&json).map_err(|e| e.to_string())?,
         })
     }

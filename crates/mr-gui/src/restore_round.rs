@@ -21,10 +21,12 @@ use refugium_view::create::warnings::warning_lines;
 use refugium_view::create::{Gate, RailStatus};
 use refugium_view::local::{ItemKey, LocalWallet};
 use refugium_view::mr_panel::{LegendContext, Panel};
+use refugium_view::restore::device::DeviceAction;
 use refugium_view::restore::{
     self, CheckCall, CheckDone, HeldInputs, Progress, RealApi, RestoreApi, RestoreModel, RunCall,
     RunDone, Step5State, Step6State,
 };
+use refugium_view::saveload::file::Registration;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::clock::MonotonicClock;
@@ -85,10 +87,18 @@ struct Ctl {
     dev_running: bool,
     /// Where a run finds the open item and its record of the chain.
     held_source: Option<HeldSource>,
+    /// Opens the save dialog for a device's registration file.
+    device_saver: Option<DeviceSaver>,
 }
 
 /// Gives the open item's record of the chain, and which item that is.
 pub(crate) type HeldSource = Rc<dyn Fn() -> (Option<Vec<u8>>, Option<ItemKey>)>;
+
+/// Called with the path once the file is saved.
+pub(crate) type SavedAt = Rc<dyn Fn(&AppWindow, &str)>;
+
+/// Opens the save dialog at a file name for these bytes; the last one is called once they are saved.
+pub(crate) type DeviceSaver = Rc<dyn Fn(&AppWindow, &str, Vec<u8>, SavedAt)>;
 
 type Shared = Rc<RefCell<Ctl>>;
 
@@ -219,6 +229,11 @@ impl RestoreHandle {
         self.ctl.borrow_mut().held_source = Some(source);
     }
 
+    /// Who opens the save dialog for a device's registration file.
+    pub(crate) fn set_device_saver(&self, saver: DeviceSaver) {
+        self.ctl.borrow_mut().device_saver = Some(saver);
+    }
+
     /// The open work, until now the file item `before`'s, belongs to the save file's `item` from now
     /// on; `None`: to no file.
     pub(crate) fn set_item(&self, before: Option<&ItemKey>, item: Option<ItemKey>) {
@@ -280,6 +295,7 @@ pub fn install(
         dev_rx,
         dev_running: false,
         held_source: None,
+        device_saver: None,
         run_rx,
         elapsed: ElapsedRedraw::default(),
         listeners: Rc::default(),
@@ -448,25 +464,29 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_device_press(move |i| {
         if let Some(app) = w.upgrade() {
-            let action = {
+            let file = {
                 let mut guard = c.borrow_mut();
                 let ctl = &mut *guard;
                 let model = &mut ctl.model;
                 let now = refugium_node::node::Clock::now(&SystemClock);
                 let button = usize::try_from(i).unwrap_or(usize::MAX);
                 ctl.node.with(|n, _| {
-                    let action = model.device_press(n, button, now);
-                    let note = (action
-                        == refugium_view::restore::device::DeviceAction::SaveRegistration)
-                        .then(|| save_registration(model, n));
-                    if let Some(note) = note {
-                        model.device_note(note);
+                    if model.device_press(n, button, now) != DeviceAction::SaveRegistration {
+                        return None;
                     }
-                    action
+                    match model.device_registration_file(n) {
+                        Ok(file) => Some(file),
+                        Err(line) => {
+                            model.device_note(line);
+                            None
+                        }
+                    }
                 })
             };
-            let _ = action;
             refresh(&app, &c);
+            if let Some(file) = file {
+                save_registration(&app, &c, file);
+            }
             maybe_start_device_address(&app, &c);
         }
     });
@@ -965,24 +985,19 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
     }
 }
 
-/// Push the model's state into `RestoreBridge`, then tell Balance and
-/// Receive.
-/// W3's registration file, written into the config folder: the line to show.
-fn save_registration(model: &RestoreModel, node: &mut Node) -> String {
-    use refugium_view::restore::config_dir::{ConfigOs, config_dir};
-    let file = match model.device_registration_file(node) {
-        Ok(f) => f,
-        Err(line) => return line,
+/// W3's registration file: the holder says where it goes, and the panel then shows the path.
+fn save_registration(app: &AppWindow, c: &Shared, file: Registration) {
+    let saver = c.borrow().device_saver.clone();
+    let weak = Rc::downgrade(c);
+    let done = move |app: &AppWindow, path: &str| {
+        if let Some(c) = weak.upgrade() {
+            let line = refugium_view::restore::texts::registration_saved(path);
+            c.borrow_mut().model.device_note(line);
+            refresh(app, &c);
+        }
     };
-    let env = refugium_view::saveload::file::SaveServices::production().env;
-    let Some(dir) = config_dir(ConfigOs::this(), &env) else {
-        return "mr-gui could not find its folder for the registration file.".to_owned();
-    };
-    match std::fs::create_dir_all(&dir)
-        .and_then(|()| refugium_view::saveload::file::write_registration(&dir, &file))
-    {
-        Ok(done) => done.line(),
-        Err(e) => format!("The registration file was not saved: {e}."),
+    if let Some(open) = saver {
+        open(app, &file.file_name(), file.bytes, Rc::new(done));
     }
 }
 
@@ -1042,6 +1057,8 @@ fn maybe_start_device_address(app: &AppWindow, c: &Shared) {
     }
 }
 
+/// Push the model's state into `RestoreBridge`, then tell Balance and
+/// Receive.
 fn refresh(app: &AppWindow, c: &Shared) {
     draw(app, c);
     let listeners: Vec<Rc<dyn Fn()>> = c.borrow().listeners.borrow().clone();

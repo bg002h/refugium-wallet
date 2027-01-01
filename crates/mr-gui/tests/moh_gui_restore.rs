@@ -581,6 +581,77 @@ fn moh_r5_setup_button_primary_until_a_seat_counted() {
     assert!(r.restore.with_model(|m| m.device_counted('B')));
 }
 
+/// NT 4.8: W3's button opens the save dialog, and only its Save writes the registration file.
+#[test]
+fn nt_registration_asks() {
+    use mr_gui::ui::PolicyBridge;
+    let r = watched("nt-registration");
+    let (app, p) = (&r.app, r.app.global::<PolicyBridge>());
+    let dir = scratch_dir("nt-registration-device");
+    const SAVE: &str = "Save the registration file…";
+    press_button(app, SETUP);
+    press_button(app, "A device that already holds my seed");
+    type_fp(app, FP0);
+    press_button(app, "Check");
+    let home = std::env::home_dir().unwrap_or_default();
+    let ask = || {
+        press_button(app, SAVE);
+        assert!(p.get_save_open(), "the dialog");
+        let path = std::path::PathBuf::from(p.get_save_path().as_str());
+        assert_eq!(path.parent(), Some(home.as_path()));
+        let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        assert!(name.ends_with(".json") && !path.exists(), "{name}");
+        name
+    };
+    // Go back: nothing is written, nothing is said.
+    let name = ask();
+    p.invoke_cancel_save();
+    assert!(!p.get_save_open());
+    assert!(!home.join(&name).exists());
+    // A wallet's page was shown before: the card that drew there does not close the dialog.
+    let shell = app.global::<ShellBridge>();
+    shell.invoke_open_wallet(0, 0, "Savings".into());
+    settle(app);
+    assert!(shell.get_route() == Route::Wallet);
+    shell.invoke_navigate(Route::Restore);
+    settle(app);
+    ask();
+    // The open save file is refused in its own words.
+    let own = app.global::<SaveLoadBridge>().get_save_to();
+    p.set_save_path(own.clone());
+    p.invoke_save();
+    assert!(p.get_save_open());
+    assert_ne!(p.get_save_message().as_str(), "");
+    let held = std::fs::read(own.as_str()).unwrap();
+    // An existing file asks; "Go back" keeps it, "Replace" replaces it.
+    let to = dir.join(&name);
+    std::fs::write(&to, b"another file").unwrap();
+    p.set_save_path(to.display().to_string().into());
+    p.invoke_save();
+    assert!(p.get_save_open() && p.get_save_ask_replace());
+    assert_eq!(std::fs::read(&to).unwrap(), b"another file");
+    p.invoke_cancel_save();
+    assert!(p.get_save_open() && !p.get_save_ask_replace());
+    p.invoke_save();
+    p.invoke_replace();
+    assert!(!p.get_save_open(), "{}", p.get_save_message());
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&to).unwrap()).unwrap();
+    assert!(file["desc_template"].is_string(), "{file}");
+    assert_eq!(std::fs::read(own.as_str()).unwrap(), held);
+    let line = refugium_view::restore::texts::registration_saved(to.display());
+    assert!(shows_line(app, &line), "the panel says where it is");
+    // The folder is gone: the error shows in the dialog.
+    ask();
+    p.set_save_path(dir.join("gone").join(&name).display().to_string().into());
+    p.invoke_save();
+    assert!(p.get_save_open());
+    let said = p.get_save_message();
+    assert!(
+        said.starts_with("The registration file was not saved: "),
+        "{said}"
+    );
+}
+
 /// R-56 (RW-11): W1r's question and three answers with the card's letters; W1s's line and
 /// button; Back from W1s returns to W1r.
 #[test]
