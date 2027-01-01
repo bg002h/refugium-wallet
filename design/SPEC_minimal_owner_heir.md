@@ -1299,7 +1299,7 @@ memory against swap and warns when it cannot (mr:crates/mr-sitting/src/hardening
 step.
 
 > Instruction: 1. On another computer, write a live Linux image, such as Ubuntu, to a USB stick.
-> Instruction: 2. Get the Linux .tar.gz from Refugium's download page, check it as you checked this wallet, and copy it to a second USB stick: mr-sitting is in it.
+> Instruction: 2. Copy the Linux .tar.gz of Refugium Wallet to a second USB stick: mr-sitting is in it. If you download it, check it first as your printed page or the release page says. If there are no checks, do not use it.
 > Instruction: 3. Unplug the spare computer's network cable, then start it from the first stick.
 > Instruction: 4. In the live system, turn Wi-Fi off before anything else.
 > Instruction: 5. Plug in the second stick and unpack the file into the home folder. Open a terminal in the new folder and type your command there, with ./ before mr-sitting.

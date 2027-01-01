@@ -303,7 +303,7 @@ Button "My device now holds my seed" (primary) to W2r; "Back" to W1r. More: "A p
 Acted on: one row per seat: its spend label and `mr-sitting child --network <net> --letters <L>` (<L> the card	5.3 W1g (line 1173)	R-15
 **The offline-computer guide** (RW-12, Brian: "Guide now, image later"; the boot image is the FOLLOWUPS line	5.3 guide (line 1179)	R-57
 > Instruction: 1. On another computer, write a live Linux image, such as Ubuntu, to a USB stick.	5.3 guide (line 1184)	R-57
-> Instruction: 2. Get the Linux .tar.gz from Refugium's download page, check it as you checked this wallet, and copy it to a second USB stick: mr-sitting is in it.	5.3 guide (line 1185)	R-57
+> Instruction: 2. Copy the Linux .tar.gz of Refugium Wallet to a second USB stick: mr-sitting is in it. If you download it, check it first as your printed page or the release page says. If there are no checks, do not use it.	5.3 guide (line 1185)	R-57
 > Instruction: 3. Unplug the spare computer's network cable, then start it from the first stick.	5.3 guide (line 1186)	R-57
 > Instruction: 4. In the live system, turn Wi-Fi off before anything else.	5.3 guide (line 1187)	R-57
 > Instruction: 5. Plug in the second stick and unpack the file into the home folder. Open a terminal in the new folder and type your command there, with ./ before mr-sitting.	5.3 guide (line 1188)	R-57
