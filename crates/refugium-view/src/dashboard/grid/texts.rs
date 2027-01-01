@@ -407,6 +407,9 @@ impl Grid {
                     _ => 0,
                 };
                 let cell = row.cells.iter().find(|c| c.e == at);
+                if cell.is_some_and(|c| c.wait_has_date) {
+                    return refugium_words::wallet::LW_71.to_owned();
+                }
                 let wait = cell
                     .and_then(|c| c.reading.as_ref())
                     .and_then(|r| r.wait_words.clone())

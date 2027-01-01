@@ -137,6 +137,8 @@ pub enum Axis {
 pub struct Cell {
     /// Locked wallet state, with no move or heir suggestion.
     pub locked_hover: Option<Vec<String>>,
+    /// Locked, and every path with a wait has a block or a date too: the wait alone opens nothing.
+    pub wait_has_date: bool,
     pub k: usize,
     pub e: u64,
     /// Every counted output of every wallet of the cell, in satoshis.
@@ -916,6 +918,7 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         });
     let mut cell = Cell {
         locked_hover: None,
+        wait_has_date: false,
         k,
         e,
         amount,

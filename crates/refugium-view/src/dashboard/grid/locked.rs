@@ -15,6 +15,7 @@ pub(super) fn apply(c: &mut Cell, wallets: &[&GridWallet], tip: Tip) {
     else {
         return;
     };
+    c.wait_has_date = main.wait_has_date();
     c.who = None;
     c.soon_date = None;
     c.at_latest = None;

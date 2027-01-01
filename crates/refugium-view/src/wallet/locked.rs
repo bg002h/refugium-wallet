@@ -56,7 +56,15 @@ impl Path {
         let mut p = Self {
             who: display::who(part.keys()),
             raw_time: None,
-            together: crate::balance::plain::keys_of(part.keys())?.0 > 1,
+            together: match crate::balance::plain::keys_of(part.keys()) {
+                Some((m, _)) => m > 1,
+                // "@0 + 1 of @1, @2", "one of @0 or @1 + @2", a cut list: mr's own words, and a
+                // wallet that is locked whatever they say. One key alone may do for one of them.
+                None => !part
+                    .keys()
+                    .strip_prefix("one of ")
+                    .is_some_and(|sets| sets.split(" or ").any(|set| !set.contains(" + "))),
+            },
             block: None,
             time: None,
             wait: None,

@@ -632,6 +632,9 @@ pub const LW_59: &str = "Those coins open first, so the ring, the mark and the t
 /// T-LW-67.
 pub const LW_67: &str = "This version does not move coins out of a variant that starts locked.";
 
+/// T-LW-71.
+pub const LW_71: &str = "Opens on a date at the earliest";
+
 /// T-LW-70. When no kit names the refuge and the roles are unknown.
 pub fn locked_title(ways: &str) -> String {
     if ways == "one" {

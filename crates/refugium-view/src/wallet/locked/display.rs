@@ -42,6 +42,11 @@ impl Locked {
             .iter()
             .any(|p| p.wait.is_some_and(|n| n & timing::TIME_FLAG != 0))
     }
+    /// Some path waits after each deposit, and each such path has a block or a date too.
+    pub(crate) fn wait_has_date(&self) -> bool {
+        let mut waits = self.paths.iter().filter(|p| p.wait.is_some()).peekable();
+        waits.peek().is_some() && waits.all(|p| p.block.is_some() || p.time.is_some())
+    }
     pub(crate) fn rows(&self, tip: Tip) -> Vec<(String, String)> {
         self.paths
             .iter()
