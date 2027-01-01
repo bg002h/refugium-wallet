@@ -25,6 +25,8 @@ the crates still take version 0.1.0-alpha.1.
 - The `.deb` and the `.tar.gz` also hold `mr-sitting` and `mr-finalize-sitting`,
   the tested pair that makes the seeds on an offline Linux computer. The guide
   for an offline computer says where to find it: in the Linux `.tar.gz`.
+- The README says where to download the packages and how to check them with our
+  release key.
 - `mr-gui --version` of a Nix build names the commit it was built from, no
   longer `(unknown)`.
 - No trace between runs. The app makes no watch wallet in Bitcoin Core any more: it

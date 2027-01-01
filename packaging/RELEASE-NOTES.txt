@@ -1,0 +1,18 @@
+> [!CAUTION]
+> **Do not use this wallet. You can lose all your bitcoin.** This is unfinished alpha software for test coins on signet and testnet4. Never enter a real seed phrase, private key or passphrase.
+
+| Your computer | Take |
+|---|---|
+| Windows 10 or 11, 64-bit | `refugium-wallet-@VERSION@-windows-x86_64.zip` |
+| Debian, Ubuntu, Mint | `refugium-wallet-@VERSION@-linux-x86_64.deb` |
+| Another Linux, 64-bit PC | `refugium-wallet-@VERSION@-linux-x86_64.AppImage` or `.tar.gz` |
+
+The `.deb` and the `.tar.gz` also hold `mr-sitting`, which makes the seeds on a computer with no network.
+
+There is no version for macOS, phones or ARM computers. Tried on Ubuntu 20.04 and 24.04, Debian 12 and 13, Fedora 43, Arch Linux and Windows Server 2025; not yet on Windows 10 or 11.
+
+**Check the download before you start it.** The steps are in the [README](https://github.com/bg002h/refugium-wallet#check-the-download). The release key is `@KEY@`. If you have a page that this wallet printed for a person of your kit, compare the key with the one on the paper; if they differ, do not open the file.
+
+What is new: [CHANGELOG](https://github.com/bg002h/refugium-wallet/blob/mr-gui-v@VERSION@/CHANGELOG.md). Built from commit @COMMIT@, twice, on two computers, with the same result.
+
+[![Made with Slint](https://raw.githubusercontent.com/bg002h/refugium-wallet/mr-gui-v@VERSION@/packaging/made-with-slint.png)](https://slint.dev)

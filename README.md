@@ -1,5 +1,6 @@
 # Refugium
 
+<!-- packaging/CAUTION.txt holds the same words, for the packages: change both. -->
 > [!CAUTION]
 > **Do not use this wallet. You can lose all your bitcoin.**
 >
@@ -32,6 +33,64 @@ work can be kept in password-sealed save files. Profile dashboards and the older
 wizard still use fixtures; encrypted profile storage and device integration
 remain separate planned work.
 Process: brainstorm, spec, plan, then code.
+
+## Download
+
+The files are on the [releases page](https://github.com/bg002h/refugium-wallet/releases).
+They are alphas for test coins: the caution at the top of this page is meant for them.
+
+| Your computer | Take the file that ends in |
+|---|---|
+| Windows 10 or 11, 64-bit | `windows-x86_64.zip` |
+| Debian, Ubuntu, Mint, 64-bit PC | `linux-x86_64.deb` |
+| Another Linux, 64-bit PC | `linux-x86_64.AppImage` or `linux-x86_64.tar.gz` |
+
+The `.deb` and the `.tar.gz` also hold `mr-sitting`, the program that makes the seeds. It is meant for a computer with no
+network: copy the `.tar.gz` there. The `.AppImage` and the file for Windows do not hold it.
+
+There is no version for macOS, phones or ARM computers. The files named "Source code" are put there by GitHub: they are
+not the wallet.
+
+### Check the download
+
+1. From the releases page save three files into one empty folder: the one for your computer, `SHA256SUMS` and `SHA256SUMS.minisig`.
+2. Get the program [minisign](https://jedisct1.github.io/minisign/).
+   - Debian 12, Ubuntu 24.04 and newer: `sudo apt install minisign`.
+   - Another Linux: the package `minisign` of your system, or the file that ends in `linux.tar.gz` from its page: unpack it, copy `minisign`
+     from the folder `x86_64` into your folder, and type `./minisign` in place of `minisign`.
+   - Windows: the file that ends in `win64.zip` from its page. Unpack it and copy `minisign.exe` from the folder `x86_64` into your folder.
+3. In that folder run this in a terminal. On Windows use PowerShell and type `.\minisign` in place of `minisign`.
+
+   ```sh
+   minisign -Vm SHA256SUMS -P @RELEASE_KEY@
+   ```
+
+   It must say `Signature and comment signature verified`, and after `Trusted comment:` the version that you downloaded.
+   The long name at the end of the command is our release key.
+4. On Linux run `sha256sum --ignore-missing -c SHA256SUMS`. It must say `OK` after the name of your file.
+   On Windows run `Get-FileHash .\* | Format-List`, then `type SHA256SUMS`, and compare the long number of your file with
+   the one beside its name; capital letters do not matter.
+
+If any step says something else, do not open the file. Step 4 alone proves nothing: if you cannot do step 3, do not open the file.
+
+**Compare the release key with paper.** If you have a page for a person of your kit that was printed earlier, take the key
+from the paper, not from here. If the two differ, stop: do not open the file. If this is your first download, these steps
+show that the file is the one we signed only as long as nobody has changed this page. Ask a second person, on another
+computer, to read you the key from this page before you print a page for anybody.
+
+### Start it
+
+- `.zip`: right-click it, choose Extract All, open the folder and start `mr-gui.exe`. Windows warns, because we have no
+  certificate: choose "More info", then "Run anyway", but only after the check. It is tried on Windows Server 2025, not
+  yet on Windows 10 or 11.
+- `.deb`: `sudo apt install ./<file>`, then choose Refugium Wallet in the menu of programs.
+- `.AppImage`: `chmod +x <file>`, then `./<file>`. If it speaks of FUSE: `./<file> --appimage-extract-and-run`.
+- `.tar.gz`: unpack it, open the folder and start `mr-gui`. `mr-sitting` runs in a terminal in the same folder: `./mr-sitting --help`.
+
+For the USB stick in a kit: copy the `.zip`, the `.tar.gz`, `SHA256SUMS` and `SHA256SUMS.minisig` onto it, and beside
+them the `README.txt` out of each of the two, renamed `README-Windows.txt` and `README-Linux.txt`.
+
+[![Made with Slint](packaging/made-with-slint.png)](https://slint.dev)
 
 Developers and new agents should start with [AGENTS.md](AGENTS.md), which routes
 to [CLAUDE.md](CLAUDE.md) (this repository's rules, gates and known hazards) and
