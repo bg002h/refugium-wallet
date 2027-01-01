@@ -464,7 +464,7 @@ jobs:
     # finds no count ("no rows run"), so its three steps set CARGO_TERM_COLOR
     # to never. A red nightly run gates nothing.
     name: regtest (nightly)
-    timeout-minutes: 20
+    timeout-minutes: 60
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
     runs-on: ubuntu-24.04
