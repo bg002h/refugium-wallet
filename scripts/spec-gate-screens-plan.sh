@@ -40,6 +40,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/.." && pwd)
 MR_REPO=${MR_REPO:-/scratch/code/shibboleth/mnemonic-refugium}
 MR_GATE_WT=${MR_GATE_WT:-/scratch/cache/wt-mr-screens-gate}
+# old on purpose: The screen plan cites this revision and compares its output.
 MR_PIN=3815bb4e16cdbb6e662752ce10f711004bf3d417
 export RW_REPO="$root" MR_REPO
 export PATH="$HOME/.cargo/bin:$PATH"

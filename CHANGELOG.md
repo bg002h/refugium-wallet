@@ -42,9 +42,10 @@ the crates still take version 0.1.0-alpha.1.
 - Create: the taproot presets (`owner-heir-tr`, `2of3-heir-tr`, `3of5-2heirs-tr`)
   show greyed at the Advanced level and cannot be chosen, because Send cannot yet
   pay from a taproot wallet. A saved draft that names one opens and says so.
-- The wallet links `mr-codec` at `c1cd4f4f` (mnemonic-refugium,
-  `mr` 0.1.0-alpha.8), pinned in `Cargo.lock`. The pin has moved
-  several times since the release, first to `93643997` on 2026-11-05.
+- The wallet and the recovery drill use the same revision of
+  mnemonic-refugium (`1a389484`). The wallet links `mk-codec` 0.10.0.
+  Earlier `mr-codec` revisions included `93643997` on 2026-11-05
+  and `c1cd4f4f` at `mr` 0.1.0-alpha.8.
 - Key plates (mk1) are of card format version 1: a plate that Create makes
   carries the 4-byte name of each wallet its key signs in, or names none. An
   mk1 plate of format 0 is refused, and `mk` 0.24.0 or newer makes the plates
