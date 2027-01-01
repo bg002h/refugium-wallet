@@ -5,6 +5,20 @@
 Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
 the crates still take version 0.1.0-alpha.1.
 
+- The code for Bitcoin's main network is in, and switched off: this version still
+  runs on signet and testnet4 only. A saved Restore draft or finished Refugium now
+  names its network on signet too, and one that names none is not opened. Send
+  refuses an address of another network by itself.
+- In Create you can give one person several keys on a spending path. You
+  can keep three seeds in different places and spend with any two, for
+  example. The kit for that person lists the seeds together.
+- Create shows when one root controls several keys. If every way to spend
+  from a refuge needs all of one person's keys, Create warns that losing
+  even one seed can put the money out of reach unless you can recover it
+  from a seed plate or a root plate.
+- Create refuses a path that lets an heir spend alone straight away, even
+  when it takes two or more of the heir's keys. Give the path a wait or a
+  date. One path can have at most 16 keys and one Refugium at most 16 seeds.
 - No trace between runs. The app makes no watch wallet in Bitcoin Core any more: it
   reads the blocks itself and keeps what it finds in the save file only. It needs
   Bitcoin Core 29.0 or newer, unpruned, on every network, and works with Core 32. The

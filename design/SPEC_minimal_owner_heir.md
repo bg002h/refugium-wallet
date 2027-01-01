@@ -1137,7 +1137,7 @@ second when it read code 1's `unknown yet` form:
 > Instruction: Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.
 > Instruction: Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure.
 
-With a month and year, S = H(the first day of the month before, 00:00 UTC) − 144; empty, S is the network's floor: main 1,000,000,
+With a month and year, S = H(the first day of the month before, 00:00 UTC) − 144; empty, S is the network's floor: main 980,000,
 signet 300,000, testnet4 120,000, regtest 0; a floor above the tip counts as 0. The field takes any month, before the floor
 included (a signet wallet born before block 300,000 types an earlier month), and refuses a month after the current
 one: Watch stays off, and under it stands
@@ -1147,7 +1147,7 @@ one: Watch stays off, and under it stands
 "Current" is the month of the node's median time while a node is synced, else of this computer's clock, and the next month from a
 day before it begins (the holder's own calendar can be ahead of UTC, and the median time runs behind). A scan never starts
 from such a month: a run that is started again with one typed since starts at the floor. Brian's floors
-(RW-7: "1,000,000 for main net, 300,000 for signet"; the mainnet floor is above today's tip, which he accepted) and the architect's
+(RW-7: 300,000 for signet; mainnet 980,000 by Brian's answer of 2026-12-27, below the tip at the first mainnet release) and the architect's
 testnet4 floor (about the same chain age as signet's, with margin for its uneven block rate).
 
 ### 5.2 Heir restore (GUI and signing device only, D9; the heir holds seed C's backup page and the wallet restore page)
@@ -1384,7 +1384,7 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
 | E31 | The 8 characters typed at W2r match no seat | W2r's two no-match lines; the field stays for a new try, "Back" goes to W1r (RW-17) |
 | E32 | The holder has no offline computer | W1g and A7's no-terminal variant show the guide line; "How" opens the six steps (RW-12) |
 | E33 | A restored wallet's page was printed before the check | Its code 1 reads `unknown yet`: a restore from it asks the month (R4); K2 of that print shows its no-match line for code 1 only; printing again gives the birth (Birth after the check) |
-| E34 | A signet or testnet4 wallet paid before the floor | A floor scan does not reach those payments and still counts as the check, so the birth is set after them; the holder types an earlier month at R4 (it takes any month) or reads a code 1 born earlier, and Watch then offers the rescan. Mainnet's floor is above every wallet of this software (Brian, RW-7) |
+| E34 | A signet or testnet4 wallet paid before the floor | A floor scan does not reach those payments and still counts as the check, so the birth is set after them; the holder types an earlier month at R4 (it takes any month) or reads a code 1 born earlier, and Watch then offers the rescan. Mainnet's floor is below every wallet of this software (Brian, 2026-12-27) |
 | E35 | The only transaction of a wallet is reorged out of the chain after it fixed the birth | The birth stays fixed at F − 144 and never rolls again (Brian: once seen, the first transaction's day is the birthday); an earlier birth only makes a restore scan more. Logged choice: the safe side, no funds effect |
 | E36 | A rescan finds a payment below a rolled-forward birth (a wrong code 1, or E34's kin) | The first transaction wins: the birth is set to F − 144 and fixed, earlier than the held one. This is the only move to an earlier birth. A printed page with the later birth still restores from its start and may miss that payment; the holder types an earlier month at R4 or uses "Scan again from block <n>" |
 | E37 | A wallet is opened while Core scans or syncs, or on a node with a lower tip | While Core scans or syncs there is no completed scan to the tip, so nothing changes and the next opening tries again. On a lower tip the scan completes, T − 144 is not later than the held birth, and the birth stays (Birth after the check) |

@@ -446,7 +446,9 @@ jobs:
       - name: Check the GUI regtest argument path
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui --features test-regtest --all-targets -- -D warnings
       - name: No release graph enables test-regtest
-        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all | grep -c test-regtest)" = 0'
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'set -euo pipefail; t=$(cargo tree --locked -p mr-gui -p refugium-view -e normal,build -f "{p} [{f}]" --target all); grep -q "^mr-gui v" <<<"$t"; grep -q "refugium-node v" <<<"$t"; ! grep -E "\[[a-z0-9,_-]*test-regtest" <<<"$t"'
+      - name: Mainnet is off
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'set -euo pipefail; t=$(cargo tree --locked -p mr-gui -p refugium-view -e normal,build -f "{p} [{f}]" --target all); grep -q "^mr-gui v" <<<"$t"; grep -q "refugium-node v" <<<"$t"; if grep -rnE -- "(--features[ =]|-F)[^|;&)]*mainnet" flake.nix .github/workflows scripts; then exit 1; fi; ! grep -E "\[[a-z0-9,_-]*mainnet" <<<"$t"'
       - name: No Cargo.toml dependency enables test-regtest (dev-dependencies included)
         run: |
           if git grep -nE '(^|[{,[:space:]])features *= *\[[^]]*test-regtest' -- '*Cargo.toml'; then
