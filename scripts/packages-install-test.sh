@@ -48,6 +48,9 @@ if [ "$1" = --inside ]; then
       sleep 0.5
     done
     [ -n "$id" ] || { cat /tmp/program.log >&2; fail "$name: no window of class mr-gui in 30 seconds"; }
+    # The message that the program could not start is a window of the same class, with this bare title.
+    got=$(xdotool getwindowname "$id")
+    [ "$got" != "Refugium Wallet" ] || { cat /tmp/program.log >&2; fail "$name: the window is a message, not the wallet"; }
     # All at once: a child that ends alone makes the launcher say so in a window.
     kill -KILL -- "-$pid"
     wait "$pid" 2> /dev/null || true

@@ -27,5 +27,6 @@ foreach ($i in 1..60) {
 if (-not $window) { throw 'no window in 30 seconds' }
 $title = @($window)[0].MainWindowTitle
 Get-Process mr-gui -ErrorAction SilentlyContinue | Stop-Process -Force
-if ($title -notlike 'Refugium*') { throw "the window is titled '$title'" }
+# The message that the program could not start has the bare title.
+if ($title -eq 'Refugium Wallet' -or $title -notlike 'Refugium*') { throw "the window is titled '$title'" }
 Write-Output "packages-windows-test: passed ($line; window '$title')"

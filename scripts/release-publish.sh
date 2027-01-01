@@ -34,6 +34,17 @@ check() {
     || die "the signature's trusted comment is '$said', not 'refugium-wallet $version'"
 }
 
+# The key people are told to use is the key that signs, in the files of the tag itself.
+keys_agree() {
+  local k
+  git ls-files --error-unmatch "$key" > /dev/null 2>&1 || die "$key is not committed"
+  git diff --quiet HEAD -- || die "a file differs from the commit that is checked out"
+  k=$(sed -n 2p "$key")
+  grep -qF "pub const RELEASE_KEY: &str = \"$k\";" crates/refugium-view/src/kits/mod.rs \
+    || die "RELEASE_KEY, which the program prints on paper, is not the key in $key"
+  grep -qxF "   minisign -Vm SHA256SUMS -P $k" README.md || die "the key in README.md is not the key in $key"
+}
+
 # The version and the key come from the checkout, so it must be the tag.
 at_tag() {
   head=$(git rev-parse HEAD)
@@ -47,6 +58,7 @@ if [ "${1:-}" = --public ]; then
   at_tag "$2"
   gh release download "$2" -R "$repo" -D "$theirs"
   check "$theirs"
+  keys_agree
   gh release edit "$2" -R "$repo" --draft=false
   echo "release-publish: $2 is public"
   exit 0
@@ -66,6 +78,7 @@ cmp "$theirs/SHA256SUMS" "$dir/SHA256SUMS" \
   || die "GitHub's files and this computer's differ: publish nothing, find out why"
 
 check "$dir"
+keys_agree
 
 notes=$theirs/notes.txt
 sed -e "s/@VERSION@/$version/g" -e "s/@COMMIT@/$head/" \

@@ -18,6 +18,10 @@ cp scripts/release-publish.sh "$t/repo/scripts/"
 cp packaging/RELEASE-NOTES.txt "$t/repo/packaging/"
 printf '[workspace.package]\nversion = "%s"\n' "$version" > "$t/repo/Cargo.toml"
 minisign -G -W -p "$t/repo/packaging/refugium-release.pub" -s "$t/key" > /dev/null
+k=$(sed -n 2p "$t/repo/packaging/refugium-release.pub")
+mkdir -p "$t/repo/crates/refugium-view/src/kits"
+printf 'pub const RELEASE_KEY: &str = "%s";\n' "$k" > "$t/repo/crates/refugium-view/src/kits/mod.rs"
+printf '   minisign -Vm SHA256SUMS -P %s\n' "$k" > "$t/repo/README.md"
 git=(git -C "$t/repo" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c tag.gpgsign=false)
 "${git[@]}" init -q
 "${git[@]}" add -A
@@ -87,6 +91,21 @@ fresh; rm "$t/draft/a.zip"; row "public, a file gone from the draft" 1 "must hol
 fresh; echo x > "$t/draft/extra"; row "public, a file more in the draft" 1 "must hold the four packages" --public "$tag"
 fresh; sed -i '2s/^RW/U0/' "$t/repo/packaging/refugium-release.pub"; row "another kind of key" 1 "does not begin with RW" "$tag" "$t/dir" 7
 "${git[@]}" checkout -q -- packaging
+for f in README.md crates/refugium-view/src/kits/mod.rs; do
+  # A tag whose texts still hold the placeholder.
+  sed -i "s|$k|@RELEASE_KEY@|" "$t/repo/$f"
+  "${git[@]}" commit -qam "placeholder in $f"; "${git[@]}" tag -fa "$tag" -m "$tag" > /dev/null; "${git[@]}" push -qf origin "$tag"
+  was=$head head=$("${git[@]}" rev-parse HEAD)
+  fresh; row "placeholder in $f" 1 "is not the key in" "$tag" "$t/dir" 7
+  fresh; row "public, placeholder in $f" 1 "is not the key in" --public "$tag"
+  [ ! -e "$t/asked" ] || { fails=$((fails + 1)); echo "FAIL placeholder in $f: gh was asked"; }
+  head=$was; "${git[@]}" reset -q --hard "$head"
+  "${git[@]}" tag -fa "$tag" -m "$tag" > /dev/null; "${git[@]}" push -qf origin "$tag"
+done
+echo more >> "$t/repo/README.md"; fresh; row "a file not committed" 1 "differs from the commit" "$tag" "$t/dir" 7
+"${git[@]}" checkout -q -- README.md
+"${git[@]}" rm -q --cached packaging/refugium-release.pub; fresh; row "a key not committed" 1 "is not committed" "$tag" "$t/dir" 7
+"${git[@]}" reset -q --hard "$tag"
 row "no arguments" 2 "usage:"
 
 [ "$fails" = 0 ] || { echo "release-publish-test: $fails failed"; exit 1; }

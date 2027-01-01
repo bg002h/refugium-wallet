@@ -272,9 +272,15 @@ fn kits_program_address_on_heir_pages() {
                 .into_iter()
                 .chain([(RELEASE_KEY, ";font-family:monospace,monospace")])
             {
-                assert_eq!(said.matches(whole).count(), 1, "{name}: {whole}");
+                // The Linux fallback and Windows each give the same address.
+                let copies = if whole == "https://jedisct1.github.io/minisign/" {
+                    2
+                } else {
+                    1
+                };
+                assert_eq!(said.matches(whole).count(), copies, "{name}: {whole}");
                 let kept = format!("<span style=\"white-space:nowrap{face}\">{whole}</span>");
-                assert!(page.html.contains(&kept), "{name}: {}", page.html);
+                assert_eq!(page.html.matches(&kept).count(), copies, "{name}: {whole}");
             }
         }
     }
