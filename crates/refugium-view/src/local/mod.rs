@@ -24,8 +24,12 @@ pub mod fake;
 pub(crate) mod fund;
 pub(crate) mod read;
 pub(crate) mod record;
+/// SPEC_no_trace 6.1: the reading, the answers, the transaction and the record, without a node.
 #[cfg(test)]
-pub(crate) mod tests;
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+pub(crate) mod tests {
+    include!("tests/mod.rs");
+}
 
 use read::ReadStop;
 

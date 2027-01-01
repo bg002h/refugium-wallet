@@ -1,6 +1,3 @@
-//! SPEC_no_trace 6.2: step 6's run on a node with a chain, and what it leaves in the model.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 

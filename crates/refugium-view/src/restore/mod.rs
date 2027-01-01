@@ -29,8 +29,12 @@ pub mod config_dir;
 pub mod device;
 mod draft;
 mod not_compared;
+/// SPEC_no_trace 6.2: step 6's run on a node with a chain, and what it leaves in the model.
 #[cfg(test)]
-mod nt_runs;
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod nt_runs {
+    include!("nt_runs.rs");
+}
 pub mod policy;
 pub mod r2;
 pub mod run;
