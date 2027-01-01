@@ -239,7 +239,7 @@ pub fn d_unknown(refuge: &str) -> String {
 /// T-SD-10.
 pub fn none_receivable(refuge: &str) -> String {
     format!(
-        "Every epoch of {refuge} has opened to your heirs or opens within 180 days, so none of them takes deposits."
+        "Every epoch of {refuge} has opened to your heirs or opens within 180 days, so mr names none of them for deposits."
     )
 }
 
@@ -332,7 +332,7 @@ pub fn has_one_epoch_only_so_there(p1: impl std::fmt::Display) -> String {
 pub const MOVE_FORWARD_9: &str = "Move forward";
 pub fn your_coins_go_to_the_wallet(p1: impl std::fmt::Display) -> String {
     format!(
-        "Your coins go to {}, the wallet that takes deposits now, with a later date.",
+        "Your coins go to {}, the wallet that suits a deposit today, with a later date.",
         p1
     )
 }
@@ -492,3 +492,94 @@ pub fn opens_to_your_heirs_at_or_5(
     )
 }
 pub const W_1_CONFIRMATION: &str = "1 confirmation";
+
+/// T-RS-01.
+pub const RECEIVE_INTO_WHICH_WALLET: &str = "Receive into which wallet?";
+
+/// T-RS-02.
+pub const RECEIVE_CHOICE_LEAD: &str = "If a wallet is marked Suggested, it suits a deposit today. You can pick any wallet in the list that is not grey. The next address is shown on the screen of the wallet you pick.";
+
+/// T-RS-03.
+pub const SUGGESTED: &str = "Suggested";
+
+/// T-RS-04.
+pub fn suggested_not_watched(d: impl std::fmt::Display) -> String {
+    format!(
+        "{d} suits a deposit today, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium."
+    )
+}
+
+/// T-RS-05.
+pub fn none_suggested(refuge: impl std::fmt::Display) -> String {
+    format!("No wallet is suggested: mr names no epoch of {refuge} for deposits today.")
+}
+
+/// T-RS-06.
+pub fn other_wallets(refuge: impl std::fmt::Display) -> String {
+    format!("Other wallets of {refuge}")
+}
+
+/// T-RS-07.
+pub fn hide_other_wallets(refuge: impl std::fmt::Display) -> String {
+    format!("Hide the other wallets of {refuge}")
+}
+
+/// T-RS-08.
+pub fn too_far_ahead(e: impl std::fmt::Display) -> String {
+    format!(
+        "{e} is too far ahead to receive into yet: Refugium gives out its addresses only when an heir's default recovery has reached it for 180 days."
+    )
+}
+
+/// T-RS-09.
+pub fn later_than_suggested(e: impl std::fmt::Display, d: impl std::fmt::Display) -> String {
+    format!("{e} is a later epoch than {d}, the wallet suggested for deposits now.")
+}
+
+/// T-RS-10.
+pub fn receive_anyway(e: impl std::fmt::Display) -> String {
+    format!("I have read the lines above. I still want to receive into {e}.")
+}
+
+/// T-RS-11.
+pub const RECEIVE_NEEDS_TICK: &str = "Receive turns on when the box under Receive here is ticked.";
+
+/// T-RS-12.
+pub const REMAKE_PAGES_AFTER_MONEY: &str = "Once money has arrived here, make each person's page again on the Kits page: a page made before that can name a later date than this wallet's.";
+
+/// T-RS-13.
+pub fn receive_kind_changed(e: impl std::fmt::Display) -> String {
+    format!(
+        "No address was given: {e} is no longer as it was at the last check. Read the lines above, tick the box and press Receive again."
+    )
+}
+
+/// T-RS-17.
+pub fn opens_to_your_heirs_at_plain(
+    e: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs at {when}.")
+}
+
+/// T-RS-18.
+pub fn opens_to_your_heirs_on_plain(
+    e: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs on {date}.")
+}
+
+/// T-RS-19.
+pub fn opens_to_your_heirs_at_or_on_plain(
+    e: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs at {when} or on {date}, whichever comes first.")
+}
+
+/// T-RS-20.
+pub fn not_named_for_deposits(e: impl std::fmt::Display) -> String {
+    format!("mr does not name {e} for deposits today.")
+}

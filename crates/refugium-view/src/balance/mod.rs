@@ -8,6 +8,7 @@
 //! elapsed-time display's clock value are given to it.
 
 pub mod amount;
+pub mod choice;
 pub mod plain;
 pub(crate) mod read;
 pub(crate) mod receive;

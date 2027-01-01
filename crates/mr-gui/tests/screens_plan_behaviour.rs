@@ -1278,7 +1278,7 @@ fn scpp_finding_your_way_page() {
         ),
         (
             "Receive.",
-            "Pick a refuge, and Refugium opens the wallet that takes deposits now, with its next address.",
+            "Pick a wallet, and Refugium opens it. If one is marked Suggested, it suits a deposit today.",
         ),
         (
             "How Refugium works.",
@@ -2309,7 +2309,7 @@ fn canvas_c3b_d1_picker_row_heading_and_sentence() {
 #[test]
 fn scpp_picker_none_row() {
     let t_sd_10 = format!(
-        "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so none of them takes deposits."
+        "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so mr names none of them for deposits."
     );
     let t_ws_19 = format!(
         "Refugium Wallet cannot tell which epoch of {FIXTURE_R} takes deposits: mr refused, as shown below."
@@ -3328,7 +3328,7 @@ fn scp_no_deposit_epoch_kinds() {
     use refugium_view::balance::FirstEpoch::{Epoch, None as NoEpoch};
     let app = wait_wallet_at_height(NoEpoch, Epoch(1), None, 1_260_001).0;
     let t_sd_10 = format!(
-        "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so none of them takes deposits."
+        "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so mr names none of them for deposits."
     );
     let t_ws_05 = "Origin opened to your heirs at block 1,260,000, and it stays open: coins sent here later are open to your heirs at once.";
     assert!(

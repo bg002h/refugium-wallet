@@ -2577,3 +2577,18 @@ pub fn use_blocks(n: impl std::fmt::Display) -> String {
 pub fn keep_blocks(n: impl std::fmt::Display) -> String {
     format!("Keep {n} blocks")
 }
+
+/// T-RS-14.
+pub fn only_the_first_address_other_wallet(
+    name: impl std::fmt::Display,
+    w: impl std::fmt::Display,
+    e: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Only the first address is shown: your signing devices were checked with {w} of {name}, not with {e}. Save the policy on this screen, load it on the devices that can spend from this wallet, and compare this address with the one they show."
+    )
+}
+
+/// T-RS-15.
+pub const COMPARED_ON_THE_DEVICES: &str =
+    "I compared this address on those devices, and it is the same.";

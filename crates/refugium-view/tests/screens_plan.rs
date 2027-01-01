@@ -1716,14 +1716,14 @@ fn lines(a: &Actions) -> Vec<(String, bool, String)> {
 const T_AC_03: &str =
     "Your coins stay in Origin, and each coin's wait starts again when the refresh confirms.";
 const T_WS_19: &str = "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.";
-const T_SD_10: &str = "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.";
+const T_SD_10: &str = "Every epoch of Family vault has opened to your heirs or opens within 180 days, so mr names none of them for deposits.";
 const T_WS_20: &str = "This wallet has no confirmed coins yet.";
 
 /// SP-8's table: every precondition met (on, its line) and each violated alone (off, its reason).
 #[test]
 fn scpp_actions_table() {
     let t_ac_07 = "Your coins go to Epoch I (epoch 1 in mr), the next epoch, with a later date.";
-    let t_ac_06 = "Your coins go to Epoch II (epoch 2 in mr), the wallet that takes deposits now, with a later date.";
+    let t_ac_06 = "Your coins go to Epoch II (epoch 2 in mr), the wallet that suits a deposit today, with a later date.";
     let on = |a: &Act<'_>| lines(&a.card());
     let l = |s: &str, on: bool, line: &str| (s.to_owned(), on, line.to_owned());
     // Every precondition met, e = d = 0: Move forward's target is e + 1 (T-AC-07).
@@ -2011,7 +2011,7 @@ fn scpp_picker_rows() {
     assert_eq!(
         (none.label.as_str(), none.enabled),
         (
-            "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.",
+            "Every epoch of Family vault has opened to your heirs or opens within 180 days, so mr names none of them for deposits.",
             false
         ),
         "T-SD-10 greyed"
@@ -3048,7 +3048,7 @@ use refugium_view::dashboard::format::Tip as FmtTip;
 use refugium_view::send::fallback::{Ack, FallbackKind, fallback_text};
 
 const SENTENCE: &str = "I know my heir can spend this immediately";
-const FB_T_SD_10: &str = "Every epoch of Refuge has opened to your heirs or opens within 180 days, so none of them takes deposits.";
+const FB_T_SD_10: &str = "Every epoch of Refuge has opened to your heirs or opens within 180 days, so mr names none of them for deposits.";
 
 fn fb_label(paths: &str) -> String {
     format!(
@@ -4883,7 +4883,7 @@ fn scpp_continue_action_off_to_wallet() {
     assert!(!mv.enabled);
     assert_eq!(
         mv.line,
-        "Every epoch of R has opened to your heirs or opens within 180 days, so none of them takes deposits."
+        "Every epoch of R has opened to your heirs or opens within 180 days, so mr names none of them for deposits."
     );
     // Refresh, d refused at Continue: off with T-WS-19.
     let (ask, fake, mut f) = start(ActionKind::Refresh);
