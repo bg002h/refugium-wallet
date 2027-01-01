@@ -243,11 +243,6 @@ pub fn none_receivable(refuge: &str) -> String {
     )
 }
 
-/// T-WS-16.
-pub fn not_deposit_epoch(refuge: &str, d: &str) -> String {
-    format!("{refuge} takes deposits in {d} now, not here.")
-}
-
 /// T-WS-17.
 pub fn open_deposit_epoch(d: &str) -> String {
     format!("Open {d}")

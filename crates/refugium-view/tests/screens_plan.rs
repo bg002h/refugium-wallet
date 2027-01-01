@@ -865,8 +865,7 @@ fn scpp_epoch_values_until_next_recheck() {
         .unwrap();
     let before = b.epoch_values(&m, &node).unwrap().clone();
     assert_eq!(before.d, vec![FirstEpoch::Epoch(2)]);
-    // A Receive read whose d did not move (2 again, at its own tip) replaces neither, and asks
-    // no o (Brian 2026-11-28, superseding `screens-plan-r2-n2` for Receive).
+    // Below d, a change in o alone replaces the held values.
     sc.clear();
     script_receive(
         &sc,
@@ -876,11 +875,13 @@ fn scpp_epoch_values_until_next_recheck() {
     );
     let same = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 9 }));
     receive_read(&mut b, &m, &mut node, &sc, &same).unwrap();
-    assert_eq!(b.epoch_values(&m, &node), Some(&before));
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(held.d, before.d);
+    assert_eq!(held.o, [FirstEpoch::Epoch(9)]);
+    assert_eq!(held.blocks, u64::from(support::TIP_HEIGHT) + 3);
     assert_eq!(
         same.requests().iter().map(|r| r.1).collect::<Vec<_>>(),
-        [180],
-        "d only"
+        [180, 0]
     );
     // One whose d moved replaces refuge 0's d, o and tip with its own, o asked at that tip.
     sc.clear();
@@ -2512,28 +2513,26 @@ fn scpp_recheck_receive_epoch_moved() {
     assert_eq!(b.chain_follow_up(&m, &node), None, "the chain is spent");
     let refuge = m.kept(&node).unwrap().refuges[0].clone();
     let r = receive_view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::not_deposit_epoch(
-            &refuge, "Epoch I"
-        )]
-    );
+    assert_eq!(r.state, ReceiveState::NeedsTick);
+    assert!(r.lines.is_empty());
+
     assert_eq!((r.address, r.shown), (None, None), "the address goes");
     assert_eq!(r.wallet, Some((0, 0)));
     let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
     let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
     assert!(!rc.enabled, "the card agrees with the panel at once");
-    assert_eq!(rc.line, r.lines[0]);
-    assert_eq!(rc.open_epoch.as_ref().map(|o| o.1), Some(1), "T-WS-17");
+    assert_eq!(
+        rc.line,
+        refugium_words::wallet::receive_kind_changed("Origin")
+    );
+    assert!(rc.open_epoch.is_none());
     assert!(b.refresh_gate(&m, &node).enabled);
 }
 
 /// The tip went backwards (a reorg, or a node behind the first) since d(0) = 1: at the read's tip
-/// mr's first receivable epoch is 0, below the wallet's e = 1. The address is withheld, as the
-/// wallet screen turns Receive off for e != d (SP-9), with T-WS-16 naming epoch 0.
+/// mr's first receivable epoch is 0, below the wallet's e = 1. The later wallet still receives.
 #[test]
-fn scpp_receive_tip_back_withholds() {
+fn scpp_receive_tip_back_hands_out() {
     let (mut b, m, mut node, sc) = watching_descs(wallet_descs(0, 1));
     script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
     let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(0));
@@ -2547,21 +2546,14 @@ fn scpp_receive_tip_back_withholds() {
         refugium_view::balance::ReceiveStart::ShowNext,
     )
     .unwrap();
-    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
-    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    assert_eq!(*api.calls.lock().unwrap(), 1);
     let r = receive_view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::not_deposit_epoch(
-            &refuge, "Origin"
-        )]
-    );
-    assert_eq!((r.address, r.wallet), (None, Some((0, 1))));
+    assert_eq!(r.state, ReceiveState::AddressReady);
+    assert_eq!((r.address, r.wallet), (Some(addr(0, 0)), Some((0, 1))));
 }
 
 /// Refuge k = 1: the read asks `first_receivable_epoch` with `shape` Some(1) at `min_lead` 180 on
-/// signet; an epoch moved to 4 shows T-WS-16 with refuge 1's name.
+/// signet; an epoch moved to 4 needs fresh consent.
 #[test]
 fn scpp_receive_refuge_1_epoch_moved() {
     let mut descs = wallet_descs(0, 0);
@@ -2606,13 +2598,9 @@ fn scpp_receive_refuge_1_epoch_moved() {
     let refuge = refuges[1].clone();
     assert!(!refuge.is_empty() && refuge != refuges[0], "{refuges:?}");
     let r = receive_view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::not_deposit_epoch(
-            &refuge, "Epoch IV"
-        )]
-    );
+    assert_eq!(r.state, ReceiveState::NeedsTick);
+    assert!(r.lines.is_empty());
+
     assert_eq!((r.address, r.wallet), (None, Some((1, 3))));
 }
 

@@ -240,10 +240,10 @@ pub enum ReceiveState {
     NoMember00,
     /// The read ended by row R10 or R14: that row's text.
     ReadFailed,
-    /// Asked first at the read's own tip, mr's first receivable epoch of the refuge is not the
-    /// wallet's (FOLLOWUP `receive-refusal-printed-command-fails`): T-WS-16 (another epoch), the
-    /// none-receivable text, or T-WS-19 and mr's failure line; no `api::address` call was made.
-    NotDepositEpoch,
+    /// mr refused to identify the deposit epoch.
+    DepositRefused,
+    /// Receive requires fresh consent before any address lookup.
+    NeedsTick,
 }
 
 /// What Receive shows.
@@ -536,6 +536,7 @@ impl BalanceModel {
         }
         if let Read::Counted(_, c) = &read {
             Self::retain_ack(&mut self.receive_ack, &c.epochs);
+            self.drop_tick_result();
         }
         self.reads += 1;
         self.read = Some(ReadAt { stamp, read });
@@ -889,7 +890,11 @@ impl BalanceModel {
             receive_listed: listed.contains(&e),
             receive_kind,
             receive_ack: receive_kind.is_some_and(|kind| self.receive_ack == Some((k, e, kind))),
-            needs_tick_read: false,
+            needs_tick_read: self.recv.as_ref().is_some_and(|r| {
+                r.wallet == (k, e)
+                    && Some(r.stamp) == restore.watch_stamp(node)
+                    && matches!(&r.recv, Recv::Outcome(receive::Outcome::NeedsTick { .. }))
+            }),
             refuge,
             e,
             no_read: None,
@@ -1021,9 +1026,12 @@ impl BalanceModel {
             ReceiveStart::Recheck => RECHECK_LABEL,
             ReceiveStart::ShowNext => SHOW_NEXT_LABEL,
         };
-        let held = self
-            .epoch_values(restore, node)
-            .and_then(|v| v.d.get(k).cloned());
+        let epochs = self.epoch_values(restore, node);
+        let held = epochs.and_then(|v| v.d.get(k).cloned());
+        let held_o = epochs.and_then(|v| v.o.get(k).cloned());
+        let ack = self
+            .receive_ack
+            .and_then(|(a, b, kind)| ((a, b) == (k, e) && epochs.is_some()).then_some(kind));
         let ticket = node
             .begin_job_as(JobKind::ReceiveRead, button)
             .map_err(|_| self.receive_gate(restore, node))?;
@@ -1037,6 +1045,8 @@ impl BalanceModel {
             name,
             refuge,
             held,
+            held_o,
+            ack,
             pinned: false,
         })
     }
@@ -1075,6 +1085,15 @@ impl BalanceModel {
             (receive::Outcome::Ended, None) => return,
             (o, None) => Recv::Outcome(o),
         };
+        if let Recv::Outcome(receive::Outcome::NeedsTick {
+            name: for_wallet,
+            kind,
+        }) = &recv
+        {
+            debug_assert_eq!(for_wallet, &name);
+            debug_assert!(choice::needs_tick(*kind));
+            self.receive_ack = None;
+        }
         self.recv = Some(RecvAt {
             stamp,
             recv,
@@ -1103,6 +1122,16 @@ impl BalanceModel {
         Ok(())
     }
 
+    fn drop_tick_result(&mut self) {
+        if self
+            .recv
+            .as_ref()
+            .is_some_and(|r| matches!(r.recv, Recv::Outcome(receive::Outcome::NeedsTick { .. })))
+        {
+            self.recv = None;
+        }
+    }
+
     fn retain_ack(
         ack: &mut Option<(usize, u64, crate::epoch::Kind)>,
         v: &crate::epoch::EpochValues,
@@ -1120,6 +1149,7 @@ impl BalanceModel {
 
     /// Record or withdraw consent without discarding an address already checked.
     pub fn set_receive_ack(&mut self, at: Option<(usize, u64, crate::epoch::Kind)>) {
+        self.drop_tick_result();
         self.receive_ack = at.filter(|(_, _, kind)| choice::needs_tick(*kind));
     }
 
@@ -1281,22 +1311,13 @@ impl BalanceModel {
                     v.state = ReceiveState::Refused(shown.state());
                     v.shown = Some(shown.clone());
                 }
-                receive::Outcome::NotDepositEpoch { refuge, d } => {
-                    v.state = ReceiveState::NotDepositEpoch;
-                    v.lines = match d {
-                        FirstEpoch::Epoch(d) => vec![crate::wallet::texts::not_deposit_epoch(
-                            refuge,
-                            &crate::dashboard::format::epoch_title(*d),
-                        )],
-                        FirstEpoch::None => vec![crate::wallet::texts::none_receivable(refuge)],
-                        FirstEpoch::Refused(line) => {
-                            let mut l = vec![crate::wallet::texts::d_unknown(refuge)];
-                            if !line.is_empty() {
-                                l.push(line.clone());
-                            }
-                            l
-                        }
-                    };
+                receive::Outcome::NeedsTick { .. } => v.state = ReceiveState::NeedsTick,
+                receive::Outcome::DepositRefused { refuge, line } => {
+                    v.state = ReceiveState::DepositRefused;
+                    v.lines = vec![crate::wallet::texts::d_unknown(refuge)];
+                    if !line.is_empty() {
+                        v.lines.push(line.clone());
+                    }
                 }
                 receive::Outcome::Ended | receive::Outcome::Unreadable(_) => {}
             },

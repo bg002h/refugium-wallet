@@ -1,4 +1,8 @@
 //! Receive offers only watched slot-zero wallets inside the hand-out horizon.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+mod balance_support;
+mod send_support;
+mod watch_support;
 use mr_codec::api::WatchDescriptor;
 use refugium_view::balance::{FirstEpoch, choice::*};
 use refugium_view::epoch::{EpochValues, Kind};
@@ -366,4 +370,313 @@ fn rc_actions_none_suggested() {
     assert!(a.controls.iter().any(|r| r.label == "Move forward"
         && !r.enabled
         && r.line.ends_with("so mr names none of them for deposits.")));
+}
+
+use balance_support::*;
+use mr_codec::api::{AddressRequest, FirstReceivableEpochRequest, Io, Network, Outcome};
+use refugium_node::{core::Method, fake::ScriptedCore, node::Node};
+use refugium_view::{
+    balance::{AddressApi, BalanceModel, ReceiveStart, ReceiveState, ReceiveView},
+    restore::RestoreModel,
+};
+use std::{sync::Mutex, time::Duration};
+use watch_support::*;
+
+struct Api {
+    d: FirstEpoch,
+    o: u64,
+    target: u64,
+    deadline: bool,
+    leads: Mutex<Vec<u32>>,
+    inner: Constructed,
+}
+impl Api {
+    fn new(d: u64, o: u64, target: u64, deadline: bool) -> Self {
+        Self {
+            d: FirstEpoch::Epoch(d),
+            o,
+            target,
+            deadline,
+            leads: Mutex::default(),
+            inner: Constructed::address(&addr(0, 0)),
+        }
+    }
+}
+impl AddressApi for Api {
+    fn first_receivable_epoch(
+        &self,
+        req: FirstReceivableEpochRequest,
+        _: Network,
+        _: &mut dyn Io,
+    ) -> FirstEpoch {
+        self.leads.lock().unwrap().push(req.min_lead);
+        if req.min_lead == 0 {
+            FirstEpoch::Epoch(self.o)
+        } else {
+            self.d.clone()
+        }
+    }
+    fn address(&self, req: AddressRequest, n: Network, io: &mut dyn Io) -> Outcome<Option<String>> {
+        assert_eq!(
+            (req.epoch, req.slot, req.shape, req.index),
+            (self.target, 0, None, 0)
+        );
+        assert_eq!(req.guards.min_lead, 180);
+        assert_eq!(req.guards.accept_deadline, self.deadline);
+        assert!(!req.guards.beyond_horizon);
+        self.inner.address(req, n, io)
+    }
+}
+struct Session {
+    b: BalanceModel,
+    m: RestoreModel,
+    node: Node,
+    sc: ScriptedCore,
+}
+impl Session {
+    fn new(d: u64, o: u64) -> Self {
+        use refugium_view::saveload::format::{
+            KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_PLATE, KIND_SEAT_CHECK, Record,
+        };
+        let rec = |kind, tier, text: &str| Record {
+            kind,
+            tier,
+            data: text.as_bytes().to_vec(),
+        };
+        let mut m = RestoreModel::new();
+        assert!(m.from_setup(&[
+            rec(KIND_CARD_TEXT, 2, CARD),
+            rec(KIND_CARD_DIGEST, 2, ""),
+            rec(KIND_PLATE, 1, &format!("@0={PLATE0}")),
+            rec(KIND_PLATE, 1, &format!("@1={PLATE1}")),
+            rec(KIND_SEAT_CHECK, 1, SC0),
+            rec(KIND_SEAT_CHECK, 1, SC1),
+            rec(
+                KIND_KIT_NOTES,
+                2,
+                "  refuge 0 \"Savings\" (shape 0, id 3f2a9c01): 1 spending path"
+            )
+        ]));
+        let ds = (0..=3)
+            .flat_map(|e| {
+                let h = ["400,000", "912,560", "965,120", "1,017,680"][e as usize];
+                [
+                    send_support::wd(
+                        &label(0, e, &format!("@0 any time; @1 from height {h}")),
+                        &format!("wsh(wallet{e})#aaaaaaaa"),
+                        false,
+                    ),
+                    send_support::wd("", &format!("wsh(change{e})#aaaaaaaa"), true),
+                ]
+            })
+            .collect();
+        let (_, b, m, node, sc) = send_support::watching_set_in(m, ds, &[]);
+        let mut s = Self { b, m, node, sc };
+        s.balance(d, o);
+        s
+    }
+    fn balance(&mut self, d: u64, o: u64) {
+        self.sc.clear();
+        script_read(
+            &self.sc,
+            850000,
+            &unspent(&[]),
+            &balances("0.00000000", "0.00000000"),
+        );
+        self.b
+            .read(
+                &self.m,
+                &mut self.node,
+                &mut self.sc.clone(),
+                &CLOCK,
+                AT,
+                &Api::new(d, o, 0, false),
+            )
+            .unwrap();
+    }
+    fn get(&mut self, api: &Api) -> ReceiveView {
+        self.sc.clear();
+        script_receive(&self.sc, 850000, &[addr(0, 0)], &["0.00000000"]);
+        receive_read_wallet(
+            &mut self.b,
+            &self.m,
+            &mut self.node,
+            &self.sc,
+            api,
+            (0, api.target),
+            ReceiveStart::ShowNext,
+        )
+        .unwrap();
+        let r = self.b.receive(&self.m, &self.node, Duration::ZERO);
+        if r.address.is_some() {
+            assert_eq!(r.address, Some(addr(0, 0)));
+            assert_eq!(r.wallet, Some((0, api.target)));
+            let calls = calls_with(&self.sc, 0);
+            let derive = calls
+                .iter()
+                .find(|(_, m, _)| *m == Method::DeriveAddresses)
+                .unwrap();
+            assert_eq!(derive.2[0], format!("wsh(wallet{})#aaaaaaaa", api.target));
+        }
+        r
+    }
+    fn denied(&mut self, api: &Api) {
+        let start = self.sc.events().len();
+        let r = self.get(api);
+        assert_eq!(r.state, ReceiveState::NeedsTick);
+        assert!(r.address.is_none() && r.lines.is_empty());
+        assert_eq!(*api.inner.calls.lock().unwrap(), 0);
+        assert_eq!(methods_from(&self.sc, start), [Method::GetBlockchainInfo]);
+        let a = self
+            .b
+            .wallet_actions(&self.m, &self.node, 0, api.target, "Savings");
+        assert!(
+            !a.controls[0].enabled && a.controls[0].line.starts_with("No address was given:"),
+            "{a:?}"
+        );
+        assert_eq!(self.b.receive_ack(), None);
+    }
+}
+#[test]
+fn rc_read_later() {
+    let api = Api::new(1, 1, 2, false);
+    assert_eq!(
+        Session::new(1, 1).get(&api).state,
+        ReceiveState::AddressReady
+    );
+    assert_eq!(*api.leads.lock().unwrap(), [180]);
+}
+fn consent(o: u64, kind: Kind) {
+    let mut s = Session::new(1, o);
+    s.b.set_receive_ack(Some((0, 0, kind)));
+    let api = Api::new(1, o, 0, true);
+    assert_eq!(s.get(&api).state, ReceiveState::AddressReady);
+    assert_eq!(*api.leads.lock().unwrap(), [180, 0]);
+}
+#[test]
+fn rc_read_open() {
+    consent(1, Kind::Open);
+}
+#[test]
+fn rc_read_inside_lead() {
+    consent(0, Kind::InsideLead);
+}
+#[test]
+fn rc_read_wrong_ack() {
+    let mut s = Session::new(1, 1);
+    s.b.set_receive_ack(Some((0, 0, Kind::InsideLead)));
+    s.denied(&Api::new(1, 1, 0, true));
+}
+#[test]
+fn rc_read_moved_on() {
+    let mut s = Session::new(1, 1);
+    s.denied(&Api::new(2, 1, 1, true));
+    assert_eq!(
+        s.b.epoch_values(&s.m, &s.node).unwrap().d[0],
+        FirstEpoch::Epoch(2)
+    );
+    s.b.set_receive_ack(Some((0, 1, Kind::InsideLead)));
+    assert_eq!(
+        s.get(&Api::new(2, 1, 1, true)).state,
+        ReceiveState::AddressReady
+    );
+}
+#[test]
+fn rc_read_o_moved() {
+    let mut s = Session::new(2, 0);
+    s.b.set_receive_ack(Some((0, 0, Kind::InsideLead)));
+    s.denied(&Api::new(2, 1, 0, true));
+    let v = s.b.epoch_values(&s.m, &s.node).unwrap();
+    assert_eq!(
+        (v.o[0].clone(), v.blocks, v.kind(0, 0)),
+        (FirstEpoch::Epoch(1), 850000, Some(Kind::Open))
+    );
+    s.b.set_receive_ack(Some((0, 0, Kind::Open)));
+    assert_eq!(
+        s.get(&Api::new(2, 1, 0, true)).state,
+        ReceiveState::AddressReady
+    );
+}
+#[test]
+fn rc_read_moved_back() {
+    assert_eq!(
+        Session::new(2, 1).get(&Api::new(1, 1, 2, false)).state,
+        ReceiveState::AddressReady
+    );
+}
+#[test]
+fn rc_read_d_refused() {
+    let mut api = Api::new(1, 1, 1, false);
+    api.d = FirstEpoch::Refused("mr: refused".into());
+    let r = Session::new(1, 1).get(&api);
+    assert_eq!(r.state, ReceiveState::DepositRefused);
+    assert_eq!(r.lines.last().unwrap(), "mr: refused");
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0);
+}
+#[test]
+fn rc_read_addresses_disagree() {
+    let mut api = Api::new(1, 1, 2, false);
+    api.inner = Constructed::address(&addr(0, 1));
+    let r = Session::new(1, 1).get(&api);
+    assert_eq!(r.state, ReceiveState::AddressesDisagree);
+    assert!(r.address.is_none());
+    assert!(
+        r.lines.join(" ").contains("Savings, Epoch II"),
+        "{:?}",
+        r.lines
+    );
+}
+#[test]
+fn rc_tick_goes() {
+    let mut s = Session::new(1, 1);
+    let ack = Some((0, 0, Kind::Open));
+    s.b.set_receive_ack(ack);
+    s.b.keep_receive_for(Some((0, 1)));
+    s.b.keep_receive_for(Some((0, 0)));
+    assert_eq!(s.b.receive_ack(), None);
+    s.b.set_receive_ack(ack);
+    s.balance(1, 0);
+    assert_eq!(s.b.receive_ack(), None);
+    s.b.set_receive_ack(Some((0, 0, Kind::InsideLead)));
+    s.sc.clear();
+    check_fast(&mut s.m, &mut s.node, &s.sc);
+    script_watching_run(&s.sc);
+    watch(&mut s.m, &mut s.node, &s.sc);
+    s.balance(1, 0);
+    assert_eq!(s.b.receive_ack(), None);
+}
+
+#[test]
+fn rc_recheck_drops_the_line() {
+    let mut s = Session::new(1, 1);
+    s.denied(&Api::new(1, 1, 0, true));
+    s.balance(1, 1);
+    let a = s.b.wallet_actions(&s.m, &s.node, 0, 0, "Savings");
+    assert_eq!(
+        a.controls[0].line,
+        refugium_words::wallet::RECEIVE_NEEDS_TICK
+    );
+    assert_eq!(
+        s.b.receive(&s.m, &s.node, Duration::ZERO).state,
+        ReceiveState::Waiting
+    );
+}
+#[test]
+fn rc_recheck_keeps() {
+    let mut s = Session::new(1, 1);
+    s.b.set_receive_ack(Some((0, 0, Kind::Open)));
+    assert!(s.get(&Api::new(1, 1, 0, true)).address.is_some());
+    for o in [1, 0] {
+        s.b.set_chain(s.b.chain_wallet(&s.m, &s.node));
+        s.balance(1, o);
+        assert_eq!(
+            s.b.chain_follow_up(&s.m, &s.node),
+            (o == 1).then_some((0, 0))
+        );
+        if o == 1 {
+            assert!(s.get(&Api::new(1, 1, 0, true)).address.is_some());
+        }
+    }
+    assert_eq!(s.b.receive_ack(), None);
+    assert_eq!(s.b.receive(&s.m, &s.node, Duration::ZERO).address, None);
 }
