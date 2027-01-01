@@ -321,7 +321,18 @@ fn mint(refuges: &[Refuge], seats: usize, name: &str) -> Result<Made, String> {
                 checks,
             })
         }
-        _ => Err(err),
+        // This draw does not grant the set-end override. No other mint
+        // failure is an expected rejection, even if the majority succeed.
+        Err(f)
+            if f.code == 8
+                && f.message
+                    .lines()
+                    .filter(|l| l.starts_with("override: "))
+                    .eq(["override: --accept-set-end"]) =>
+        {
+            Err(err)
+        }
+        other => panic!("create: {:?}\n{err}", other.map(|(c, m)| (c, m.is_some()))),
     }
 }
 
@@ -757,6 +768,7 @@ fn regtest_random_refugiums_worked_out_again() {
         let (mut made, mut checked, mut wrong) = (0, 0, vec![]);
         for seed in 1..=seeds {
             if let Some(n) = one(&r, seed.wrapping_mul(0x9e37_79b9_7f4a_7c15), &mut wrong) {
+                assert!(n > 0, "seed {seed} compared no values");
                 made += 1;
                 checked += n;
             }

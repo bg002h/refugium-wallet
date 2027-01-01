@@ -24,7 +24,7 @@ tempfile = "3"
 # mr-codec mr-gui already links, so no new crate in the graph.
 mr-codec = { workspace = true }
 # Read each scanned mk1 header before all parts of the key are available.
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "44898969f5382f6eed90d444801f523ad7e2e36f" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", rev = "9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3" }
 # Plan lane D23: the node client the round's models run their sequences over.
 refugium-node = { workspace = true }
 # Studio P0 (SP-2.2): the words moved out of the ten `texts.rs` files and `variants.rs`, re-exported by them.

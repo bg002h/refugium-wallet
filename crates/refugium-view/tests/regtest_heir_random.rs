@@ -389,12 +389,12 @@ fn one_wallet(r: &mut Rng, i: u64, t: &mut Tally) {
         _ => Delta::Both(52_560, 31_536_000),
     };
     let tag = format!("own-{i}");
-    let made = std::panic::catch_unwind(|| Fx::new(&tag, &s.template, s.seats, delta));
-    let mut f = match made {
+    let mut f = match Fx::try_with_row(&tag, &s.template, s.seats, delta, None) {
         Ok(Some(f)) => f,
         Ok(None) => panic!("no Core"),
-        Err(_) => {
-            eprintln!("REFUSED {i} {}: {}", s.name, s.template);
+        Err(cards::DrawRefusal::HotCold(reason)) => panic!("{}: {reason}", s.template),
+        Err(cards::DrawRefusal::Shape(reason)) => {
+            eprintln!("REFUSED {i} {}: {} ({reason})", s.name, s.template);
             t.refused += 1;
             return;
         }
@@ -621,6 +621,28 @@ fn is_own_answer(p: &Path, name: &str) -> bool {
     name.contains(&words) && name.contains("date") == (p.date > 0)
 }
 
+#[test]
+fn draw_refuses_an_unsupported_template_shape() {
+    let result = cards::mint_with_row("wsh(unknown(@0))", 1, 102, 1_800_000_000, Delta::None, None);
+    assert!(
+        matches!(result, Err(cards::DrawRefusal::Shape(reason)) if reason.starts_with("template: "))
+    );
+}
+
+#[test]
+#[should_panic(expected = "create:")]
+fn draw_fails_on_a_missing_seat() {
+    // The template parses, but the fixture supplies no key for the second seat.
+    let _ = cards::mint_with_row(
+        "wsh(multi(2,@0,@1))",
+        1,
+        102,
+        1_800_000_000,
+        Delta::None,
+        None,
+    );
+}
+
 fn shard(n: u64) {
     let per = std::env::var("RW_HEIR_WALLETS").map_or(1, |x| x.parse().unwrap());
     let base = std::env::var("RW_HEIR_SEED").map_or(31_318, |x| x.parse::<u64>().unwrap());
@@ -646,6 +668,11 @@ fn shard(n: u64) {
         t.late.len()
     );
     assert!(t.bad.is_empty());
+    assert!(
+        t.judged > 0,
+        "shard {n} judged no payments ({} refused)",
+        t.refused
+    );
 }
 
 macro_rules! shards { ($($name:ident $n:literal)*) => { $(

@@ -18,6 +18,7 @@ const AT: ClockTime = ClockTime {
     minute: 5,
 };
 const DELTA: u32 = 52_560;
+const HEIGHT_AHEAD: u32 = 220;
 
 struct Fx {
     r: Arc<Regtest>,
@@ -48,14 +49,28 @@ impl Fx {
         delta: Delta,
         row: Option<&'static str>,
     ) -> Option<Fx> {
-        let r = Regtest::start(name)?;
+        Self::try_with_row(name, template, seats, delta, row)
+            .unwrap_or_else(|reason| panic!("{template}: {reason:?}"))
+    }
+
+    fn try_with_row(
+        name: &str,
+        template: &str,
+        seats: usize,
+        delta: Delta,
+        row: Option<&'static str>,
+    ) -> Result<Option<Fx>, cards::DrawRefusal> {
+        let Some(r) = Regtest::start(name) else {
+            return Ok(None);
+        };
         r.cli(&["createwallet", "funder"]);
         let funder = r.cli(&["-rpcwallet=funder", "getnewaddress"]);
         r.cli(&["generatetoaddress", "101", &funder]);
         let tip = r.cli(&["getblockcount"]).parse::<u32>().unwrap();
-        let h0 = tip + 220;
+        let h0 = tip + HEIGHT_AHEAD;
         let t = template.replace("{H}", &h0.to_string());
-        let card = cards::mint_with_row(&t, seats, tip, u32::try_from(unix()).unwrap(), delta, row);
+        let card =
+            cards::mint_with_row(&t, seats, tip, u32::try_from(unix()).unwrap(), delta, row)?;
         let mut id = [0u8; 8];
         for (i, b) in id.iter_mut().enumerate() {
             *b = u8::from_str_radix(&card.set_id[2 * i..2 * i + 2], 16).unwrap();
@@ -83,14 +98,14 @@ impl Fx {
             Session::with_model(&r, watch_support::model(&card.card, &plates, &scs)),
             Step5State::Checked,
         );
-        Some(Fx {
+        Ok(Some(Fx {
             r,
             s,
             b: BalanceModel::new(),
             funder,
             h0,
             to: String::new(),
-        })
+        }))
     }
     fn tip(&self) -> u64 {
         self.r.cli(&["getblockcount"]).parse().unwrap()

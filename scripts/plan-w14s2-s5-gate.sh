@@ -82,8 +82,10 @@ PY
 part_build() {
   echo "== part 4: build state"
   local rev; rev=$(grep -o 'mr-codec.*rev = "[0-9a-f]*"' Cargo.toml | grep -o '[0-9a-f]\{40\}' | head -1)
+  # old on purpose: This plan checks ancestry from its original minimum revision.
   if [ "$rev" = "93643997723a42eff286ae28d7022a8ab4c6cee2" ] || { [ -d "${MR_REPO:-/scratch/code/shibboleth/mnemonic-refugium}/.git" ] && git -C "${MR_REPO:-/scratch/code/shibboleth/mnemonic-refugium}" merge-base --is-ancestor 93643997723a42eff286ae28d7022a8ab4c6cee2 "$rev" 2>/dev/null; }; then
     good "mr-codec pin $rev is 93643997 or a descendant"
+  # old on purpose: The failure message names that same minimum revision.
   else bad "mr-codec pin is $rev, not 93643997723a42eff286ae28d7022a8ab4c6cee2 or a descendant"; fi
   grep -q "$rev" Cargo.lock || bad "Cargo.lock does not carry the Cargo.toml pin"
   local g c b names n want got
