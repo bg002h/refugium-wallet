@@ -4424,6 +4424,7 @@ fn round_no_call_on_mock_time() {
     let mut slints = Vec::new();
     walk(&ui, &mut slints);
     let mut help_timers = 0;
+    let mut wallet_timers = 0;
     for p in slints {
         let text = std::fs::read_to_string(&p).unwrap_or_default();
         for (i, l) in text.lines().enumerate() {
@@ -4439,6 +4440,12 @@ fn round_no_call_on_mock_time() {
                     help_timers += 1;
                     continue;
                 }
+                // C20 (wallet.slint): the one turn after a wallet opened with Receive pressed, so the
+                // scroll has the card's place. It scrolls and focuses, and makes no call.
+                if p.ends_with("wallet.slint") {
+                    wallet_timers += 1;
+                    continue;
+                }
                 failures.push(format!("{}:{}: a Slint Timer element", p.display(), i + 1));
             }
         }
@@ -4447,6 +4454,11 @@ fn round_no_call_on_mock_time() {
     if help_timers != 2 {
         failures.push(format!(
             "help.slint holds {help_timers} Timer elements, not 2"
+        ));
+    }
+    if wallet_timers != 1 {
+        failures.push(format!(
+            "wallet.slint holds {wallet_timers} Timer elements, not 1"
         ));
     }
 

@@ -1314,7 +1314,12 @@ impl Walk {
                 refugium_words::create::moved_to_new_addresses_a_new(name),
             )
         } else if counted.is_empty() {
-            (RcvCondition::None, none_text(name))
+            let text = if earlier {
+                refugium_words::create::only_the_first_address_earlier_wallet(name)
+            } else {
+                none_text(name)
+            };
+            (RcvCondition::None, text)
         } else {
             let needed = self.needed(refuge, false);
             (

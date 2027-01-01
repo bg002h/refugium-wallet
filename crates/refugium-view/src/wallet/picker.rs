@@ -310,11 +310,27 @@ pub fn choice_text(i: &ChoiceInput<'_>, when: &dyn Fn(i64) -> String) -> String 
             let reached = r
                 .epoch_date
                 .is_some_and(|h| i128::from(h) <= i128::from(i.blocks));
-            if !r.is_wait || (i.kind == Kind::Open && (reached || i.date_passed)) {
+            // The label's own date decides, as in `wallet_screen`: the deadline that opened the epoch
+            // can be the floor of another heir's wait.
+            let passed = r
+                .passed(i.kind == Kind::Open && i.date_passed, i.mediantime)
+                .at_tip(i.blocks, i.mediantime);
+            let opened = reached || r.calendar_date.as_deref().is_some_and(|d| passed.date(d));
+            if !r.is_wait || (i.kind == Kind::Open && opened) {
                 return note.body;
             }
             prefix = note.body;
         }
+    }
+    if !r.one_deposit_sentence(i.blocks) {
+        let paths = r.spending_conditions();
+        return if !prefix.is_empty() {
+            format!("{prefix} {paths}")
+        } else if i.suggested {
+            format!("{head}. {paths}")
+        } else {
+            paths
+        };
     }
     if !r.is_wait {
         return match (&dates, i.suggested) {
@@ -332,8 +348,8 @@ pub fn choice_text(i: &ChoiceInput<'_>, when: &dyn Fn(i64) -> String) -> String 
     let Some(wait) = r.wait_words.as_deref() else {
         return if prefix.is_empty() { plain() } else { prefix };
     };
-    let extra = matches!(r.floor, Floor::Calendar(_))
-        || (r.seconds_wait && matches!(dates, Dates::Epoch(_)));
+    let extra =
+        matches!(r.floor, Floor::Calendar(_)) || (!r.ordered && matches!(dates, Dates::Epoch(_)));
     let at = wallet_open_height(&r, i.blocks, None)
         .and_then(|h| i64::try_from(h).ok())
         .map(when);

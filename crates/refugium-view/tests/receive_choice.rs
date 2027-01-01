@@ -683,3 +683,84 @@ fn rc_recheck_keeps() {
     assert_eq!(s.b.receive_ack(), None);
     assert_eq!(s.b.receive(&s.m, &s.node, Duration::ZERO).address, None);
 }
+
+#[test]
+fn rc_passed_floor_does_not_open_another_heirs_date() {
+    let s = choice_text(
+        &ChoiceInput {
+            descriptor: "",
+            k: 0,
+            refuge: "Savings",
+            e: 0,
+            kind: Kind::Open,
+            suggested: false,
+            label: &label(
+                0,
+                0,
+                "@0 any time; @1 each UTXO's confirmation + 13,140 blocks; @2 each UTXO's confirmation + 20,000 blocks and from height 364,700; @3 from height 464,700",
+            ),
+            roles_known: true,
+            blocks: 364700,
+            mediantime: 1800000000,
+            date_passed: true,
+        },
+        &|h| format!("block {h}"),
+    );
+    assert!(s.contains("464,700") && s.contains("block 377841"), "{s}");
+}
+
+#[test]
+fn rc_mixed_floors_keep_independent_height() {
+    let s = sentence(
+        0,
+        Kind::Later,
+        "@0 any time; @1 each UTXO's confirmation + 40,000 blocks; @2 from height 864,700; @3 each UTXO's confirmation + 41,000 blocks and from 2028-01-18",
+    );
+    assert!(
+        s.contains("from height 864,700") && s.contains("40,000 blocks"),
+        "{s}"
+    );
+}
+
+#[test]
+fn rc_keep_each_wait_with_its_own_floor() {
+    for conditions in [
+        "@1 from height 956764; @2 each UTXO's confirmation + 25256960 seconds; @3 from 2028-03-18 and each UTXO's confirmation + 2490 blocks",
+        "@1 each UTXO's confirmation + 10,000 blocks and from 2030-01-01; @2 each UTXO's confirmation + 50,000 blocks and from 2027-01-01",
+        "@1 each UTXO's confirmation + 1,036,800 seconds and from height 900,000; @2 from 2030-01-01",
+    ] {
+        for (kind, lead) in [
+            (Kind::TakesDeposits, "Deposits go to Origin. "),
+            (Kind::Later, ""),
+        ] {
+            assert_eq!(
+                sentence(0, kind, &format!("@0 any time; {conditions}")),
+                format!(
+                    "{lead}Heir spending conditions: {}",
+                    conditions.replace("; ", " or ")
+                )
+            );
+        }
+    }
+}
+
+#[test]
+fn rc_short_sentence_preserves_one_opening() {
+    for (paths, phrase) in [
+        (
+            "@0 any time; @1 from height 910000 and each UTXO's confirmation + 1000 blocks",
+            "at block 910000",
+        ),
+        (
+            "@0 any time; @1 from 2030-01-01 and each UTXO's confirmation + 1000 blocks; @2 from 2030-01-01 and each UTXO's confirmation + 345600 seconds",
+            "on 2030-01-01, whichever comes later",
+        ),
+        (
+            "@0 any time; @1 from height 910000; @2 from 2030-01-01",
+            "at block 910000 or on 2030-01-01",
+        ),
+    ] {
+        let s = sentence(0, Kind::Later, paths);
+        assert!(s.contains(phrase), "{s}");
+    }
+}

@@ -172,7 +172,7 @@ export component ReceivePicker inherits Modal {
             viewport-height: list.preferred-height;
             horizontal-scrollbar-policy: always-off;
             list := VerticalLayout {
-                padding: 4px;
+                padding: Theme.sp-4;
                 spacing: Theme.sp-10;
                 for row[i] in BalanceBridge.picker-rows: PickerRowButton {
                     property <int> want: BalanceBridge.picker-focus;
