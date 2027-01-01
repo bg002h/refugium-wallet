@@ -1,5 +1,5 @@
 //! The wallet screen's actions card (SP-8 "Action lines and states", B3b): the four buttons, each
-//! on or off with its line or reason; the extra button of Receive's T-WS-16. Display only.
+//! on or off with its line or reason; the suggested wallet shortcut. Display only.
 
 use super::label::Reading;
 use super::texts;
@@ -56,9 +56,9 @@ pub struct Control {
     pub enabled: bool,
     /// Its line when on, its reason when off (beside it); empty for Receive and Send when on.
     pub line: String,
-    /// Receive's T-WS-16 button T-WS-17: the deposit epoch it opens.
+    /// T-WS-17 opens the suggested wallet, when watched.
     pub open_epoch: Option<(String, u64)>,
-    /// T-WS-18, under T-WS-16.
+    /// T-RS-09 for a wallet later than the suggestion.
     pub note: Option<String>,
 }
 

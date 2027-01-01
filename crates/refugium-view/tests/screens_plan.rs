@@ -1768,7 +1768,7 @@ fn scpp_actions_table() {
         "{:?}",
         on(&a)
     );
-    // e is not d(k): Receive off with T-WS-16, T-WS-17 and T-WS-18.
+    // Inside the lead, Receive needs a tick and offers the watched suggestion.
     let mut a = Act::on(WAIT_ONLY);
     a.e = 1;
     a.d = FirstEpoch::Epoch(2);
@@ -2459,7 +2459,7 @@ fn scpp_recheck_drops_receive_when_balance_rules_it_out() {
 /// FOLLOWUP `receive-refusal-printed-command-fails`, the race through Recheck balance: an address
 /// shows for (0, 0); the press's Balance read ends with amounts and chains the Receive read, whose
 /// own tip has passed epoch 0's deadline (mr's first receivable epoch is 1 there). The chained read
-/// asks no hand-out and shows T-WS-16, not mr's refusal; the address goes and the chain is spent.
+/// requests fresh acknowledgement with T-RS-13 before handing out an address; the address goes and the chain is spent.
 #[test]
 fn scpp_recheck_receive_epoch_moved() {
     use refugium_view::balance::ReceiveStart::Recheck;
