@@ -744,7 +744,7 @@ impl Path {
             .collect()
     }
 
-    fn holders_phrase(&self, title: &dyn Fn(RowId) -> String) -> String {
+    pub(in crate::create) fn holders_phrase(&self, title: &dyn Fn(RowId) -> String) -> String {
         let names = self.holder_titles(title);
         if names.len() == self.people.len() {
             join_names(&names)

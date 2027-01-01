@@ -5311,8 +5311,9 @@ impl CreateModel {
                 && card.role == "creator"
                 && let Some((main, emergency)) = &m.seed_letters.emergency
                 && has(emergency)
-                && main.iter().all(has)
+                && main.iter().any(has)
             {
+                let main = &main.iter().copied().filter(has).collect::<Vec<_>>();
                 let template = if main.len() == 1 {
                     menu::KIT_EMERGENCY_LINE
                 } else {

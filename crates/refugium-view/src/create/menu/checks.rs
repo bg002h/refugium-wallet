@@ -188,7 +188,35 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
         v.push(refugium_words::create::is_on_no_spending_path_of(&t));
     }
     v.extend(needed_always_text(r, people));
+    v.extend(every_key_needed_text(r, people));
     v
+}
+
+/// One person is alone on every path, and every path needs all the keys they hold on it, two or
+/// more: one lost seed ends the refuge.
+fn every_key_needed_text(r: &Refuge, people: &People) -> Option<String> {
+    let mut who = None;
+    let mut least = usize::MAX;
+    for p in &r.paths {
+        let holders = p.people();
+        let first = *holders.first()?;
+        let needed = match p.kind() {
+            PathKind::Multisig => p.keys(),
+            PathKind::Decaying => p.keys().min(p.keys_after()),
+            _ => 1,
+        };
+        if holders.len() < 2
+            || usize::try_from(needed) != Ok(holders.len())
+            || holders.iter().any(|x| *who.get_or_insert(first) != *x)
+        {
+            return None;
+        }
+        least = least.min(holders.len());
+    }
+    Some(refugium_words::create::every_way_to_spend_needs_all_keys(
+        people.title(who?),
+        least,
+    ))
 }
 
 /// The number of the item that waits for Warning F's tick (`CreateModel::needs_tick`).

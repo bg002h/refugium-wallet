@@ -9877,7 +9877,56 @@ fn skp_two_of_two_alone() {
     assert_eq!(m.template_text(r, G4_TIP), "wsh(sortedmulti(2,@0,@1))");
     assert_eq!(m.mint_request(G4_TIP).role, ["creator=creator:B,C"]);
     assert!(m.refuges_gate_items().is_empty());
+    assert_eq!(
+        m.refuge_warnings(r),
+        [refugium_words::create::every_way_to_spend_needs_all_keys(
+            "Brian", 2
+        )]
+    );
+    // The warning's own advice clears it: one key more, and the same number signs.
+    m.remove_path(p);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 3)]);
+    m.set_path_keys(p, 2);
     assert!(m.refuge_warnings(r).is_empty());
+}
+
+#[test]
+fn skp_every_key_needed_only_when_it_is() {
+    let all = |n: u32| refugium_words::create::every_way_to_spend_needs_all_keys("Brian", n);
+    // 3 of 3, alone.
+    let (mut m, b, r) = skp_wallet();
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 3)]);
+    m.set_path_keys(p, 3);
+    assert_eq!(m.refuge_warnings(r), [all(3)]);
+    // Fewer keys once the coins have waited: one seed can be lost.
+    let (mut m, b, r) = skp_wallet();
+    skp_path(&mut m, r, PathKind::Decaying, &[(b, 2)]);
+    assert!(!m.refuge_warnings(r).contains(&all(2)));
+    // With a second person, that person's own warning stands alone.
+    let (mut m, b, r) = skp_wallet();
+    let a = person(&mut m, "Anna", &[Role::Cosigner]);
+    let p = skp_path(&mut m, r, PathKind::Multisig, &[(b, 2), (a, 1)]);
+    m.set_path_keys(p, 3);
+    assert!(!m.refuge_warnings(r).contains(&all(3)));
+    assert!(
+        m.refuge_warnings(r)
+            .contains(&refugium_words::create::every_way_to_spend_needs_both(
+                "Brian", "Anna"
+            ))
+    );
+}
+
+#[test]
+fn skp_locked_decaying_names_a_holder_once() {
+    let (mut m, b, r) = skp_wallet();
+    let p = skp_path(&mut m, r, PathKind::Decaying, &[(b, 3)]);
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    let text = m.locked_warning(r).expect("nobody can spend at first");
+    assert!(
+        text.contains("The first who can: 2 of Brian's 3 keys, "),
+        "{text}"
+    );
 }
 
 #[test]

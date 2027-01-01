@@ -2706,3 +2706,14 @@ pub const LW_26: &str = "To be able to spend at any time, press Edit on spending
 
 /// T-LW-68.
 pub const LW_68: &str = "A nearer date is {when}.";
+
+/// Warning: one person alone, and every key is needed.
+#[must_use]
+pub fn every_way_to_spend_needs_all_keys(
+    name: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Every way to spend from this refuge needs {n} keys that {name} holds, and none of these {n} can be missing. If the seed of one of them is lost, and nobody has a plate of it or of the root it grows from, its coins can never be moved. To be able to lose one, remove the spending path, add it again with one key more for {name}, and let {n} of them sign."
+    )
+}

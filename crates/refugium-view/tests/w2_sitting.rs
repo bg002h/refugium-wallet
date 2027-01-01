@@ -8011,6 +8011,11 @@ fn skp_kit_lines() {
             false,
             "Keep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all.",
         ),
+        (
+            1,
+            true,
+            "Keep seed plate D in a different place from seed plate C; an emergency key kept with your main seed adds no safety.\nKeep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all.",
+        ),
         (2, false, ""),
     ] {
         let ex = skp_accepted_kit(grown, emergency);
