@@ -678,6 +678,9 @@ impl Kit {
                 m.card.edit(&card);
             }
             m.digest.edit(&self.digest.unwrap_or_default());
+            if m.birth_line != self.birth {
+                m.earlier_birth_line = None;
+            }
             m.birth_line = self.birth;
             // A code 1 held from before does not come along to another card.
             m.keep_code_1_with_its_card();

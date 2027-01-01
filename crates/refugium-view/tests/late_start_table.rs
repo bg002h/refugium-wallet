@@ -630,3 +630,78 @@ fn late_start_an_earlier_month_on_a_node_behind_the_scan_is_offered() {
     watch(&mut r, &mut node, &mut core);
     assert_eq!(shown(&r, &node).0, [ws::OFFER]);
 }
+
+/// An opened wallet's card cleared, a code 1 born earlier read, then the same card: the state
+/// keeps its own code 1, and the earlier birth still asks for older blocks. It stays with the card
+/// when that is taken out again, and with the inputs that Create's finish holds. A later birth read
+/// the same way asks for nothing, and neither does the earlier one after another is read.
+#[test]
+fn late_start_an_earlier_birth_read_before_the_returning_card_is_offered() {
+    let records = Arc::new(MemoryRecords::default());
+    let mut core = SIGNET.model();
+    let (_, m) = first_sitting(First::Birth, &mut core, &records);
+    let early = (2026, 5, 10);
+    for (born, way, offer) in [
+        (early, "read", true),
+        (early, "taken out again", true),
+        (early, "held and released", true),
+        (early, "another read after it", false),
+        ((2026, 8, 10), "read", false),
+    ] {
+        let (mut node, mut r) = reopen(&mut core, &records, &m);
+        let own = r.birth_code().unwrap().to_owned();
+        r.edit_card("");
+        r.scan_public_records(&node, &code1(&core, born)).unwrap();
+        r.scan_public_records(&node, CARD).unwrap();
+        assert_eq!(r.birth_code(), Some(&*own), "the state's own is kept");
+        match way {
+            "taken out again" => {
+                r.edit_card("");
+                r.edit_card(CARD);
+            }
+            "held and released" => {
+                r.hold(refugium_view::restore::HeldInputs {
+                    card: vec![CARD.into()],
+                    digest: String::new(),
+                    plates: vec![],
+                    seat_checks: vec![],
+                    born: None,
+                });
+                r.release_held();
+            }
+            "another read after it" => {
+                let covered = code1(&core, (2026, 8, 11));
+                r.scan_public_records(&node, &covered).unwrap();
+            }
+            _ => {}
+        }
+        check(&mut r, &mut node, &mut core);
+        watch(&mut r, &mut node, &mut core);
+        let since = iso(core.since.unwrap());
+        let words =
+            refugium_words::restore::bitcoin_core_may_have_looked_only(&since[..7], "2026-05-10");
+        let want = offer.then_some(words);
+        assert_eq!(shown(&r, &node).0, Vec::from_iter(want), "{born:?} {way}");
+        assert_eq!(r.offer_note(&node).is_some(), offer, "{born:?} {way}");
+    }
+}
+
+/// The earlier birth was read with the card in place; a later one read before the card comes back
+/// does not hide it.
+#[test]
+fn late_start_a_later_birth_read_before_the_returning_card_hides_nothing() {
+    let records = Arc::new(MemoryRecords::default());
+    let mut core = SIGNET.model();
+    let (_, m) = first_sitting(First::Birth, &mut core, &records);
+    let (mut node, mut r) = reopen(&mut core, &records, &m);
+    let early = code1(&core, (2026, 5, 10));
+    r.scan_public_records(&node, &early).unwrap();
+    r.edit_card("");
+    r.scan_public_records(&node, &code1(&core, (2026, 8, 10)))
+        .unwrap();
+    r.scan_public_records(&node, CARD).unwrap();
+    assert_eq!(r.birth_code(), Some(&*early));
+    check(&mut r, &mut node, &mut core);
+    watch(&mut r, &mut node, &mut core);
+    assert!(r.offer_note(&node).is_some());
+}

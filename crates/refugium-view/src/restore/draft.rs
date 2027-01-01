@@ -127,6 +127,7 @@ impl RestoreModel {
         self.wallet_state = None;
         self.birth_line = None;
         self.state_birth_line = None;
+        self.earlier_birth_line = None;
         self.month = (0, String::new());
         // The signing-device panel and the address on it are the wallet's before.
         self.device = None;

@@ -1231,7 +1231,9 @@ its usual words and nothing rolls.
 What the holder gives in this sitting stands above that state: a month typed, or a code 1 read whose line is not the one the state
 brought. When it asks for blocks from before the earliest block the state says was scanned (where the first scan started, or the floor
 after "Scan again from block <floor>"; Core's import time alone where the state names no scan), the same offer and its note stand, with
-that month or date as the start, also beside the missing-payments line and after "Nothing is missing". Of a code 1, the earlier of its
+that month or date as the start, also beside the missing-payments line and after "Nothing is missing". A code 1 born earlier
+than the state's own, read while the card was out of step 2, counts too: the state keeps its own code 1, and a scan starts from, or is
+offered from, the earlier birth. Of a code 1, the earlier of its
 date and its block counts. A start before the floor is offered too: the floor is only where a scan with no month and no birth begins,
 and the offered rescan reads the chain from block 0. After a scan from block 0 there is nothing older and no offer. Nor is there one for
 a month or a birth that the scan covers, nor for a wallet opened again with nothing new given: its birth catch-up runs as above. Rows:
