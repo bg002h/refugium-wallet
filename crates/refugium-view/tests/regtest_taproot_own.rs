@@ -684,17 +684,32 @@ fn payment(
     let watch: Vec<String> = serde_json::from_str(&watch).unwrap();
     let watch = watch.iter().find(|w| w.starts_with("watch-")).unwrap();
     let mut same = false;
+    let mut args = vec![format!("-rpcwallet={watch}")];
+    // Core 32 makes a version 2 PSBT unless told otherwise: ask for what the wallet asked for.
+    if let Some(version) = params.get("psbt_version") {
+        args.extend([
+            "-named".to_owned(),
+            "walletcreatefundedpsbt".to_owned(),
+            format!("inputs={}", params["inputs"]),
+            format!("outputs={}", params["outputs"]),
+            format!("locktime={}", params["locktime"]),
+            format!("options={}", params["options"]),
+            "bip32derivs=true".to_owned(),
+            format!("psbt_version={version}"),
+        ]);
+    } else {
+        args.extend([
+            "walletcreatefundedpsbt".to_owned(),
+            params["inputs"].to_string(),
+            params["outputs"].to_string(),
+            params["locktime"].to_string(),
+            params["options"].to_string(),
+            "true".to_owned(),
+        ]);
+    }
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
     for _ in 0..40 {
-        let raw: Value = serde_json::from_str(&f.r.cli(&[
-            &format!("-rpcwallet={watch}"),
-            "walletcreatefundedpsbt",
-            &params["inputs"].to_string(),
-            &params["outputs"].to_string(),
-            &params["locktime"].to_string(),
-            &params["options"].to_string(),
-            "true",
-        ]))
-        .unwrap();
+        let raw: Value = serde_json::from_str(&f.r.cli(&args)).unwrap();
         let mut raw = unb64(raw["psbt"].as_str().unwrap());
         if raw.unsigned_tx != kept.unsigned_tx {
             continue;
