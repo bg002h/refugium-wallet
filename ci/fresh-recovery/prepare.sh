@@ -10,8 +10,8 @@ mode=${1:---pinned}
 case "$mode" in --head|--pinned) ;; *) echo "Usage: $0 [--pinned|--head]" >&2; exit 2;; esac
 repos=(descriptor-mnemonic mnemonic-key mnemonic-secret mnemonic-toolkit mnemonic-refugium refugium-wallet mnemonic-transaction)
 revs=(e25e80d67cab27814aeac50ab7e504d039e3b34e 6b2f4accc415b2b762846acbd12566f4dd6eae61
-      ba685b4c3681250b15a1f8b6d0e49ebf1343619d 9a992b28b882216738e5fdd5cba0d5b49c263223
-      c1cd4f4f860219b7b9501a4ba93df01254169640 18f1447f5b7bd5347b143cf2593a0947a30541e9
+      ba685b4c3681250b15a1f8b6d0e49ebf1343619d 01665ec02a0aa5c493de27f1db1e69089e02931d
+      1a389484eb46402923d9dd5ef33827c80b8cc682 18f1447f5b7bd5347b143cf2593a0947a30541e9
       4472fb3e60ad6c5aaeff1919bfaf32dd76463150)
 src=$(mktemp -d "${DRILL_PREP_PARENT:-$build}/five-tool-checkouts.XXXXXXXX")
 manifest=$src/environment.sh
