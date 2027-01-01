@@ -105,6 +105,7 @@ fn coins() -> Held {
         Some(vec![]),
         Some(vec![(100_000, 65_535), (20_000, 70_000), (7, 10)]),
     ]
+    .into()
 }
 
 /// A card with one wallet, made at `time`, with `name`'s kit lost.
@@ -182,7 +183,7 @@ fn kits_danger_equal_amounts() {
         });
         for sum in [0, 100_000] {
             let held = vec![Some(vec![(sum, 5_000)]), Some(vec![(sum, 5_000)])];
-            let said = danger(&records, "hal", &now(), Some(&held));
+            let said = danger(&records, "hal", &now(), Some(&held.into()));
             let lines: Vec<&str> = said.lines().collect();
             assert_eq!(lines.len(), 2, "{said}");
             let amount = format!("At risk now: 0.00{sum:06} sBTC.");
@@ -326,12 +327,12 @@ fn kits_danger_coins_not_covered() {
         vec![Some(vec![]), Some(vec![]), None],
         vec![None, None],
     ] {
-        let text = danger(&records, "hal", &now(), Some(&held));
+        let text = danger(&records, "hal", &now(), Some(&held.clone().into()));
         assert!(text.contains(unknown), "{held:?}: {text}");
     }
     // Read, and empty: that is a number.
     let held = vec![Some(vec![]), Some(vec![]), Some(vec![])];
-    let text = danger(&records, "hal", &now(), Some(&held));
+    let text = danger(&records, "hal", &now(), Some(&held.into()));
     assert!(text.contains("At risk now: 0.00000000 sBTC. "), "{text}");
 }
 
@@ -365,7 +366,7 @@ fn kits_held_from_a_read() {
         ..GridRead::default()
     };
     assert_eq!(
-        held_of(&model, &read),
+        held_of(&model, &read).map(|held| held.amounts),
         Some(vec![Some(vec![]), None, Some(vec![(5, 3), (5, 3)])])
     );
     read.set_id = "another".to_owned();
@@ -398,9 +399,13 @@ fn kits_moved_needs_a_read() {
         vec![Some(vec![]), Some(vec![])],
         vec![Some(vec![]), None, Some(vec![])],
     ] {
-        assert_eq!(asked(&now(), Looked::Coins(&held)), failed, "{held:?}");
+        assert_eq!(
+            asked(&now(), Looked::Coins(&held.clone().into())),
+            failed,
+            "{held:?}"
+        );
     }
-    let held = vec![Some(vec![]), Some(vec![]), Some(vec![])];
+    let held: Held = vec![Some(vec![]), Some(vec![]), Some(vec![])].into();
     assert_eq!(asked(&now(), Looked::Coins(&held)), Moved::Store);
     // An incomplete read never stores: it says what it could not place.
     let rest = vec!["a line of Balance".to_owned()];
@@ -410,7 +415,7 @@ fn kits_moved_needs_a_read() {
     );
     assert_eq!(asked(&now(), Looked::Incomplete(&held, &[])), failed);
     // With coins in a wallet it says KP-86, also when another wallet has no entry.
-    let held = vec![None, Some(vec![(100_000, 3)]), Some(vec![])];
+    let held: Held = vec![None, Some(vec![(100_000, 3)]), Some(vec![])].into();
     let Moved::Holds(lines) = asked(&now(), Looked::Incomplete(&held, &rest)) else {
         panic!("not KP-86");
     };
@@ -929,7 +934,7 @@ fn kits_gone_and_moved() {
         gone(person(people, "fay"), GoneHow::Lost);
     });
     let mut model = model_of(&records);
-    let held = vec![Some(vec![(100_000, 1)]), Some(vec![]), Some(vec![])];
+    let held: Held = vec![Some(vec![(100_000, 1)]), Some(vec![]), Some(vec![])].into();
     let Moved::Holds(lines) = still_held(&records, &model, &now(), Looked::Coins(&held)) else {
         panic!("coins are seen");
     };
@@ -1191,4 +1196,39 @@ fn kits_mark_of_nobody_line_names_the_answer_that_stops_a_new_kit() {
         try_move(&mut m, &Move::NewKit { person: cara }),
         Err(Refusal::CoinsNotMoved)
     );
+}
+
+#[test]
+fn lw_seal_check() {
+    deep(|| {
+        for (title, shape, refresh) in [
+            (
+                "locked-seal",
+                "wsh(or_i(and_v(v:pkh(@0),older(26280)),and_v(v:pkh(@1),older(52560))))",
+                false,
+            ),
+            (
+                "open-seal",
+                "wsh(or_d(pk(@0),and_v(v:pkh(@1),older(52560))))",
+                true,
+            ),
+        ] {
+            let file = scratch(title).join("shapes.txt");
+            std::fs::write(&file, format!("template {shape}\nslots none\n")).unwrap();
+            let records = minted(&create_shapes(
+                &file,
+                vec!['O', 'H'],
+                &["ann=creator:O", "hal=heir:H"],
+            ));
+            let records = with(&records, |people, _| {
+                let p = person(people, "hal");
+                given(p);
+                p.given.as_mut().unwrap().day = "2020-01-01".to_owned();
+            });
+            let model = model_of(&records);
+            let said = model.yearly_look(&records, who(&model, "hal")).unwrap();
+            assert!(said.contains("rested there for 328 days."), "{said}");
+            assert_eq!(said.contains("Refresh the wait"), refresh);
+        }
+    });
 }

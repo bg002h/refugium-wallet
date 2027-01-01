@@ -240,24 +240,35 @@ impl Locked {
     /// Compute opening from this tip alone. The block after the tip is the
     /// candidate inclusion height for a relative block wait.
     pub fn opens(&self, coin: CoinAt, tip: Tip) -> Opens {
+        Self::across(std::iter::once((self, coin)), tip)
+    }
+    /// Aggregate the paths of funded members without losing each coin's own starting point.
+    pub(crate) fn across<'a>(
+        members: impl IntoIterator<Item = (&'a Self, CoinAt)>,
+        tip: Tip,
+    ) -> Opens {
+        let mut plural = false;
         let mut needs = Vec::<Needs>::new();
         let mut unread = false;
-        for p in &self.paths {
-            if p.never(tip) {
-                continue;
+        for (wallet, coin) in members {
+            plural |= matches!(coin, CoinAt::Unconfirmed);
+            for p in &wallet.paths {
+                if p.never(tip) {
+                    continue;
+                }
+                let Some(m) = p.missing(coin, tip) else {
+                    unread = true;
+                    continue;
+                };
+                if m == Needs::default() {
+                    return Opens::Now;
+                }
+                if needs.iter().any(|old| old.no_later(&m)) {
+                    continue;
+                }
+                needs.retain(|old| !m.no_later(old));
+                needs.push(m);
             }
-            let Some(m) = p.missing(coin, tip) else {
-                unread = true;
-                continue;
-            };
-            if m == Needs::default() {
-                return Opens::Now;
-            }
-            if needs.iter().any(|old| old.no_later(&m)) {
-                continue;
-            }
-            needs.retain(|old| !m.no_later(old));
-            needs.push(m);
         }
         if unread {
             return Opens::Unread;
@@ -267,7 +278,7 @@ impl Locked {
         }
         let mut lines = Vec::new();
         for n in needs {
-            let line = n.text(tip, matches!(coin, CoinAt::Unconfirmed));
+            let line = n.text(tip, plural);
             if !lines.contains(&line) {
                 lines.push(line);
             }

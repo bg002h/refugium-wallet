@@ -784,7 +784,7 @@ impl KitsModel {
             .is_some_and(|g| g.word == GivenWord::Holder);
         let ask = if holder { words::KP_69A } else { words::KP_69 };
         let mut out = vec![ask.replace("<name>", &person.name)];
-        for (wallet, wait) in &seen {
+        for ((wallet, wait), policy) in seen.iter().zip(&self.read.wallets) {
             let Some((kind, value)) = *wait else {
                 continue;
             };
@@ -798,6 +798,12 @@ impl KitsModel {
                 words::KP_69_REST_SHORT.to_owned()
             } else {
                 template.replace(mark, &days.to_string())
+            };
+            let text = if !policy.taproot && policy.paths.iter().all(|p| !p.locks.is_empty()) {
+                text.split_once(" If you do not want")
+                    .map_or(text.as_str(), |p| p.0)
+            } else {
+                text.as_str()
             };
             out.push(text.replace("<name>", &person.name).replace("<w>", wallet));
         }

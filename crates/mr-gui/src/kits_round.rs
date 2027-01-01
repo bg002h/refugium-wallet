@@ -669,6 +669,7 @@ fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
     }
     let pending = {
         let mut ctl = c.borrow_mut();
+        let node = gone::node_view(&ctl);
         let Some(page) = ctl.save.kits.page.as_mut() else {
             return;
         };
@@ -681,10 +682,12 @@ fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
             Ok(p) => p,
             Err(r) => {
                 let text = r.text().map(str::to_owned).or_else(|| match mv {
-                    Move::NewKit { person } => refugium_view::kits::gone::refused_new_kit(
+                    Move::NewKit { person } => refugium_view::kits::gone::refused_new_kit_at(
                         model,
                         *person,
                         r == Refusal::EverySeedBrought,
+                        gone::held_at(page.coins.as_ref(), node.tip),
+                        node.tip,
                     ),
                     _ if r == Refusal::CoinsNotMoved => Some(care::KP_74.to_owned()),
                     _ => None,

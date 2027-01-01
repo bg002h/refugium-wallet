@@ -273,13 +273,20 @@ fn somebody(c: &Shared, i: usize, other: usize) -> Vec<String> {
     let Ok(model) = page.model.as_ref() else {
         return Vec::new();
     };
-    gone::somebody_else(&page.records, model, i, other, &node)
-        .map(|lines| lines.into_iter().take(1).collect())
-        .unwrap_or_default()
+    gone::somebody_else_at(
+        &page.records,
+        model,
+        i,
+        other,
+        &node,
+        held_at(page.coins.as_ref(), node.tip),
+    )
+    .map(|lines| lines.into_iter().take(1).collect())
+    .unwrap_or_default()
 }
 
 /// The node as the lines take it: a tip only when synced.
-fn node_view(ctl: &crate::create_round::Ctl) -> NodeView {
+pub(super) fn node_view(ctl: &crate::create_round::Ctl) -> NodeView {
     ctl.node.with_ref(|n| {
         let state = n.state().name().to_owned();
         NodeView {
@@ -301,7 +308,7 @@ pub(super) fn fill(page: &mut Page, node: &NodeView, i: usize, name: &str) {
 }
 
 /// The kept coins, while the node's tip is the one they were read at.
-fn held_at(kept: Option<&(Tip, Held)>, tip: Option<Tip>) -> Option<&Held> {
+pub(super) fn held_at(kept: Option<&(Tip, Held)>, tip: Option<Tip>) -> Option<&Held> {
     kept.filter(|(at, _)| Some(*at) == tip).map(|(_, h)| h)
 }
 

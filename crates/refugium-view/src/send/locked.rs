@@ -78,7 +78,7 @@ pub(crate) fn plan(w: &Locked, tip: Tip) -> Schedule {
     });
     s
 }
-pub(super) fn label(a: Choice) -> String {
+pub(crate) fn label(a: Choice) -> String {
     if a.sequence == 0 {
         return (if a.dated { LW_41 } else { LW_40 }).into();
     }
