@@ -18,6 +18,9 @@ use refugium_node::core::Method;
 use sha2::{Digest, Sha256};
 
 pub mod core;
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub mod fake;
 pub(crate) mod fund;
 pub(crate) mod read;
 pub(crate) mod record;
@@ -182,6 +185,16 @@ pub(crate) fn inputs_id(card: &[String], keys: &[String], seat_checks: &[SeatChe
     hash8(&format!("export {EXPORT_RULE}\n{}", lists.join("\n\n")))
 }
 
+/// How many scripts of a chain are read while nothing is known of it.
+static FULL_NOW: AtomicUsize = AtomicUsize::new(FULL);
+
+/// The window tests read 10 scripts ahead in place of [`FULL`] and [`AHEAD`]: they open hundreds of
+/// windows, some at blocks far in the future, and with 1,000 for each chain that takes minutes.
+#[doc(hidden)]
+pub fn few_scripts() {
+    FULL_NOW.store(10, Ordering::Relaxed);
+}
+
 /// Fake chains: the signet address of `text` at `index`; `None` when it does not parse.
 #[doc(hidden)]
 pub fn address_of(text: &str, index: u32) -> Option<String> {
@@ -192,6 +205,16 @@ pub fn address_of(text: &str, index: u32) -> Option<String> {
         .address(miniscript::bitcoin::Network::Signet)
         .ok()?;
     Some(a.to_string())
+}
+
+/// Fake chains: the script of `text` at `index`, in hex; `None` when it does not parse.
+#[doc(hidden)]
+pub fn script_of_index(text: &str, index: u32) -> Option<String> {
+    let d: Descriptor<DescriptorPublicKey> = text.parse().ok()?;
+    Some(format!(
+        "{:x}",
+        d.derive_at_index(index).ok()?.script_pubkey()
+    ))
 }
 
 impl std::fmt::Debug for LocalWallet {
@@ -208,13 +231,15 @@ impl State {
 
     /// How many of `chain`'s scripts a reading needs now.
     pub(crate) fn needed(&self, chain: usize) -> usize {
+        let first = FULL_NOW.load(Ordering::Relaxed);
         let behind = self.behind.as_ref();
         if !self.complete || behind.is_some_and(|b| b.chains.contains(&chain)) {
-            return FULL;
+            return first;
         }
+        let ahead = AHEAD.min(first);
         match self.chains.get(chain).and_then(|c| c.high) {
-            Some(high) => (high as usize + 1 + AHEAD).min(FULL),
-            None => AHEAD,
+            Some(high) => (high as usize + 1 + ahead).min(FULL),
+            None => ahead,
         }
     }
 
@@ -580,8 +605,34 @@ impl LocalWallet {
         }
     }
 
+    /// What is known of `wallet`, or, with `None`, of any, belongs to the save file's `item`, when
+    /// it was `before`'s or work never saved. What another file left in memory stays that file's.
+    pub(crate) fn set_item(
+        &self,
+        wallet: Option<&str>,
+        before: Option<&ItemKey>,
+        item: Option<ItemKey>,
+    ) {
+        let mut stored = self.lock();
+        if let Some(s) = stored.as_mut().filter(|s| {
+            wallet.is_none_or(|w| s.wallet == w) && (s.item.is_none() || s.item.as_ref() == before)
+        }) {
+            s.item = item;
+        }
+    }
+
+    /// The birth observation that a reading of `wallet` owed is made: its first block and whether
+    /// it was asked for by a button; `None` when nothing was owed.
+    pub(crate) fn settle(&self, wallet: &str) -> Option<(u64, bool)> {
+        let mut stored = self.lock();
+        let s = (stored.as_mut()).filter(|s| s.wallet == wallet && s.owed)?;
+        s.owed = false;
+        s.revision += 1;
+        Some((s.from, std::mem::take(&mut s.again)))
+    }
+
     /// Forget everything known.
-    pub(crate) fn clear(&self) {
+    pub fn clear(&self) {
         *self.lock() = None;
     }
 

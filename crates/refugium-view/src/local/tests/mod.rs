@@ -21,14 +21,6 @@ mod funding;
 mod reading;
 mod records;
 
-/// An RPC error of Bitcoin Core.
-pub(crate) fn refused(code: i64, message: &str) -> Failure {
-    Failure::Rpc {
-        code,
-        message: message.to_owned(),
-    }
-}
-
 /// The name every row uses for its Refugium.
 pub(crate) const NAME: &str = "watch-52f7710e";
 const KEY_A: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
@@ -200,7 +192,7 @@ impl Node {
                 let raw = self.raw.lock().unwrap();
                 match raw.get(params[0].as_str().unwrap()) {
                     Some(hex) => text(json!(hex)),
-                    None => Err(refused(-5, "No such transaction found in the block")),
+                    None => Err(core::refused(-5, "No such transaction found in the block")),
                 }
             }
             Method::UtxoUpdatePsbt => {

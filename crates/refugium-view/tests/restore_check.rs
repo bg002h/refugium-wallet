@@ -34,7 +34,7 @@ use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
 use refugium_view::balance::BalanceModel;
 use refugium_view::create::CreateModel;
 use refugium_view::mr_panel::{self, CallState};
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::restore::{self, Call as Which, RestoreApi, RestoreModel, Step5State};
 use refugium_view::saveload::file::{OpenFile, OsRandom, SaveServices, StdOps};
 use refugium_view::saveload::format::{
@@ -170,9 +170,9 @@ fn reconnect(node: &mut Node) {
 }
 
 /// The Core calls the script got after its Connect's (getnetworkinfo,
-/// getblockchaininfo, listwallets).
+/// getblockchaininfo).
 fn calls_after_connect(sc: &ScriptedCore) -> Vec<Method> {
-    sc.calls().into_iter().skip(3).collect()
+    sc.calls().into_iter().skip(2).collect()
 }
 
 /// Runs `f` on a thread with `STACK_BYTES` of stack (UI §4.1.1).
@@ -1167,7 +1167,7 @@ fn check_export_after_verify_only() {
     assert_eq!(api.verifies().len(), 1);
     assert_eq!(
         api.verifies()[0].core_calls_before,
-        3,
+        2,
         "the Connect's calls only"
     );
     assert_eq!(api.verifies()[0].network, MrNetwork::Signet);
@@ -1898,8 +1898,7 @@ fn restore_device_key() {
     );
 }
 
-/// The family checked with `plates`, then watched on a scripted Core: one
-/// import of the three wallets' receive and change descriptors.
+/// The family checked with `plates`, then watched: the three wallets' receive and change chains.
 fn three_wallets_are_watched(plates: &[String]) {
     use watch_support as ws;
     let (mut node, sc) = connected(TIP.blocks);
@@ -1908,36 +1907,15 @@ fn three_wallets_are_watched(plates: &[String]) {
     let mut m = model(&family_card(), &plates, family_checks());
     check(&mut m, &mut node, &sc, &api);
     assert_eq!(m.step5(&node).state, Step5State::Checked);
-    let set_id = m.step5(&node).set_id.unwrap();
-    let wallet = format!("watch-{}", &set_id[..8]);
-    sc.reply(Method::ListWallets, json!([wallet]));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
-    ws::start_block(&sc);
-    ws::import_all(&sc, 6);
-    ws::watch(&mut m, &mut node, &sc);
-    let imported: Vec<Value> = sc
-        .events()
-        .into_iter()
-        .filter_map(|e| match e {
-            refugium_node::fake::Event::Call {
-                method: Method::ImportDescriptors,
-                params,
-                ..
-            } => params.first().and_then(|p| p.as_array().cloned()),
-            _ => None,
-        })
-        .flatten()
-        .collect();
+    ws::watched(&mut m, &mut node);
     // Wallet k of the card's three: branch 2k receives, branch 2k + 1 is change.
-    assert_eq!(imported.len(), 6, "{imported:?}");
-    for (branch, d) in imported.iter().enumerate() {
+    let watched = m.kept(&node).unwrap().descriptors;
+    assert_eq!(watched.len(), 6, "{watched:?}");
+    for (branch, d) in watched.iter().enumerate() {
         assert!(
-            d["desc"]
-                .as_str()
-                .is_some_and(|d| d.contains(&format!("/{branch}/*"))),
-            "{branch}: {d}"
+            d.descriptor.contains(&format!("/{branch}/*")),
+            "{branch}: {}",
+            d.descriptor
         );
     }
     let step6 = m.step6(&node, Duration::ZERO);

@@ -17,6 +17,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use refugium_view::restore::RestoreModel;
 use refugium_view::restore::session_network;
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
+use refugium_view::saveload::format::KIND_CHAIN_READ;
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
     Closing, ContinueDone, NewWork, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, Then,
@@ -49,6 +50,8 @@ pub(crate) enum JobDone {
     Continue(ContinueDone),
     /// A kits record save (spec 5.4).
     Kits(SaveDone),
+    /// The save of a record of this kind that the app writes by itself (SPEC_no_trace 4.7).
+    Own(u16, SaveDone),
 }
 
 /// What a question's "Save" goes on to do once everything it counts is saved (SL-5, SL-6).
@@ -125,6 +128,16 @@ pub(crate) struct SaveState {
     /// dialog came first, and the watch goes on once the save succeeds (nothing is created when
     /// it is cancelled).
     pub(crate) watch_after_save: bool,
+    /// The kinds of the app's own records that are not tried again: their save failed.
+    own_tried: Vec<u16>,
+    /// The kinds saved for the closing that waits: each is saved once for one closing.
+    own_closed: Vec<u16>,
+    /// What was read from the chain when an own save was last looked for ([`LocalWallet::revision`]).
+    ///
+    /// [`LocalWallet::revision`]: refugium_view::local::LocalWallet::revision
+    own_seen: Option<u64>,
+    /// Whether a run was in progress then.
+    own_reading: bool,
 }
 
 impl SaveState {
@@ -143,6 +156,11 @@ impl SaveState {
     /// [`SaveState::is_saving`] does not count.
     pub(crate) fn job_runs(&self) -> bool {
         self.jobs > 0
+    }
+
+    /// Whether a closing, of the item or of the window, or an opening waits for a save.
+    fn ends(&self) -> bool {
+        self.closing_item || self.closing || self.opening.is_some() || self.after.is_some()
     }
 
     /// The save services.s clock and random source, which the Kits page uses too.
@@ -212,7 +230,17 @@ impl SaveState {
             approve_after_save: false,
             export_after_save: false,
             watch_after_save: false,
+            own_tried: Vec::new(),
+            own_closed: Vec::new(),
+            own_seen: None,
+            own_reading: false,
         }
+    }
+
+    /// A closing begins, or another item is open: each record of the app's own is tried anew.
+    fn own_begins(&mut self) {
+        self.own_tried.clear();
+        self.own_closed.clear();
     }
 
     /// Whether a question's Save runs, so the question stays out of the way.
@@ -250,13 +278,16 @@ fn with_restore<R>(restore: &Option<RestoreHandle>, f: impl FnOnce(&mut RestoreM
     }
 }
 
-/// Restore work ended by the window: a run waiting at the wallet-file screen is given back, so
-/// its node job lock is not kept with no screen to answer it (review rw#149 I-1). A no-op when no
-/// run waits. Call with no borrow of `c` held.
-fn release_waiting_run(c: &Shared) {
-    let restore = c.borrow().save.restore.clone();
-    if let Some(h) = restore {
-        h.back_at_wallet_file();
+/// A save job's thread did not start: the open file went with the job (its lock is released), and
+/// the session starts over with no file.
+fn file_lost(c: &Shared) {
+    let mut ctl = c.borrow_mut();
+    ctl.save.saving = false;
+    let before = ctl.save.session.item_key();
+    ctl.save.session.close();
+    ctl.drop_chooser_answers();
+    if let Some(r) = &ctl.save.restore {
+        r.set_item(before.as_ref(), None);
     }
 }
 
@@ -277,6 +308,14 @@ fn on_restore_screen(app: &AppWindow) -> bool {
 /// line, the autosave and the finishing (SL-10).
 pub(crate) fn attach_restore(app: &AppWindow, c: &Shared, restore: &RestoreHandle) {
     c.borrow_mut().save.restore = Some(restore.clone());
+    let source = Rc::downgrade(c);
+    restore.set_held_source(Rc::new(move || {
+        source.upgrade().map_or((None, None), |c| {
+            let ctl = c.borrow();
+            let session = &ctl.save.session;
+            (session.held_record(KIND_CHAIN_READ), session.item_key())
+        })
+    }));
     crate::kits_round::wire(app, c);
     let (w, weak) = (app.as_weak(), Rc::downgrade(c));
     restore.on_change(Rc::new(move || {
@@ -419,6 +458,7 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_close(move || {
         if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.own_begins();
             close_item(&app, &c, false);
         }
     });
@@ -632,10 +672,7 @@ fn start_finish(app: &AppWindow, c: &Shared) {
     if let Some(job) = job
         && !spawn_write(app, c, move || JobDone::Save(job.run()))
     {
-        let mut ctl = c.borrow_mut();
-        ctl.save.saving = false;
-        ctl.save.session.close();
-        ctl.drop_chooser_answers();
+        file_lost(c);
     }
 }
 
@@ -773,12 +810,88 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     let due = with_restore(&restore, |r| {
         ctl.save.session.autosave_due_with(&ctl.model, r)
     });
-    if due && !ctl.save.saving && !ctl.save.dialog_saves() && !ctl.save.timer.running() {
+    let free = !ctl.save.saving && !ctl.save.dialog_saves() && !ctl.save.timer.running();
+    if free && (due || own_waits(ctl)) {
         let (w, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
         ctl.save.timer.start(move || {
             autosave(&w, &weak_ctl);
         });
     }
+}
+
+/// Whether a record of the app's own is due, asked once for each change of what was read.
+fn own_waits(ctl: &mut Ctl) -> bool {
+    let (revision, reading) = with_restore(&ctl.save.restore, |r| {
+        (r.local_wallet().revision(), r.run_in_progress())
+    });
+    let save = &mut ctl.save;
+    if std::mem::replace(&mut save.own_reading, reading) && !reading {
+        // A run has ended.
+        save.own_seen = None;
+        save.own_tried.clear();
+    }
+    if save.own_seen.replace(revision) == Some(revision) {
+        return false;
+    }
+    own_due(ctl, false).is_some()
+}
+
+/// The record that the app itself has to write into the open item, and its kind. While a run
+/// reads, a long part of it only, unless the item or the window closes (`closing`).
+fn own_due(ctl: &Ctl, closing: bool) -> Option<(u16, Vec<u8>)> {
+    let save = &ctl.save;
+    let item = save.session.item_key()?;
+    if save.job_runs() || save.saving || save.session.save_failed() || save.session.is_read_only() {
+        return None;
+    }
+    with_restore(&save.restore, |r| {
+        if save.session.new_file_needed(&ctl.model, r).is_some() {
+            return None;
+        }
+        let kind = KIND_CHAIN_READ;
+        if save.own_tried.contains(&kind) || closing && save.own_closed.contains(&kind) {
+            return None;
+        }
+        let held = save.session.held_record(kind);
+        let reading = !closing && r.run_in_progress();
+        let data = (r.local_wallet()).due_for(&item, held.as_deref(), reading)?;
+        Some((kind, data))
+    })
+}
+
+/// Start the save of the app's own record that is due. `None`: none is; `Some(false)`: the thread
+/// did not start, and the file is lost to the session.
+fn own_save(app: &AppWindow, c: &Shared, closing: bool) -> Option<bool> {
+    let (kind, job) = {
+        let mut ctl = c.borrow_mut();
+        let (kind, data) = own_due(&ctl, closing)?;
+        let job = ctl.save.session.begin_record(kind, data)?;
+        ctl.save.saving = true;
+        (kind, job)
+    };
+    let started = spawn_write(app, c, move || JobDone::Own(kind, job.run()));
+    if !started {
+        file_lost(c);
+    }
+    Some(started)
+}
+
+/// First in every closing: the app's own record, before a save that can end the item. `true`: the
+/// caller ends nothing now; the job's end goes on with the same step.
+fn own_save_first(app: &AppWindow, c: &Shared) -> bool {
+    let Some(started) = own_save(app, c, true) else {
+        return false;
+    };
+    if !started {
+        // Nothing ends: the work is on the screen, and the save line says that no save ran.
+        let mut ctl = c.borrow_mut();
+        ctl.save.closing_item = false;
+        ctl.save.closing = false;
+        ctl.save.opening = None;
+        ctl.save.after = None;
+    }
+    refresh(app, c);
+    true
 }
 
 /// Push the list's rows to the bridge when they changed.
@@ -814,7 +927,7 @@ fn autosave(w: &slint::Weak<AppWindow>, c: &Weak<RefCell<Ctl>>) {
                 ctl.save.session.autosave_due_with(&ctl.model, r)
             })
     };
-    if due && start_save(&app, &c) {
+    if due && start_save(&app, &c) || own_save(&app, &c, false).is_some() {
         refresh(&app, &c);
     }
 }
@@ -843,10 +956,7 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     }
     // The thread did not start: the file went with the job (its lock is
     // released); the session starts over.
-    let mut ctl = c.borrow_mut();
-    ctl.save.saving = false;
-    ctl.save.session.close();
-    ctl.drop_chooser_answers();
+    file_lost(c);
     false
 }
 
@@ -870,10 +980,7 @@ pub(crate) fn start_kits_save(app: &AppWindow, c: &Shared, record: Vec<u8>) -> b
     }
     // The thread did not start: the file went with the job (its lock is released); the session
     // starts over.
-    let mut ctl = c.borrow_mut();
-    ctl.save.saving = false;
-    ctl.save.session.close();
-    ctl.drop_chooser_answers();
+    file_lost(c);
     false
 }
 
@@ -881,14 +988,18 @@ pub(crate) fn start_kits_save(app: &AppWindow, c: &Shared, record: Vec<u8>) -> b
 /// the item ends and the start screen shows; a failed save ends nothing. While a Mint runs for the
 /// item it asks first, unless the question was answered (`told`).
 fn close_item(app: &AppWindow, c: &Shared, told: bool) {
+    let saving = {
+        let mut ctl = c.borrow_mut();
+        ctl.save.closing_item = true;
+        ctl.save.saving
+    };
+    if saving || own_save_first(app, c) {
+        return;
+    }
     let mut asks = false;
     let job = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
-        if ctl.save.saving {
-            ctl.save.closing_item = true;
-            return;
-        }
         ctl.save.closing_item = false;
         let restore = ctl.save.restore.clone();
         let stops = !told && minting(ctl) && !ctl.save.session.item_on_restore();
@@ -924,10 +1035,7 @@ fn close_item(app: &AppWindow, c: &Shared, told: bool) {
     if !spawn_write(app, c, move || JobDone::Close(job.run())) {
         // The thread did not start: the file went with the job (its lock is
         // released); the session starts over.
-        let mut ctl = c.borrow_mut();
-        ctl.save.saving = false;
-        ctl.save.session.close();
-        ctl.drop_chooser_answers();
+        file_lost(c);
     }
     refresh(app, c);
 }
@@ -935,9 +1043,9 @@ fn close_item(app: &AppWindow, c: &Shared, told: bool) {
 /// The item ended and Create is fresh: the start screen.
 fn item_ended(app: &AppWindow, c: &Shared) {
     c.borrow_mut().save.save_not_started = false;
+    c.borrow_mut().save.own_begins();
     crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
-    release_waiting_run(c);
     app.invoke_switch_profile();
     redraw_restore(app, c);
     refresh(app, c);
@@ -970,8 +1078,17 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 /// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
     c.borrow_mut().save.save_not_started = false;
+    c.borrow_mut().save.own_begins();
     crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
+    {
+        // Another window or computer may have written the item's record since: it counts, and not
+        // what is in memory from an earlier opening.
+        let ctl = c.borrow();
+        if ctl.save.session.held_record(KIND_CHAIN_READ).is_some() {
+            with_restore(&ctl.save.restore, |r| r.local_wallet().clear());
+        }
+    }
     let on_restore = c.borrow().save.session.item_on_restore();
     let ready_setup = {
         let ctl = c.borrow();
@@ -1047,10 +1164,7 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
     if let Some(job) = job
         && !spawn_write(app, c, move || JobDone::Save(job.run()))
     {
-        let mut ctl = c.borrow_mut();
-        ctl.save.saving = false;
-        ctl.save.session.close();
-        ctl.drop_chooser_answers();
+        file_lost(c);
     }
     refresh(app, c);
 }
@@ -1119,10 +1233,10 @@ fn spawn_mr(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send +
 }
 
 /// MOH R4: open A5's Save dialog on Restore before the watch (no save file is open), at
-/// `<config dir>/<wallet name>.refugium` (code 1's name, else `watch-<id8>`); the wallet is made
-/// once the save succeeds. Returns whether the dialog opened.
+/// `<config dir>/<name>.refugium` (code 1's name, else `refugium`); the reading starts once the save
+/// succeeds. Returns whether the dialog opened.
 pub(crate) fn save_first_for_watch(app: &AppWindow, c: &Shared) {
-    // A save file is already open (the draft): no dialog, the wallet is made now.
+    // A save file is already open (the draft): no dialog, the reading starts now.
     if c.borrow().save.session.is_open() {
         app.global::<crate::ui::RestoreBridge>()
             .invoke_watch_saved();
@@ -1134,7 +1248,7 @@ pub(crate) fn save_first_for_watch(app: &AppWindow, c: &Shared) {
     {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
-        let name = ctl.save.restore.as_ref().and_then(|r| r.save_name());
+        let name = ctl.save.restore.as_ref().map(RestoreHandle::file_name);
         let svc = ctl.save.svc.borrow().clone();
         if let (Some(d), Some(name)) = (ctl.save.save_dialog.as_mut(), name) {
             d.use_default_wallet_name(&svc, &name);
@@ -1282,18 +1396,28 @@ fn save_press(app: &AppWindow, c: &Shared) {
 /// "Open saved work": any running save ends and any due save is written first (§SL-4), then the
 /// dialog, the list or the close-and-open question shows (§SL-5).
 fn open_saved_work(app: &AppWindow, c: &Shared) {
-    c.borrow_mut().save.opening = Some(Then::Open);
+    {
+        let mut ctl = c.borrow_mut();
+        ctl.save.opening = Some(Then::Open);
+        ctl.save.own_begins();
+    }
     continue_open(app, c);
 }
 
 /// After a job: an "Open saved work" that waits goes on.
 fn continue_open(app: &AppWindow, c: &Shared) {
-    let due = {
-        let mut guard = c.borrow_mut();
-        let ctl = &mut *guard;
+    {
+        let ctl = c.borrow();
         if ctl.save.opening.is_none() || ctl.save.saving {
             return;
         }
+    }
+    if own_save_first(app, c) {
+        return;
+    }
+    let due = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
         !ctl.save.session.save_failed()
             && with_restore(&ctl.save.restore, |r| {
                 ctl.save.session.is_due_with(&ctl.model, r)
@@ -1337,7 +1461,11 @@ fn show_open(app: &AppWindow, c: &Shared) {
 /// running save ends and any due save is written first, then new work starts, or the New
 /// question asks.
 fn start_new(app: &AppWindow, c: &Shared, what: NewWork) {
-    c.borrow_mut().save.opening = Some(Then::New(what));
+    {
+        let mut ctl = c.borrow_mut();
+        ctl.save.opening = Some(Then::New(what));
+        ctl.save.own_begins();
+    }
     continue_open(app, c);
 }
 
@@ -1400,7 +1528,6 @@ fn close_and_start(app: &AppWindow, c: &Shared) {
         })
     };
     if let Some(what) = what {
-        release_waiting_run(c);
         begin_new(app, c, what);
     } else {
         refresh(app, c);
@@ -1476,6 +1603,9 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     let mut export_resume = false;
     let mut watch_resume = false;
     let mut kits_result = None;
+    let mut created = false;
+    let had_file = c.borrow().save.session.item_open();
+    let before = c.borrow().save.session.item_key();
     loop {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1483,11 +1613,13 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
             break;
         };
         ctl.save.jobs = ctl.save.jobs.saturating_sub(1);
+        ctl.save.own_seen = None;
         match done {
             JobDone::Create(result) => {
                 if let Some(d) = ctl.save.save_dialog.as_mut()
                     && d.finish(result, &mut ctl.save.session)
                 {
+                    created = true;
                     ctl.save.save_dialog = None;
                     ctl.save.save_as = false;
                     ctl.save.save_as_waiting = false;
@@ -1521,6 +1653,22 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
             JobDone::Kits(done) => {
                 kits_result = Some(ctl.save.session.finish_kits(done));
                 ctl.save.saving = false;
+            }
+            JobDone::Own(kind, done) => {
+                // A failure that leaves the file open is shown nowhere: the holder's work is saved,
+                // and what was read can be read again.
+                let failed = ctl.save.session.finish_kits(done).is_err();
+                ctl.save.saving = false;
+                if failed {
+                    ctl.save.own_tried.push(kind);
+                } else if ctl.save.ends() {
+                    ctl.save.own_closed.push(kind);
+                }
+                if !ctl.save.session.is_open() {
+                    // Nothing ends: the work stays on the screen, and the save line shows T20.
+                    ctl.save.closing_item = false;
+                    ctl.save.judge = true;
+                }
             }
             JobDone::Save(done) => {
                 ctl.save.session.finish_save(done);
@@ -1556,13 +1704,21 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     if let Some(result) = kits_result {
         crate::kits_round::saved(app, c, result);
     }
+    {
+        // The open work is the new file's from now on, or, its file gone, no file's.
+        let ctl = c.borrow();
+        let gone = had_file && !closed && !ctl.save.session.is_open();
+        if let Some(r) = ctl.save.restore.as_ref().filter(|_| created || gone) {
+            let item = ctl.save.session.item_key().filter(|_| !gone);
+            r.set_item(before.as_ref(), item);
+        }
+    }
     let jobs = c.borrow().save.jobs;
     b.set_running(jobs > 0);
     if opened {
         show_opened_item(app, c);
     }
     if closed {
-        release_waiting_run(c);
         app.invoke_switch_profile();
         redraw_restore(app, c);
     }
@@ -1600,7 +1756,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
         app.global::<CreateBridge>().invoke_approve_offline();
     }
     if watch_resume {
-        // MOH R4: the save went through, so the wallet is made (no second click).
+        // MOH R4: the save went through, so the reading starts (no second click).
         app.global::<RestoreBridge>().invoke_watch_saved();
     }
     if export_resume {
@@ -1631,12 +1787,20 @@ pub(crate) fn close_requested(w: &slint::Weak<AppWindow>, c: &Shared) -> CloseRe
     let Some(app) = w.upgrade() else {
         return CloseRequestResponse::HideWindow;
     };
-    let wait = {
-        let mut guard = c.borrow_mut();
-        let ctl = &mut *guard;
+    {
+        let mut ctl = c.borrow_mut();
         if ctl.save.closing {
             return CloseRequestResponse::KeepWindowShown;
         }
+        ctl.save.closing = true;
+        ctl.save.own_begins();
+    }
+    if own_save_first(&app, c) {
+        return CloseRequestResponse::KeepWindowShown;
+    }
+    let wait = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
         let due = with_restore(&ctl.save.restore, |r| {
             ctl.save.session.is_due_with(&ctl.model, r)
         });
@@ -1661,7 +1825,7 @@ fn continue_close(app: &AppWindow, c: &Shared) {
         let ctl = c.borrow();
         (ctl.save.closing, ctl.save.saving)
     };
-    if !closing || saving {
+    if !closing || saving || own_save_first(app, c) {
         return;
     }
     let again = {
@@ -1777,6 +1941,7 @@ pub(crate) fn save_then(app: &AppWindow, c: &Shared, after: After) {
     {
         let mut ctl = c.borrow_mut();
         ctl.save.after = Some(after);
+        ctl.save.own_begins();
         ctl.save.judge = false;
         ctl.save.question_message.clear();
     }
@@ -1817,6 +1982,13 @@ fn advance(app: &AppWindow, c: &Shared) {
         Done(After),
     }
     for _ in 0..8 {
+        let goes_on = {
+            let ctl = c.borrow();
+            ctl.save.after.is_some() && !ctl.save.saving
+        };
+        if goes_on && own_save_first(app, c) {
+            return;
+        }
         let step = {
             let mut guard = c.borrow_mut();
             let ctl = &mut *guard;
@@ -1891,8 +2063,7 @@ fn advance(app: &AppWindow, c: &Shared) {
                 let closing = with_restore(&restore, |r| {
                     ctl.save.session.press_close_with(&mut ctl.model, r)
                 });
-                let ended = matches!(closing, Closing::Ended);
-                if ended {
+                if matches!(closing, Closing::Ended) {
                     ctl.drop_chooser_answers();
                 }
                 if let Closing::Save(job) = closing {
@@ -1901,14 +2072,6 @@ fn advance(app: &AppWindow, c: &Shared) {
                     ctl.save.session.close();
                     ctl.save.after = None;
                     return;
-                }
-                drop(guard);
-                if ended {
-                    // No row reaches this call with a waiting run: this arm needs unsaved work
-                    // that is not the open item's (`lost`), and one work per window (FIX D2)
-                    // keeps Create empty while a Restore run waits. Kept as the guard for a
-                    // window that ever holds both (review rw#149 r2 I-1).
-                    release_waiting_run(c);
                 }
             }
             Step::Done(After::CloseWindow) => {
@@ -1978,7 +2141,6 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
     if question_asked_again(app, c) {
         return;
     }
-    let mut ended = false;
     {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1991,7 +2153,6 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
             ctl.save.session.close_and_open(&svc, &mut ctl.model, r)
         });
         if let Some(dialog) = dialog {
-            ended = true;
             let b = app.global::<SaveLoadBridge>();
             b.set_open_from(dialog.path().into());
             b.set_open_message("".into());
@@ -2000,9 +2161,6 @@ fn close_and_open(app: &AppWindow, c: &Shared) {
             b.set_open_open(true);
             ctl.save.open_dialog = Some(dialog);
         }
-    }
-    if ended {
-        release_waiting_run(c);
     }
     redraw_restore(app, c);
     refresh(app, c);

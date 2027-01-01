@@ -14,10 +14,12 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use refugium_node::node::{Clock, Node, NodeState, SystemClock};
 use refugium_view::create::warnings::warning_lines;
 use refugium_view::create::{Gate, RailStatus};
+use refugium_view::local::{ItemKey, LocalWallet};
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::restore::{
     self, CheckCall, CheckDone, HeldInputs, Progress, RealApi, RestoreApi, RestoreModel, RunCall,
@@ -50,8 +52,10 @@ enum RunMsg {
     Done(Box<RunDone>),
 }
 
-/// How a run starts: "Watch this setup", Try again / Retry / Check again,
-/// or "Create the wallet".
+/// How often, at the most, step 6 is told of a block that was read.
+const BLOCK_LINE_EVERY: Duration = Duration::from_millis(50);
+
+/// How a run starts: "Watch this setup", "Go on" or Retry, or "Read the chain again".
 type Begin = fn(&mut RestoreModel, &mut Node) -> Result<RunCall, Gate>;
 
 struct Ctl {
@@ -79,7 +83,12 @@ struct Ctl {
     dev_tx: Sender<refugium_view::create::walk_address::WalkAddressDone>,
     dev_rx: Receiver<refugium_view::create::walk_address::WalkAddressDone>,
     dev_running: bool,
+    /// Where a run finds the open item and its record of the chain.
+    held_source: Option<HeldSource>,
 }
+
+/// Gives the open item's record of the chain, and which item that is.
+pub(crate) type HeldSource = Rc<dyn Fn() -> (Option<Vec<u8>>, Option<ItemKey>)>;
 
 type Shared = Rc<RefCell<Ctl>>;
 
@@ -158,10 +167,9 @@ impl RestoreHandle {
     }
 
     /// Whether Restore holds Create's finish inputs, so Create's finish block shows (fold rw181).
-    /// MOH A5: the name the Save dialog's file takes on a Watch (code 1's, else `watch-<id8>`).
-    pub(crate) fn save_name(&self) -> Option<String> {
-        let ctl = self.ctl.borrow();
-        ctl.node.with_ref(|n| ctl.model.save_name(n))
+    /// MOH A5: the name the Save dialog's file takes on a Watch.
+    pub(crate) fn file_name(&self) -> String {
+        self.ctl.borrow().model.file_name()
     }
 
     pub(crate) fn finish_held(&self) -> bool {
@@ -190,19 +198,6 @@ impl RestoreHandle {
         refresh(app, &self.ctl);
     }
 
-    /// Give back a run that waits at the wallet-file screen (the same two calls as step 6's
-    /// "Back"), when the window ends the Restore work; a no-op when no run waits.
-    pub(crate) fn back_at_wallet_file(&self) {
-        let node = {
-            let mut guard = self.ctl.borrow_mut();
-            let ctl = &mut *guard;
-            let model = &mut ctl.model;
-            ctl.node.with(|n, _| model.back_at_wallet_file(n));
-            ctl.node.clone()
-        };
-        node.changed();
-    }
-
     /// Show the model on the window, and tell the listeners.
     pub(crate) fn redraw(&self, app: &AppWindow) {
         refresh(app, &self.ctl);
@@ -214,14 +209,23 @@ impl RestoreHandle {
         self.listeners.borrow_mut().push(f);
     }
 
-    /// Use `records` for the scan's end across sessions (UI §12.1 "The
-    /// scan's end from earlier sessions", erratum D24-E6): the app installs
-    /// the file store for a real node; tests keep the in-memory default.
-    pub fn set_scan_records(
-        &self,
-        records: std::sync::Arc<dyn refugium_view::restore::scan_record::ScanRecords>,
-    ) {
-        self.ctl.borrow_mut().model.set_scan_records(records);
+    /// Keep what is read from the chain in `local`, which the node's factory shares.
+    pub fn set_local_wallet(&self, local: LocalWallet) {
+        self.ctl.borrow_mut().model.set_local_wallet(local);
+    }
+
+    /// Where a run finds the open item and its record of the chain.
+    pub(crate) fn set_held_source(&self, source: HeldSource) {
+        self.ctl.borrow_mut().held_source = Some(source);
+    }
+
+    /// The open work, until now the file item `before`'s, belongs to the save file's `item` from now
+    /// on; `None`: to no file.
+    pub(crate) fn set_item(&self, before: Option<&ItemKey>, item: Option<ItemKey>) {
+        let mut guard = self.ctl.borrow_mut();
+        let ctl = &mut *guard;
+        let model = &mut ctl.model;
+        ctl.node.with_ref(|n| model.set_item(n, before, item));
     }
 }
 
@@ -275,6 +279,7 @@ pub fn install(
         dev_tx,
         dev_rx,
         dev_running: false,
+        held_source: None,
         run_rx,
         elapsed: ElapsedRedraw::default(),
         listeners: Rc::default(),
@@ -406,7 +411,7 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_watch(move || {
         if let Some(app) = w.upgrade() {
-            // MOH R4: A5's Save dialog first; the wallet is made once it saves.
+            // MOH R4: A5's Save dialog first; the reading starts once it saves.
             let held = app.global::<crate::ui::SaveLoadBridge>().get_save_open();
             if !held {
                 app.global::<crate::ui::SaveLoadBridge>()
@@ -503,7 +508,7 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_watch_saved(move || {
         if let Some(app) = w.upgrade() {
-            if start_run(&app, &c, RestoreModel::begin_watch_saved) {
+            if start_run(&app, &c, RestoreModel::begin_watch) {
                 c.borrow_mut().model.open_step(6);
             }
             refresh(&app, &c);
@@ -675,37 +680,15 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
                 c.borrow_mut().finish = Some(Finish::Running);
             }
         }
-        (Step6State::WalletFile, 0) => {
-            start_run(app, c, RestoreModel::begin_create_the_wallet);
-        }
-        (Step6State::WalletFile, 1) => {
-            let node = {
-                let mut guard = c.borrow_mut();
-                let ctl = &mut *guard;
-                let model = &mut ctl.model;
-                ctl.node.with(|n, _| model.back_at_wallet_file(n));
-                ctl.node.clone()
-            };
-            node.changed();
-        }
-        (
-            Step6State::Scanning
-            | Step6State::ImportFailed
-            | Step6State::CoreRefused
-            | Step6State::RecordUnwritable,
-            0,
-        ) => {
+        // "Go on" and Retry.
+        (Step6State::Stopped | Step6State::CoreRefused, 0) => {
             start_run(app, c, RestoreModel::begin_again);
         }
-        // "Rescan the chain", the offer at Watching (row E35; rescan ruling
-        // 2026-10-21).
         (Step6State::Watching, 0) => {
-            start_run(app, c, RestoreModel::begin_rescan);
+            start_run(app, c, RestoreModel::begin_read_again);
         }
-        // Cancel, while a scan record write waits for its lock (erratum
-        // D24-E10): the only button a run in progress shows.
         (Step6State::InProgress, 0) => {
-            c.borrow_mut().model.cancel_lock_wait();
+            c.borrow_mut().model.cancel_run();
         }
         _ => {}
     }
@@ -715,6 +698,12 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
 /// Start (or go on with) a step 6 run on a worker thread. Returns whether
 /// it started.
 fn start_run(app: &AppWindow, c: &Shared, begin: Begin) -> bool {
+    // Asked before anything of Restore is borrowed: it reads the save session.
+    let source = c.borrow().held_source.clone();
+    if let Some(source) = source {
+        let (record, item) = source();
+        c.borrow_mut().model.set_held(record, item);
+    }
     let begun = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -740,7 +729,15 @@ fn start_run(app: &AppWindow, c: &Shared, begin: Begin) -> bool {
     let started = worker::spawn_blocking(
         move || {
             let call = theirs.lock().ok()?.take()?;
+            // A node that answers at once would have the window drawn for every batch of blocks.
+            let mut shown: Option<Instant> = None;
             let done = restore::run_watch(call, core.as_mut(), &SystemClock, &mut |p| {
+                if matches!(p, Progress::Block { .. }) {
+                    if shown.is_some_and(|at| at.elapsed() < BLOCK_LINE_EVERY) {
+                        return;
+                    }
+                    shown = Some(Instant::now());
+                }
                 let _ = tx.send(RunMsg::Progress(p));
                 let w = weak.clone();
                 let _ = slint::invoke_from_event_loop(move || {
@@ -779,12 +776,13 @@ fn start_run(app: &AppWindow, c: &Shared, begin: Begin) -> bool {
 /// A run's progress or its end arrived: each, in order, to the model, the
 /// progress stamped with the monotonic clock.
 fn run_messages(app: &AppWindow, c: &Shared) {
-    let (node, ended) = {
+    let (node, any, ended) = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let model = &mut ctl.model;
-        let mut ended = false;
+        let (mut any, mut ended) = (false, false);
         while let Ok(msg) = ctl.run_rx.try_recv() {
+            any = true;
             match msg {
                 RunMsg::Progress(p) => model.run_progress(p, ctl.clock.since_start()),
                 RunMsg::Done(done) => {
@@ -793,8 +791,13 @@ fn run_messages(app: &AppWindow, c: &Shared) {
                 }
             }
         }
-        (ctl.node.clone(), ended)
+        (ctl.node.clone(), any, ended)
     };
+    if !any {
+        // An event before this one took the message along: a reading can report faster than a
+        // window is drawn.
+        return;
+    }
     if ended {
         node.changed();
     }
@@ -966,7 +969,7 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
 /// Receive.
 /// W3's registration file, written into the config folder: the line to show.
 fn save_registration(model: &RestoreModel, node: &mut Node) -> String {
-    use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+    use refugium_view::restore::config_dir::{ConfigOs, config_dir};
     let file = match model.device_registration_file(node) {
         Ok(f) => f,
         Err(line) => return line,
@@ -1145,8 +1148,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         let gate = m.check_gate(node);
         b.set_check_enabled(gate.enabled);
         let check_reason = gate.reason.unwrap_or_default();
-        // Create's finish block shows the wallet-file question's buttons below it (fold rw181 M-1).
-        b.set_finish_check_reason(refugium_view::create::texts::on_create(&check_reason).into());
+        b.set_finish_check_reason(check_reason.as_str().into());
         b.set_check_reason(check_reason.into());
         let s = m.step5(node);
         b.set_s5_kind(match s.state {
@@ -1265,7 +1267,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             .reason
             .or_else(|| m.month_refusal(node, SystemClock.now()).map(str::to_owned))
             .unwrap_or_default();
-        b.set_finish_watch_reason(refugium_view::create::texts::on_create(&watch_reason).into());
+        b.set_finish_watch_reason(watch_reason.as_str().into());
         b.set_watch_reason(watch_reason.into());
 
         // Step 6.
@@ -1273,13 +1275,10 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_s6_kind(match s6.state {
             Step6State::Ready => 0,
             Step6State::InProgress => 1,
-            Step6State::WalletFile => 2,
+            Step6State::Stopped => 2,
+            Step6State::CoreRefused => 3,
             Step6State::Watching => 4,
-            Step6State::WalletUnusable
-            | Step6State::Scanning
-            | Step6State::ImportFailed
-            | Step6State::CoreRefused
-            | Step6State::RecordUnwritable => 3,
+            Step6State::AddressMismatch => 5,
         });
         b.set_s6_state_name(
             if s6.state == Step6State::Watching {
@@ -1290,8 +1289,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             .into(),
         );
         b.set_s6_lines(strings(&s6.lines));
-        b.set_s6_amber(s6.amber);
-        b.set_s6_rest(rest_block(&s6.lines, s6.amber));
+        b.set_s6_rest(rest_block(&s6.lines, false));
         b.set_s6_elapsed(strings(&s6.elapsed));
         let actions: Vec<RsAction> = s6
             .actions

@@ -350,26 +350,9 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
                 Method::GetBlockchainInfo, bci(json!({"time": now() - 7201}))),
         ),
         (
-            "check 8",
-            "Wallets disabled",
-            "Your node runs with wallets disabled. Restart it without -disablewallet, then press Retry."
-                .into(),
-            ScriptedCore::new().synced_failing(
-                now(),
-                Method::ListWallets,
-                Failure::Rpc {
-                    code: -32601,
-                    message: "Method not found".into(),
-                },
-            ),
-        ),
-        (
             "check 9",
             "Pruned",
-            "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for \
-             descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see \
-             funds confirmed before its prune height)\nRefugium Wallet needs an unpruned node."
-                .into(),
+            refugium_node::checks::PRUNED_TEXT.into(),
             ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, bci(json!({"pruned": true}))),
         ),
         (
@@ -477,7 +460,6 @@ fn node_screen_state_text_and_retry() {
         json!({"chain": "signet", "blocks": 1, "headers": 1, "time": now(), "mediantime": now(),
                "initialblockdownload": false, "pruned": false, "signet_challenge": "512103ad"}),
     );
-    sc.reply(Method::ListWallets, json!([]));
     let app = app_with(&sc);
     open_node_screen(&app);
     by_label(&app, "Connect").invoke_accessible_default_action();

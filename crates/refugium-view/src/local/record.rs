@@ -6,10 +6,13 @@ use miniscript::bitcoin::Txid;
 use refugium_node::node::Network;
 use serde::{Deserialize, Serialize};
 
-use super::{Behind, Coin, FULL, Kept, LocalWallet, Mark};
+use super::{Behind, Coin, FULL, ItemKey, Kept, LocalWallet, Mark, State};
 
 /// The most payments the save file keeps, spent ones included.
 pub(crate) const MOST_COINS: usize = 2_000;
+/// Blocks read since the last write that are worth one while a run is still reading: less than an
+/// hour of it.
+const LONG: u64 = 20_000;
 /// Blocks that are not worth a write on their own.
 const STALE: u64 = 144;
 /// All coins there will ever be, in satoshis.
@@ -207,8 +210,34 @@ impl LocalWallet {
         (!good).then(|| write(&now, &state.wallet))
     }
 
+    /// As [`Self::due`], when what is known belongs to the open `item`. While a run is `reading`,
+    /// only once it has read many blocks more than `held` says.
+    pub fn due_for(&self, item: &ItemKey, held: Option<&[u8]>, reading: bool) -> Option<Vec<u8>> {
+        let state = self.state()?;
+        if state.item.as_ref() != Some(item) || reading && !read_long(&state, held) {
+            return None;
+        }
+        self.due(held)
+    }
+
     /// Whether there are more payments than the save file keeps.
     pub(crate) fn too_many(&self) -> bool {
         self.state().is_some_and(|s| s.coins.len() > MOST_COINS)
     }
+}
+
+/// Whether `state`, still being read, is [`LONG`] blocks past what `held` says: past its start when
+/// they are not of one reading.
+fn read_long(state: &State, held: Option<&[u8]>) -> bool {
+    let from = state.from;
+    let old = (held.and_then(|bytes| read(bytes, &state.wallet)))
+        .filter(|old| old.from == from && (state.complete || !old.complete));
+    let last = |at: Option<u64>, was: Option<u64>| {
+        at.is_some_and(|at| at >= was.unwrap_or(from).saturating_add(LONG))
+    };
+    let old = old.as_ref();
+    let top = |m: &Option<Mark>| m.as_ref().map(|m| m.height);
+    let next = |b: &Option<Behind>| b.as_ref().map(|b| b.next);
+    last(top(&state.top), old.and_then(|o| top(&o.top)))
+        || last(next(&state.behind), old.and_then(|o| next(&o.behind)))
 }

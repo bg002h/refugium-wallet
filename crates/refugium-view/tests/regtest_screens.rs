@@ -153,7 +153,6 @@ impl Fx {
             .as_u64()
             .unwrap();
         self.r.mine(1);
-        wait_coin(&self.r, &kept.wallet, &txid);
         Coin { txid, vout }
     }
 
@@ -878,7 +877,7 @@ fn regtest_rc_every_kind() {
         let v = &grid.epochs;
         assert_eq!(choice::receive_kind(e, &v.d[0], &v.o[0]), Some(kind));
         let kept = s.m.kept(&s.node).unwrap();
-        let wallet = kept.wallet.clone();
+        let wallet = s.reference_wallet(&fx.r);
         let desc = &wallet_descriptor(&kept.descriptors, 0, e)
             .unwrap()
             .descriptor;

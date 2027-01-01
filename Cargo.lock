@@ -4110,7 +4110,6 @@ name = "refugium-node"
 version = "0.1.0-alpha.1"
 dependencies = [
  "libc",
- "mr-codec",
  "serde_json",
  "windows-sys 0.60.2",
 ]
@@ -4125,7 +4124,6 @@ dependencies = [
  "chacha20poly1305",
  "chrono",
  "core-foundation-sys",
- "gethostname",
  "getrandom 0.3.4",
  "libc",
  "miniscript",

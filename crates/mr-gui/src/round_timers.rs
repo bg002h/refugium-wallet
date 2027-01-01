@@ -1,12 +1,10 @@
 //! The round's local timers (plan lane D23, "D23 crates and seams"): the
 //! elapsed-time display's once-a-minute redraw (UI §12.1, Brian's ruling
 //! MD24-2; D23-5), the clipboard's 60-second clear (§12.2 Receive's "Copy",
-//! §8 step 9; D23-6), and the scan record's lock wait's pause (erratum
-//! D24-E10, [`LockPause`]). None makes a Core call: one redraws from this
-//! computer's monotonic clock ([`crate::clock::MonotonicClock`]), one clears
-//! the clipboard, and one paces tries of a local file lock on step 6's worker
-//! thread, so none is a poll of Core (§4.2.1 "No background watching"). No
-//! other module of the round holds a timer.
+//! §8 step 9; D23-6). None makes a Core call: one redraws from this
+//! computer's monotonic clock ([`crate::clock::MonotonicClock`]) and one
+//! clears the clipboard, so none is a poll of Core (§4.2.1 "No background
+//! watching"). No other module of the round holds a timer.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::rc::Rc;
@@ -109,18 +107,5 @@ impl AutosaveDelay {
     /// Whether a save waits.
     pub fn running(&self) -> bool {
         self.timer.running()
-    }
-}
-
-/// The scan record's lock wait's pause (erratum D24-E10): a write that
-/// cannot take the lock sleeps its worker thread between tries
-/// (`refugium_view::restore::lock_diag::LOCK_POLL`), so step 6 can show who
-/// holds the lock and offer Cancel. The view crate holds no timer.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct LockPause;
-
-impl refugium_view::restore::scan_record::LockPacer for LockPause {
-    fn pause(&self, d: Duration) {
-        std::thread::sleep(d);
     }
 }

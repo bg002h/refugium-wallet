@@ -17,14 +17,6 @@ enum Params {
     Named(Map<String, Value>),
 }
 
-/// The Run's line while the run waits at §12.1 item 3's screen (the wallet
-/// file) for the holder's answer: nothing runs then, so "Bitcoin Core is
-/// setting up …" would be untrue (walk1 M-2; spec erratum D24-E5, ratified
-/// by Brian 2026-10-21). "Restore's card" (erratum D24-E9, ratified by
-/// Brian 2026-10-21: FOLLOWUPS `walk1-nits-provisional`), as in the Check's
-/// and the Run's lines: on Create, "the card" read as the minted card (walk1 N-7).
-pub const RUN_WAITS_LINE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's Refugium plate, key plates and seat checks can change after that.";
-
 /// The seven jobs of the jobs table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum JobKind {
@@ -67,7 +59,7 @@ impl JobKind {
                 "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends."
             }
             JobKind::Run => {
-                "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends."
+                "Bitcoin Core is reading the chain for this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends."
             }
             JobKind::Mint => "Refugium Wallet is minting the Refugium.",
             JobKind::BalanceRead => {
@@ -219,14 +211,8 @@ impl<'a> JobRun<'a> {
         self.ticket.network()
     }
 
-    /// The Core version the job's requests are made for ([`Ticket::version`]).
-    pub fn version(&self) -> Option<u64> {
-        self.ticket.version()
-    }
-
-    /// One call. `Ok` is row R11's result; `Err` is any other row's reply
-    /// (R6's `GoOnAtItem4` does not end the job). After the job has ended,
-    /// every call returns the reply that ended it and sends nothing.
+    /// One call. `Ok` is row R11's result; `Err` is any other row's reply.
+    /// After the job has ended, every call returns the reply that ended it and sends nothing.
     pub fn call(
         &mut self,
         wallet: Option<&str>,
@@ -236,7 +222,7 @@ impl<'a> JobRun<'a> {
         self.send(wallet, method, Params::List(params), false)
     }
 
-    /// One call with named parameters (`createwallet`), as [`Self::call`].
+    /// One call with named parameters (`walletcreatefundedpsbt`), as [`Self::call`].
     pub fn call_named(
         &mut self,
         wallet: Option<&str>,

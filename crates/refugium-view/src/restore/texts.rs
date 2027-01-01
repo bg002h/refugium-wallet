@@ -3,8 +3,7 @@
 
 pub use refugium_words::restore::*;
 
-use super::lock_diag::{HolderView, Liveness, LockNote, LockWaiting};
-use super::scan_record::Unwritable;
+use mr_codec::tip::fmt_int;
 
 /// §12.1's step table: each step's screen, in the rail's order.
 pub const STEP_TITLES: [&str; 6] = [
@@ -13,7 +12,7 @@ pub const STEP_TITLES: [&str; 6] = [
     "Key plates",
     "Seat checks",
     "Check",
-    "Watch wallet",
+    "Watch",
 ];
 
 /// §12.1 step 5: the job's button.
@@ -54,89 +53,32 @@ pub fn only_filled(line: &str) -> bool {
     one.or(several).is_some()
 }
 
-// ---- step 6 (§12.1 "Step 6, Watch wallet", the elapsed-time display) ----------
+// ---- step 6 (§12.1 "Step 6, Watch", the elapsed-time display) ----------
 
-/// §12.1 item 8 [W3d]: what the watch wallet holds, `n` the run's last
-/// `getwalletinfo` `txcount`.
+/// §12.1 item 8 [W3d]: how many transactions the Refugium has.
 pub fn holds_text(n: u64) -> String {
     match n {
-        0 => refugium_words::restore::WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS.to_owned(),
-        1 => refugium_words::restore::WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS_2.to_owned(),
-        _ => refugium_words::restore::when_this_run_ended_this_refugiums(mr_codec::tip::fmt_int(
-            i128::from(n),
-        )),
+        0 => refugium_words::restore::THIS_REFUGIUM_HAS_NO_TRANSACTIONS.to_owned(),
+        1 => refugium_words::restore::THIS_REFUGIUM_HAS_1_TRANSACTION.to_owned(),
+        _ => refugium_words::restore::this_refugium_has_transactions(fmt_int(i128::from(n))),
     }
 }
-/// §12.1 item 3 (row E8).
-pub const WALLET_FILE_BACK_LABEL: &str = "Back";
+
+/// While blocks are read: how far.
+pub fn reading_line(height: u64, tip: u64) -> String {
+    refugium_words::restore::reading_line(fmt_int(i128::from(height)), fmt_int(i128::from(tip)))
+}
+
+/// After Cancel: how far the reading came; `height` 0 for no block.
+pub fn stopped_text(height: u64) -> String {
+    if height == 0 {
+        refugium_words::restore::STOPPED_BEFORE_THE_FIRST_BLOCK.to_owned()
+    } else {
+        refugium_words::restore::stopped_text_at(fmt_int(i128::from(height)))
+    }
+}
 /// §12.1 rows E2 and E3: the flow's own Back.
 pub const BACK_LABEL: &str = "Back";
-
-/// §12.1 item 5a: the rescan offer (amber; rescan ruling 2026-10-21,
-/// wording ratified, Brian 2026-10-21 ratification batch).
-pub const OFFER_TEXT: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.";
-
-/// §12.1 item 5c: while the rescan the holder asked for runs (amber).
-pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without -blockfilterindex=1). Amounts and addresses show when it ends.";
-
-/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch;
-/// item 15's line changed): step 6's lines while a scan record
-/// write waits for the lock, after the run's own: who holds the lock, and
-/// what Cancel does.
-pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
-    let held = match &w.holder {
-        HolderView::Unknown => refugium_words::restore::THE_LOCK_FILE_DOES_NOT_SAY.to_owned(),
-        HolderView::Known {
-            holder: h,
-            liveness,
-        } => match liveness {
-            Liveness::Running => {
-                refugium_words::restore::the_lock_is_held_by_refugium(h.pid, &h.host)
-            }
-            // Ratification batch item 15 (D24-E10 amended): the lock IS
-            // held while the wait goes on; the process the file names is gone.
-            Liveness::NotRunning => {
-                refugium_words::restore::the_lock_file_names_refugium_wallet(h.pid, &h.host)
-            }
-            Liveness::CannotTell => {
-                refugium_words::restore::the_lock_is_held_by_refugium_2(h.pid, &h.host)
-            }
-            Liveness::OtherHost => {
-                refugium_words::restore::the_lock_is_held_by_refugium_3(h.pid, &h.host)
-            }
-        },
-    };
-    vec![
-        refugium_words::restore::another_refugium_wallet_is_writing_its(w.lock_file.display()),
-        held,
-        refugium_words::restore::CANCEL_STOPS_WAITING_AND_LEAVES_THE.to_owned(),
-    ]
-}
-
-/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch):
-/// the note a lock refusal adds, only
-/// when Refugium can tell it is true.
-pub fn lock_note_text(n: &LockNote) -> String {
-    match n {
-        LockNote::Network(fs) => refugium_words::restore::note_that_folder_is_on_a(fs),
-        LockNote::NoLocks => refugium_words::restore::NOTE_THE_FILE_SYSTEM_THAT_FOLDER.to_owned(),
-    }
-}
-
-/// Rows E38 and E39: the refusal for `u`: Cancel's text, or
-/// [`record_unwritable_text`] followed by the network-folder note when it
-/// has one (erratum D24-E10).
-pub fn refusal_text(u: &Unwritable) -> String {
-    let path = u.path.display().to_string();
-    if u.cancelled {
-        return record_cancelled_text(&path);
-    }
-    let text = record_unwritable_text(&path, &u.reason);
-    match &u.note {
-        Some(n) => format!("{text} {}", lock_note_text(n)),
-        None => text,
-    }
-}
 
 /// The kicker of Restore's step `n`: "STEP 2 OF 6".
 pub fn kicker(n: u8) -> String {

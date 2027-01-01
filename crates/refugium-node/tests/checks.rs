@@ -243,11 +243,7 @@ fn check_4_node_too_old() {
     assert!(n.state().shows_retry());
     let (_, n, _) = connect_with_answers(
         "check-4-ok",
-        vec![
-            Answer::result(networkinfo(290_000)),
-            Answer::result(bci()),
-            Answer::result(json!([])),
-        ],
+        vec![Answer::result(networkinfo(290_000)), Answer::result(bci())],
     );
     assert_eq!(*n.state(), NodeState::Synced, "290000 passes");
 }
@@ -277,7 +273,6 @@ fn testnet4_accepts_its_exact_core_chain_only() {
         server.push(Answer::result(bci_with(
             json!({"chain": chain, "signet_challenge": "512103ad"}),
         )));
-        server.push(Answer::result(json!([])));
         let mut node = Node::new(
             Network::testnet4(),
             support::cookie("testnet4", "__cookie__:aaaa"),
@@ -290,10 +285,7 @@ fn testnet4_accepts_its_exact_core_chain_only() {
     let (node, calls) = connect(290_000, "testnet4");
     assert_eq!(node.state(), &NodeState::Synced);
     assert!(node.challenge_line().is_none());
-    assert_eq!(
-        calls,
-        ["getnetworkinfo", "getblockchaininfo", "listwallets"]
-    );
+    assert_eq!(calls, ["getnetworkinfo", "getblockchaininfo"]);
     for other in ["main", "test", "signet", "regtest"] {
         let (node, calls) = connect(310_100, other);
         assert!(
@@ -385,55 +377,25 @@ fn check_7_tip_old() {
         vec![
             Answer::result(networkinfo(310_100)),
             Answer::result(bci_with(json!({"time": clock_now - 7200}))),
-            Answer::result(json!([])),
         ],
     );
     assert_eq!(*n.state(), NodeState::Synced, "exactly 2 hours passes");
 }
 
 #[test]
-fn check_8_wallets_disabled() {
-    let (_, n, _) = connect_with_answers(
-        "check-8",
-        vec![
-            Answer::result(networkinfo(310_100)),
-            Answer::result(bci()),
-            Answer::rpc_error(404, -32601, "Method not found"),
-        ],
-    );
-    assert_eq!(n.state().name(), "Wallets disabled");
-    assert_eq!(
-        n.state().text().unwrap(),
-        "Your node runs with wallets disabled. Restart it without -disablewallet, then press Retry."
-    );
-}
-
-/// UI §4.2.1 check 9's quote of mr's line, verbatim.
-const MR_UNPRUNED: &str = "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \
-\"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node \
-cannot see funds confirmed before its prune height)";
-
-#[test]
 fn check_9_pruned() {
-    // mr_codec::export's text, compared with the spec's quote.
-    let mr = mr_codec::export::rescan_prerequisites(mr_codec::network::Network::Signet);
-    assert_eq!(
-        mr[2].trim_start(),
-        MR_UNPRUNED,
-        "mr's line is the spec's quote"
-    );
     let (_, n, _) = connect_with_answers(
         "check-9",
         vec![
             Answer::result(networkinfo(310_100)),
             Answer::result(bci_with(json!({"pruned": true}))),
-            Answer::result(json!([])),
         ],
     );
     assert_eq!(n.state().name(), "Pruned");
     assert_eq!(
         n.state().text().unwrap(),
-        format!("{MR_UNPRUNED}\nRefugium Wallet needs an unpruned node.")
+        "This Bitcoin Core deletes old blocks (it is pruned), so Refugium Wallet cannot read \
+         payments made before its oldest block.\nRefugium Wallet needs an unpruned node."
     );
 }
 
@@ -446,7 +408,6 @@ fn checks_stop_at_first_failure() {
             Answer::result(bci_with(
                 json!({"chain": "main", "time": support::NOW - 9000}),
             )),
-            Answer::result(json!([])),
         ],
     );
     assert_eq!(n.state().name(), "Wrong network", "check 5's state only");
@@ -488,36 +449,19 @@ fn check_node_error_at_connect() {
 fn synced_means_checks_1_to_9() {
     let (s, n, _) = connect_with_answers(
         "synced",
-        vec![
-            Answer::result(networkinfo(310_100)),
-            Answer::result(bci()),
-            Answer::result(json!([])),
-        ],
+        vec![Answer::result(networkinfo(310_100)), Answer::result(bci())],
     );
     assert_eq!(*n.state(), NodeState::Synced);
     assert_eq!(n.state().name(), "Synced");
     assert_eq!(n.state().text(), None);
     assert!(!n.state().shows_retry());
-    assert_eq!(
-        methods(&s),
-        ["getnetworkinfo", "getblockchaininfo", "listwallets"]
-    );
-    // One check failing is never Synced (checks 8 and 9 here; the others above).
-    let (_, n, _) = connect_with_answers(
-        "synced-not-8",
-        vec![
-            Answer::result(networkinfo(310_100)),
-            Answer::result(bci()),
-            Answer::rpc_error(404, -32601, "Method not found"),
-        ],
-    );
-    assert_ne!(*n.state(), NodeState::Synced);
+    assert_eq!(methods(&s), ["getnetworkinfo", "getblockchaininfo"]);
+    // One check failing is never Synced (check 9 here; the others above).
     let (_, n, _) = connect_with_answers(
         "synced-not-9",
         vec![
             Answer::result(networkinfo(310_100)),
             Answer::result(bci_with(json!({"pruned": true}))),
-            Answer::result(json!([])),
         ],
     );
     assert_ne!(*n.state(), NodeState::Synced);
@@ -527,24 +471,16 @@ fn synced_means_checks_1_to_9() {
 fn signet_challenge_shown_not_compared() {
     let (s, n, _) = connect_with_answers(
         "challenge-29",
-        vec![
-            Answer::result(networkinfo(290_000)),
-            Answer::result(bci()),
-            Answer::result(json!([])),
-        ],
+        vec![Answer::result(networkinfo(290_000)), Answer::result(bci())],
     );
     assert_eq!(n.challenge_line(), Some("Signet challenge: 512103ad"));
-    assert_eq!(
-        methods(&s),
-        ["getnetworkinfo", "getblockchaininfo", "listwallets"]
-    );
+    assert_eq!(methods(&s), ["getnetworkinfo", "getblockchaininfo"]);
     // Never compared: another challenge still gives Synced.
     let (_, n, _) = connect_with_answers(
         "challenge-other",
         vec![
             Answer::result(networkinfo(310_100)),
             Answer::result(bci_with(json!({"signet_challenge": "5121ffff"}))),
-            Answer::result(json!([])),
         ],
     );
     assert_eq!(*n.state(), NodeState::Synced);
@@ -594,19 +530,10 @@ fn every_failed_state() -> Vec<(&'static str, FakeHttp, Node, std::path::PathBuf
             ],
         ),
         (
-            "check 8",
-            vec![
-                Answer::result(networkinfo(310_100)),
-                Answer::result(bci()),
-                Answer::rpc_error(404, -32601, "Method not found"),
-            ],
-        ),
-        (
             "check 9",
             vec![
                 Answer::result(networkinfo(310_100)),
                 Answer::result(bci_with(json!({"pruned": true}))),
-                Answer::result(json!([])),
             ],
         ),
         ("Node error", vec![Answer::raw(500, "oops")]),
@@ -687,7 +614,7 @@ fn checks_no_rerun_by_themselves() {
         support::push_synced(s);
         support::connect(n, &clock);
         assert_eq!(*n.state(), NodeState::Synced, "{name}: Retry");
-        assert_eq!(s.count(), before + 3, "{name}: one Connect");
+        assert_eq!(s.count(), before + 2, "{name}: one Connect");
     }
     std::fs::write(&missing, "__cookie__:aaaa").unwrap();
     support::push_synced(&u1_server);
@@ -702,7 +629,7 @@ fn checks_no_rerun_by_themselves() {
         NodeState::Synced,
         "U2: Retry with the edited port"
     );
-    assert_eq!(s.count(), 3);
+    assert_eq!(s.count(), 2);
 }
 
 /// Added row (STOP 1, `design/agent-reports/gui-d23-2-stops-decided.md`,
@@ -759,16 +686,9 @@ fn stop_1_port_accepts_1_to_65535() {
 /// 2 (U2 or U3), not Node error.
 #[test]
 fn stop_2_later_call_no_reply_is_check_2() {
-    let ok_bci = || Answer::result(bci());
     let cases: Vec<(&str, Vec<Answer>, bool)> = vec![
         ("getblockchaininfo closed", vec![Answer::Close], false),
         ("getblockchaininfo 503", vec![Answer::raw(503, "")], true),
-        ("listwallets closed", vec![ok_bci(), Answer::Close], false),
-        (
-            "listwallets 503",
-            vec![ok_bci(), Answer::raw(503, "")],
-            true,
-        ),
     ];
     for (case, rest, is_503) in cases {
         let mut answers = vec![Answer::result(networkinfo(310_100))];

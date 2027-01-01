@@ -25,19 +25,19 @@ use mr_gui::ui::{
     SaveLoadBridge, ShellBridge, Theme,
 };
 use refugium_node::core::Method;
-use refugium_node::fake::ScriptedCore;
+use refugium_node::fake::{FakeEvent, ScriptedCore};
 use refugium_node::node::{Clock as NodeClock, SystemClock};
 use refugium_view::create;
 use refugium_view::fixtures;
-use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+use refugium_view::restore::config_dir::{ConfigEnv, ConfigOs, config_dir};
 use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
     lock_path,
 };
 use refugium_view::saveload::format::{
-    self, BODY0_OFFSET, Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_NAME,
-    KIND_PLATE, KIND_SEAT_CHECK, KdfParams, PART_BODY, PART_WRAP, Password, Record, SALT_LEN,
-    SLOT0_OFFSET, WRAP_LEN,
+    self, BODY0_OFFSET, Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CHAIN_READ,
+    KIND_CREATE_DRAFT, KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KdfParams, PART_BODY, PART_WRAP,
+    Password, Record, SALT_LEN, SLOT0_OFFSET, WRAP_LEN,
 };
 use refugium_view::saveload::texts;
 use serde_json::json;
@@ -1955,48 +1955,6 @@ const RPLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgd
 const RPLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
-const RN: &str = "watch-52f7710e";
-
-fn r_usable() -> serde_json::Value {
-    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-fn r_descriptors() -> Vec<serde_json::Value> {
-    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
-    std::thread::Builder::new()
-        .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(|| {
-            let req = ExportRequest {
-                card: vec![RCARD.to_owned()],
-                keys: KeyRequest {
-                    keys: vec![format!("@0={RPLATE0}"), format!("@1={RPLATE1}")],
-                    ..Default::default()
-                },
-                seat_checks: SeatCheckRequest {
-                    seat_check: vec![
-                        mr_codec::seatcheck::parse(RSC0).unwrap(),
-                        mr_codec::seatcheck::parse(RSC1).unwrap(),
-                    ],
-                },
-                height: Some(324_700),
-                time: Some(1_790_985_704),
-                ..Default::default()
-            };
-            let mut io = ScriptedIo::new("");
-            let o = mr_codec::api::export(req, Network::Signet, &mut io);
-            o.result
-                .unwrap()
-                .1
-                .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
-                .collect()
-        })
-        .unwrap()
-        .join()
-        .unwrap()
-}
 
 #[test]
 fn slp4_gui_restore_finish() {
@@ -2022,13 +1980,7 @@ fn slp4_gui_restore_finish() {
     assert_eq!(items_in(&dir, &path)[0].kind, 2, "a Restore draft first");
     // Check, then Watch this Refugium: step 6 at Watching.
     assert!(rb.invoke_open_step(5));
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
-    );
+    common::empty_chain(&sc);
     common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
@@ -3973,14 +3925,10 @@ fn sl3_header_close_with_detached_work_asks() {
     assert!(has_field(&app, "Save to"), "Save did not open Save as");
 }
 
-// ---- review rw#149 r2 I-1: every end of a Restore item gives back a waiting run -------------
+// ---- review rw#149 r2 I-1: every end of a Restore item stops its run ------------------------
 
-/// The line Restore's waiting run puts on the Node screen while it holds the node job lock.
-const RUN_WAITS_LINE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's Refugium plate, key plates and seat checks can change after that.";
-
-/// A Restore item saved to `<dir>/home/work.dat`, its run waiting at the wallet-file screen
-/// (step 6, `s6_kind` 2) and holding the node job lock.
-fn waiting_restore(name: &str) -> (AppWindow, PathBuf, PathBuf) {
+/// A Restore item saved to `<dir>/home/work.dat`, its run held at the second batch of blocks.
+fn reading_restore(name: &str) -> Reading {
     let dir = root(name);
     let knobs = Arc::new(Knobs::default());
     let sc = script();
@@ -4002,21 +3950,21 @@ fn waiting_restore(name: &str) -> (AppWindow, PathBuf, PathBuf) {
     first_save(&app, &path);
     assert_eq!(items_in(&dir, &path)[0].kind, 2, "a Restore draft");
     assert!(rb.invoke_open_step(5));
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    sc.chain(common::chain_with(Vec::new()));
+    let go = common::held_run(&sc);
     common::check_unless_auto(&app);
     settle(&app);
     common::watch_screen(&app);
-    pump_until(&app, "the wallet-file screen", |a| {
-        a.global::<RestoreBridge>().get_s6_kind() == 2
+    let s2 = sc.clone();
+    pump_until(&app, "the held batch", move |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 1
+            && (s2.calls().iter())
+                .filter(|m| **m == Method::GetDescriptorActivity)
+                .count()
+                == 2
     });
-    assert_eq!(
-        app.global::<NodeBridge>().get_job_line(),
-        RUN_WAITS_LINE,
-        "the run holds the node job lock"
-    );
-    // The autosave of the steps taken: nothing is due afterwards. (The node job is held while the
-    // run waits, so `settle` would never return here.)
+    // The autosave of the steps taken: only what was read is due afterwards, at a closing. (The
+    // node job is held while the run reads, so `settle` would never return here.)
     mock_elapsed_time(Duration::from_millis(2000));
     pump_until(&app, "the autosave", |a| {
         !a.global::<SaveLoadBridge>().get_running()
@@ -4024,61 +3972,94 @@ fn waiting_restore(name: &str) -> (AppWindow, PathBuf, PathBuf) {
     let items = items_in(&dir, &path);
     let step = items[0].records.iter().find(|r| r.kind == 8).unwrap();
     assert_eq!(step.data, [6u8], "the step shown is saved");
-    (app, dir, path)
+    Reading {
+        app,
+        dir,
+        path,
+        sc,
+        go,
+    }
 }
 
-/// The waiting run was given back: the Node screen no longer shows its line.
-fn assert_run_given_back(app: &AppWindow, when: &str) {
-    assert_ne!(
-        app.global::<NodeBridge>().get_job_line(),
-        RUN_WAITS_LINE,
-        "the node job lock is still held {when}"
-    );
-    assert!(!app.global::<NodeBridge>().get_job_running());
+/// A window whose Restore item's run reads the chain.
+struct Reading {
+    app: AppWindow,
+    dir: PathBuf,
+    path: PathBuf,
+    sc: ScriptedCore,
+    go: std::sync::mpsc::Sender<()>,
+}
+
+/// A closing first saves what the run has read.
+fn saves_end(app: &AppWindow) {
+    pump_until(app, "the saves", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+}
+
+/// The item is closed: its run stops at the end of the batch it reads, gives the node back, and
+/// asks for no block after it.
+fn assert_run_stops(r: &Reading, when: &str) {
+    let batches = |sc: &ScriptedCore| {
+        let calls = sc.calls();
+        let of = |m: &&Method| **m == Method::GetDescriptorActivity;
+        calls.iter().filter(of).count()
+    };
+    let before = batches(&r.sc);
+    r.go.send(()).unwrap();
+    pump_until(&r.app, "the run's end", |a| {
+        !a.global::<NodeBridge>().get_job_running()
+    });
+    assert_eq!(batches(&r.sc), before, "the run reads on {when}");
+    assert_eq!(r.app.global::<NodeBridge>().get_job_line(), "", "{when}");
 }
 
 /// Review rw#149 r2 I-1 (item_ended): header Close with nothing to save ends the Restore item
-/// and gives back its waiting run.
+/// and stops its run.
 #[test]
-fn sl3_header_close_gives_back_a_waiting_run() {
-    let (app, dir, path) = waiting_restore("fw_wait_header_close");
-    press_id(&app, "StartFlowHeader::header-close");
-    assert_eq!(route(&app), Route::Start);
-    assert!(!lock_held(&dir, &path), "the file closed");
-    assert_run_given_back(&app, "after the header Close");
+fn sl3_header_close_stops_its_run() {
+    let r = reading_restore("fw_wait_header_close");
+    let (app, dir, path) = (&r.app, &r.dir, &r.path);
+    press_id(app, "StartFlowHeader::header-close");
+    saves_end(app);
+    assert_eq!(route(app), Route::Start);
+    assert!(!lock_held(dir, path), "the file closed");
+    assert_run_stops(&r, "after the header Close");
 }
 
 /// Review rw#149 r2 I-1 (close_and_open): the Open question's "Close and open" ends the Restore
-/// item and gives back its waiting run.
+/// item and stops its run.
 #[test]
-fn sl3_close_and_open_gives_back_a_waiting_run() {
-    let (app, dir, path) = waiting_restore("fw_wait_close_and_open");
-    press(&app, "Back to start");
-    press(&app, "Open saved work");
-    press_id(&app, OQS_CLOSE);
-    assert!(has_field(&app, "Open from"), "no Open dialog");
-    assert!(!lock_held(&dir, &path), "the file closed");
-    assert_run_given_back(&app, "after Close and open");
+fn sl3_close_and_open_stops_its_run() {
+    let r = reading_restore("fw_wait_close_and_open");
+    let (app, dir, path) = (&r.app, &r.dir, &r.path);
+    press(app, "Back to start");
+    press(app, "Open saved work");
+    saves_end(app);
+    press_id(app, OQS_CLOSE);
+    saves_end(app);
+    assert!(has_field(app, "Open from"), "no Open dialog");
+    assert!(!lock_held(dir, path), "the file closed");
+    assert_run_stops(&r, "after Close and open");
 }
 
 /// Review rw#149 r2 I-1 (jobs_ended): a header Close whose save runs ends the Restore item when
-/// the save finishes, and gives back its waiting run.
+/// the save finishes, and stops its run.
 #[test]
-fn sl3_close_after_save_gives_back_a_waiting_run() {
-    let (app, dir, path) = waiting_restore("fw_wait_close_save");
-    // A change the file does not hold: the step shown (the fields are disabled while the run waits).
+fn sl3_close_after_save_stops_its_run() {
+    let r = reading_restore("fw_wait_close_save");
+    let (app, dir, path) = (&r.app, &r.dir, &r.path);
+    // A change the file does not hold: the step shown (the fields are disabled while the run reads).
     assert!(app.global::<RestoreBridge>().invoke_open_step(2));
-    press_id(&app, "StartFlowHeader::header-close");
+    press_id(app, "StartFlowHeader::header-close");
     assert!(
         app.global::<SaveLoadBridge>().get_running(),
         "no save ran before the Close ended"
     );
-    pump_until(&app, "the Close's save", |a| {
-        !a.global::<SaveLoadBridge>().get_running()
-    });
-    assert_eq!(route(&app), Route::Start);
-    assert!(!lock_held(&dir, &path), "the file closed");
-    assert_run_given_back(&app, "after the Close's save");
+    saves_end(app);
+    assert_eq!(route(app), Route::Start);
+    assert!(!lock_held(dir, path), "the file closed");
+    assert_run_stops(&r, "after the Close's save");
 }
 
 // ---- H-2 (host walk 2026-11-20): a working pulse while Open or Continue runs -------------
@@ -5150,4 +5131,425 @@ fn gui_a_file_with_a_private_key_is_refused_every_way() {
     press(&app, "Open saved work");
     press_id(&app, OQS_CLOSE);
     refused_here(&app, &dir, &path, false, "close and open");
+}
+
+// ---- SPEC_no_trace 4.7: the app's own save of what was read ------------------------------------
+
+/// A finished setup at Watching, its file `<dir>/home/work.dat`; nothing of the reading is in the
+/// file yet (the save timer has not fired).
+struct Watched {
+    app: AppWindow,
+    dir: PathBuf,
+    path: PathBuf,
+    knobs: Arc<Knobs>,
+    sc: ScriptedCore,
+}
+
+fn watched(name: &str) -> Watched {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let app = app_with(&sc, Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a Refugium from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(RCARD.into());
+    for (at, plate) in [("@0", RPLATE0), ("@1", RPLATE1)] {
+        let i = rb.invoke_add_plate();
+        rb.invoke_edit_plate(i, format!("{at}={plate}").into());
+    }
+    for check in [RSC0, RSC1] {
+        let i = rb.invoke_add_seat_check();
+        rb.invoke_edit_seat_check(i, check.into());
+    }
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert!(rb.invoke_open_step(5));
+    common::empty_chain(&sc);
+    common::check_unless_auto(&app);
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    settle(&app);
+    assert!(has_label(&app, "Watching"), "the state Watching");
+    let w = Watched {
+        app,
+        dir,
+        path,
+        knobs,
+        sc,
+    };
+    assert_eq!(w.item().kind, 3, "the finished setup");
+    assert!(w.chain_read().is_none(), "saved before the timer fired");
+    w
+}
+
+impl Watched {
+    fn item(&self) -> Item {
+        items_in(&self.dir, &self.path).remove(0)
+    }
+
+    /// The item's record of what was read, as the file holds it.
+    fn chain_read(&self) -> Option<Vec<u8>> {
+        chain_read_in(&self.item())
+    }
+
+    /// The save timer's two seconds, then the end of what it started.
+    fn timer(&self) {
+        mock_elapsed_time(Duration::from_millis(2000));
+        settle(&self.app);
+    }
+
+    /// A change of the item's own that the file does not hold: one more key plate.
+    fn change(&self) {
+        let rb = self.app.global::<RestoreBridge>();
+        let i = rb.invoke_add_plate();
+        rb.invoke_edit_plate(i, "@1=mk1abc".into());
+    }
+}
+
+/// The key plates of `item`.
+fn plates(item: &Item) -> usize {
+    let of = |r: &&Record| r.kind == KIND_PLATE;
+    item.records.iter().filter(of).count()
+}
+
+fn t20(file: &str) -> String {
+    texts::fill(texts::T20, &[("file name", file)])
+}
+
+fn chain_read_in(item: &Item) -> Option<Vec<u8>> {
+    let mut of_kind = (item.records.iter()).filter(|r| r.kind == KIND_CHAIN_READ);
+    let found = of_kind.next().map(|r| r.data.clone());
+    assert!(of_kind.next().is_none(), "two records of what was read");
+    found
+}
+
+/// The records of `item` but the app's own of what was read.
+fn others(item: &Item) -> Vec<(u16, u8, Vec<u8>)> {
+    (item.records.iter())
+        .filter(|r| r.kind != KIND_CHAIN_READ)
+        .map(|r| (r.kind, r.tier, r.data.clone()))
+        .collect()
+}
+
+/// The timer writes what a run read into the open item; the other records stay as they are, and
+/// each later save keeps it. An item of another Refugium does not get it.
+#[test]
+fn nt_record_saved() {
+    let w = watched("nt_record_saved");
+    let before = w.item();
+    w.timer();
+    let read = w.chain_read().expect("the timer saved what was read");
+    let text = String::from_utf8(read.clone()).unwrap();
+    assert!(
+        text.contains(&format!("\"top\":[{}", common::TIP)),
+        "{text}"
+    );
+    assert_eq!(others(&w.item()), others(&before), "another record changed");
+    // Nothing changed: the timer writes nothing, and none of it asks Core anything.
+    let asked = w.sc.calls().len();
+    let bytes = std::fs::read(&w.path).unwrap();
+    w.timer();
+    assert_eq!(std::fs::read(&w.path).unwrap(), bytes, "written again");
+    // A save of the item's own keeps it.
+    w.change();
+    w.timer();
+    assert_ne!(
+        std::fs::read(&w.path).unwrap(),
+        bytes,
+        "no ordinary save ran"
+    );
+    assert_eq!(w.chain_read(), Some(read), "lost by an ordinary save");
+    assert_eq!(w.sc.calls().len(), asked, "Core was asked");
+    // Another item in this window: nothing of the first is in it.
+    press_id(&w.app, "StartFlowHeader::header-close");
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Start);
+    let other = file_with(&w.dir, "other.dat", &TWO[..1]);
+    open_saved_work(&w.app, &other);
+    w.timer();
+    for item in items_in(&w.dir, &other) {
+        assert!(chain_read_in(&item).is_none(), "in another item");
+    }
+}
+
+/// No own save starts while "Save as…" makes its file; afterwards the record goes to the new
+/// file, and the old one keeps its bytes.
+#[test]
+fn nt_own_save_waits_for_save_as() {
+    let w = watched("nt_save_as");
+    let old = std::fs::read(&w.path).unwrap();
+    let new = w.dir.join("home").join("new.dat");
+    press_id(&w.app, "StartFlowHeader::header-save-as");
+    field(&w.app, "Save to").set_accessible_value(new.display().to_string());
+    field(&w.app, "Password, hidden").set_accessible_value(PW);
+    field(&w.app, "Password again, hidden").set_accessible_value(PW);
+    w.knobs.hold.store(true, Ordering::SeqCst);
+    press_id(&w.app, "SlSaveDialog::save-button");
+    mock_elapsed_time(Duration::from_millis(2000));
+    for _ in 0..20 {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(std::fs::read(&w.path).unwrap(), old, "an own save started");
+    w.knobs.hold.store(false, Ordering::SeqCst);
+    settle(&w.app);
+    w.timer();
+    let read = |path: &Path| chain_read_in(&items_in(&w.dir, path)[0]);
+    assert!(read(&new).is_some(), "not in the new file");
+    assert_eq!(std::fs::read(&w.path).unwrap(), old, "the old file changed");
+    let bytes = std::fs::read(&new).unwrap();
+    w.change();
+    w.timer();
+    assert_ne!(
+        std::fs::read(&new).unwrap(),
+        bytes,
+        "the next save is not in it"
+    );
+    assert_eq!(std::fs::read(&w.path).unwrap(), old, "the old file changed");
+    assert!(!has_label(&w.app, &t20("new.dat")) && !has_label(&w.app, &t20("work.dat")));
+}
+
+/// Close the item with the header's button, from whatever page an opening led to.
+fn close_item(w: &Watched) {
+    (w.app.global::<ShellBridge>()).invoke_navigate(Route::Restore);
+    settle(&w.app);
+    press_id(&w.app, "StartFlowHeader::header-close");
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Start);
+}
+
+/// Close the item, put `record` in place of the file's of that kind, and open the file again; the
+/// chain has `events` from then on.
+fn reopened_with(w: &Watched, record: Option<(u16, &str)>, events: Vec<FakeEvent>) {
+    close_item(w);
+    if let Some((kind, text)) = record {
+        let svc = services(&w.dir, &Arc::new(Knobs::default()), false);
+        // The item keeps its id, as when another window of the app wrote it.
+        let mut file = OpenFile::open(&svc, &w.path, Password::new(PW)).unwrap();
+        let item = file.body().items[0].id;
+        let data = text.as_bytes().to_vec();
+        file.set_kits(
+            item,
+            Record {
+                kind,
+                tier: 1,
+                data,
+            },
+        )
+        .unwrap();
+    }
+    w.sc.chain(common::chain_with(events));
+    common::jobs(&w.sc, 2);
+    open_saved_work(&w.app, &w.path);
+}
+
+/// Another window or computer wrote the item's record while it was closed here: the file's counts
+/// at the next opening, not what is in memory, and it is not written over.
+#[test]
+fn nt_opened_file_wins_in_the_window() {
+    let w = watched("nt_opened_wins");
+    w.timer();
+    let read = w.chain_read().expect("what was read");
+    let mut v: serde_json::Value = serde_json::from_slice(&read).unwrap();
+    let from = v["from"].as_u64().unwrap();
+    assert!(from > 1_000 && v["coins"] == json!([]), "{v}");
+    // The other one's reading starts earlier and has a payment before this one's start.
+    let height = from - 500;
+    let text = crate::round_screens::receive_descriptor();
+    let paid = refugium_view::local::fake::paid(9, "0.00012345", text, 0, Some(height));
+    let FakeEvent::Receive { txid, .. } = &paid else {
+        unreachable!()
+    };
+    let coin = json!([[txid, 0, 12_345, 0, 0, height, 1_700_000_000, false, null]]);
+    v["from"] = json!(from - 1_000);
+    v["high"][0] = json!(0);
+    v["coins"] = coin.clone();
+    let events = vec![paid.clone()];
+    reopened_with(&w, Some((KIND_CHAIN_READ, &v.to_string())), events);
+    request_close(&w.app);
+    pump_until(&w.app, "the window's end", |a| !a.window().is_visible());
+    let after: serde_json::Value = serde_json::from_slice(&w.chain_read().unwrap()).unwrap();
+    assert_eq!((&after["from"], &after["coins"]), (&v["from"], &coin));
+}
+
+/// A closing that does not happen: the reading that goes on is saved from time to time, as before.
+#[test]
+fn nt_own_save_after_go_back() {
+    let r = reading_restore("nt_close_go_back");
+    let top = || {
+        let read = chain_read_in(&items_in(&r.dir, &r.path)[0])?;
+        let v: serde_json::Value = serde_json::from_slice(&read).unwrap();
+        v["top"][0].as_u64()
+    };
+    press(&r.app, "Back to start");
+    press(&r.app, "Open saved work");
+    saves_end(&r.app);
+    let first = top().expect("the closing saved what was read");
+    // Once for one closing.
+    let bytes = std::fs::read(&r.path).unwrap();
+    mock_elapsed_time(Duration::from_millis(2000));
+    saves_end(&r.app);
+    assert_eq!(std::fs::read(&r.path).unwrap(), bytes);
+    press_id(&r.app, OQS_BACK);
+    // 202 batches more, then the reading is held again.
+    let batches = |sc: &ScriptedCore| {
+        let calls = sc.calls();
+        let of = |m: &&Method| **m == Method::GetDescriptorActivity;
+        calls.iter().filter(of).count()
+    };
+    let before = batches(&r.sc);
+    r.sc.clear();
+    for _ in 0..201 {
+        drop(r.sc.hold());
+    }
+    let go = r.sc.hold();
+    let last = r.sc.hold();
+    r.go.send(()).unwrap();
+    let sc = r.sc.clone();
+    pump_until(&r.app, "201 batches", move |_| batches(&sc) == before + 202);
+    // The window is told of a block every 50 ms at the most: after that time it is told of the next.
+    std::thread::sleep(Duration::from_millis(60));
+    go.send(()).unwrap();
+    let saved = (0..1000).any(|_| {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        mock_elapsed_time(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(5));
+        !r.app.global::<SaveLoadBridge>().get_running()
+            && top().is_some_and(|t| t >= first + 20_000)
+    });
+    assert!(saved, "the reading that goes on is not saved again");
+    assert!(r.app.global::<NodeBridge>().get_job_running(), "the end");
+    drop(last);
+}
+
+/// Every closing writes what was read first, once, and goes on; also when that save fails.
+#[test]
+fn nt_own_save_before_close() {
+    // The header's Close, with an ordinary save due too: both are in the file.
+    let w = watched("nt_close_header");
+    w.change();
+    press_id(&w.app, "StartFlowHeader::header-close");
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Start);
+    assert!(!lock_held(&w.dir, &w.path), "the file is still open");
+    assert!(w.chain_read().is_some(), "header Close");
+    assert_eq!(plates(&w.item()), 3, "the ordinary save, header Close");
+    drop(w);
+
+    // The window's close.
+    let w = watched("nt_close_window");
+    w.change();
+    request_close(&w.app);
+    assert!(w.app.window().is_visible(), "closed before the save");
+    pump_until(&w.app, "the window's end", |a| !a.window().is_visible());
+    assert!(w.chain_read().is_some(), "window close");
+    assert_eq!(plates(&w.item()), 3, "the ordinary save, window close");
+    drop(w);
+
+    // "Open saved work", then the question's Close and open.
+    let w = watched("nt_close_open");
+    w.change();
+    press(&w.app, "Back to start");
+    press(&w.app, "Open saved work");
+    settle(&w.app);
+    assert!(w.chain_read().is_some(), "Open saved work");
+    assert_eq!(plates(&w.item()), 3, "the ordinary save, Open saved work");
+    press_id(&w.app, OQS_CLOSE);
+    assert!(has_field(&w.app, "Open from"), "no Open dialog");
+    drop(w);
+
+    // The own save fails, the file still there: the Close goes on, and says nothing.
+    let w = watched("nt_close_fails");
+    let bytes = std::fs::read(&w.path).unwrap();
+    w.knobs.fail_write.store(true, Ordering::SeqCst);
+    press_id(&w.app, "StartFlowHeader::header-close");
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Start, "the Close stopped");
+    assert_eq!(std::fs::read(&w.path).unwrap(), bytes);
+    drop(w);
+
+    // Both saves fail, then the question's Save writes both.
+    let w = watched("nt_close_question");
+    w.change();
+    w.knobs.fail_write.store(true, Ordering::SeqCst);
+    press_id(&w.app, "StartFlowHeader::header-close");
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Restore, "closed without the save");
+    w.knobs.fail_write.store(false, Ordering::SeqCst);
+    press_id(&w.app, CQ_SAVE);
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Start, "the question's Save");
+    assert!(w.chain_read().is_some(), "the question's Save");
+    assert_eq!(
+        plates(&w.item()),
+        3,
+        "the ordinary save, the question's Save"
+    );
+    drop(w);
+
+    // The save's thread does not start: nothing ends, and the save line says so.
+    let w = watched("nt_close_no_thread");
+    w.change();
+    let hook = mr_gui::test_hooks::HOOK_VAR;
+    // SAFETY: nextest runs this test alone in its process; no other thread reads the variable.
+    unsafe { std::env::set_var(hook, mr_gui::test_hooks::SAVE_JOB_NOT_STARTED) };
+    press_id(&w.app, "StartFlowHeader::header-close");
+    // SAFETY: as above.
+    unsafe { std::env::remove_var(hook) };
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Restore, "the item ended");
+    assert!(has_label(&w.app, texts::SAVE_NOT_STARTED), "no save line");
+    assert!(!has_label(&w.app, &t20("work.dat")), "T20");
+    let rb = w.app.global::<RestoreBridge>();
+    assert_eq!(slint::Model::row_count(&rb.get_plates()), 3, "unsaved work");
+    drop(rb);
+    drop(w);
+
+    // The file was deleted: nothing ends, the unsaved work stays, and T20 shows.
+    let w = watched("nt_close_deleted");
+    w.change();
+    std::fs::remove_file(&w.path).unwrap();
+    press_id(&w.app, "StartFlowHeader::header-close");
+    settle(&w.app);
+    assert_eq!(route(&w.app), Route::Restore, "the item ended");
+    assert!(has_label(&w.app, &t20("work.dat")), "no T20");
+}
+
+/// Closing the item stops a run and writes what it read once; the item opened next has nothing of
+/// it on its screen.
+#[test]
+fn nt_run_outlives_item() {
+    let r = reading_restore("nt_outlives");
+    let other = file_with(&r.dir, "other.dat", &TWO[..1]);
+    press_id(&r.app, "StartFlowHeader::header-close");
+    pump_until(&r.app, "the Close", |a| {
+        !a.global::<SaveLoadBridge>().get_running() && route(a) == Route::Start
+    });
+    let asked = r.sc.calls().len();
+    let bytes = std::fs::read(&r.path).unwrap();
+    press(&r.app, "Open saved work");
+    field(&r.app, "Open from").set_accessible_value(other.display().to_string());
+    field(&r.app, "Password, hidden").set_accessible_value(PW);
+    press_id(&r.app, "SlOpenDialog::open-button");
+    pump_until(&r.app, "the other item", |a| {
+        !a.global::<SaveLoadBridge>().get_running() && route(a) == Route::CreateSetup
+    });
+    // The run of the closed item is still held in its batch.
+    let kind = r.app.global::<RestoreBridge>().get_s6_kind();
+    assert_eq!(kind, 0, "step 6 shows the closed item's run");
+    r.go.send(()).unwrap();
+    settle(&r.app);
+    mock_elapsed_time(Duration::from_millis(2000));
+    settle(&r.app);
+    assert_eq!(r.sc.calls().len(), asked, "the run read on");
+    assert_eq!(std::fs::read(&r.path).unwrap(), bytes, "the closed file");
+    for item in items_in(&r.dir, &other) {
+        assert!(chain_read_in(&item).is_none(), "in the other item");
+    }
+    let rb = r.app.global::<RestoreBridge>();
+    assert_eq!(rb.get_s6_kind(), 0, "step 6 shows the closed item's run");
 }

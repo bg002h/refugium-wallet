@@ -23,6 +23,8 @@ struct Regtest {
     rpc_port: u16,
     p2p_port: u16,
     child: Option<Child>,
+    /// More arguments of bitcoind.
+    more: &'static [&'static str],
 }
 
 fn free_port() -> u16 {
@@ -49,6 +51,10 @@ fn core_bin() -> Option<PathBuf> {
 
 impl Regtest {
     fn start(name: &str) -> Option<Regtest> {
+        Self::start_with(name, &[])
+    }
+
+    fn start_with(name: &str, more: &'static [&'static str]) -> Option<Regtest> {
         let bin = core_bin()?;
         // `free_port` frees its port before bitcoind binds it, so a parallel row
         // can take the same one: then this bitcoind exits at start, and the
@@ -62,6 +68,7 @@ impl Regtest {
                 rpc_port: free_port(),
                 p2p_port: free_port(),
                 child: None,
+                more,
             };
             match r.try_launch() {
                 Ok(()) => return Some(r),
@@ -87,6 +94,7 @@ impl Regtest {
             .arg(format!("-rpcport={}", self.rpc_port))
             .arg(format!("-port={}", self.p2p_port))
             .args(["-server", "-listen=0", "-txindex=0", "-fallbackfee=0.0001"])
+            .args(self.more)
             .stdout(Stdio::null())
             .stderr(std::fs::File::create(&errfile).unwrap())
             .spawn()
@@ -194,7 +202,8 @@ fn regtest_core31_checks_pass() {
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
 fn regtest_core29_checks_pass() {
-    let Some(r) = Regtest::start("core29") else {
+    // A node without wallets will do.
+    let Some(r) = Regtest::start_with("core29", &["-disablewallet"]) else {
         return;
     };
     r.mine_one();

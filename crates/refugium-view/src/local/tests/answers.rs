@@ -357,3 +357,74 @@ pub(super) fn no_wallet(node: &Node) -> bool {
         Event::ReadCookie | Event::CookieCheck => true,
     })
 }
+
+/// Receive uses the same exported chains as the local reading. A suggested
+/// epoch past that export cannot be pressed, even inside the hand-out limit.
+#[test]
+fn nt_picker_only_hands_out_loaded_chains() {
+    use crate::balance::FirstEpoch::Epoch;
+    use crate::epoch::EpochValues;
+    use crate::wallet::{PickerRowKind as Row, ReceiveEntry, picker::entry, wallet_descriptor};
+    let texts = chains(0..4);
+    let mut descriptors = watch(&texts);
+    for (i, d) in descriptors.iter_mut().enumerate() {
+        let e = i % 2;
+        let k = i / 2;
+        d.label = format!(
+            "member ({e}, 0) [card 0af3092e]: chain 0, change chain 1; @0 any time; @1 from height 912,560; shape {k} (id 41a87051)"
+        );
+    }
+    let epochs = EpochValues {
+        blocks: 850_000,
+        mediantime: 1_800_000_000,
+        d: vec![Epoch(1), Epoch(2)],
+        o: vec![Epoch(1); 2],
+        limit: vec![Some(2); 2],
+        ..Default::default()
+    };
+    let ReceiveEntry::Pick(p) = entry(
+        &[(0, "Savings"), (1, "Family")],
+        &descriptors,
+        &epochs,
+        true,
+        &[0, 1],
+    ) else {
+        panic!("picker expected")
+    };
+    let node = Node::new(200, vec![]);
+    let wallet = ready(&texts, 1, &node);
+    let mut core = job(&node, &wallet);
+    let mut seen = vec![];
+    for row in p.rows {
+        if row.kind == Row::NoneSuggested {
+            assert!(!row.enabled);
+        }
+        if !row.enabled || !matches!(row.kind, Row::Suggested | Row::Other) {
+            continue;
+        }
+        let d = wallet_descriptor(&descriptors, row.k, row.e).unwrap();
+        let addr = address_of(&d.descriptor, 0).unwrap();
+        assert_eq!(
+            on_wallet(
+                &mut core,
+                Method::GetReceivedByAddress,
+                vec![json!(addr), json!(0)]
+            )
+            .unwrap(),
+            "0.00000000"
+        );
+        seen.push((row.k, row.e));
+    }
+    seen.sort_unstable();
+    assert_eq!(seen, [(0, 0), (0, 1), (1, 0), (1, 1)]);
+    let absent = address_of(&chain_text(4), 0).unwrap();
+    assert_eq!(
+        on_wallet(
+            &mut core,
+            Method::GetReceivedByAddress,
+            vec![json!(absent), json!(0)]
+        )
+        .unwrap_err(),
+        refused(-4, "Address not found in wallet")
+    );
+}

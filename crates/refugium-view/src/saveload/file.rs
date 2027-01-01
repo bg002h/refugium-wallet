@@ -13,7 +13,7 @@ use super::format::{
     self, BODY0_OFFSET, Body, FILE_SIZE, Item, KdfParams, NONCE_LEN, PART_BODY, PART_WRAP,
     Password, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET, SecretBytes, WRAP_LEN,
 };
-use crate::restore::scan_record::ConfigEnv;
+use crate::restore::config_dir::ConfigEnv;
 
 /// The clock: Unix seconds.
 pub trait Clock: Send + Sync {
@@ -178,7 +178,7 @@ impl Drop for DiskHold {
 
 /// The hold's lock and the file identity, per target (SL-E39, SL-E40). Unix: flock on the whole
 /// file (`try_lock_shared` for the hold, `try_lock` for the probe), which stops no read or write.
-/// Windows: one byte at 2^62, past any file's end (the range restore/lock_diag.rs locks), so it
+/// Windows: one byte at 2^62, past any file's end, so it
 /// stops no read or write either; std's whole-range lock would.
 #[cfg(unix)]
 mod hold_sys {

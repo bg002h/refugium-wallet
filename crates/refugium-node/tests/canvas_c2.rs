@@ -51,7 +51,6 @@ fn canvas_q27_node_texts_have_no_backticks() {
             headers: 2,
         },
         NodeState::TipOld,
-        NodeState::WalletsDisabled,
         NodeState::Pruned,
         NodeState::NodeError {
             port: 1,

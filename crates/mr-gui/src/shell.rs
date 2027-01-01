@@ -6,7 +6,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use refugium_node::core::Core;
 use refugium_view::app::AppView;
+use refugium_view::local::LocalWallet;
+use refugium_view::local::core::LocalCore;
 use refugium_view::profile::ProfileView;
 use refugium_view::route::Route;
 use refugium_view::texts;
@@ -106,9 +109,16 @@ pub fn install_round_with_clipboard(
     dashboard::install(app, &view);
     wizard::install(app, &view);
     round_fields::install(app, clipboard.clone());
+    // What is read from the chain: Restore and every job's Core share it (SPEC_no_trace 4.4).
+    let local = LocalWallet::default();
+    let held = local.clone();
+    let node = Box::new(move |values: &_| -> Box<dyn Core + Send> {
+        Box::new(LocalCore::new(node(values), held.clone()))
+    });
     let node = node_screen::install(app, &view, node);
     let create = create_round::install(app, node.clone());
     let restore = restore_round::install(app, node.clone(), clock.clone(), clipboard);
+    restore.set_local_wallet(local);
     create.attach_restore(app, &restore);
     restore.install_saved_kits(app, create.clone());
     let held = create.clone();

@@ -26,7 +26,7 @@ use super::texts::{
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
-use crate::restore::scan_record::{ConfigOs, config_dir};
+use crate::restore::config_dir::{ConfigOs, config_dir};
 use zeroize::{Zeroize, Zeroizing};
 
 mod overview;
@@ -3014,7 +3014,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("home")).unwrap();
         let mut svc = bare_services();
         let cfg = dir.join("cfg").to_string_lossy().into_owned();
-        svc.env = crate::restore::scan_record::ConfigEnv {
+        svc.env = crate::restore::config_dir::ConfigEnv {
             xdg_config_home: Some(cfg.clone()),
             home: Some(dir.join("home").to_string_lossy().into_owned()),
             appdata: Some(cfg),

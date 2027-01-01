@@ -933,11 +933,6 @@ pub const READY_TITLE: &str = "Your Refugium is ready";
 pub const READY_LINE: &str =
     "Every step is done. The dashboard shows where your bitcoin rests and what needs you next.";
 
-/// W-A4 (walk A, walk E): Create's finish shows the wallet-file question's two buttons below, so
-/// the run's waiting line points there, not away to Restore's step 6. Logged choice (speed
-/// ruling 2026-11-22), for design/WORDING_REVIEW.md.
-pub const RUN_WAITS_LINE_CREATE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: press 'Create the wallet' or 'Back' below.";
-
 /// SH-5: the note on the sitting page, naming the saved file.
 pub fn approve_saved_note(file_name: &str) -> String {
     format!(
@@ -2259,7 +2254,8 @@ pub fn only_the_first_address_is_shown(name: impl std::fmt::Display) -> String {
 }
 pub const THIS_REFUGE: &str = "this refuge";
 pub const CONNECT_YOUR_NODE: &str = "Connect your node";
-pub const PRESS_CREATE_THE_WALLET_TO_WATCH: &str = "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.";
+pub const PRESS_WATCH_TO_READ: &str =
+    "Press Watch this Refugium to read its payments. The devices are set up after that.";
 pub const TO_SPEND_LOAD_EACH_SEED_INTO: &str = "Use a new or empty device, and no other unless its own seed is backed up: the seed you load replaces the one the device holds. To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
 pub fn backups_were_skipped_in_the_sitting(rest: impl std::fmt::Display) -> String {
     format!(

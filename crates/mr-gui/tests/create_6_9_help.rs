@@ -120,15 +120,8 @@ const RPLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgd
 const RPLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
-const RN: &str = "watch-52f7710e";
 
-fn r_usable() -> serde_json::Value {
-    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-fn r_descriptors() -> Vec<serde_json::Value> {
+fn set_descs() -> Vec<String> {
     use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
@@ -155,26 +148,12 @@ fn r_descriptors() -> Vec<serde_json::Value> {
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| w.descriptor)
                 .collect()
         })
         .unwrap()
         .join()
         .unwrap()
-}
-
-fn set_descs() -> Vec<String> {
-    r_descriptors()
-        .into_iter()
-        .map(|d| d["desc"].as_str().unwrap().to_owned())
-        .collect()
-}
-
-fn tip() -> serde_json::Value {
-    json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
-        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
-    })
 }
 
 fn restore_step5(sc: &ScriptedCore) -> (AppWindow, Installed) {
@@ -196,40 +175,15 @@ fn restore_step5(sc: &ScriptedCore) -> (AppWindow, Installed) {
     (app, installed)
 }
 
+/// A run that finds the two coins of [`common::two_coins`].
 fn script_run(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
-    );
-}
-
-fn script_read(sc: &ScriptedCore) {
     let d = set_descs();
-    let utxo = |n: u64, amount: &str, parent: &str| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.00150000", &d[0]),
-            utxo(2, "0.00050000", &d[1])
-        ),
-    );
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
+    sc.chain(common::chain_with(common::two_coins(
+        &d[0],
+        &d[1],
+        common::TIP,
+    )));
+    common::jobs(sc, 1);
 }
 
 fn watching(sc: &ScriptedCore) -> (AppWindow, Installed) {
@@ -272,7 +226,7 @@ fn dashboard(name: &str, explained: bool) -> (AppWindow, Installed, String, Scri
     if explained {
         app_settings::mark_explained(&id);
     }
-    script_read(&sc);
+    common::jobs(&sc, 1);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     (app, installed, id, sc)
@@ -645,7 +599,7 @@ fn c69_settings_page() {
     // The rows open their pages and the page's Close returns to Settings.
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert!(texts(&app).contains(&"Watch wallet".to_owned()));
+    assert!(texts(&app).contains(&"Watch".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     // Esc returns to the dashboard.

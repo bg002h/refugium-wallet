@@ -16,6 +16,7 @@ use refugium_node::cookie::Cookie;
 use refugium_node::core::{CallResult, Core, Failure, Method, Value};
 use refugium_node::http;
 use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock};
+use refugium_view::local::core::LocalCore;
 use refugium_view::restore::{RealApi, RestoreModel, Step5State, Step6State};
 use serde_json::Map;
 
@@ -206,26 +207,6 @@ impl Regtest {
             std::thread::sleep(Duration::from_millis(50));
         }
     }
-
-    /// Whether wallet `w` reports a scan in progress.
-    pub fn scanning(&self, w: &str) -> bool {
-        self.try_cli(&[&format!("-rpcwallet={w}"), "getwalletinfo"])
-            .ok()
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .is_some_and(|v| v["scanning"].is_object())
-    }
-
-    pub fn descs(&self, w: &str) -> Vec<String> {
-        let v: Value =
-            serde_json::from_str(&self.cli(&[&format!("-rpcwallet={w}"), "listdescriptors"]))
-                .unwrap();
-        v["descriptors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|d| d["desc"].as_str().unwrap().to_owned())
-            .collect()
-    }
 }
 
 impl Drop for Regtest {
@@ -316,6 +297,7 @@ impl Session {
 
     /// A session on `r` for the setup `m` holds (a Connect run).
     pub fn with_model(r: &Regtest, m: RestoreModel) -> Session {
+        assert!(Network::regtest().bind_session());
         let mut node = Node::new(Network::regtest(), r.cookie());
         node.edit_port(&r.rpc_port.to_string());
         node.edit_cookie_file(r.cookie().to_str().unwrap());
@@ -330,9 +312,12 @@ impl Session {
         s
     }
 
+    /// What a job of the program talks to: `LocalCore` on Bitcoin Core. The log and the hooks see
+    /// the job's own calls.
     pub fn core(&self, v: &NodeValues) -> Box<dyn Core + Send> {
+        let core = LocalCore::new((http::factory())(v), self.m.local_wallet().clone());
         Box::new(Wrap {
-            inner: (http::factory())(v),
+            inner: Box::new(core),
             log: self.log.clone(),
             before: self.before.lock().unwrap().clone(),
             after: self.after.lock().unwrap().clone(),
@@ -398,6 +383,38 @@ impl Session {
         self.m.finish_run(&mut self.node, done);
     }
 
+    /// Independent reference for the regtest comparisons only. The application
+    /// reads the local wallet and is never given this Core wallet's name.
+    pub fn reference_wallet(&self, r: &Regtest) -> String {
+        let name = "test-reference";
+        let flag = format!("-rpcwallet={name}");
+        let names: Vec<String> = serde_json::from_str(&r.cli(&["listwallets"])).unwrap();
+        if !names.iter().any(|n| n == name) {
+            let kept = self.m.kept(&self.node).unwrap();
+            assert!(!names.contains(&kept.wallet));
+            r.cli(&["createwallet", name, "true", "true"]);
+            let imports: Vec<_> = kept
+                .descriptors
+                .iter()
+                .map(|d| {
+                    serde_json::json!({
+                        "desc":d.descriptor,"range":[0,99],"timestamp":0
+                    })
+                })
+                .collect();
+            let result: Vec<Value> = serde_json::from_str(&r.cli(&[
+                &flag,
+                "importdescriptors",
+                &serde_json::json!(imports).to_string(),
+            ]))
+            .unwrap();
+            assert_eq!(result.len(), imports.len());
+            assert!(result.iter().all(|v| v["success"] == true), "{result:?}");
+        }
+        r.cli(&["syncwithvalidationinterfacequeue"]);
+        name.into()
+    }
+
     pub fn watch(&mut self) {
         self.run(|m, n| m.begin_watch(n));
     }
@@ -409,21 +426,13 @@ impl Session {
     pub fn methods(&self) -> Vec<Method> {
         self.log.lock().unwrap().iter().map(|(m, _)| *m).collect()
     }
-
-    /// Watch: through the wallet-file screen (row E7) when it shows.
-    pub fn watch_through(&mut self) {
-        self.watch();
-        if self.state() == Step6State::WalletFile {
-            self.run(|m, n| m.begin_create_the_wallet(n));
-        }
-    }
 }
 
 pub fn expected_version() -> u64 {
     std::env::var("RW_CORE_VERSION").unwrap().parse().unwrap()
 }
 
-/// A first session that creates N and reaches Watching by an import.
+/// A first session that reads the chain and reaches Watching.
 pub fn first_session(r: &Regtest) -> Session {
     first_session_of(Session::new(r), Step5State::Checked)
 }
@@ -436,7 +445,7 @@ pub fn first_session_of(mut s: Session, want: Step5State) -> Session {
         "RW_CORE_VERSION"
     );
     s.check_as(want);
-    s.watch_through();
+    s.watch();
     assert_eq!(
         s.state(),
         Step6State::Watching,

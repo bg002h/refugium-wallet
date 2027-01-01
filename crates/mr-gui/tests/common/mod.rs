@@ -1012,7 +1012,7 @@ pub fn redirect_config_env() {
 
 /// Require redirection before the window saves. Never inspect real config timestamps.
 pub fn assert_config_redirected(_since: std::time::SystemTime) {
-    use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+    use refugium_view::restore::config_dir::{ConfigEnv, ConfigOs, config_dir};
     assert!(
         CONFIG_REDIRECTED.load(std::sync::atomic::Ordering::SeqCst),
         "call common::redirect_config_env() before AppWindow::new()"
@@ -1084,50 +1084,106 @@ pub fn check_unless_auto(app: &mr_gui::ui::AppWindow) {
     }
 }
 
-/// The old route to the wallet-file screen (a run waiting at item 3), for the waiting-run tests.
+/// Watch without the Save dialog.
 pub fn watch_screen(app: &mr_gui::ui::AppWindow) {
     use slint::ComponentHandle;
     app.global::<mr_gui::ui::RestoreBridge>()
         .invoke_watch_screen();
 }
 
-/// MOH 5.3: the birth observation at the end of a first scan that started at the floor: the tip,
-/// no transaction, the block T - 144 that dates the birth it rolls to.
-pub fn observe_empty(sc: &refugium_node::fake::ScriptedCore) {
-    use refugium_node::core::Method;
-    sc.reply(Method::GetBlockchainInfo, serde_json::json!({
-        "chain": "signet", "blocks": 324_700u64, "headers": 324_700u64, "time": 1_790_985_704u64,
-        "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
-        "signet_challenge": "512103ad",
-    }));
-    sc.reply(
-        Method::ListSinceBlock,
-        serde_json::json!({
-            "transactions": [], "removed": [], "lastblock": format!("{:064x}", 324_700),
-        }),
-    );
-    sc.reply(
-        Method::GetBlockHash,
-        serde_json::json!(format!("{:064x}", 324_556)),
-    );
-    sc.reply(
-        Method::GetBlockHeader,
-        serde_json::json!({
-            "height": 324_556u64, "mediantime": 1_790_985_704u64 - 144 * 600,
-        }),
-    );
+/// The tip of a test file's chain, and its last block's time (each file's own `TIP_TIME`).
+pub const TIP: u64 = 324_700;
+const TIP_TIME: u64 = 1_790_985_704;
+
+/// `getblockchaininfo` of a synced signet node at block `blocks`, its median time `mediantime`.
+pub fn tip_info(blocks: u64, mediantime: u64) -> serde_json::Value {
+    use refugium_node::node::{Clock, SystemClock};
+    serde_json::json!({
+        "chain": "signet", "blocks": blocks, "headers": blocks, "time": SystemClock.now(),
+        "mediantime": mediantime, "initialblockdownload": false, "pruned": false,
+        "signet_challenge": "512103ad", "bestblockhash": format!("{blocks:064x}"),
+    })
 }
 
-/// MOH R4: a restore's first import with no birth and no month starts at the network's floor
-/// (signet 300,000; the scripted tips are above it): the one block asked for its median time.
-pub fn start_block(sc: &refugium_node::fake::ScriptedCore) {
+/// The `getblockchaininfo` replies of `jobs` jobs that read this Refugium at block `blocks`: a
+/// run, or one Balance read, one Receive read, one Build. Each asks three times.
+pub fn jobs_at(sc: &refugium_node::fake::ScriptedCore, jobs: usize, blocks: u64, mediantime: u64) {
+    for _ in 0..3 * jobs {
+        sc.reply(
+            refugium_node::core::Method::GetBlockchainInfo,
+            tip_info(blocks, mediantime),
+        );
+    }
+}
+
+/// [`jobs_at`] at [`TIP`].
+pub fn jobs(sc: &refugium_node::fake::ScriptedCore, n: usize) {
+    jobs_at(sc, n, TIP, TIP_TIME);
+}
+
+/// A chain up to block `tip`, its last block at `time`, with `events` in it.
+pub fn chain_at(
+    tip: u64,
+    time: u64,
+    events: Vec<refugium_node::fake::FakeEvent>,
+) -> refugium_node::fake::FakeChain {
+    refugium_view::local::few_scripts();
+    refugium_node::fake::FakeChain {
+        tip,
+        fork: None,
+        time,
+        events,
+        derive: std::sync::Arc::new(|text, index| {
+            refugium_view::local::address_of(text, index).unwrap_or_default()
+        }),
+    }
+}
+
+/// [`chain_at`] at [`TIP`].
+pub fn chain_with(events: Vec<refugium_node::fake::FakeEvent>) -> refugium_node::fake::FakeChain {
+    chain_at(TIP, TIP_TIME, events)
+}
+
+/// A run that reads an empty chain up to [`TIP`] and ends at Watching.
+pub fn empty_chain(sc: &refugium_node::fake::ScriptedCore) {
+    sc.chain(chain_with(Vec::new()));
+    jobs(sc, 1);
+}
+
+/// The calls of a run held at its second batch of blocks, for a chain already in `sc`.
+pub fn held_run(sc: &refugium_node::fake::ScriptedCore) -> std::sync::mpsc::Sender<()> {
     use refugium_node::core::Method;
+    let info = || tip_info(TIP, TIP_TIME);
+    sc.reply(Method::GetBlockchainInfo, info());
     sc.reply(
-        Method::GetBlockHash,
-        serde_json::json!(format!("{:064x}", 300_000)),
+        Method::GetDescriptorActivity,
+        serde_json::json!({ "activity": [] }),
     );
-    sc.reply(
-        Method::GetBlockHeader,
-        serde_json::json!({ "height": 300_000, "mediantime": 1_790_985_704u64 - 24_700 * 600 }),
-    );
+    let go = sc.hold();
+    sc.reply(Method::GetBlockchainInfo, info());
+    sc.reply(Method::GetBlockchainInfo, info());
+    go
+}
+
+/// The windows' node: `sc`, which also answers a Build's calls about its transaction.
+pub fn node(sc: &refugium_node::fake::ScriptedCore) -> mr_gui::node_screen::NodeFactory {
+    let (sc, jobs) = (sc.clone(), sc.factory());
+    Box::new(move |v| {
+        // Recorded among the jobs made from `sc`.
+        drop(jobs(v));
+        Box::new(refugium_view::local::fake::FakeNode(sc.clone()))
+    })
+}
+
+/// What a Build of 0.0015 sBTC at 1.5 sat/vB from [`two_coins`] pays in fees, in satoshis.
+pub const TWO_COINS_FEE: u64 = 384;
+
+/// Two payments of a wallet, 2 blocks deep at block `tip`: 0.00150000 to its receive descriptor
+/// and 0.00050000 to its change descriptor, both at index 3, so index 0 of each stays unused.
+pub fn two_coins(receive: &str, change: &str, tip: u64) -> Vec<refugium_node::fake::FakeEvent> {
+    use refugium_view::local::fake::paid;
+    vec![
+        paid(1, "0.00150000", receive, 3, Some(tip - 1)),
+        paid(2, "0.00050000", change, 3, Some(tip - 1)),
+    ]
 }

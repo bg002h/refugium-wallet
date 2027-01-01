@@ -121,7 +121,7 @@ impl RestoreModel {
         self.seat_checks = seat_checks;
         self.birth_line = None;
         self.birth_card = None;
-        self.generation += 1;
+        self.raise_generation();
         self.results = None;
         self.interrupted = None;
         self.wallet_state = None;
@@ -144,6 +144,8 @@ impl RestoreModel {
             Vec::new(),
         ));
         self.current = 1;
+        // Work never saved ends here, and what was read for it.
+        self.local_wallet().clear_unsaved();
     }
 
     /// Why a saved Restore draft's or setup's card is one this release does

@@ -12,7 +12,7 @@ use refugium_view::create::menu::Band;
 use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::sitting::{ChainRef, ExportOutcome};
 use refugium_view::create::{CreateModel, RealApi};
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{Clock, OpenFile, OsRandom, SaveServices, StdOps};
 use refugium_view::saveload::format::{
     self, KIND_BACKUP_STATUS, KIND_CREATE_DRAFT, KIND_WALLET_STATE, KdfParams, Password, Record,

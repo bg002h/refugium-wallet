@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock, CreateError, FileId, FileOps, LockError, LockGuard, OpenError, OpenFile, OsRandom,
     Random, SaveError, SaveServices, StdOps, SystemClock, WriteFile, export_refusal, lock_path,
@@ -1327,7 +1327,7 @@ use refugium_view::create::menu::path::{Field, NbMode, PathKind};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::{CLOSE_QUESTION, CreateApi, CreateModel, HeirCard, Level, Role};
 use refugium_view::restore::RestoreModel;
-use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+use refugium_view::restore::config_dir::{ConfigOs, config_dir};
 use refugium_view::saveload::items::{self, ItemRow};
 use refugium_view::saveload::model::{
     Closing, NewWork, OpenDialog, SaveDialog, SaveLine, SaveSession, Then, close_question,

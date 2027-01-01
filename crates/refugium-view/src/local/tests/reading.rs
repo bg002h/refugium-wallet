@@ -550,7 +550,8 @@ fn nt_moves_while_reading() {
 #[test]
 fn nt_not_in_main_chain() {
     let c = chains(0..1);
-    let not_there = || refused(-8, "Block is not in main chain");
+    let gone = |code, text: &str| core::refused(code, text);
+    let not_there = || gone(-8, "Block is not in main chain");
     for (method, nth, failure) in [
         (Method::GetDescriptorActivity, 2, not_there()),
         // The mempool's question.
@@ -558,9 +559,9 @@ fn nt_not_in_main_chain() {
         (
             Method::GetBlockHash,
             1,
-            refused(-8, "Block height out of range"),
+            gone(-8, "Block height out of range"),
         ),
-        (Method::GetBlockHash, 201, refused(-5, "Block not found")),
+        (Method::GetBlockHash, 201, gone(-5, "Block not found")),
     ] {
         let node = Node::new(200, vec![receive(Some(150), 1, 5_000, &c[0], 0)]);
         let w = loaded(&c, 1);
@@ -584,8 +585,8 @@ fn nt_not_in_main_chain() {
     // Another error ends the reading.
     let node = Node::new(200, vec![]);
     node.sc
-        .fail(Method::GetBlockHash, refused(-8, "Invalid parameter"));
-    let stop = ReadStop::Ask(Method::GetBlockHash, refused(-8, "Invalid parameter"));
+        .fail(Method::GetBlockHash, gone(-8, "Invalid parameter"));
+    let stop = ReadStop::Ask(Method::GetBlockHash, gone(-8, "Invalid parameter"));
     assert_eq!(read(&loaded(&c, 1), &node), Err(stop));
 }
 

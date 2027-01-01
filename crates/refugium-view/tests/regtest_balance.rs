@@ -3,19 +3,18 @@
 //! `api::address` on `Network::Regtest`. `#[ignore]`d: run by
 //! `scripts/regtest.sh <core-bin-dir>` (Core 31.1). Each node has its own
 //! datadir and free ports; a wallet of the test's own ("funder") pays the
-//! watch wallet's addresses.
+//! Refugium's addresses.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod regtest_support;
 mod watch_support;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use mr_codec::api::Network as MrNetwork;
 use refugium_node::node::SystemClock;
 use refugium_view::balance::{BalanceModel, ClockTime, RealAddressApi, ReceiveState};
 use regtest_support::*;
-use watch_support::N;
 
 const AT: ClockTime = ClockTime {
     hour: 14,
@@ -64,21 +63,6 @@ fn pay(r: &Regtest, to: &str, amount: &str) {
     r.cli(&["-rpcwallet=funder", "sendtoaddress", to, amount]);
 }
 
-/// Wait (bounded) until wallet N lists `n` unspent outputs, any confirmations.
-fn wait_unspent(r: &Regtest, n: usize) {
-    let until = Instant::now() + Duration::from_secs(60);
-    loop {
-        let v: serde_json::Value =
-            serde_json::from_str(&r.cli(&[&format!("-rpcwallet={N}"), "listunspent", "0"]))
-                .unwrap();
-        if v.as_array().unwrap().len() >= n {
-            return;
-        }
-        assert!(Instant::now() < until, "wallet N did not see {n} outputs");
-        std::thread::sleep(Duration::from_millis(100));
-    }
-}
-
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
 fn regtest_receive_pay_next_index() {
@@ -117,7 +101,6 @@ fn regtest_receive_pay_next_index() {
     // Pay it; once Core sees the payment, Refresh gives the next index.
     funder(&r);
     pay(&r, &a0, "0.00100000");
-    wait_unspent(&r, 1);
     receive_read(&mut s, &mut b);
     let v = b.receive(&s.m, &s.node, Duration::ZERO);
     assert_eq!(v.state, ReceiveState::AddressReady, "{:?}", v.lines);
@@ -157,7 +140,6 @@ fn regtest_balance_split() {
     pay(&r, &addr(0), "0.00100000");
     r.cli(&["generatetoaddress", "1", &fa]);
     pay(&r, &addr(2), "0.00200000");
-    wait_unspent(&r, 2);
 
     // Refresh.
     balance_read(&mut s, &mut b);

@@ -407,7 +407,6 @@ impl ScriptedCore {
                 serde_json::json!({ "version": 310_100, "subversion": "/Satoshi:31.1.0/" }),
             ),
             (Method::GetBlockchainInfo, synced_chain_info(now)),
-            (Method::ListWallets, serde_json::json!([])),
         ] {
             let r = if m == method {
                 swap.take().unwrap_or(Ok(v))

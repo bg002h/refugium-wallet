@@ -424,7 +424,7 @@ pub const CANNOT_TELL_HEAD: &str = "Review when your heirs could spend coins mov
 pub const COINS_MOVED_FROM: &str = "Coins moved, from ";
 pub const CONTINUE_TURNS_ON_WHEN_THE_FEE: &str =
     "Continue turns on when the fee is below the amount.";
-pub const BITCOIN_CORE_BUILT_A_TRANSACTION_THAT: &str = "Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved.";
+pub const REFUGIUM_WALLET_BUILT_A_TRANSACTION_THAT: &str = "Refugium Wallet built a transaction that does not match what this screen shows, so it did not keep it. Nothing was saved.";
 pub fn holds_no_confirmed_coins_to_move(p1: impl std::fmt::Display) -> String {
     format!(
         "{} holds no confirmed coins to move now. Press Recheck balance on the wallet screen to read again.",

@@ -374,7 +374,7 @@ fn moh_a4_owner_heir_offers_grown_and_drawn_only() {
 
 /// Save services over a folder of this test's own: its config folder and home are inside it.
 fn services_in(dir: &std::path::Path) -> refugium_view::saveload::file::SaveServices {
-    use refugium_view::restore::scan_record::ConfigEnv;
+    use refugium_view::restore::config_dir::ConfigEnv;
     let cfg = dir.join("cfg").to_string_lossy().into_owned();
     let mut svc = refugium_view::saveload::file::SaveServices::production();
     svc.kdf = refugium_view::saveload::format::KdfParams::TEST;
@@ -427,7 +427,7 @@ fn pump_saved(app: &AppWindow) {
 #[test]
 fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     use mr_gui::ui::SaveLoadBridge;
-    use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+    use refugium_view::restore::config_dir::{ConfigOs, config_dir};
     // Cancel leg.
     let dir = scratch_dir("a5_cancel");
     let (app, _create) = at_step_4_in(&dir);
@@ -941,7 +941,7 @@ fn moh_a9_rows_per_seed() {
     assert_eq!(sitting.1, ["Register", "Load and register"]);
     assert!(
         common::text_items(app.window()).iter().any(|t| t.text
-            == "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that."),
+            == "Press Watch this Refugium to read its payments. The devices are set up after that."),
         "A9's instruction"
     );
 }
@@ -2155,10 +2155,10 @@ fn moh_w_a9_1_kits_open_first_with_one_instruction() {
     let a9 = common::text_items(app.window())
         .into_iter()
         .map(|t| t.text.to_string())
-        .find(|t| t.starts_with("Press Create the wallet"))
+        .find(|t| t.starts_with("Press Watch this Refugium to"))
         .expect("A9's instruction");
     assert_eq!(
         a9,
-        "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that."
+        "Press Watch this Refugium to read its payments. The devices are set up after that."
     );
 }

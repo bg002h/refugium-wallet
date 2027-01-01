@@ -188,8 +188,6 @@ pub enum NodeState {
     },
     /// Check 7.
     TipOld,
-    /// Check 8.
-    WalletsDisabled,
     /// Check 9.
     Pruned,
     /// Any other failure of a call in checks 2a to 9.
@@ -212,7 +210,6 @@ impl NodeState {
             NodeState::WrongNetwork { .. } => "Wrong network",
             NodeState::Syncing { .. } => "Syncing",
             NodeState::TipOld => "Tip old",
-            NodeState::WalletsDisabled => "Wallets disabled",
             NodeState::Pruned => "Pruned",
             NodeState::NodeError { .. } => "Node error",
         }
@@ -233,11 +230,6 @@ impl NodeState {
             NodeState::TipOld => Some(
                 "Your node's newest block is more than 2 hours old. Check its connection to peers, \
                  then press Retry."
-                    .to_owned(),
-            ),
-            NodeState::WalletsDisabled => Some(
-                "Your node runs with wallets disabled. Restart it without -disablewallet, then \
-                 press Retry."
                     .to_owned(),
             ),
             NodeState::Pruned => Some(PRUNED_TEXT.to_owned()),
@@ -287,8 +279,6 @@ pub struct Ticket {
     start_up: bool,
     /// The starting button's name when it is not the job kind's own (SP-7).
     button: Option<&'static str>,
-    /// The latest Connect's `getnetworkinfo` `version`; none for a Connect itself.
-    version: Option<u64>,
 }
 
 impl Ticket {
@@ -311,12 +301,6 @@ impl Ticket {
     /// The network its checks hold the node to.
     pub fn network(&self) -> Network {
         self.network
-    }
-
-    /// The Core version its requests are made for: the latest Connect's. A node restarted since
-    /// writes a new cookie, which ends the job before any request is sent.
-    pub fn version(&self) -> Option<u64> {
-        self.version
     }
 }
 
@@ -361,8 +345,6 @@ pub struct Node {
     display_tip: Option<Tip>,
     lock: JobLock,
     results_epoch: u64,
-    /// The Run holds the lock while it waits at §12.1 item 3's screen.
-    run_waits: bool,
     /// The remembered cookie files, most recent first (D24-E17).
     remembered: Vec<PathBuf>,
     /// Whether a cookie file was remembered when Refugium started.
@@ -389,7 +371,6 @@ impl Node {
             display_tip: None,
             lock: JobLock::default(),
             results_epoch: 0,
-            run_waits: false,
             remembered: Vec::new(),
             remembered_at_start: false,
             first_run: false,
@@ -596,32 +577,16 @@ impl Node {
         self.lock.running()
     }
 
-    /// The running job's line: the jobs table's, except the Run's while it
-    /// waits at §12.1 item 3's screen (D24-E5).
+    /// The running job's line, as the jobs table has it.
     pub fn job_line(&self) -> Option<&'static str> {
-        self.lock.running().map(|r| self.line_of(r))
-    }
-
-    fn line_of(&self, running: JobKind) -> &'static str {
-        if running == JobKind::Run && self.run_waits {
-            crate::job::RUN_WAITS_LINE
-        } else {
-            running.line()
-        }
-    }
-
-    /// The run holding the lock waits at §12.1 item 3's screen for the
-    /// holder's answer (`true`), or goes on (`false`). Ending or abandoning
-    /// the job clears it.
-    pub fn set_run_waits(&mut self, waits: bool) {
-        self.run_waits = waits && self.lock.running() == Some(JobKind::Run);
+        self.lock.running().map(JobKind::line)
     }
 
     fn begin(&mut self, resolve: &dyn Fn() -> PathBuf, start_up: bool) -> Result<Ticket, Refusal> {
         if let Some(running) = self.lock.running() {
             return Err(Refusal::Busy {
                 running,
-                line: self.line_of(running),
+                line: running.line(),
             });
         }
         let port = self.port().ok_or(Refusal::PortInvalid)?;
@@ -645,7 +610,6 @@ impl Node {
             network: self.network,
             start_up,
             button: None,
-            version: None,
         })
     }
 
@@ -704,7 +668,7 @@ impl Node {
         if let Some(running) = self.lock.running() {
             return Err(Refusal::Busy {
                 running,
-                line: self.line_of(running),
+                line: running.line(),
             });
         }
         let (NodeState::Synced, Some(latest)) = (&self.state, &self.latest) else {
@@ -715,7 +679,6 @@ impl Node {
             cookie_file: latest.cookie_file.clone(),
             connect_cookie: latest.cookie.clone(),
         };
-        let version = latest.version;
         let token = self.lock.take(kind)?;
         Ok(Ticket {
             token,
@@ -723,7 +686,6 @@ impl Node {
             network: self.network,
             start_up: false,
             button: None,
-            version,
         })
     }
 
@@ -763,7 +725,6 @@ impl Node {
                 self.session_tip = Some(tip);
             }
         }
-        self.run_waits = false;
         self.lock.release(ticket.token);
     }
 
@@ -771,7 +732,6 @@ impl Node {
     /// given back and nothing else changes.
     pub fn abandon(&mut self, ticket: Ticket) {
         if self.lock.holds(&ticket.token) {
-            self.run_waits = false;
             self.lock.release(ticket.token);
         }
     }

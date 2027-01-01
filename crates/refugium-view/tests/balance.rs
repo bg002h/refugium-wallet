@@ -49,31 +49,6 @@ fn check_again(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     check_fast(m, node, sc);
 }
 
-/// A run from "Watch this Refugium" on this thread, scripted by `script`.
-fn run_watch_with(
-    m: &mut RestoreModel,
-    node: &mut Node,
-    sc: &ScriptedCore,
-    script: impl Fn(&ScriptedCore),
-) {
-    script(sc);
-    watch(m, node, sc);
-    sc.clear();
-}
-
-/// A new session's wallet at Watching with the rescan offer ("scanned" not
-/// held, nothing missing; rescan ruling 2026-10-21), Balance not read.
-fn offered_b() -> (BalanceModel, RestoreModel, Node, ScriptedCore) {
-    let (mut node, sc) = connected();
-    let mut m = restore_set();
-    check_fast(&mut m, &mut node, &sc);
-    script_watching_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
-    assert_eq!(m.step6(&node, Duration::ZERO).lines, [OFFER]);
-    (BalanceModel::new(), m, node, sc)
-}
-
 // ---- BAL-1 ---------------------------------------------------------------------------
 
 #[test]
@@ -105,7 +80,7 @@ fn balance_shown_only_when() {
         );
     }
 
-    // (2) The check-again text after rows E1, E8, E18 and E25.
+    // (2) The check-again text after rows E1, E18 and E25.
     {
         let (b, mut m, node, _) = amounts_a();
         m.edit_seat_check(1, "");
@@ -114,22 +89,6 @@ fn balance_shown_only_when() {
             2,
             &owned(&[CHECK_AGAIN]),
             "(2) after E1",
-        );
-    }
-    {
-        let (mut node, sc) = connected();
-        let mut m = restore_set();
-        check_fast(&mut m, &mut node, &sc);
-        to_screen(&sc);
-        watch(&mut m, &mut node, &sc);
-        assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::WalletFile);
-        assert!(m.back_at_wallet_file(&mut node));
-        let b = BalanceModel::new();
-        assert_item(
-            &view(&b, &m, &node),
-            2,
-            &owned(&[CHECK_AGAIN]),
-            "(2) after E8",
         );
     }
     {
@@ -158,129 +117,29 @@ fn balance_shown_only_when() {
         );
     }
 
-    // (3) While item 5c's rescan runs ("Rescan the chain", rescan ruling
-    // 2026-10-21): the rescan text, in amber, with the elapsed-time display
-    // under it.
-    {
-        let (b, mut m, mut node, sc) = offered_b();
-        listed(&sc);
-        items_4_5(&sc, &desc_texts(&descriptors()));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let go = sc.hold();
-        sc.reply(Method::RescanBlockchain, rescan_ok());
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        observe_empty(&sc);
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
-        live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
-        let v = view(&b, &m, &node);
-        assert_item(&v, 3, &owned(&[RESCAN]), "(3) the rescan text");
-        assert!(v.amber, "(3) in amber");
-        assert_eq!(v.elapsed, elapsed(0, 0), "(3) the elapsed-time display");
-        go.send(()).unwrap();
-        live.finish(&mut m, &mut node, Duration::ZERO);
-    }
+    // (3), while a rescan ran, is gone with the rescan (SPEC_no_trace).
 
-    // (4) While another part of a run is in progress: the run's line and
-    // "Amounts show when it ends.", with the elapsed-time display during an
-    // import.
-    {
+    // (4) While a run is in progress: the run's line and "Amounts show when it ends.", with the
+    // elapsed-time display once blocks are read.
+    for batches in [0, 1] {
         let (b, mut m, mut node, sc) = amounts_a();
         check_again(&mut m, &mut node, &sc);
-        listed(&sc);
-        let go = sc.hold();
-        items_4_5(&sc, &desc_texts(&descriptors()));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-        live.wait_call(&sc, Method::GetWalletInfo, &mut m, Duration::ZERO);
+        let (go, live) = held_run(&mut m, &mut node, &sc, batches, |m, n| m.begin_watch(n));
         let v = view(&b, &m, &node);
-        assert_item(&v, 4, &owned(&[RUN_LINE, AMOUNTS_SHOW]), "(4) at item 4");
-        assert!(
-            v.elapsed.is_empty(),
-            "(4) no elapsed-time display before a long call"
-        );
+        let case = format!("(4) after {batches} batches");
+        assert_item(&v, 4, &owned(&[RUN_LINE, AMOUNTS_SHOW]), &case);
+        let shown = if batches == 0 { vec![] } else { elapsed(0, 0) };
+        assert_eq!(v.elapsed, shown, "{case}: the elapsed-time display");
         assert!(!v.amber);
         go.send(()).unwrap();
         live.finish(&mut m, &mut node, Duration::ZERO);
     }
-    {
-        let (b, mut m, mut node, sc) = amounts_a();
-        let present: Vec<String> = desc_texts(&descriptors()).into_iter().skip(1).collect();
-        check_again(&mut m, &mut node, &sc);
-        listed(&sc);
-        items_4_5(&sc, &present);
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let go = sc.hold();
-        sc.reply(Method::ImportDescriptors, import_ok(1));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-        live.wait_call(&sc, Method::ImportDescriptors, &mut m, Duration::ZERO);
-        let v = view(&b, &m, &node);
-        assert_item(
-            &v,
-            4,
-            &owned(&[RUN_LINE, AMOUNTS_SHOW]),
-            "(4) during an import",
-        );
-        assert_eq!(
-            v.elapsed,
-            elapsed(0, 0),
-            "(4) the elapsed-time display during an import"
-        );
-        go.send(()).unwrap();
-        live.finish(&mut m, &mut node, Duration::ZERO);
-    }
 
-    // (5) After a run ended in Wallet unusable, Import failed, Core refused
-    // or Scanning: that state's text and "Open step 6 to go on.".
-    for case in [
-        "Wallet unusable",
-        "Import failed",
-        "Core refused",
-        "Scanning",
-    ] {
+    // (5) After a run that did not reach Watching: that state's text and "Open step 6 to go on.".
+    for case in ENDS {
         let (b, mut m, mut node, sc) = amounts_a();
         check_again(&mut m, &mut node, &sc);
-        let want: Vec<String> = match case {
-            "Wallet unusable" => {
-                listed(&sc);
-                sc.reply(
-                    Method::GetWalletInfo,
-                    json!({ "walletname": N, "private_keys_enabled": true, "descriptors": true,
-                            "scanning": false, "txcount": 0 }),
-                );
-                vec![unusable(N)]
-            }
-            "Import failed" => {
-                listed(&sc);
-                items_4_5(&sc, &[]);
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.reply(
-                    Method::ImportDescriptors,
-                    json!([{ "success": false, "error": { "code": -4, "message": "Rescan failed." } }]),
-                );
-                owned(&[IMPORT_FAILED, "Rescan failed."])
-            }
-            "Core refused" => {
-                sc.fail(Method::ListWallets, rpc(-4, "Wallet already loading."));
-                owned(&["Bitcoin Core refused listwallets: Wallet already loading."])
-            }
-            _ => {
-                listed(&sc);
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.reply(
-                    Method::GetWalletInfo,
-                    serde_json::from_str(&format!(
-                        "{{\"walletname\": \"{N}\", \"private_keys_enabled\": false, \
-                         \"descriptors\": true, \"txcount\": 0, \
-                         \"scanning\": {{\"duration\": 3, \"progress\": 0.4567}}}}"
-                    ))
-                    .unwrap(),
-                );
-                vec![scanning(45)]
-            }
-        };
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
-        let mut lines = want;
+        let mut lines = end_run(&mut m, &mut node, &sc, case);
         lines.push(OPEN_STEP6.to_owned());
         assert_item(&view(&b, &m, &node), 5, &lines, &format!("(5) {case}"));
     }
@@ -343,21 +202,13 @@ fn balance_shown_only_when() {
         assert_item(&view(&b, &m, &node), 1, &[text], "first: (1) over (2)");
     }
     {
-        // No kept results after a run that ended Import failed: (2), not (5).
+        // No kept results after a run that Bitcoin Core refused: (2), not (5).
         let (b, mut m, mut node, sc) = amounts_a();
         check_again(&mut m, &mut node, &sc);
-        run_watch_with(&mut m, &mut node, &sc, |sc| {
-            listed(sc);
-            items_4_5(sc, &[]);
-            sc.reply(Method::GetWalletInfo, walletinfo(0));
-            sc.reply(
-                Method::ImportDescriptors,
-                json!([{ "success": false, "error": { "code": -4, "message": "x" } }]),
-            );
-        });
+        end_run(&mut m, &mut node, &sc, "Core refused");
         assert_eq!(
             m.step6(&node, Duration::ZERO).state,
-            Step6State::ImportFailed
+            Step6State::CoreRefused
         );
         m.edit_seat_check(1, "");
         assert_item(
@@ -374,11 +225,7 @@ fn balance_shown_only_when() {
         read(&mut b, &m, &mut node, &sc).unwrap();
         sc.clear();
         check_again(&mut m, &mut node, &sc);
-        listed(&sc);
-        let go = sc.hold();
-        items_4_5(&sc, &desc_texts(&descriptors()));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-        live.wait_call(&sc, Method::GetWalletInfo, &mut m, Duration::ZERO);
+        let (go, live) = held_run(&mut m, &mut node, &sc, 0, |m, n| m.begin_watch(n));
         assert_item(
             &view(&b, &m, &node),
             4,
@@ -439,11 +286,8 @@ fn balance_uses_kept_results_export() {
     let s = view(&b, &m, &node).sums.expect("amounts, before E5");
     assert_eq!(s.confirmed, 300_000, "before E5: the 34 kept descriptors");
     assert_eq!(s.members.len() + s.empty.len(), 17);
-    // E5: the run uses the 2-descriptor export ("scanned" held, nothing missing: E12).
-    run_watch_with(&mut m, &mut node, &sc, |sc| {
-        listed(sc);
-        items_4_5(sc, &desc_texts(&descriptors()));
-    });
+    // E5: the run uses the 2-descriptor export.
+    watched(&mut m, &mut node);
     assert_eq!(m.kept(&node).unwrap().descriptors.len(), 2);
     script_read(
         &sc,
@@ -739,9 +583,7 @@ fn balance_reads() {
             }
             _ => {
                 check_again(&mut m, &mut node, &sc);
-                run_watch_with(&mut m, &mut node, &sc, |sc| {
-                    sc.fail(Method::ListWallets, rpc(-4, "Wallet already loading."));
-                });
+                end_run(&mut m, &mut node, &sc, "Core refused");
             }
         }
         sc.clear();
@@ -804,27 +646,22 @@ fn balance_reads() {
 
 #[test]
 fn balance_no_amount_read_before_watching() {
-    // Case E12: a new run with the same inputs, "scanned" held, nothing
-    // missing: Watching with no rescan.
+    // A new run with the same inputs.
     {
         let (mut b, mut m, mut node, sc) = amounts_a();
         let a = view(&b, &m, &node).sums.unwrap();
         check_again(&mut m, &mut node, &sc);
-        listed(&sc);
-        let go = sc.hold();
-        items_4_5(&sc, &desc_texts(&descriptors()));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-        live.wait_call(&sc, Method::GetWalletInfo, &mut m, Duration::ZERO);
+        let (go, live) = held_run(&mut m, &mut node, &sc, 0, |m, n| m.begin_watch(n));
         let v = view(&b, &m, &node);
-        assert_eq!(v.item, Some(4), "E12: during the run, item 4");
+        assert_eq!(v.item, Some(4), "a new run: during the run, item 4");
         assert!(v.sums.is_none());
         go.send(()).unwrap();
         live.finish(&mut m, &mut node, Duration::ZERO);
         sc.clear();
         assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
         let v = view(&b, &m, &node);
-        assert_eq!(v.lines, [PRESS_REFRESH], "E12: not A");
-        assert_ne!(v.sums, Some(a), "E12: not A");
+        assert_eq!(v.lines, [PRESS_REFRESH], "a new run: not A");
+        assert_ne!(v.sums, Some(a), "a new run: not A");
         // Opening Balance reads again: amounts B.
         script_read(
             &sc,
@@ -844,39 +681,34 @@ fn balance_no_amount_read_before_watching() {
         assert_eq!(
             view(&b, &m, &node).sums.unwrap().confirmed,
             250_000,
-            "E12: B"
+            "a new run: B"
         );
     }
-    // Case E13 after item 5c's rescan: the offer (a new session's wallet,
-    // "scanned" not held), amounts A read, then "Rescan the chain" (rescan
-    // ruling 2026-10-21).
+    // "Read the chain again": the chain read once, amounts A read, then all of it again.
     {
-        let (mut b, mut m, mut node, sc) = offered_b();
+        let (mut node, sc) = connected();
+        let mut m = restore_set();
+        check_fast(&mut m, &mut node, &sc);
+        script_run(&sc);
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        let mut b = BalanceModel::new();
         script_read_a(&sc);
         read(&mut b, &m, &mut node, &sc).unwrap();
         sc.clear();
         let a = view(&b, &m, &node).sums.unwrap();
-        listed(&sc);
-        items_4_5(&sc, &desc_texts(&descriptors()));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let go = sc.hold();
-        sc.reply(Method::RescanBlockchain, rescan_ok());
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        observe_empty(&sc);
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
-        live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
+        let (go, live) = held_run(&mut m, &mut node, &sc, 0, |m, n| m.begin_read_again(n));
         assert_eq!(
             view(&b, &m, &node).item,
-            Some(3),
-            "E13: while 5c rescans, item 3"
+            Some(4),
+            "again: while blocks are read, item 4"
         );
         go.send(()).unwrap();
         live.finish(&mut m, &mut node, Duration::ZERO);
         sc.clear();
-        assert!(m.scanned(&node), "E13");
         let v = view(&b, &m, &node);
-        assert_eq!(v.lines, [PRESS_REFRESH], "E13: not A");
-        assert_ne!(v.sums, Some(a), "E13: not A");
+        assert_eq!(v.lines, [PRESS_REFRESH], "again: not A");
+        assert_ne!(v.sums, Some(a), "again: not A");
         script_read(
             &sc,
             TIP_HEIGHT,
@@ -895,7 +727,7 @@ fn balance_no_amount_read_before_watching() {
         assert_eq!(
             view(&b, &m, &node).sums.unwrap().confirmed,
             250_000,
-            "E13: B"
+            "again: B"
         );
     }
 }

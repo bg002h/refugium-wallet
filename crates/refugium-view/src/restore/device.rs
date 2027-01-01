@@ -606,7 +606,7 @@ impl RestoreModel {
         }
     }
 
-    /// The name W3 and W4 call the wallet by: code 1's, else the Core wallet's name.
+    /// The name W3 and W4 call the wallet by: code 1's, else `watch-<set id first 8>`.
     fn device_name(&self, node: &refugium_node::node::Node) -> String {
         self.save_name(node)
             .unwrap_or_else(|| refugium_words::restore::THIS_WALLET.to_owned())

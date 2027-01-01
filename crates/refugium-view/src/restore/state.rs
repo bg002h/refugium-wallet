@@ -315,12 +315,14 @@ impl RestoreModel {
         (StartPlan::Floor(floor_for(chain, tip)), tip)
     }
 
-    /// MOH: a restore's first import started at `s`: the wallet state holds code 1's birth (not
+    /// MOH: a restore's first reading starts at `s`: the wallet state holds code 1's birth (not
     /// fixed), `scan_from` and the missing-payments line's state (open when S is above the floor).
+    /// A birth held already stays, unless code 1 gives an earlier one; so does the holder's answer
+    /// to that line, unless this reading starts later than the one it was about.
     pub(crate) fn record_start(&mut self, s: u64, tip: u64) {
         use super::birth::{Birth, BirthCode};
         let chain = refugium_node::node::Network::session().chain();
-        let birth = self
+        let read = self
             .birth_line
             .as_deref()
             .and_then(|l| BirthCode::parse(l, chain).ok())
@@ -339,16 +341,18 @@ impl RestoreModel {
                 }),
                 Birth::Unknown => None,
             });
-        let seats = self
-            .wallet_state
-            .take()
-            .map(|w| w.seats)
-            .unwrap_or_default();
+        let before = self.wallet_state.take().unwrap_or_default();
+        let birth = match (before.birth, read) {
+            (Some(held), Some(code)) if code.height < held.height => Some(code),
+            (held, code) => held.or(code),
+        };
+        let as_early = before.scan_from.is_some_and(|from| s <= from);
+        let answered = (before.missing).filter(|m| as_early && m != "open");
         self.wallet_state = Some(WalletState {
             birth,
             scan_from: Some(s),
-            missing: (s > floor_for(chain, tip)).then(|| "open".to_owned()),
-            seats,
+            missing: answered.or_else(|| (s > floor_for(chain, tip)).then(|| "open".to_owned())),
+            seats: before.seats,
         });
     }
 }
@@ -365,7 +369,7 @@ impl RestoreModel {
             .unwrap_or_else(|| "refugium".to_owned())
     }
 
-    /// MOH A5 on Restore: the name A5's file takes: code 1's, else the Core wallet's name
+    /// MOH A5 on Restore: the name A5's file takes: code 1's, else
     /// `watch-<set id first 8>`; `None` before a check gave the set id.
     pub fn save_name(&self, node: &refugium_node::node::Node) -> Option<String> {
         use super::birth::BirthCode;
@@ -402,9 +406,12 @@ impl RestoreModel {
         floor_for(chain, node.session_tip().map_or(u64::MAX, |t| t.blocks))
     }
 
-    /// MOH 5.3: the missing-payments line, while it stands.
+    /// MOH 5.3: the missing-payments line, while it stands and step 6 is at Watching.
     pub fn missing_line(&self, node: &refugium_node::node::Node) -> Option<MissingLine> {
-        if self.wallet_state.as_ref()?.missing.as_deref() != Some("open") {
+        let watching = self.step6(node, std::time::Duration::ZERO).state;
+        if self.wallet_state.as_ref()?.missing.as_deref() != Some("open")
+            || watching != super::Step6State::Watching
+        {
             return None;
         }
         let floor = crate::create::approve::group_digits(self.scan_floor(node));
@@ -442,27 +449,12 @@ impl RestoreModel {
         let floor = node.session_tip().map_or(0, |t| {
             floor_for(refugium_node::node::Network::session().chain(), t.blocks)
         });
-        let scanned_from = self.wallet_state.as_ref().and_then(|w| {
-            if w.missing.as_deref() == Some("rescanned") {
-                Some(floor)
-            } else {
-                w.scan_from
-            }
-        });
         super::run::ObservePlan {
             held,
             floor,
             catch_up,
             rescan_from: None,
             only: false,
-            start: self
-                .wallet_state
-                .as_ref()
-                .and_then(|w| w.scan_from.or(w.birth.as_ref().map(|b| b.height))),
-            scanned_from,
-            birth_read: self.earlier_birth_line.is_some()
-                || self.birth_line != self.state_birth_line,
-            tip: node.session_tip().map_or(0, |t| t.blocks),
         }
     }
 
@@ -513,35 +505,27 @@ impl RestoreModel {
             return Ok(());
         };
         w.missing = Some("dismissed".to_owned());
-        let Some(set_id) = self.step5(node).set_id else {
-            return Ok(());
-        };
-        let Ok(ticket) = node.begin_job(refugium_node::job::JobKind::Run) else {
-            return Ok(());
-        };
-        let mut observe = self.observe_plan(node, false);
-        observe.only = true;
-        let call = self.check_call(ticket, super::run::wallet_name(&set_id), observe);
-        let done = super::run::run_watch(call, core, clock, &mut |_| {});
-        let observed = done.observed.clone();
-        let _ = done.finish(node);
-        self.apply_observed(node, observed);
+        if let Some(call) = self.check_call(node) {
+            let done = super::run::run_watch(call, core, clock, &mut |_| {});
+            self.finish_run(node, done);
+        }
         Ok(())
     }
 
-    /// MOH 5.3: "Scan again from block <floor>": a run that rescans the wallet from the floor.
+    /// MOH 5.3: "Scan again from block <floor>": a run that reads the chain again from
+    /// the floor.
     pub fn begin_scan_again_from_floor(
         &mut self,
         node: &mut refugium_node::node::Node,
     ) -> Result<super::run::RunCall, super::Gate> {
         let from = self.scan_floor(node);
-        let mut call = self.begin_scan_again(node)?;
+        let mut call = self.start_over(node)?;
         call.observe.rescan_from = Some(from);
         Ok(call)
     }
 
-    /// MOH 5.3: "Nothing is missing" as a run: the line goes at the press; the run only observes
-    /// the birth.
+    /// MOH 5.3: "Nothing is missing" as a run: the line goes at the press; the run only reads the
+    /// new blocks and observes the birth.
     pub fn begin_nothing_is_missing(
         &mut self,
         node: &mut refugium_node::node::Node,
@@ -552,13 +536,7 @@ impl RestoreModel {
         };
         let w = self.wallet_state.as_mut().ok_or_else(|| no.clone())?;
         w.missing = Some("dismissed".to_owned());
-        let set_id = self.step5(node).set_id.ok_or_else(|| no.clone())?;
-        let ticket = node
-            .begin_job(refugium_node::job::JobKind::Run)
-            .map_err(|_| no)?;
-        let mut observe = self.observe_plan(node, false);
-        observe.only = true;
-        Ok(self.check_call(ticket, super::run::wallet_name(&set_id), observe))
+        self.check_call(node).ok_or(no)
     }
 
     /// MOH 5.3: "Scan again from block <floor>" on this thread.

@@ -1,5 +1,5 @@
 //! "Node not reachable" and its reasons U1 to U7, and "Replies after Connect"
-//! (UI §4.2.1, rows R1 to R4, R6, R8 to R14): once a Connect has given
+//! (UI §4.2.1, rows R1 to R4, R8 to R14): once a Connect has given
 //! Synced, every reply to every call of every other job is classified here,
 //! the first matching row deciding.
 
@@ -122,9 +122,9 @@ impl Reason {
                  check that the port belongs to the node that wrote this cookie file, then press Connect.",
                 path.display()
             ),
-            Reason::U6 => wrap(
-                "Bitcoin Core has not loaded this Refugium's wallet: it has restarted".to_owned(),
-            ),
+            Reason::U6 => {
+                wrap("Refugium Wallet has not read this Refugium's payments yet".to_owned())
+            }
             Reason::U7 => {
                 wrap("Bitcoin Core has restarted since Refugium Wallet connected".to_owned())
             }
@@ -153,8 +153,6 @@ pub enum Reply {
         /// The row's reason.
         reason: Reason,
     },
-    /// Row R6: `loadwallet`'s -35 in a run; the run goes on at item 4.
-    GoOnAtItem4,
     /// Row R8: a run's call refused; the run ends in Core refused.
     CoreRefused {
         /// The call.
@@ -190,7 +188,7 @@ pub enum Reply {
 impl Reply {
     /// Whether this reply ends the job that got it.
     pub fn ends_job(&self) -> bool {
-        !matches!(self, Reply::GoOnAtItem4 | Reply::Used)
+        !matches!(self, Reply::Used)
     }
 
     /// The text shown for it, if it has one of its own.
@@ -200,9 +198,9 @@ impl Reply {
             Reply::CoreRefused { method, message } => {
                 Some(format!("Bitcoin Core refused {}: {message}", method.name()))
             }
-            Reply::NotBuilt { message } => Some(format!("Bitcoin Core refused: {message}")),
+            Reply::NotBuilt { message } => Some(format!("The payment was not built: {message}")),
             Reply::JobError { text, .. } | Reply::TipCheckFailed { text, .. } => Some(text.clone()),
-            Reply::GoOnAtItem4 | Reply::Used => None,
+            Reply::Used => None,
         }
     }
 }
@@ -269,7 +267,7 @@ pub struct CallContext<'a> {
 }
 
 /// Classify one reply by "Replies after Connect": the first row that matches
-/// decides (R12, R13, R1, R2, R3, R4, R6, R8, R9, R10, R14, R11).
+/// decides (R12, R13, R1, R2, R3, R4, R8, R9, R10, R14, R11).
 pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -> Reply {
     classify_with_tip(ctx, result, clock).0
 }
@@ -297,20 +295,9 @@ pub(crate) fn classify_with_tip(
         Err(Failure::Rpc { code: -28, message }) => unreachable(Reason::U4 {
             message: message.clone(),
         }),
-        // A run trying to load N can get -18 when Core cannot load that wallet.
-        // Preserve the refusal in R8 instead of claiming that Core restarted.
-        Err(Failure::Rpc { code: -18, .. })
-            if ctx.kind != JobKind::Run || ctx.method != Method::LoadWallet =>
-        {
-            unreachable(Reason::U6)
-        }
+        Err(Failure::Rpc { code: -18, .. }) => unreachable(Reason::U6),
         Err(Failure::NoReply) => unreachable(Reason::U2 { port: ctx.port }),
         Err(Failure::Http { status: 503 }) => unreachable(Reason::U3),
-        Err(Failure::Rpc { code: -35, .. })
-            if ctx.kind == JobKind::Run && ctx.method == Method::LoadWallet =>
-        {
-            Reply::GoOnAtItem4
-        }
         Err(f) if ctx.kind == JobKind::Run => Reply::CoreRefused {
             method: ctx.method,
             message: message_of(f),

@@ -1021,9 +1021,6 @@ pub(crate) fn fund_set(
     .map_err(part)
 }
 
-/// The first Bitcoin Core whose `walletcreatefundedpsbt` takes `psbt_version` (32.0).
-const CORE_PSBT_VERSION_PARAM: u64 = 320_000;
-
 pub(super) fn funding_input(o: &Unspent, rest: Option<u32>, tap: Option<Weights>) -> Value {
     let mut input = json!({"txid":o.txid,"vout":o.vout});
     if let Some(w) = rest {
@@ -1075,11 +1072,6 @@ fn fund(
     params.insert("locktime".into(), json!(locks.height));
     params.insert("options".into(), Value::Object(options));
     params.insert("bip32derivs".into(), json!(true));
-    // Core 32 makes a version 2 PSBT unless asked; `Psbt` reads version 0 only. An older Core has
-    // no such parameter and refuses a call that names it.
-    if job.version().is_some_and(|v| v >= CORE_PSBT_VERSION_PARAM) {
-        params.insert("psbt_version".into(), json!(0));
-    }
     let raw = job
         .call_named(n, Method::WalletCreateFundedPsbt, params)
         .map_err(|_| Stop::Reply)?;

@@ -52,7 +52,6 @@ impl Core for Signet {
                 }
                 v
             }
-            Method::ListWallets => json!([]),
             Method::GetBlockHash if params == [json!(0)] => json!(GENESIS),
             Method::GetBlockHash if params == [json!(1)] => json!(self.block_1),
             _ => return Err(Failure::NoReply),

@@ -10,7 +10,7 @@ use std::path::Path;
 
 use super::file::{SaveServices, finish_rename, tmp_path, write_tmp};
 use super::model::typed_path;
-use crate::restore::scan_record::{ConfigOs, config_dir};
+use crate::restore::config_dir::{ConfigOs, config_dir};
 
 /// The settings file's name in the app-data folder.
 const FILE: &str = "last-save-path";

@@ -4837,7 +4837,7 @@ impl CreateModel {
                 reason: None,
             };
         }
-        if let Some(line) = texts::job_line_on_create(node, self.finish_holds) {
+        if let Some(line) = node.job_line() {
             return Gate::off(line);
         }
         if node.state() != &NodeState::Synced {

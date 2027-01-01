@@ -886,7 +886,7 @@ impl RestoreModel {
 
     /// MOH K1 for a restored wallet: the "Wallet restore page" of exactly the codes read at R3,
     /// numbered as a created wallet's page is, code 1 from the wallet's state, else the read
-    /// code 1, else its `unknown yet` form with the Core wallet's name; `None` until every
+    /// code 1, else its `unknown yet` form with `watch-<set id first 8>`; `None` until every
     /// code of the page is read and the check gave the set id.
     pub fn restored_page(&self, node: &Node) -> Option<state::RestoredPage> {
         let kit = Kit::from_fields(self).ok()?;

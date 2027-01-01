@@ -6752,45 +6752,12 @@ fn f10_imported_at(r: &refugium_view::create::sitting::ChainRef) -> CreateModel 
     ex.m
 }
 
-/// Create's finish, then Restore's Check and Watch on a node at `tip_blocks`; the objects of
-/// every `importdescriptors` call.
-fn f10_finish_imports(m: &CreateModel, tip_blocks: u64) -> Vec<serde_json::Value> {
-    f10_finish_run(m, tip_blocks, false).0
-}
-
-/// As `f10_finish_imports`; `found`: the import finds a transaction, so item 7 runs one pass.
-/// Gives the import objects and each `rescanblockchain` call's params.
-fn f10_finish_run(
-    m: &CreateModel,
-    tip_blocks: u64,
-    found: bool,
-) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
-    f10_finish_run_as(m, tip_blocks, found, false)
-}
-
-/// As `f10_finish_run`; `released`: the holder releases the held inputs, then types the same
-/// inputs in again, so Restore runs them as the holder's own.
-fn f10_finish_run_as(
-    m: &CreateModel,
-    tip_blocks: u64,
-    found: bool,
-    released: bool,
-) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
-    f10_at_processed(m, tip_blocks, found, released, tip_blocks, false)
-}
-
-fn f10_at_processed(
-    m: &CreateModel,
-    tip_blocks: u64,
-    found: bool,
-    released: bool,
-    processed: u64,
-    check_parked: bool,
-) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
-    use refugium_node::fake::Event;
+/// Create's finish, then Restore's Check and Watch on a node at `tip`: the first block that the
+/// reading asks for, 0 for the whole chain. `released`: the holder releases the held inputs, then
+/// types the same inputs in again, so Restore runs them as the holder's own.
+fn f10_start(m: &CreateModel, tip_blocks: u64, released: bool) -> u64 {
     use serde_json::json;
     let src = m.finish_source().unwrap();
-    let n = format!("watch-{}", &src.set_id[..8]);
     let held = refugium_view::create::finish::held_inputs(&src).unwrap();
     let mut r = refugium_view::restore::RestoreModel::new();
     let typed = (
@@ -6816,6 +6783,7 @@ fn f10_at_processed(
     }
     let info = json!({
         "chain": "signet", "blocks": tip_blocks, "headers": tip_blocks, "time": NOW,
+        "bestblockhash": format!("{tip_blocks:064x}"),
         "mediantime": NOW - 300, "initialblockdownload": false,
         "pruned": false, "signet_challenge": "512103ad",
     });
@@ -6824,7 +6792,7 @@ fn f10_at_processed(
     node.connect_with(&sc.factory(), &FixedClock(NOW), &cookie)
         .unwrap();
     assert_eq!(node.state(), &NodeState::Synced);
-    sc.reply(Method::GetBlockchainInfo, info);
+    sc.reply(Method::GetBlockchainInfo, info.clone());
     let mut core = sc.clone();
     std::thread::scope(|s| {
         std::thread::Builder::new()
@@ -6848,33 +6816,19 @@ fn f10_at_processed(
         "{:?}",
         r.step5(&node).state
     );
-    let wi = json!({
-        "walletname": n, "private_keys_enabled": false, "descriptors": true,
-        "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": "00", "height": processed },
+    // Bitcoin Core gives no answer to the reading's first question for blocks.
+    sc.chain(refugium_node::fake::FakeChain {
+        tip: tip_blocks,
+        fork: None,
+        time: NOW,
+        events: Vec::new(),
+        derive: std::sync::Arc::new(f10_address),
     });
-    sc.reply(Method::ListWallets, json!([n]));
-    sc.reply(Method::GetWalletInfo, wi.clone());
-    sc.reply(Method::GetWalletInfo, wi.clone());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": n, "descriptors": [] }),
+    sc.reply(Method::GetBlockchainInfo, info);
+    sc.fail(
+        Method::GetDescriptorActivity,
+        refugium_node::core::Failure::NoReply,
     );
-    sc.reply(Method::GetWalletInfo, wi.clone());
-    let ok: Vec<serde_json::Value> = (0..64).map(|_| json!({ "success": true })).collect();
-    sc.reply(Method::ImportDescriptors, serde_json::Value::Array(ok));
-    if found {
-        let mut w1 = wi.clone();
-        w1["txcount"] = json!(1);
-        sc.reply(Method::GetWalletInfo, w1.clone());
-        sc.reply(
-            Method::RescanBlockchain,
-            json!({ "start_height": 0, "stop_height": tip_blocks }),
-        );
-        sc.reply(Method::GetWalletInfo, w1);
-    } else {
-        sc.reply(Method::GetWalletInfo, wi);
-    }
     let mut core = sc.clone();
     r.watch(
         &mut node,
@@ -6883,43 +6837,30 @@ fn f10_at_processed(
         std::time::Duration::ZERO,
     )
     .unwrap();
-    if check_parked {
-        assert_eq!(
-            r.step6(&node, std::time::Duration::ZERO).state,
-            refugium_view::restore::Step6State::Watching
-        );
-        assert!(
-            r.watching_set_id(&node, std::time::Duration::ZERO)
-                .is_none()
-        );
-    }
-    let rescans: Vec<Vec<serde_json::Value>> = sc
-        .events()
-        .into_iter()
-        .filter_map(|e| match e {
-            Event::Call {
-                method: Method::RescanBlockchain,
-                params,
-                ..
-            } => Some(params),
-            _ => None,
-        })
-        .collect();
-    let objects: Vec<serde_json::Value> = sc
-        .events()
-        .into_iter()
-        .filter_map(|e| match e {
-            Event::Call {
-                method: Method::ImportDescriptors,
-                params,
-                ..
-            } => Some(params),
-            _ => None,
-        })
-        .flat_map(|p| p[0].as_array().cloned().unwrap_or_default())
-        .collect();
-    assert!(!objects.is_empty(), "the run imported nothing");
-    (objects, rescans)
+    let asked = sc.events().into_iter().find_map(|e| match e {
+        refugium_node::fake::Event::Call {
+            method: Method::GetDescriptorActivity,
+            params,
+            ..
+        } => params[0][0].as_str().map(str::to_owned),
+        _ => None,
+    });
+    // Block 1, the first that can pay anyone, has the hash that every signet has: it does not fit
+    // in 64 bits.
+    u64::from_str_radix(&asked.expect("the reading started"), 16).unwrap_or(0)
+}
+
+/// The address of `descriptor` at `index`, as Bitcoin Core derives it.
+fn f10_address(descriptor: &str, index: u32) -> String {
+    use miniscript::{Descriptor, DescriptorPublicKey, bitcoin};
+    descriptor
+        .parse::<Descriptor<DescriptorPublicKey>>()
+        .unwrap()
+        .derive_at_index(index)
+        .unwrap()
+        .address(bitcoin::Network::Signet)
+        .unwrap()
+        .to_string()
 }
 
 const ARCH_REF: Tip = Tip {
@@ -6928,23 +6869,15 @@ const ARCH_REF: Tip = Tip {
 };
 
 /// F10 (Brian 2026-12-11): every seed born in this sitting, the approval's reference read from
-/// the node: the import scans from that reference less one day, not from the genesis block.
+/// the node: the reading starts 144 blocks before that reference, not from the genesis block.
 #[test]
-fn f10_born_in_sitting_import_starts_at_the_approval() {
+fn f10_born_in_sitting_reading_starts_at_the_approval() {
     let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
         tip: ARCH_REF,
         node: Some(ARCH_REF),
         typing_confirmed: false,
     });
-    let stamps: Vec<serde_json::Value> = f10_finish_imports(&m, 200010)
-        .iter()
-        .map(|o| o["timestamp"].clone())
-        .collect();
-    let want = serde_json::json!(NOW - 600 - 86_400);
-    assert!(
-        stamps.iter().all(|t| *t == want),
-        "import timestamps {stamps:?}, want every one {want}"
-    );
+    assert_eq!(f10_start(&m, 200010, false), 200_000 - 144);
 }
 
 /// F10: a typed reference with no node fact is not a fact the wallet holds: a full scan.
@@ -6955,14 +6888,7 @@ fn f10_typed_reference_scans_the_whole_chain() {
         node: None,
         typing_confirmed: false,
     });
-    let stamps: Vec<serde_json::Value> = f10_finish_imports(&m, 200010)
-        .iter()
-        .map(|o| o["timestamp"].clone())
-        .collect();
-    assert!(
-        stamps.iter().all(|t| *t == serde_json::json!(0)),
-        "import timestamps {stamps:?}, want every one 0"
-    );
+    assert_eq!(f10_start(&m, 200010, false), 0);
 }
 
 /// F10: the reference ahead of the node's tip (another node, or one behind): a full scan.
@@ -6973,30 +6899,7 @@ fn f10_reference_past_the_tip_scans_the_whole_chain() {
         node: Some(ARCH_REF),
         typing_confirmed: false,
     });
-    let stamps: Vec<serde_json::Value> = f10_finish_imports(&m, 199_990)
-        .iter()
-        .map(|o| o["timestamp"].clone())
-        .collect();
-    assert!(
-        stamps.iter().all(|t| *t == serde_json::json!(0)),
-        "import timestamps {stamps:?}, want every one 0"
-    );
-}
-
-/// F10: item 7's pass after a born-in-sitting import starts at the approval's height less 144.
-#[test]
-fn f10_born_in_sitting_pass_starts_at_the_approval() {
-    let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
-        tip: ARCH_REF,
-        node: Some(ARCH_REF),
-        typing_confirmed: false,
-    });
-    let (_, rescans) = f10_finish_run(&m, 200010, true);
-    assert_eq!(
-        rescans,
-        vec![vec![serde_json::json!(200000 - 144)]],
-        "one pass, from the approval's height less 144"
-    );
+    assert_eq!(f10_start(&m, 199_990, false), 0);
 }
 
 /// A Brought seed (Carol, heir1, `make existing`), every other seed drawn: never born in the sitting.
@@ -7037,14 +6940,7 @@ fn f10r_brought_seed_scans_the_whole_chain() {
         None,
         "a brought seed is never born in the sitting"
     );
-    let stamps: Vec<serde_json::Value> = f10_finish_imports(&ex.m, 200010)
-        .iter()
-        .map(|o| o["timestamp"].clone())
-        .collect();
-    assert!(
-        stamps.iter().all(|t| *t == serde_json::json!(0)),
-        "import timestamps {stamps:?}, want every one 0"
-    );
+    assert_eq!(f10_start(&ex.m, 200010, false), 0);
 }
 
 /// As `f10_imported_at`, for a model `prep` has set up (it starts as `example()`, grown seeds
@@ -7103,13 +6999,6 @@ const ARCH_REF_F10: Tip = Tip {
     mediantime: NOW - 600,
 };
 
-fn f10_stamps(m: &CreateModel, tip: u64) -> Vec<serde_json::Value> {
-    f10_finish_imports(m, tip)
-        .iter()
-        .map(|o| o["timestamp"].clone())
-        .collect()
-}
-
 /// F10: a seed its holder brought was not born in the sitting: a full scan.
 #[test]
 fn f10_brought_seed_scans_the_whole_chain() {
@@ -7124,11 +7013,7 @@ fn f10_brought_seed_scans_the_whole_chain() {
         &[("heir1", 'K')],
     );
     assert!(m.born_in_sitting().is_none());
-    assert!(
-        f10_stamps(&m, 200010)
-            .iter()
-            .all(|t| *t == serde_json::json!(0))
-    );
+    assert_eq!(f10_start(&m, 200010, false), 0);
 }
 
 /// F10: seeds grown from the root are born in the sitting too: the start still applies.
@@ -7136,16 +7021,14 @@ fn f10_brought_seed_scans_the_whole_chain() {
 fn f10_grown_seeds_start_at_the_approval() {
     let m = f10_imported_with(&f10_ref_node(), |_| {}, &[]);
     assert!(m.born_in_sitting().is_some());
-    let want = serde_json::json!(NOW - 600 - 86_400);
-    assert!(f10_stamps(&m, 200010).iter().all(|t| *t == want));
+    assert_eq!(f10_start(&m, 200010, false), 200_000 - 144);
 }
 
 /// F10: the node's tip equal to the approval's reference is not "past the tip".
 #[test]
 fn f10_reference_at_the_tip_starts_at_the_approval() {
     let m = f10_imported_at(&f10_ref_node());
-    let want = serde_json::json!(NOW - 600 - 86_400);
-    assert!(f10_stamps(&m, 200000).iter().all(|t| *t == want));
+    assert_eq!(f10_start(&m, 200000, false), 200_000 - 144);
 }
 
 /// F10: a reference near the genesis block saturates at 0, never wraps.
@@ -7163,30 +7046,16 @@ fn f10_reference_near_genesis_saturates_at_zero() {
         typing_confirmed: false,
     };
     let m = f10_imported_at(&r);
-    assert!(
-        f10_stamps(&m, 120)
-            .iter()
-            .all(|t| *t == serde_json::json!(NOW - 600 - 86_400))
-    );
-    let (_, rescans) = f10_finish_run(&m, 120, true);
-    assert_eq!(rescans, vec![vec![serde_json::json!(0)]]);
+    assert_eq!(f10_start(&m, 120, false), 0);
 }
 
-/// F10: a born finish, released and run as a Restore, scans the whole chain (timestamp 0).
+/// F10: a born finish, released and run as a Restore, reads the chain as a Restore does: from the
+/// floor, which is above this node's last block here.
 #[test]
 fn f10_released_finish_restores_with_a_full_scan() {
     let m = f10_imported_at(&f10_ref_node());
-    let want = serde_json::json!(NOW - 600 - 86_400);
-    assert!(
-        f10_stamps(&m, 200010).iter().all(|t| *t == want),
-        "held: born start"
-    );
-    let (objects, _) = f10_finish_run_as(&m, 200010, false, true);
-    let stamps: Vec<serde_json::Value> = objects.iter().map(|o| o["timestamp"].clone()).collect();
-    assert!(
-        stamps.iter().all(|t| *t == serde_json::json!(0)),
-        "import timestamps {stamps:?}, want every one 0"
-    );
+    assert_eq!(f10_start(&m, 200010, false), 200_000 - 144, "held");
+    assert_eq!(f10_start(&m, 200010, true), 0, "released");
 }
 
 /// W2-28 item 4 (architect 2026-12-11): an edit after the approval keeps it, but while the
@@ -7518,7 +7387,7 @@ fn printed_banner_separates_both_public_items() {
 
 #[test]
 fn f10_equal_height_compares_median_time() {
-    for (delta, expected) in [(0, NOW - 300 - 86_400), (1, 0)] {
+    for (delta, expected) in [(0, 200_000 - 144), (1, 0)] {
         let tip = Tip {
             blocks: 200_000,
             mediantime: NOW - 300 + delta,
@@ -7528,24 +7397,7 @@ fn f10_equal_height_compares_median_time() {
             node: Some(tip),
             typing_confirmed: false,
         });
-        let stamps = f10_stamps(&m, tip.blocks);
-        assert!(!stamps.is_empty());
-        assert!(
-            stamps.iter().all(|t| *t == serde_json::json!(expected)),
-            "{delta} {stamps:?}"
-        );
-    }
-}
-
-#[test]
-fn f10_scan_start_must_have_been_processed() {
-    let m = f10_imported_at(&f10_ref_node());
-    for (processed, start) in [
-        (199_855, vec![]),
-        (199_856, vec![serde_json::json!(199_856)]),
-    ] {
-        let (_, rescans) = f10_at_processed(&m, 200_010, true, false, processed, true);
-        assert_eq!(rescans, vec![start]);
+        assert_eq!(f10_start(&m, tip.blocks, false), expected, "{delta}");
     }
 }
 

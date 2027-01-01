@@ -82,7 +82,7 @@ fn rpc_body_read_at_http_404() {
     let mut c = HttpCore::new(&connect_values(s.port(), &path));
     c.read_cookie().unwrap();
     assert_eq!(
-        c.listwallets().unwrap_err(),
+        c.getblockchaininfo().unwrap_err(),
         Failure::Rpc {
             code: -32601,
             message: "Method not found".into()

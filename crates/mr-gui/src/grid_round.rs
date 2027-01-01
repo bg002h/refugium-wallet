@@ -84,7 +84,7 @@ pub(crate) fn settings_dir() -> Option<std::path::PathBuf> {
     if let Some(d) = DIR.with(|d| d.borrow().clone()) {
         return d;
     }
-    use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+    use refugium_view::restore::config_dir::{ConfigEnv, ConfigOs, config_dir};
     config_dir(ConfigOs::this(), &ConfigEnv::from_process())
 }
 

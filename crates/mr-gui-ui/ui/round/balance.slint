@@ -97,9 +97,6 @@ export global BalanceBridge {
     in property <[string]> unplaced-lines;
     in property <string> core-line;
     in property <string> read-line;
-    // §12.2 "The offer note" (rescan ruling 2026-10-21): on Balance,
-    // Receive and Send while step 6 offers a rescan; empty otherwise.
-    in property <string> offer-note;
     // The dashboard's total line (T-DB-02, T-DB-03) and the panel's T-EN-02
     // button (empty: none).
     in property <string> total-line;
@@ -340,7 +337,6 @@ export component BalanceScreen inherits RoundPage {
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
         if !GridBridge.shown || (Theme.map && !Theme.station-map): BalanceHeader { inline-actions: root.available >= 1100px; }
-        if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         // D2 (boards win): with no read, the panel's text and its buttons stand in one card headed
         // "Your refuges on one time line"; node synced, Recheck balance is there too (frames 4 and 5).
         if !BalanceBridge.has-sums: PanelCard {

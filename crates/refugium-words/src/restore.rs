@@ -13,8 +13,7 @@ pub const PLATE_LABEL: &str = "Key plate";
 pub const SEAT_CHECK_LABEL: &str = "Seat check";
 
 /// Step 6's intro, as board D7 draws it (Brian 11-22: board-only texts are adopted).
-pub const STEP6_INTRO: &str =
-    "Bitcoin Core watches this Refugium's wallet. Its amounts and addresses show on the dashboard.";
+pub const STEP6_INTRO: &str = "Refugium Wallet asks your Bitcoin Core for this Refugium's payments. It makes no wallet there and keeps what it finds in your save file only.";
 
 /// §12.1 step 4's intro (walk item 27).
 pub const SEAT_CHECK_INTRO: &str = "A seat check is a value mr printed in the kit notes when this Refugium was minted. Given here, it lets mr confirm that the key plates you typed carry the keys this Refugium was minted with. Seat checks are optional: without them Check still runs, and if nothing ties every seat's key to this wallet it says so in amber, and Receive can refuse to give an address until you add them. Your kit notes print one line for each seat check, with a value such as `--seat-check 52f7710e:@0=sc:c0f3-…`. Paste that line, or only its value, into its own entry; use Add another for the next one.";
@@ -135,42 +134,37 @@ pub const CHECK_WAITS_CARD: &str =
 /// (rw-walkd-open-in-restore-no-plates).
 pub const EXPORT_WAITS_KEYS: &str = "To watch this wallet, type or paste the key plates' mk1 strings at step 3, then run Check again.";
 
-/// §12.1 item 3: the wallet-file screen, before the session's first creation.
-pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every public key, address, balance and transaction of this Refugium, unencrypted.";
-
-/// §12.1 item 3 [W3b]: the wallet-file screen's next step.
-pub const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
-
 /// §12.1 step 6 [W3b]: under Continue while it is disabled.
-pub const CONTINUE_WAITS: &str =
-    "Open your Refugium works once Bitcoin Core is watching this Refugium.";
+pub const CONTINUE_WAITS: &str = "Open your Refugium works once the chain has been read.";
 
-/// §12.1 item 3 (row E7).
-pub const CREATE_WALLET_LABEL: &str = "Create the wallet";
-
-/// §12.1 item 4: the state Wallet unusable.
-pub fn wallet_unusable_text(n: &str) -> String {
-    format!(
-        "Your node has a wallet named {n} that is not a watch-only descriptor wallet. Refugium Wallet will not use it; rename or unload it in Bitcoin Core."
-    )
+/// SPEC_no_trace 4.6: step 6 while blocks are read.
+pub const READING_TEXT: &str = "Bitcoin Core is reading the chain for this Refugium's payments. Amounts and addresses show when it ends.";
+/// SPEC_no_trace 4.6: step 6 before the first block, when it takes more than a moment.
+pub const DERIVING_TEXT: &str = "Refugium Wallet is working out this Refugium's addresses.";
+/// SPEC_no_trace 4.6: how far the reading is.
+pub fn reading_line(height: impl std::fmt::Display, tip: impl std::fmt::Display) -> String {
+    format!("Block {height} of {tip}.")
 }
-
-/// §12.1 item 5: the state Scanning, `p` the progress times 100, rounded down.
-pub fn scanning_text(p: u32) -> String {
-    format!(
-        "Bitcoin Core is already scanning the chain for this Refugium's wallet (not started by this run): {p} %. Press Check again when it has finished."
-    )
+/// SPEC_no_trace 4.6: the state Stopped.
+pub fn stopped_text_at(height: impl std::fmt::Display) -> String {
+    format!("You stopped the reading at block {height}. Press 'Go on' to read the rest.")
 }
-
-/// §12.1 item 5a, row E35: the offer's button.
-pub const RESCAN_LABEL: &str = "Rescan the chain";
-
-/// MOH 5.3: the rescan offer when Bitcoin Core holds the wallet, but scanned the chain for it only
-/// from a later time (`month`) than this restore's own start (`birth`).
-pub fn bitcoin_core_may_have_looked_only(month: &str, birth: &str) -> String {
-    format!(
-        "Bitcoin Core may have looked only from {month} on. If money seems to be missing, scan again from {birth}. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one."
-    )
+/// SPEC_no_trace 4.6: the state Stopped, with no block read.
+pub const STOPPED_BEFORE_THE_FIRST_BLOCK: &str =
+    "You stopped the reading before the first block. Press 'Go on' to start it.";
+/// SPEC_no_trace 4.6: Stopped's button.
+pub const GO_ON_LABEL: &str = "Go on";
+/// SPEC_no_trace 4.6: Watching's button.
+pub const READ_AGAIN_LABEL: &str = "Read the chain again";
+/// SPEC_no_trace 4.6: the line above it.
+pub const READ_AGAIN_NOTE: &str = "'Read the chain again' starts over, at the block where the first reading began. Amounts and addresses are hidden until it ends, which can take hours. Cancel does not bring them back.";
+/// SPEC_no_trace 4.6: the state AddressMismatch.
+pub const ADDRESS_MISMATCH_TEXT: &str = "Refugium Wallet and Bitcoin Core work out different addresses for this Refugium, so it shows no amounts and no addresses. This is a fault in one of the two programs. Do not send money to this Refugium until it is found.";
+/// SPEC_no_trace 4.6: at Watching, above the 2,000 payments the save file keeps.
+pub const TOO_MANY_PAYMENTS: &str = "This Refugium has more payments than the save file can keep, so each opening reads the chain again.";
+/// SPEC_no_trace 4.6: a reading that could not end, with the reason.
+pub fn stopped_reading(why: &str) -> String {
+    format!("Refugium Wallet stopped reading: {why}.")
 }
 
 /// The card field after another card was typed over an opened wallet's: that wallet's birth, name
@@ -179,55 +173,11 @@ pub fn another_card_open_the_file_again(name: &str) -> String {
     format!("Another card: open the file again to go back to {name}.")
 }
 
-/// §12.2 "The offer note": Balance, Receive and Send while the offer stands
-/// (amber; rescan ruling 2026-10-21, wording ratified, Brian 2026-10-21
-/// ratification batch).
-pub const OFFER_NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
-
-/// [`OFFER_NOTE`] when the offer stands because Bitcoin Core's own scan of the wallet began only
-/// in `month`, later than this restore's start.
-pub fn offer_note_looked_only_from(month: &str) -> String {
-    format!(
-        "Bitcoin Core may have looked only from {month} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan."
-    )
-}
-
-/// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
-/// record's pending line could not be written or read back, so no scan
-/// started (wording ratified, Brian 2026-10-21 ratification batch). `path` is the record file's, `reason` the
-/// OS error's text or the read-back's.
-pub fn record_unwritable_text(path: &str, reason: &str) -> String {
-    format!(
-        "Refugium Wallet could not write its scan record, {path}: {reason}. It did not start the scan: without that record, a scan cut short could later count as finished. Free space on that disk, or make that folder writable for your user account, then try again."
-    )
-}
-
-/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch):
-/// step 6's button while a scan
-/// record write waits for the lock.
+/// Step 6's button while a run is in progress.
 pub const CANCEL_LABEL: &str = "Cancel";
 
-/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch):
-/// rows E38 and E39 after Cancel,
-/// `path` the record file's.
-pub fn record_cancelled_text(path: &str) -> String {
-    format!(
-        "Refugium Wallet did not write its scan record, {path}: you cancelled the wait for its lock file. It did not start the scan: without that record, a scan cut short could later count as finished. Try again when the other Refugium Wallet has let go of the lock."
-    )
-}
-
-/// §12.1 item 6: while an import call runs.
-pub const IMPORTING_TEXT: &str =
-    "Bitcoin Core is importing this Refugium's descriptors and scanning the chain for them.";
-
-/// §12.1 item 6: shown before the first import call, Import failed's lead.
-pub const IMPORT_FAILED_TEXT: &str = "Bitcoin Core could not import a descriptor:";
-
-/// §12.1 item 7: each rescan pass.
-pub const SCANNING_AGAIN_TEXT: &str = "Bitcoin Core is scanning again: it found transactions.";
-
 /// The elapsed-time display's first line (MD24-2).
-pub const ELAPSED_LEAD: &str = "Core is scanning; this can take hours; keep Refugium Wallet open.";
+pub const ELAPSED_LEAD: &str = "The first reading can take hours. Keep Refugium Wallet open.";
 
 /// The elapsed-time display's second line: whole hours, then the minutes
 /// past them with two digits, both rounded down.
@@ -236,14 +186,8 @@ pub fn elapsed_line(d: std::time::Duration) -> String {
     format!("Elapsed: {} h {:02} min", s / 3600, (s % 3600) / 60)
 }
 
-/// §12.1 row E6's buttons.
-pub const TRY_AGAIN_LABEL: &str = "Try again";
-
 /// §12.1 row E6 (Core refused).
 pub const RETRY_LABEL: &str = "Retry";
-
-/// §12.1 row E6 (Scanning).
-pub const CHECK_AGAIN_LABEL: &str = "Check again";
 
 /// §12.1 item 8: the state's name.
 pub const WATCHING: &str = "Watching";
@@ -605,70 +549,11 @@ pub fn scan_again_from_block(floor: impl std::fmt::Display) -> String {
 pub const NOTHING_IS_MISSING: &str = "Nothing is missing";
 
 // Words of refugium-view `restore/texts.rs` (Studio P0, B-18).
-pub const WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS: &str =
-    "When this run ended, this Refugium's watch wallet in Bitcoin Core held no transactions.";
-pub const WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS_2: &str =
-    "When this run ended, this Refugium's watch wallet in Bitcoin Core held 1 transaction.";
-pub fn when_this_run_ended_this_refugiums(p1: impl std::fmt::Display) -> String {
-    format!(
-        "When this run ended, this Refugium's watch wallet in Bitcoin Core held {} transactions.",
-        p1
-    )
+pub const THIS_REFUGIUM_HAS_NO_TRANSACTIONS: &str = "This Refugium has no transactions so far.";
+pub const THIS_REFUGIUM_HAS_1_TRANSACTION: &str = "This Refugium has 1 transaction.";
+pub fn this_refugium_has_transactions(n: impl std::fmt::Display) -> String {
+    format!("This Refugium has {n} transactions.")
 }
-pub const THE_LOCK_FILE_DOES_NOT_SAY: &str =
-    "The lock file does not say which process holds it (unknown holder).";
-pub fn the_lock_is_held_by_refugium(
-    p1: impl std::fmt::Display,
-    p2: impl std::fmt::Display,
-) -> String {
-    format!(
-        "The lock is held by Refugium Wallet process {} on this computer ({}), which is still running.",
-        p1, p2
-    )
-}
-pub fn the_lock_file_names_refugium_wallet(
-    p1: impl std::fmt::Display,
-    p2: impl std::fmt::Display,
-) -> String {
-    format!(
-        "The lock file names Refugium Wallet process {} on this computer ({}), which is no longer running, so another process holds the lock now.",
-        p1, p2
-    )
-}
-pub fn the_lock_is_held_by_refugium_2(
-    p1: impl std::fmt::Display,
-    p2: impl std::fmt::Display,
-) -> String {
-    format!(
-        "The lock is held by Refugium Wallet process {} on this computer ({}); Refugium Wallet cannot tell whether it is still running.",
-        p1, p2
-    )
-}
-pub fn the_lock_is_held_by_refugium_3(
-    p1: impl std::fmt::Display,
-    p2: impl std::fmt::Display,
-) -> String {
-    format!(
-        "The lock is held by Refugium Wallet process {} on another computer, {}; Refugium Wallet cannot check from here whether it is still running.",
-        p1, p2
-    )
-}
-pub fn another_refugium_wallet_is_writing_its(p1: impl std::fmt::Display) -> String {
-    format!(
-        "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock file, {}.",
-        p1
-    )
-}
-pub const CANCEL_STOPS_WAITING_AND_LEAVES_THE: &str =
-    "Cancel stops waiting and leaves the scan record as it is.";
-pub fn note_that_folder_is_on_a(fs: impl std::fmt::Display) -> String {
-    format!(
-        "Note: that folder is on a network file system ({fs}), and network-mounted folders \
-             often do not support file locks."
-    )
-}
-pub const NOTE_THE_FILE_SYSTEM_THAT_FOLDER: &str = "Note: the file system that folder is on could not provide a file \
-                              lock, which is common for network-mounted folders.";
 
 // A key from a signing device in Restore (kits slice 1 spec section 11).
 

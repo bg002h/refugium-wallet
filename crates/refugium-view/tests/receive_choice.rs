@@ -643,8 +643,7 @@ fn rc_tick_goes() {
     s.b.set_receive_ack(Some((0, 0, Kind::InsideLead)));
     s.sc.clear();
     check_fast(&mut s.m, &mut s.node, &s.sc);
-    script_watching_run(&s.sc);
-    watch(&mut s.m, &mut s.node, &s.sc);
+    watched(&mut s.m, &mut s.node);
     s.balance(1, 0);
     assert_eq!(s.b.receive_ack(), None);
 }

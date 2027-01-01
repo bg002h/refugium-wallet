@@ -1692,8 +1692,6 @@ fn refresh(app: &AppWindow, c: &Shared) {
             let v = model.balance(r, n, now);
             let sv = send.view(model, r, n, now);
             let av = action.view(model, r, n);
-            // §12.2 "The offer note" (rescan ruling 2026-10-21).
-            b.set_offer_note(r.offer_note(n).unwrap_or_default().into());
             b.set_refresh_enabled(v.refresh.enabled);
             // Not shown twice when it is the text in place of the amounts
             // (walk1 N-2).

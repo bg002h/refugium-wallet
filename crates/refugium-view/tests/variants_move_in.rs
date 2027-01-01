@@ -1752,7 +1752,7 @@ fn vmp_continue_off_reasons() {
 // ---- group D: Continue's Build job ----------------------------------------------------------
 
 const T_VM_34: &str = "Variant 1 holds no confirmed coins to move now. Press Recheck balance on the wallet screen to read again.";
-const T_VM_35: &str = "Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved.";
+const T_VM_35: &str = "Refugium Wallet built a transaction that does not match what this screen shows, so it did not keep it. Nothing was saved.";
 
 /// The two confirmed coins A (0.001) and B (0.0005) of variant 1.
 fn ab() -> Spec {
@@ -2231,7 +2231,10 @@ fn vm_core_refusal_shown() {
     f.go().unwrap();
     assert_eq!(
         f.view().result,
-        vec!["Bitcoin Core refused: The transaction amount is too small to pay the fee".to_owned()]
+        vec![
+            "The payment was not built: The transaction amount is too small to pay the fee"
+                .to_owned()
+        ]
     );
     assert_eq!(f.view().fee.text, "1.5", "the fee rate is kept");
     // Plan leg: a transport error on decodepsbt.

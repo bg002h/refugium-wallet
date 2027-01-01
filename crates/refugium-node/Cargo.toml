@@ -48,5 +48,3 @@ name = "regtest_node"
 required-features = ["test-regtest"]
 
 [dev-dependencies]
-# tests/checks.rs `check_9_pruned`: mr's line, read from mr-codec's export.
-mr-codec = { workspace = true }

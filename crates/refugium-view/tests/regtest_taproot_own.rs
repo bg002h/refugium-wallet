@@ -584,19 +584,10 @@ fn payment(
     assert_eq!(h > 0, reached && wait == 0 && heir, "{who}");
 
     // The coins: every one that has waited, and no other.
-    let list: Value = serde_json::from_str(&f.r.cli(&[
-        &format!(
-                "-rpcwallet={}",
-                serde_json::from_str::<Vec<String>>(&f.r.cli(&["listwallets"]))
-                    .unwrap()
-                    .iter()
-                    .find(|w| w.starts_with("watch-"))
-                    .unwrap()
-            ),
-        "listunspent",
-        "0",
-    ]))
-    .unwrap();
+    let watch = f.s.reference_wallet(&f.r);
+    let list: Value =
+        serde_json::from_str(&f.r.cli(&[&format!("-rpcwallet={watch}"), "listunspent", "0"]))
+            .unwrap();
     let own = {
         let i = p.at(f);
         [
@@ -680,9 +671,6 @@ fn payment(
         assert_eq!(seen.len(), p.seats, "{who}: every key is still in the PSBT");
     }
     // Nothing but the leaves is gone: ask Core again for the same payment.
-    let watch = f.r.cli(&["listwallets"]);
-    let watch: Vec<String> = serde_json::from_str(&watch).unwrap();
-    let watch = watch.iter().find(|w| w.starts_with("watch-")).unwrap();
     let mut same = false;
     let mut args = vec![format!("-rpcwallet={watch}")];
     // Core 32 makes a version 2 PSBT unless told otherwise: ask for what the wallet asked for.
@@ -1609,7 +1597,7 @@ fn regtest_tr_own_sweeps() {
         f.signer_for(keys, &format!("w{j}"), 2);
         signer(&f, &format!("v{j}"), &f.descs()[there].descriptor, keys);
     }
-    let watch = f.s.m.kept(&f.s.node).unwrap().wallet.clone();
+    let watch = f.s.reference_wallet(&f.r);
     let run = |f: &mut Fx, kind: ActionKind, to: &str, tag: &str| -> Option<String> {
         // The move-in takes the variant's coins, by the variant's own keys.
         let w = if matches!(kind, ActionKind::MoveIn { .. }) {
@@ -1778,7 +1766,7 @@ fn change_of(name: &str, template: &str) -> String {
     f.fund("0.00100000");
     f.mine(5);
     f.signer_for(&[1, 2], "s", 4);
-    let watch = f.s.m.kept(&f.s.node).unwrap().wallet.clone();
+    let watch = f.s.reference_wallet(&f.r);
     f.read();
     let number = |d: &str| {
         d.split("/*")
