@@ -1144,6 +1144,7 @@ fn create_cleared_notice_on_screen() {
     // Plane: a seed that takes another letter loses its key field, and the amber notice names it.
     let h = common::kept_create();
     let ben_seed = h.with_model(&app, |m| SeedId {
+        n: 1,
         person: m.people()[1],
         kind: SeedKind::Heir,
     });

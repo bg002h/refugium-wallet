@@ -379,7 +379,8 @@ fn random_way(d: &mut Dice, n: usize) -> Way {
     ][d.below(6)];
     match kind {
         "multisig" => {
-            let seats: Vec<usize> = (0..1 + d.below(5)).map(|_| d.below(n)).collect();
+            let mut seats: Vec<usize> = (0..1 + d.below(5)).map(|_| d.below(n)).collect();
+            seats.sort_unstable();
             // A third is everybody with every key, a third some seats with every key.
             let every: Vec<usize> = (0..n).collect();
             let (seats, keys) = match d.below(3) {
@@ -390,7 +391,8 @@ fn random_way(d: &mut Dice, n: usize) -> Way {
             multisig(&seats, u32::try_from(keys).unwrap())
         }
         "decaying" => {
-            let seats: Vec<usize> = (0..2 + d.below(4)).map(|_| d.below(n)).collect();
+            let mut seats: Vec<usize> = (0..2 + d.below(4)).map(|_| d.below(n)).collect();
+            seats.sort_unstable();
             let keys = 2 + d.below(seats.len() - 1);
             Way {
                 kind,

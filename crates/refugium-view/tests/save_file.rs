@@ -1929,7 +1929,7 @@ fn slp1_draft_schema_refusals() {
     // W2-15: schema 2 is the draft this build writes; a schema above 2 is refused.
     let mut m = owner_heir();
     assert!(m.from_draft(&bytes(&good)), "the draft as written loads");
-    assert_eq!(good["schema"], json!(5));
+    assert_eq!(good["schema"], json!(6));
     refused(&with("schema", json!(3)));
     refused(&with("schema", json!("2")));
     refused(&with("network", json!("mainnet")));
@@ -2140,9 +2140,9 @@ fn slp1_t14_no_create_draft() {
     assert!(!session.is_open());
     assert_eq!(session.save_line(create.has_input()), SaveLine::Nothing);
     assert_eq!(create.to_draft(), before);
-    // A file whose draft says schema 3 is RF-G9 (the model writes schema 5; schemas 1 to 4 are old).
+    // A file whose draft says schema 3 is RF-G9 (the model writes schema 6; schemas 1 to 5 are old).
     let mut v = json_of(&owner_heir().to_draft());
-    assert_eq!(v["schema"], json!(5));
+    assert_eq!(v["schema"], json!(6));
     v["schema"] = json!(3);
     let path = dir.join("future.dat");
     let rec = Record {
@@ -10324,16 +10324,16 @@ fn slx_save_file_marked_for_backup_exclusion() {
     );
 }
 
-// ---- RW-1 group A: draft schema 5 (spec 4.7) and the refusal of old drafts (RF-G9) ----------
+// ---- RW-1 group A: draft schema 6 (spec 4.7) and the refusal of old drafts (RF-G9) ----------
 
-/// 4.7 / SH-0: a Shape draft is schema 5 and round trips whole.
+/// 4.7 / SH-0: a Shape draft is schema 6 and round trips whole.
 #[test]
 fn sl_shape_draft_schema5_round_trips() {
     let m = bmo_full();
     let bytes = m.to_draft();
-    assert_eq!(CreateModel::draft_schema(&bytes), Some(5));
+    assert_eq!(CreateModel::draft_schema(&bytes), Some(6));
     let mut again = CreateModel::new();
-    assert!(again.from_draft(&bytes), "a schema 5 draft loads");
+    assert!(again.from_draft(&bytes), "a schema 6 draft loads");
     assert_eq!(
         again.to_draft(),
         bytes,
@@ -10343,7 +10343,7 @@ fn sl_shape_draft_schema5_round_trips() {
     assert_eq!(again.people(), m.people());
 }
 
-/// 4.7: a schema 5 draft has no record or first-word keys, and no seed is made elsewhere.
+/// 4.7: a schema 6 draft has no record or first-word keys, and no seed is made elsewhere.
 #[test]
 fn sl_draft_schema5_drops_record_and_first_word_keys() {
     // A Shape nobody has read a hand-back for: no key field holds a record (4.7).
@@ -10352,7 +10352,7 @@ fn sl_draft_schema5_drops_record_and_first_word_keys() {
         m.edit_key(s, "");
     }
     let v = json_of(&m.to_draft());
-    assert_eq!(v["schema"], json!(5));
+    assert_eq!(v["schema"], json!(6));
     for gone in ["first_words", "keys", "key_ids"] {
         assert!(v.get(gone).is_none(), "{gone} is still written");
     }
@@ -10362,7 +10362,7 @@ fn sl_draft_schema5_drops_record_and_first_word_keys() {
     assert!(!v.to_string().contains("elsewhere"));
 }
 
-/// Interim pin (RW-1, rw#279 s2 I2): after a hand-back filled the key fields, the schema 5 draft
+/// Interim pin (RW-1, rw#279 s2 I2): after a hand-back filled the key fields, the schema 6 draft
 /// still writes `keys` and `key_ids` (draft.rs, the block before `to_string`), so a reloaded
 /// card can still be minted. Delete this test and that block together when RW-2 removes the
 /// Mint-page keys; the removal then fails here, loudly.
@@ -10372,13 +10372,13 @@ fn sl_draft_schema5_keeps_handback_keys_interim() {
     m.type_keys_by_hand();
     m.edit_key(0, support::REC0);
     let v = json_of(&m.to_draft());
-    assert_eq!(v["schema"], json!(5));
+    assert_eq!(v["schema"], json!(6));
     assert!(v.get("keys").is_some(), "keys is not written");
     assert!(v.get("key_ids").is_some(), "key_ids is not written");
     assert_eq!(v["keys"][0], json!(support::REC0));
 }
 
-/// SH-0 / RF-G9 (D15): a draft of schema 1 to 4 is not loaded; the dialog says RF-G9 and the
+/// SH-0 / RF-G9 (D15): a draft of schema 1 to 5 is not loaded; the dialog says RF-G9 and the
 /// file's bytes are the same after.
 #[test]
 fn sl_old_create_draft_refused_with_text() {
@@ -10386,7 +10386,7 @@ fn sl_old_create_draft_refused_with_text() {
     assert!(texts::RF_G9.ends_with("and delete every photo of it."));
     let dir = scratch("rf-g9");
     let svc = std_p1b(&dir);
-    for schema in 1..=4u64 {
+    for schema in 1..=5u64 {
         let mut v = json_of(&bmo_full().to_draft());
         v["schema"] = json!(schema);
         let path = dir.join(format!("old{schema}.dat"));
@@ -10415,6 +10415,15 @@ fn sl_old_create_draft_refused_with_text() {
 /// the same after.
 #[test]
 fn sl_old_finished_setup_shows_keep_plates() {
+    old_finished_setup(3);
+}
+
+#[test]
+fn skp_previous_setup_offers_restore() {
+    old_finished_setup(5);
+}
+
+fn old_finished_setup(schema: u64) {
     assert!(texts::RF_G9B.starts_with("This Refugium was set up by an earlier version"));
     assert!(texts::RF_G9B.ends_with("open it in Restore to watch it."));
     let mut m = example();
@@ -10427,7 +10436,7 @@ fn sl_old_finished_setup_shows_keep_plates() {
         .filter(|r| r.kind == KIND_CREATE_DRAFT)
     {
         let mut v: Value = serde_json::from_slice(&r.data).unwrap();
-        v["schema"] = json!(3);
+        v["schema"] = json!(schema);
         r.data = v.to_string().into_bytes();
     }
     let old = path.with_file_name("old-setup.dat");
@@ -10554,7 +10563,7 @@ fn slp1_draft_roundtrip() {
             .expect("a draft record");
         assert_eq!(rec.tier, 2);
         assert_eq!(rec.data, m.to_draft());
-        assert_eq!(json_of(&rec.data)["schema"], json!(5));
+        assert_eq!(json_of(&rec.data)["schema"], json!(6));
         assert_eq!(json_of(&rec.data)["network"], json!("signet"));
         drop(f);
         let loaded = roundtrip(&m);
@@ -10650,7 +10659,7 @@ fn slp1_draft_fields_accounted() {
     ]);
     let letters = set_of(&["held"]);
     let held = set_of(&["seed", "letter"]);
-    let seed = set_of(&["person", "kind"]);
+    let seed = set_of(&["person", "kind", "n"]);
     for m in [example(), bmo_full()] {
         let v = json_of(&m.to_draft());
         let mut want = top.clone();
@@ -12515,4 +12524,118 @@ fn lw_reopened_minted_check() {
         result.heading,
         "All checks pass. This Refugium is minted; its cards are made."
     );
+}
+
+fn skp_draft_model() -> CreateModel {
+    use refugium_view::create::menu::seeds::Make;
+    let mut m = CreateModel::new();
+    m.set_now(1_790_986_000);
+    let b = m.people()[0];
+    m.set_person_name(b, "Brian");
+    let a = m.add_person();
+    m.set_person_name(a, "Anna");
+    m.tick_role(a, Role::Cosigner, true);
+    let r = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(r, "Savings");
+    m.open_picker(r);
+    m.picker_tick(b, true);
+    m.picker_set_keys(b, 2);
+    m.picker_tick(a, true);
+    m.picker_choose(PathKind::Multisig);
+    m.picker_add().unwrap();
+    let seeds = m.build_seeds();
+    assert!(m.set_seed_letter(seeds[1], 'M'));
+    m.set_seed_make(seeds[0], Make::Grown);
+    m
+}
+
+#[test]
+fn skp_draft() {
+    let m = skp_draft_model();
+    let loaded = roundtrip(&m);
+    assert_eq!(loaded.seat_seeds(), m.seat_seeds());
+    for s in m.build_seeds() {
+        assert_eq!(loaded.seed_letter(s), m.seed_letter(s));
+        assert_eq!(loaded.seed_make(s), m.seed_make(s));
+    }
+    let draft = json_of(&m.to_draft());
+    assert_eq!(
+        draft["plane"]["refuges"][0]["paths"][0]["people"],
+        json!([0, 0, 1])
+    );
+    let held = draft["letters"]["held"].as_array().unwrap();
+    assert_eq!(held.len(), 3);
+    for slot in held {
+        let seed = &slot["seed"];
+        assert_eq!(
+            seed["n"],
+            if slot["letter"] == "M" {
+                json!(2)
+            } else {
+                json!(1)
+            }
+        );
+    }
+    let refuse = |v: Value| {
+        let mut dest = owner_heir();
+        let original = dest.to_draft();
+        assert!(!dest.from_draft(&serde_json::to_vec(&v).unwrap()));
+        assert_eq!(dest.to_draft(), original);
+    };
+    for (kind, ids) in [
+        ("multisig", json!([0, 1, 0])),
+        ("primary_heir", json!([1, 1])),
+        ("multisig", json!([])),
+    ] {
+        let mut bad = draft.clone();
+        let path = &mut bad["plane"]["refuges"][0]["paths"][0];
+        path["people"] = ids;
+        path["kind"] = json!(kind);
+        refuse(bad);
+    }
+    for invalid in [None, Some(0), Some(17), Some(2)] {
+        let mut bad = draft.clone();
+        let seed = &mut bad["letters"]["held"][0]["seed"];
+        if let Some(n) = invalid {
+            if n == 2 {
+                seed["kind"] = json!("emergency");
+            }
+            seed["n"] = json!(n);
+        } else {
+            seed.as_object_mut().unwrap().remove("n");
+        }
+        refuse(bad);
+    }
+    let mut old = draft;
+    old["schema"] = json!(5);
+    refuse(old);
+}
+
+#[test]
+fn skp_encrypted_save() {
+    let mut m = skp_draft_model();
+    let second = m.build_seeds()[1];
+    assert_eq!(second.n, 2);
+    assert!(m.set_phone_wallet(true));
+    assert!(m.set_phone_parent(second));
+    let dir = scratch("skp-save");
+    let svc = std_p1b(&dir);
+    let path = dir.join("wallet.dat");
+    let mut session = SaveSession::new();
+    let (_, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok);
+    session.close();
+    let f = reopen(&svc, &path, "pw");
+    let rec = f.body().items[0]
+        .records
+        .iter()
+        .find(|r| r.kind == 2)
+        .unwrap();
+    assert_eq!(rec.tier, 2);
+    let mut opened = CreateModel::new();
+    assert!(opened.from_draft(&rec.data));
+    assert_eq!(opened.seat_seeds(), m.seat_seeds());
+    assert_eq!(opened.phone_parent(), Some(second));
+    assert_eq!(opened.seed_letter(second), Some('M'));
+    assert_eq!(opened.to_draft(), m.to_draft());
 }

@@ -1690,15 +1690,21 @@ impl CreateModel {
             .map_or_else(|| token.to_owned(), |id| self.person_title(id))
     }
 
-    /// The brought seed a plan's `key ?` block is now: the seed with its `person` and
-    /// `role`, while that seed is still brought (`None` after a change since the export).
+    /// Match the full seat list as well as holder and role. An edited wallet
+    /// can have the same people but assign their numbered seeds differently.
     fn brought_seed_of(&self, pk: &plan::Key) -> Option<SeedId> {
-        self.build_seeds().into_iter().find(|s| {
-            self.makes.get(*s) == Some(Make::Existing)
-                && self
-                    .plan_person(*s)
-                    .is_some_and(|(p, r)| p == pk.person && r == pk.role)
-        })
+        let seats = self.seat_seeds();
+        let seed = *seats.get(usize::try_from(pk.seats.first()?.seat).ok()?)?;
+        let current = seats
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &s)| (s == seed).then_some(i));
+        (self.makes.get(seed) == Some(Make::Existing)
+            && self
+                .plan_person(seed)
+                .is_some_and(|(p, r)| p == pk.person && r == pk.role)
+            && current.eq(pk.seats.iter().map(|slot| slot.seat as usize)))
+        .then_some(seed)
     }
 
     /// The I1 plan of the sitting seeds, with plan-id `plan_id` (§W2-5); the X-02 text
@@ -2226,5 +2232,92 @@ mod tests {
             ],
         );
         assert_eq!(m.build_plan(line, "00000000").unwrap_err(), vec![want]);
+    }
+}
+
+#[cfg(test)]
+mod several_tests {
+    use super::*;
+    use crate::create::menu::{Band, path::PathKind};
+    fn two() -> (CreateModel, menu::RefugeId) {
+        let mut m = CreateModel::new();
+        let b = m.people()[0];
+        m.set_person_name(b, "Brian");
+        let r = m.add_refuge(Band::Middle).unwrap();
+        m.set_refuge_name(r, "Savings");
+        add(&mut m, r, 2);
+        (m, r)
+    }
+    fn add(m: &mut CreateModel, r: menu::RefugeId, n: u32) {
+        let b = m.people()[0];
+        m.open_picker(r);
+        m.picker_tick(b, true);
+        m.picker_set_keys(b, n);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().unwrap();
+    }
+    const PATHS: &str = "create needs a key for every seat: typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'; `mr` never generates a seed";
+
+    #[test]
+    fn skp_brought_after_a_change() {
+        let (mut m, r) = two();
+        let seeds = m.build_seeds();
+        for &s in &seeds {
+            m.set_seed_make(s, Make::Existing);
+        }
+        let plan = m.build_plan(PATHS, "00000000").unwrap();
+        for (i, k) in plan.keys.iter().enumerate() {
+            assert_eq!(m.brought_seed_of(k), Some(seeds[i]));
+        }
+        let later = m.add_refuge(Band::Vault).unwrap();
+        add(&mut m, later, 2);
+        m.remove_path(m.paths(r)[0]);
+        add(&mut m, r, 1);
+        assert_eq!(m.seat_seeds(), [seeds[0], seeds[1]]);
+        for (i, k) in plan.keys.iter().enumerate() {
+            assert_eq!(m.brought_seed_of(k), Some(seeds[i]));
+        }
+        add(&mut m, r, 2);
+        let seats = menu::derive::seats(&m.people, &m.plane);
+        assert_eq!(seats.seats, [seeds[0], seeds[0], seeds[1]]);
+        assert_eq!(seats.paths, [vec![0], vec![1, 2], vec![0, 2]]);
+        for k in &plan.keys {
+            assert_eq!(m.brought_seed_of(k), None);
+        }
+    }
+    #[test]
+    fn skp_phone_notice_names_the_brought_seed() {
+        let (mut m, _) = two();
+        let s = m.build_seeds()[1];
+        m.set_seed_make(s, Make::Existing);
+        m.set_phone_wallet(true);
+        m.set_phone_parent(s);
+        let p = m.build_plan(PATHS, "00000000").unwrap();
+        let mut hb = handback::parse(include_bytes!(
+            "../../tests/fixtures/w2/handback-example.txt"
+        ))
+        .unwrap();
+        hb.keys.truncate(2);
+        hb.roots.clear();
+        hb.keys[1].person = "creator".into();
+        hb.keys[1].role = "creator".into();
+        hb.keys[1].letter = 'M';
+        hb.hot = None;
+        m.sitting.exported = Some(Exported {
+            approval: None,
+            accepted: None,
+            bytes: plan::write(&p),
+            plan_id: p.plan_id,
+            exported_to: PathBuf::new(),
+        });
+        m.sitting.read = Some(ReadBack {
+            bytes: handback::write(&hb),
+            notice: vec![],
+            letters: vec![(s, 'M')],
+        });
+        assert_eq!(
+            m.phone_notice().unwrap().text,
+            crate::create::texts::w2_h_07('M')
+        );
     }
 }

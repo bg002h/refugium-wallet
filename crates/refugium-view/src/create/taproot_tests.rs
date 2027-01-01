@@ -47,7 +47,7 @@ fn minted(m: &mut CreateModel) {
         .unwrap();
     let called = done.result.expect("the call was made");
     assert_eq!(called.code, 0, "{}", called.panel.copy_all());
-    m.take_result(called, done.consents, done.creator_letters, NOW);
+    m.take_result(called, done.consents, done.seed_letters, NOW);
     assert!(m.minted.is_some());
 }
 

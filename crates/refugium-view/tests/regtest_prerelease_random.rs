@@ -781,3 +781,6 @@ fn regtest_random_refugiums_worked_out_again() {
         assert!(wrong.is_empty(), "{} values differ", wrong.len());
     });
 }
+
+#[path = "regtest_support/several.rs"]
+mod several;

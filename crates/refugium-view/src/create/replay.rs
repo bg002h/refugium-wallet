@@ -106,7 +106,7 @@ pub struct ReplayDone {
     pub(crate) consents: [bool; 6],
     /// The set-end box's words, when the card was made with that consent.
     pub(crate) set_end: Option<String>,
-    pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
+    pub(crate) seed_letters: crate::create::menu::SeedLetters,
     /// W2-11: the label plate's run, when the item had it added (`None` too when it was
     /// not made).
     pub(crate) label: Option<Called>,
@@ -117,7 +117,7 @@ pub struct ReplayDone {
 pub fn run_replay(c: ReplayCall, api: &dyn CreateApi) -> ReplayDone {
     let ReplayCall { inputs, tip, label } = c;
     let consents = inputs.consents;
-    let creator_letters = inputs.creator_letters;
+    let seed_letters = inputs.seed_letters.clone();
     let result = run::mint_at_tip(&inputs, tip, api).ok();
     // The box's words are those of `mr`'s refusal, not of its lines for the made card.
     let set_end = consents[Consent::AcceptSetEnd.index()]
@@ -128,7 +128,7 @@ pub fn run_replay(c: ReplayCall, api: &dyn CreateApi) -> ReplayDone {
         result,
         consents,
         set_end,
-        creator_letters,
+        seed_letters,
         label,
     }
 }
@@ -204,7 +204,7 @@ impl CreateModel {
         m.hot_cold = replay.consents[Consent::HotColdSeed.index()]
             .then(|| m.hot_cold_label(replay.tip))
             .flatten();
-        m.take_result(called, done.consents, done.creator_letters, replay.now);
+        m.take_result(called, done.consents, done.seed_letters, replay.now);
         if hot.backup_binding.is_some() && m.sitting.hot.backup_binding == hot.backup_binding {
             m.sitting.hot.backups = hot.backups;
             m.sitting.hot.closing = hot.closing;

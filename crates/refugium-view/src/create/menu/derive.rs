@@ -22,12 +22,15 @@ pub struct Seats {
     pub paths: Vec<Vec<usize>>,
 }
 
-/// The seed a person has on a path.
-pub fn seed_of(people: &People, p: &Path, person: RowId) -> SeedId {
-    SeedId {
-        person,
-        kind: kind_on(people, p.kind(), person),
-    }
+/// One seed per path key. A smaller path reuses each holder's first seeds.
+pub fn path_seeds(people: &People, p: &Path) -> Vec<SeedId> {
+    p.holders()
+        .into_iter()
+        .flat_map(|(person, count)| {
+            let kind = kind_on(people, p.kind(), person);
+            (1..=count).map(move |n| SeedId { person, kind, n })
+        })
+        .collect()
 }
 
 /// The seats (S4-8 "Seats").
@@ -37,8 +40,7 @@ pub fn seats(people: &People, plane: &Plane) -> Seats {
         let mut used: Vec<usize> = Vec::new();
         for p in &r.paths {
             let mut this = Vec::new();
-            for &person in p.people() {
-                let seed = seed_of(people, p, person);
+            for seed in path_seeds(people, p) {
                 let mine: Vec<usize> = out
                     .seats
                     .iter()
@@ -286,10 +288,7 @@ pub(in crate::create) fn listed_seeds(mine: &[SeedId], role: Role) -> Vec<SeedId
     if role == Role::Helper {
         return Vec::new();
     }
-    // Preserve emergency seeds even in a partly edited plan. The Refuges gate
-    // rejects the combination of two distinct ordinary seeds and an emergency
-    // seed for the same person before Mint.
-    let two = mine.iter().filter(|s| !s.is_emergency()).count() > 1;
+    let two = super::seeds::both_roles(mine);
     let own = if role == Role::Cosigner {
         SeedKind::Cosigner
     } else {

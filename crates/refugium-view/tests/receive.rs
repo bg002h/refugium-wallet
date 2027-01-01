@@ -1601,3 +1601,94 @@ fn rc_limit_two_items_same_epoch() {
         assert!(pair_limit(&lifted_at(1), reverse).is_none());
     }
 }
+
+#[path = "regtest_support/cards.rs"]
+mod skp_cards;
+
+#[test]
+fn skp_receive_one_holder() {
+    use refugium_view::epoch::Kind;
+    use refugium_view::wallet::{ChoiceInput, choice_text, wallet_descriptor};
+    let made = skp_cards::mint(
+        "wsh(or_i(pk(@0),and_v(v:multi(2,@1,@2),older(52560))))",
+        3,
+        324700,
+        1_790_985_704,
+        skp_cards::Delta::None,
+    );
+    let req = mr_codec::api::ExportRequest {
+        card: made.card.split_whitespace().map(str::to_owned).collect(),
+        keys: mr_codec::api::KeyRequest {
+            keys: mr_codec::api::record_plates(
+                made.card.split_whitespace().map(str::to_owned).collect(),
+                (0..3).map(skp_cards::record).collect(),
+                MrNetwork::Signet,
+                mr_codec::api::PlateUse::Cut,
+            )
+            .unwrap(),
+            ..Default::default()
+        },
+        height: Some(324700),
+        time: Some(1_790_985_704),
+        ..Default::default()
+    };
+    let before = mr_codec::api::export(
+        req,
+        MrNetwork::Signet,
+        &mut mr_codec::api::ScriptedIo::new(""),
+    )
+    .result
+    .ok()
+    .unwrap()
+    .1;
+    let choice = |ds: &[WatchDescriptor]| {
+        let d = wallet_descriptor(ds, 0, 0).unwrap();
+        let text = choice_text(
+            &ChoiceInput {
+                k: 0,
+                e: 0,
+                kind: Kind::TakesDeposits,
+                refuge: "Savings",
+                suggested: true,
+                label: &d.label,
+                descriptor: &d.descriptor,
+                roles_known: false,
+                blocks: 324700,
+                mediantime: 1_790_985_704,
+                date_passed: false,
+            },
+            &|n| n.to_string(),
+        );
+        let address = mr_codec::export::addresses(&d.descriptor, [0, 0], MrNetwork::Signet)
+            .unwrap()
+            .remove(0);
+        (d.label.clone(), text, address)
+    };
+    let original = choice(&before);
+    assert!(
+        original.1.contains("52,560") || original.1.contains("52560"),
+        "{}",
+        original.1
+    );
+    for reverse in [false, true] {
+        let mut plates = made.plates.iter().map(String::as_str).collect::<Vec<_>>();
+        if reverse {
+            plates.reverse();
+        }
+        let mut m = watch_support::model(&made.card, &plates, &[]);
+        let (mut node, sc) = watch_support::connected();
+        watch_support::check(&mut m, &mut node, &sc);
+        sc.reply(Method::ListWallets, serde_json::json!([made.wallet()]));
+        watch_support::items_4_5(&sc, &[]);
+        watch_support::import_all(&sc, 2);
+        watch_support::watch(&mut m, &mut node, &sc);
+        let shown = m.step6(&node, Duration::ZERO);
+        assert_eq!(
+            shown.state,
+            refugium_view::restore::Step6State::Watching,
+            "{:?}",
+            shown.lines
+        );
+        assert_eq!(choice(&m.kept(&node).unwrap().descriptors), original);
+    }
+}

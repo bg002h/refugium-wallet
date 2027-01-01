@@ -315,7 +315,10 @@ fn s4_editor_on_screen() {
     );
     let (iy, ry) = (
         top(&app, PathKind::Emergency.info()),
-        top(&app, "Decaying multisig: Tick at least two people."),
+        top(
+            &app,
+            "Decaying multisig: Choose at least two keys: tick two people, or give one person two keys.",
+        ),
     );
     assert!(
         iy < ry,
@@ -2186,4 +2189,207 @@ fn set_end_tick_on_screen_makes_the_wallet() {
         "the on-screen tick {label:?} did not mint; job text {:?}",
         b.get_job_text()
     );
+}
+
+fn skp_picker(width: f32, name: &str, co_signer: bool) -> AppWindow {
+    let app = open_bmo(&script());
+    app.window().set_size(slint::LogicalSize::new(width, 4400.));
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    let id = twin().people()[0].0 as i32;
+    b.invoke_set_person_name(id, name.into());
+    if co_signer {
+        let anna = b.invoke_add_person();
+        b.invoke_set_person_name(anna, "Anna".into());
+        b.invoke_tick_role(anna, 1, true);
+    }
+    assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    b.invoke_picker_tick(id, true);
+    app
+}
+
+#[test]
+fn skp_picker_on_screen() {
+    let app = skp_picker(960., "Brian", true);
+    assert!(has_label(&app, "Keys Brian holds on this path"));
+    assert!(!has_label(&app, "Keys Anna holds on this path"));
+    let more = || by_label(&app, "More keys for Brian");
+    let fewer = || by_label(&app, "Fewer keys for Brian");
+    assert_eq!(fewer().accessible_enabled(), Some(false));
+    more().invoke_accessible_default_action();
+    assert_eq!(fewer().accessible_enabled(), Some(true));
+    assert!(has_label(
+        &app,
+        "Each of Brian's 2 keys comes from a seed of its own. Keep these seeds on different signing devices and in different places, so that one theft or fire does not take them all."
+    ));
+    for _ in 2..16 {
+        more().invoke_accessible_default_action();
+    }
+    assert_eq!(more().accessible_enabled(), Some(false));
+    assert_eq!(
+        more().accessible_description().unwrap(),
+        "One path takes at most 16 keys."
+    );
+    assert_eq!(
+        by_role(&app, "Anna", AccessibleRole::Checkbox)[0].accessible_enabled(),
+        Some(false)
+    );
+    fewer().invoke_accessible_default_action();
+    assert_eq!(more().accessible_enabled(), Some(true));
+    assert_eq!(
+        by_role(&app, "Anna", AccessibleRole::Checkbox)[0].accessible_enabled(),
+        Some(true)
+    );
+}
+
+#[test]
+fn skp_picker_by_keyboard() {
+    let name = "M".repeat(64);
+    for width in [960., 1440.] {
+        let app = skp_picker(width, &name, false);
+        let more = format!("More keys for {name}");
+        let fewer = format!("Fewer keys for {name}");
+        let row = format!("Keys {name} holds on this path");
+        by_label(&app, &more).invoke_accessible_default_action();
+        let label = by_label(&app, &row);
+        let minus = by_label(&app, &fewer);
+        let plus = by_label(&app, &more);
+        assert!(label.size().width > 0. && label.size().height > 0.);
+        assert!(label.absolute_position().x >= 0.);
+        assert!(
+            label.absolute_position().x + label.size().width <= minus.absolute_position().x + 0.5
+        );
+        assert!(minus.absolute_position().x + minus.size().width < plus.absolute_position().x);
+        assert!(plus.absolute_position().x + plus.size().width <= width + 0.5);
+        for key in [&minus, &plus] {
+            let (p, s) = (key.absolute_position(), key.size());
+            assert!(
+                (0..350).any(|_| {
+                    common::tab(app.window());
+                    common::focus_rings(&app).into_iter().any(|(x, y, w, h)| {
+                        x <= p.x + 0.5
+                            && y <= p.y + 0.5
+                            && x + w >= p.x + s.width - 0.5
+                            && y + h >= p.y + s.height - 0.5
+                    })
+                }),
+                "Tab did not reach {:?} at {width}",
+                key.accessible_label()
+            );
+        }
+    }
+}
+
+/// Signet public test keys, identical to regtest_support/cards.rs::seed and
+/// ::record. The companion regtest row spends this same output script.
+fn skp_public_key(seat: u8) -> String {
+    use mr_codec::seeds::{Seed, SeedLanguage};
+    let mut e = [0x40 + seat; 32];
+    e[0] = seat << 4 | 1;
+    let seed = Seed::from_entropy(SeedLanguage::English, &e, "").unwrap();
+    let path = format!("m/270028'/1'/{seat}'");
+    let key = seed
+        .xpub_at(&path.parse().unwrap(), mr_codec::api::Network::Signet)
+        .unwrap();
+    format!(
+        "@{seat}=[{}/270028h/1h/{seat}h]{key}",
+        seed.master_fingerprint()
+    )
+}
+
+#[test]
+fn skp_whole_way() {
+    let app = skp_picker(1440., "Brian", false);
+    let b = app.global::<CreateBridge>();
+    for _ in 0..2 {
+        by_label(&app, "More keys for Brian").invoke_accessible_default_action();
+    }
+    click(&app, PathKind::Multisig.label(), 0);
+    click(&app, "Add this path", 0);
+    let handle = common::kept_create();
+    handle.with_model(&app, |m| {
+        let r = m.refuges()[0];
+        m.set_refuge_name(r, "Savings");
+        let p = m.paths(r)[0];
+        assert_eq!(m.path_keys(p), 2);
+        assert_eq!(m.build_seeds().len(), 3);
+        assert_eq!(m.path_summary(p), "Multisig: 2 of Brian's 3 keys, any time");
+    });
+    assert!(b.invoke_open_step(4));
+    common::records_everywhere(&app);
+    for i in 0..3 {
+        b.invoke_edit_key(i.into(), skp_public_key(i).into());
+    }
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    b.invoke_mint();
+    settle(&app);
+    assert!(b.get_minted(), "{}", b.get_mint_reason());
+    let source = handle.with_model(&app, |m| m.finish_source().unwrap());
+    let held = refugium_view::create::finish::held_inputs(&source).unwrap();
+    assert_eq!(held.plates.len(), 3);
+    let request = mr_codec::api::ExportRequest {
+        card: held.card,
+        keys: mr_codec::api::KeyRequest {
+            keys: held.plates,
+            ..Default::default()
+        },
+        height: Some(324700),
+        time: Some(1790985704),
+        ..Default::default()
+    };
+    let d = mr_codec::api::export(
+        request,
+        mr_codec::api::Network::Signet,
+        &mut mr_codec::api::ScriptedIo::new(""),
+    )
+    .result
+    .ok()
+    .unwrap()
+    .1;
+    let receive = d.iter().find(|d| !d.change).unwrap();
+    let first = |desc: &str| {
+        mr_codec::export::addresses(desc, [0, 0], mr_codec::api::Network::Regtest)
+            .unwrap()
+            .remove(0)
+    };
+    let keys = (0..3)
+        .map(|s| format!("{}/0/*", skp_public_key(s).split_once('=').unwrap().1))
+        .collect::<Vec<_>>();
+    let a = first(&receive.descriptor);
+    assert_eq!(a, first(&format!("wsh(sortedmulti(2,{}))", keys.join(","))));
+    // The GUI mint and the independently funded Core fixture must stay the same wallet.
+    assert_eq!(
+        a,
+        "bcrt1qmsme5qnarslxds7ku0hcn2pxumpjhzk3l5dfesglvrnxs60xzpes7d3zwv"
+    );
+}
+
+#[test]
+fn skp_wrapped_name_keeps_its_tick() {
+    let name = "M".repeat(64);
+    let app = skp_picker(960., &name, false);
+    let tick = || by_role(&app, &name, AccessibleRole::Checkbox)[0].clone();
+    let label = format!("Keys {name} holds on this path");
+    assert_eq!(tick().accessible_checked(), Some(true));
+    assert!(tick().absolute_position().x + tick().size().width <= 960.);
+    assert!(
+        tick().absolute_position().y + tick().size().height
+            <= by_label(&app, &label).absolute_position().y
+    );
+    tick().invoke_accessible_default_action();
+    assert_eq!(tick().accessible_checked(), Some(false));
+    assert!(!has_label(&app, &label));
+    tick().invoke_accessible_default_action();
+    assert_eq!(tick().accessible_checked(), Some(true));
+    assert!(has_label(&app, &label));
 }

@@ -86,7 +86,7 @@ fn moh_w1_grown_seed_with_own_page_loads_from_page() {
     let w = owner_heir("later", "later", false);
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('B')),
-        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed B's backup page into the signing device."
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed B's backup page into the signing device. Use another device than the one for seed A: two keys on one device protect no more than one."
     );
 }
 
@@ -100,7 +100,7 @@ fn moh_w1_grown_owner_seed_create_walk() {
     let w = owner_heir("sitting", "later", false);
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('B')),
-        "On the offline computer, regrow seed B from root 1's backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up."
+        "On the offline computer, regrow seed B from root 1's backup with this command. Load it on a new or empty device, and on no other unless its own seed is backed up. Use another device than the one for seed A: two keys on one device protect no more than one."
     );
     assert_eq!(
         w.seed_command(SeedScreen::Load('B')).as_deref(),
@@ -346,7 +346,12 @@ fn moh_w1_brought_seed_keeps_todays_text() {
         false,
     ));
     let line = w.seed_instruction(SeedScreen::Load('B'));
-    assert_eq!(line, w.seed_text(SeedScreen::Load('B')), "today's W1 text");
+    assert_eq!(
+        line,
+        w.seed_text(SeedScreen::Load('B'))
+            + " Use another device than the one for seed A: two keys on one device protect no more than one.",
+        "today's W1 text plus the other device"
+    );
     assert!(
         !line.contains("24 words from seed B's backup page"),
         "{line}"
@@ -358,7 +363,7 @@ fn moh_w1_brought_seed_keeps_todays_text() {
     );
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('A')),
-        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed A's backup page into the signing device.",
+        "Use a new or empty device, and no other unless its own seed is backed up. Type the 24 words from seed A's backup page into the signing device. Use another device than the one for seed B: two keys on one device protect no more than one.",
         "a seed made in the sitting keeps the page line"
     );
 }
@@ -419,4 +424,55 @@ fn moh_w_dash_1_held_owner_heir_wallet_is_owner_heir() {
         held(RCARD).device_setup().is_none(),
         "a held wallet has no device setup (its own held() exclusion stays)"
     );
+}
+
+#[test]
+fn skp_walk_other_device() {
+    for (grown, brought, qr, skip) in [
+        (false, false, false, false),
+        (true, false, false, false),
+        (false, true, false, false),
+        (false, false, true, false),
+        (false, false, false, true),
+    ] {
+        let mut c = seed('C', "Brian", grown.then_some(1), "sitting");
+        c.brought = brought;
+        let mut i = input(vec![c, seed('B', "Brian", None, "sitting")], qr);
+        i.skip = skip;
+        let r = &mut i.refuges[0];
+        r.seat_letters = vec!['B', 'C'];
+        r.paths[0].keys = [0, 1].into();
+        let w = Walk::new(i);
+        for (l, other) in [('B', 'C'), ('C', 'B')] {
+            let screen = SeedScreen::Load(l);
+            let suffix = format!(
+                " Use another device than the one for seed {other}: two keys on one device protect no more than one."
+            );
+            let line = w.seed_instruction(screen);
+            assert!(line.ends_with(&suffix), "{line}");
+            assert!(!w.seed_text(screen).contains(&suffix));
+            assert!(!w.seed_more(screen).is_some_and(|s| s.contains(&suffix)));
+        }
+    }
+    let mut i = input(
+        vec![
+            seed('C', "Anna", None, ""),
+            seed('B', "Anna", None, ""),
+            seed('A', "Anna", None, ""),
+        ],
+        false,
+    );
+    let mut heir = i.refuges[0].paths[0].clone();
+    heir.keys = [2].into();
+    heir.quorum = mr_codec::paths::Quorum::Sets(vec![[2].into()]);
+    i.refuges[0].paths[0].keys = [0, 1].into();
+    i.refuges[0].paths.push(heir);
+    let w = Walk::new(i.clone());
+    assert!(
+        !w.seed_instruction(SeedScreen::Load('C'))
+            .contains("Use another device")
+    );
+    i.refuges[0].paths[0].keys.insert(2);
+    let line = Walk::new(i).seed_instruction(SeedScreen::Load('A'));
+    assert!(line.ends_with(" Use another device than the ones for seeds B and C: two keys on one device protect no more than one."),"{line}");
 }

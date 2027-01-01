@@ -18,7 +18,7 @@ pub struct RefugeRow {
     pub id: Option<RefugeId>,
     /// Its name (a preset draft: the preset's title).
     pub name: String,
-    /// The distinct people ticked across its paths (a preset draft: its seats).
+    /// The sum of the largest key count per holder across its paths (a preset draft: its seats).
     pub keys: usize,
     /// The longest wait among its paths as step 3 prints it; `None` for no wait.
     pub wait: Option<String>,
@@ -139,7 +139,16 @@ impl CreateModel {
                 RefugeRow {
                     id: Some(r.id),
                     name: r.name.clone(),
-                    keys: people.len(),
+                    keys: people
+                        .into_iter()
+                        .map(|id| {
+                            r.paths
+                                .iter()
+                                .map(|p| p.keys_of(id) as usize)
+                                .max()
+                                .unwrap_or(0)
+                        })
+                        .sum(),
                     wait,
                     not_before,
                     has_paths: !r.paths.is_empty(),
