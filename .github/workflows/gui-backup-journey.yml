@@ -13,6 +13,8 @@ jobs:
     name: Create, restore, Receive and heir payment
     runs-on: ubuntu-24.04
     timeout-minutes: 70
+    env:
+      CARGO_BUILD_JOBS: '3'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -28,6 +30,24 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - name: Add swap for the build (12 GB, if the disk has room)
+        run: |
+          free -h
+          df -h
+          swapon --show
+          read -r avail dir < <(df -B1G --output=avail,target / /mnt | tail -n +2 | sort -rn | head -n 1)
+          if (( avail - 12 < 30 )); then
+            echo "swap file skipped: $dir has ${avail} GB free, so less than 30 GB would stay free"
+          else
+            swapfile="${dir%/}/ci-swapfile"
+            sudo fallocate -l 12G "$swapfile"
+            sudo chmod 600 "$swapfile"
+            sudo mkswap "$swapfile"
+            sudo swapon "$swapfile"
+          fi
+          free -h
+          df -h
+          swapon --show
       - name: Walk the GUI with fresh optical kits
         env:
           DRILL_FETCH_LOCKED: '1'
@@ -35,11 +55,32 @@ jobs:
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: |
           set -euo pipefail
+          # Every 60 s print memory and disk. Names and crate names only: no command lines in a public log.
+          watch_room() {
+            set +e +o pipefail
+            while :; do
+              echo "--- room $(date -u +%H:%M:%S)"
+              free -m
+              df -h /
+              ps -eo rss=,pid=,etimes=,comm= --sort=-rss | head -n 3 | while read -r rss pid secs comm; do
+                crate=$(tr '\0' '\n' 2>/dev/null < "/proc/$pid/cmdline" | grep -A1 -x -e '--crate-name' | tail -n 1)
+                echo "rss_MB=$((rss / 1024)) pid=$pid secs=$secs $comm $crate"
+              done
+              sleep 60
+            done
+          }
+          watch_room &
+          watcher=$!
           export FRESH_BUILD_ROOT="$RUNNER_TEMP/gui-journey-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          trap 'rm -rf -- "$FRESH_BUILD_ROOT"' EXIT
+          trap 'pkill -P "$watcher" || true; kill "$watcher" 2>/dev/null || true; rm -rf -- "$FRESH_BUILD_ROOT"' EXIT
           export DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$GITHUB_WORKSPACE"
           nix --extra-experimental-features 'nix-command flakes' develop .#fresh-recovery -c \
             ci/fresh-recovery/ci-fresh.sh nightly gui-journey
+      - name: Memory after the build, and out-of-memory kills
+        if: always()
+        run: |
+          free -h
+          sudo dmesg | grep -E 'Out of memory|oom-kill' || echo 'no out-of-memory lines'
       - name: Restore user namespace settings
         if: ${{ always() && env.RECOVERY_PREVIOUS_USERNS != '' }}
         run: sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$RECOVERY_PREVIOUS_USERNS"
