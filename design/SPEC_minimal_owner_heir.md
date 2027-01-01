@@ -1299,10 +1299,10 @@ memory against swap and warns when it cannot (mr:crates/mr-sitting/src/hardening
 step.
 
 > Instruction: 1. On another computer, write a live Linux image, such as Ubuntu, to a USB stick.
-> Instruction: 2. Copy mr-sitting for Linux from Refugium's download page to a second USB stick.
+> Instruction: 2. Copy the Linux .tar.gz of Refugium Wallet to a second USB stick: mr-sitting is in it. If you download it, check it first as your printed page or the release page says. If there are no checks, do not use it.
 > Instruction: 3. Unplug the spare computer's network cable, then start it from the first stick.
 > Instruction: 4. In the live system, turn Wi-Fi off before anything else.
-> Instruction: 5. Plug in the second stick and run mr-sitting from it in a terminal.
+> Instruction: 5. Plug in the second stick and unpack the file into the home folder. Open a terminal in the new folder and type your command there, with ./ before mr-sitting.
 > Instruction: 6. When done, shut the computer down: the live system keeps nothing.
 
 **The load page** (RW-14, Brian: "I look at a screen full of gibberish and wonder what do I do to load the required seed onto my

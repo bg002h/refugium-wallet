@@ -831,7 +831,11 @@ fn wallet_names(facts: &Facts<'_>, at: &[usize]) -> String {
 }
 
 /// The cover, one paragraph per item.
-pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
+pub(super) fn cover(
+    facts: &Facts<'_>,
+    holder: &Holder<'_>,
+    release_key: Option<&str>,
+) -> Vec<String> {
     let person = holder.person;
     let own = person.seats();
     let seeds = seeds_by_seat(person);
@@ -925,7 +929,12 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
 
     let cards = words::THE_CARDS.to_owned();
     let open = refugium_words::shell::OPEN_FROM_PLATES;
-    let look = words::TO_LOOK
+    let (look, get) = if release_key.is_some() {
+        (words::TO_LOOK_CHECKED, words::GET_CHECKED)
+    } else {
+        (words::TO_LOOK, words::GET)
+    };
+    let look = look
         .replace("<address>", &holder.address)
         .replace("<open>", open)
         .replace("<plate>", plate);
@@ -968,6 +977,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
             words::STEP_EIGHT_ALL.to_owned()
         };
         let mut text = steps(facts, &blocks.date, words::DATE_STEPS)
+            .replace("<get>", get)
             .replace("<open>", open)
             .replace("<everything>", crate::send::EVERYTHING_LABEL)
             .replace("<plate>", plate);
@@ -1008,6 +1018,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         money.push(format!(
             "{head}{}{five}{sign}{}",
             steps(facts, &blocks.rest, words::REST_STEPS)
+                .replace("<get>", get)
                 .replace("<open>", open)
                 .replace("<plate>", plate),
             words::REST_STEP_EIGHT
@@ -1146,7 +1157,14 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         out.push(head.replace("<lines>", &said.others.join(" ")));
     }
     out.extend(secret);
-    out.extend([cards, look, spend, words::PLATE_DAMAGED.to_owned()]);
+    out.push(cards);
+    if let Some(key) = release_key {
+        out.extend(words::TO_GET.map(|p| {
+            p.replace("<address>", &holder.address)
+                .replace("<key>", key)
+        }));
+    }
+    out.extend([look, spend, words::PLATE_DAMAGED.to_owned()]);
     if !blocks.shared.is_empty() {
         let mut para = if blocks.uncovered {
             words::SIGN_IN.replace("<w>", &wallet_names(facts, &blocks.shared))
@@ -1425,6 +1443,9 @@ mod tests {
     use super::*;
     use crate::kits::people::Seed;
 
+    // Disposable public fixture. Never a release key.
+    const TEST_KEY: &str = "RWSXWlx8d+0dAxURRKZlqRcSHrOTlgK5r4/3Q57fD6XlUOCi0We6R3Me";
+
     #[test]
     fn ts_kit_steps() {
         let people: Vec<_> = ["Brian", "Liz"]
@@ -1486,18 +1507,65 @@ mod tests {
                     people: &people,
                     creator: "Brian".into(),
                 };
-                let page = cover(&facts, &holder).join(" ");
                 let insert = if facts.wallets[0].taproot {
                     words::TAPROOT_STEP.replace("<w>", "Family")
                 } else {
                     String::new()
                 };
-                assert!(page.contains(&format!("without them the money is gone when the device breaks. {insert}2. Get Refugium Wallet as TO LOOK says above.")),"{page}");
-                assert_eq!(
-                    page.matches("the device must be able to sign a taproot script")
-                        .count(),
-                    usize::from(!insert.is_empty())
-                );
+                for key in [None, Some(TEST_KEY)] {
+                    let lines = cover(&facts, &holder, key);
+                    let page = lines.join(" ");
+                    let html = crate::kits::page::cover_html(&lines, Some(&holder.address), key);
+                    let step = if key.is_some() {
+                        words::GET_CHECKED
+                    } else {
+                        words::GET
+                    };
+                    assert!(page.contains(&format!("without them the money is gone when the device breaks. {insert}2. {step}")), "{page}");
+                    assert_eq!(
+                        page.matches("the device must be able to sign a taproot script")
+                            .count(),
+                        usize::from(!insert.is_empty())
+                    );
+                    assert!(
+                        html.contains(r#"<span style="white-space:nowrap">example.org</span>"#)
+                    );
+                    assert!(!page.contains("<get>") && !page.contains("<key>"));
+                    if key.is_some() {
+                        assert!(
+                            page.find("TO GET REFUGIUM WALLET. ").unwrap()
+                                < page.find("TO LOOK. ").unwrap()
+                        );
+                        assert!(page.contains(&format!("[minisign -Vm SHA256SUMS -P {TEST_KEY}]")));
+                        assert!(page.contains("Get and check Refugium Wallet as above"));
+                        for (item, face) in words::TO_GET_TYPED
+                            .map(|t| (t, ""))
+                            .into_iter()
+                            .chain([(TEST_KEY, ";font-family:monospace,monospace")])
+                        {
+                            let count = if item == "https://jedisct1.github.io/minisign/" {
+                                2
+                            } else {
+                                1
+                            };
+                            let span =
+                                format!(r#"<span style="white-space:nowrap{face}">{item}</span>"#);
+                            assert_eq!(html.matches(&span).count(), count, "{item}");
+                            assert_eq!(page.matches(item).count(), count, "{item}");
+                        }
+                    } else {
+                        assert!(page.contains("Get Refugium Wallet only from example.org"));
+                        for word in [
+                            "TO GET REFUGIUM WALLET",
+                            "minisign",
+                            "SHA256SUMS",
+                            "Get and check",
+                            TEST_KEY,
+                        ] {
+                            assert!(!html.contains(word) && !page.contains(word), "{word}");
+                        }
+                    }
+                }
                 assert!(
                     facts
                         .kinds(&BTreeSet::from([1]))

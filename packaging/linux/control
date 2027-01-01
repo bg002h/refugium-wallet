@@ -1,0 +1,17 @@
+Package: refugium-wallet
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Refugium Wallet <https://github.com/bg002h/refugium-wallet/issues>
+Installed-Size: @SIZE@
+Section: utils
+Priority: optional
+Homepage: https://github.com/bg002h/refugium-wallet
+Depends: libc6 (>= 2.28), libgcc-s1 | libgcc1, libfontconfig1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libxcb-xkb1, libwayland-client0, libwayland-cursor0, libwayland-egl1, libegl1, libgl1
+Description: timelocked cold storage for bitcoin
+ Refugium Wallet is a desktop wallet for wallet sets in the mr1 format: one
+ engraved bundle backs up every wallet of the set, and each wallet opens to
+ your heirs at its own time. It holds the wallet, mr-gui, and mr-sitting, which
+ makes the seeds on a computer without a network.
+ .
+ This is unfinished alpha software for test coins. Do not use it for real
+ bitcoin.

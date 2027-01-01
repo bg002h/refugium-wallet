@@ -1056,12 +1056,33 @@ fn parts(
     };
     let notes = kit_block(records, &person.name, &seen.read.set);
     Some(Ok(Parts {
-        cover: cover::cover(&facts, &holder),
+        cover: cover::cover(&facts, &holder, super::RELEASE_KEY),
         table: table(&facts, person, kit),
         guidance: plate_lines(person, notes.as_deref(), &holder.brought),
         notes,
         spend,
     }))
+}
+
+/// Print just the cover, keeping commands together only when there is a key.
+pub(super) fn cover_html(lines: &[String], address: Option<&str>, key: Option<&str>) -> String {
+    let mut html = String::from(HEAD);
+    paragraphs(&mut html, lines);
+    // What is typed off the paper is never broken across two lines. In the key a capital I and a
+    // small L must look different (the family is named twice, because browsers draw the bare
+    // `monospace` smaller). So far the page holds the cover only.
+    let typed = address
+        .into_iter()
+        .chain(key.into_iter().flat_map(|_| pages::TO_GET_TYPED));
+    let typed = typed
+        .map(|t| (t, ""))
+        .chain(key.map(|k| (k, ";font-family:monospace,monospace")));
+    for (whole, face) in typed {
+        let whole = escape(whole);
+        let kept = format!("<span style=\"white-space:nowrap{face}\">{whole}</span>");
+        html = html.replace(&whole, &kept);
+    }
+    html
 }
 
 /// The page of person `i` for `kit`, or why there is none.
@@ -1108,15 +1129,7 @@ pub fn page_of(
         .ok_or_else(failed)??;
 
     let squares = squares(kit);
-    let mut html = String::from(HEAD);
-    paragraphs(&mut html, &parts.cover);
-    // The address is typed off the paper, so it is never broken across two lines. So far the
-    // page holds the cover only.
-    if let Some(address) = press.address {
-        let address = escape(address);
-        let whole = format!("<span style=\"white-space:nowrap\">{address}</span>");
-        html = html.replace(&address, &whole);
-    }
+    let mut html = cover_html(&parts.cover, press.address, super::RELEASE_KEY);
     html.push_str("<table>\n");
     for row in &parts.table {
         html.push_str("<tr>");

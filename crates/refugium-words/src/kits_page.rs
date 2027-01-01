@@ -96,8 +96,37 @@ pub const ANY_PLATE: &str = "any of your seed plates";
 /// A copy of the card now accompanies the original executor instructions.
 pub const EXECUTOR_CARD: &str =
     "This page includes the card even if the original notes say it is with an executor.";
-/// Looking.
+/// Getting the program and checking it, a paragraph for each step. `<key>` is
+/// `refugium_view::kits::RELEASE_KEY`. The page is all the reader has when the web page is a
+/// thief's, so every step stands here. What is typed stands in brackets, so that nobody takes a
+/// full stop for a part of it.
+pub const TO_GET: [&str; 6] = [
+    "TO GET REFUGIUM WALLET. Get it only from <address>, under Releases, and ask a second person you trust to check the address. Never take it from a search, an advertisement or a link somebody sends you. Then check it, before you open it. Do that only by the steps A to D on this paper, never by steps on a web page: a thief can change a web page, but not this paper.",
+    "A. Save into one empty folder: SHA256SUMS, SHA256SUMS.minisig and the file for your computer. On Windows its name ends in windows-x86_64.zip, on Debian and Ubuntu in linux-x86_64.deb, on another Linux in linux-x86_64.tar.gz.",
+    "B. Get the program minisign, never from a search and never from the address above. On Linux: the package minisign of your system. If it has none: from https://jedisct1.github.io/minisign/ the file that ends in linux.tar.gz; copy minisign out of its folder x86_64 into your folder, and in step C type ./minisign in place of minisign. On Windows: from https://jedisct1.github.io/minisign/ the file that ends in win64.zip; copy minisign.exe out of its folder x86_64 into your folder.",
+    "C. In a terminal (on Windows: PowerShell), in your folder, type what stands between the brackets, without them, as one line: [minisign -Vm SHA256SUMS -P <key>] On Windows it begins with .\\minisign in place of minisign. Capital and small letters count. It must say: Signature and comment signature verified.",
+    "D. In the same way, on Linux: [sha256sum --ignore-missing -c SHA256SUMS] It must say OK after the name of your file. On Windows: [Get-FileHash .\\* | Format-List] and then [type SHA256SUMS] The long number above the name of your file must be the one beside its name in the list; here capital letters do not matter.",
+    "If anything is different, type it once more. If it stays different, if you cannot do this or if that address is gone, do not open the file: use the copy on the USB stick, if one came with this page. How to start it is in README.txt inside the .zip and the .tar.gz. The .deb is installed with [sudo apt install ./NAME], with the whole name of the file for NAME; then it is in the menu of programs.",
+];
+/// What the reader types off [`TO_GET`], besides our own address and the key. None of it is broken
+/// across two lines of the paper.
+pub const TO_GET_TYPED: [&str; 6] = [
+    "https://jedisct1.github.io/minisign/",
+    "[minisign -Vm SHA256SUMS -P",
+    "[sha256sum --ignore-missing -c SHA256SUMS]",
+    "[Get-FileHash .\\* | Format-List]",
+    "[type SHA256SUMS]",
+    "[sudo apt install ./NAME]",
+];
+/// Looking before a release key is available.
 pub const TO_LOOK: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. Never take it from a search, an advertisement or a link somebody sends you. Install it, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+/// Looking with the instructions above.
+pub const TO_LOOK_CHECKED: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Get and check Refugium Wallet as above, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+/// Step two of the date and rest instructions follows the same choice as TO LOOK.
+pub const GET: &str = "Get Refugium Wallet as TO LOOK says above. If that address is gone, use the copy on the USB stick that came with this page.";
+/// Step two when a key is printed.
+pub const GET_CHECKED: &str =
+    "Get and check Refugium Wallet as this page says under TO GET REFUGIUM WALLET.";
 /// The first sentence of TO SPEND with one seed.
 pub const PUT_SEED: &str = "Put plate 1's seed into a signing device.";
 /// The first sentence of TO SPEND with several.
@@ -160,7 +189,7 @@ pub const DATE_HEAD: &str = "WHEN THE DATE HAS COME.";
 pub const DATE_HEAD_IN: &str = "WHEN THE DATE HAS COME, in <w>.";
 /// The date block after its first words, up to step 5. `<open>` is the label of Start's button,
 /// `<everything>` Send's tick box.
-pub const DATE_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. Get Refugium Wallet as TO LOOK says above. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
+pub const DATE_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. <get> 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
 /// Steps 6 and 7 of both blocks: the policy, the signature and the sending. `<card>` is the heading
 /// of the policy card, `<fee>`, `<build>` and `<save>` are Send's field and buttons. The names on a Coldcard and in Bitcoin Core's window are theirs.
 pub const SIGN_AND_SEND: &str = "6. Under \"<fee>\" type how many satoshis you pay for each vB: websites about Bitcoin show the number for today. Press \"<build>\" and read what it shows, then press \"<save>\". Refugium Wallet saves the payment as a file. It does not sign it or send it. On the page of the same wallet, under \"<card>\", save the policy as a file and import it on your signing device. If that device is a Coldcard, it needs EDGE firmware. Then sign the payment there: on a Coldcard, choose Settings, Multisig/Miniscript, the name of that policy, Sign PSBT. 7. Send the signed payment with the program Bitcoin Core: in its File menu choose \"Load PSBT from file…\", then press \"Broadcast Tx\". ";
@@ -176,7 +205,7 @@ pub const REST_HEAD: &str = "WHEN THE MONEY HAS RESTED LONG ENOUGH.";
 /// Its first words when the cover also has other parts.
 pub const REST_HEAD_IN: &str = "FOR MONEY THAT MUST REST, in <w>.";
 /// Steps 1 to 4 of the rest block.
-pub const REST_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. Get Refugium Wallet as TO LOOK says above. If that address is gone, use the copy on the USB stick that came with this page. 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
+pub const REST_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. <get> 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
 /// Step 5 of the rest block. `<who>` is the question in Send, `<choice>` the answers of
 /// [`crate::send::an_heir_whose_money_must_rest`] in quotes, `<everything>` the tick box.
 pub const REST_STEP_FIVE: &str = "5. In Refugium Wallet open the wallet and choose Send. Under \"<who>\" choose <choice>. Tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind starts to rest again. ";

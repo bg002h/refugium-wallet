@@ -342,10 +342,10 @@
       [R5-N1]. There is no `--`: osascript(1) does not document it, and the message
       always starts with "Refugium" [R6-N2].
   - **How each package avoids that path.** The .deb declares the libraries in
-    `Depends:` (G-8), so the package manager installs them. The AppImage bundles the
-    set (G-8). The tarball carries a desktop entry and a README that name
-    `mr-gui --check-libs`, which prints the missing sonames and packages in a
-    terminal.
+    `Depends:` (G-8), so the package manager installs them. The AppImage bundles
+    none of them (packaging spec, WP-D4). It and the tarball carry a desktop entry
+    and a README that names `mr-gui --check-libs`, which prints the missing sonames
+    and packages in a terminal.
   - **Residual** [R3-I2, R5-I1]: on Linux the user sees nothing, and the message is
     only on stderr, when both of these hold:
     - no message window can open: the window-system libraries are missing (in
@@ -551,7 +551,8 @@ screens known today:
     image, which carries the Nix-native build (G-15).
   - **Linked** libraries (`DT_NEEDED`) must match an allow-list in CI:
     libfontconfig, libudev (pulled in by hidapi and serialport [F-I5]), libm, libc,
-    libpthread, libdl and libgcc_s.
+    libpthread, libdl, libgcc_s and the interpreter itself (`ld-linux-x86-64.so.2`, which
+    `mr-sitting` also names as a library).
   - **libudev and glibc 2.28** [F2-M10]. The portable build links against a libudev
     from the flake, which was itself built against a newer glibc. The linker may then
     reject it against zig's 2.28 stubs. The spike had no signer crates, so this is
@@ -570,8 +571,8 @@ screens known today:
     `Depends:` and the launcher's check (G-4). On Debian and Ubuntu these are separate
     packages (`libx11-6`, `libx11-xcb1`, `libxcb-xkb1`, `libxkbcommon-x11-0`, `libegl1`,
     `libwayland-egl1` and so on).
-  - The AppImage bundles what an ordinary host may lack, decided in plan R1 after the
-    distro test (G-17).
+  - The AppImage bundles nothing: the default desktops hold the whole set (packaging
+    spec, WP-D4).
   - **Architecture:** x86_64 only, as proposed (O-8) [C2-M15].
 - **G-9 Windows and macOS minimums** [C2-M8, F2-M3]:
   - Rust 1.92's tiers: `x86_64-pc-windows-gnu` is Tier 1 (Windows 10+);
@@ -1053,6 +1054,17 @@ screens known today:
     make an archive [R10-I1]. This bullet does not apply to F9a and F9b, which have
     no G-10a archive (G-15).
 
+  **Ruling for the wallet's packages** (Brian 2026-12-27 21:26Z, "b and c", on question 5 of
+  the packaging spec). Before he signs a version whose number has no `-alpha.`, three
+  machines give the same `SHA256SUMS`: his computer 13764k; a second computer of his, with an
+  OS install, a Nix store and an admin account of its own, which nothing on 13764k can sign
+  in to; and GitHub's runner. For plan R1 this takes the place of the second bullet above:
+  there the runner counts. The signed image (S7) and the fork image (F9b) keep all three
+  bullets, and O-10 stays open for them and for the named release builder. Where this document
+  (the interim below, O-10, §10 P-7) or the implementation plan's R1 says that R1 waits for a
+  second builder to be named, or that the CI runner is not a builder, this ruling goes before
+  it for the wallet's packages.
+
   Who the second builder is, is Brian's call (O-10). Plan R1 holds this rule (§10
   P-7, folded on PR 2). **Interim while O-10 is open** (UI brainstorm ruling
   2026-10-05 09:20Z, item 1, on P-6, and 09:30Z, item 3) [R21-M2, R22-M1]: plan
@@ -1204,6 +1216,14 @@ screens known today:
     2026-10-05 11:07Z, O-5).
 
 ## 6. Packaging and signing (feeds plan R1)
+
+- **What an alpha for test coins may leave out** (packaging spec, WP-D17). Until the first
+  version whose number has no `-alpha.`, a release needs of plan R1 and of G-13a, G-16 and
+  G-17 only this: the same bytes from GitHub's machine and from Brian's computer; one
+  signature by Brian over `SHA256SUMS`; the window tests of the packaging spec's section 7;
+  no udev rule and no NSIS installer. The third machine (G-13a's ruling), `ATTESTATION-1`, the source
+  archive, the refreshed tip anchor, the rest of G-17, the rule and the installer are owed
+  before the first other version.
 
 - **G-16 Packaging inside the flake.** The tarball and the AppImage are approved (Brian 2026-10-05 11:00Z;
   O-6), and so is the .deb (11:07Z) [C2-M7].
@@ -1374,7 +1394,7 @@ screens known today:
 | O-7 | OS minimums, a decade-long promise: glibc 2.28, the Windows build (proposed Windows 10 22H2, its final version; capture exclusion needs 2004 or later; Windows 10 Home and Pro reached end of support on 14 October 2025, and consumer ESU ends on 13 October 2026, so this minimum outlives the vendor's support [R4-M7]) and the macOS deployment target (with O-1) [C2-M8] | Brian |
 | O-8 | Architectures: x86_64 only on Linux and Windows, universal2 on macOS (no Linux aarch64, no Windows on Arm) [C2-M15]. UI D1 and the plan's A0 and R1 carry it as the proposed default, pending this item (P-18) | Brian (UI D1) |
 | O-9 | **Closed (decided).** Is Jade in v1? No: v1 is Coldcard only, and Jade is absent from v1, with no off-by-default feature (Coldcard only and Jade deferred: Brian, decision card 2026-10-05 03:41Z; no off-by-default feature: UI brainstorm ruling 2026-10-05 06:36Z). UI §4.3, §14 item 3 and plan §9 item 3 already said so, so no owner text changed. G-6a and G-16 follow it [C2-I8, R21-M6, R21-N5] | Brian (decided) |
-| O-10 | Who the second builder is, under G-13a's independence rules [C2-I3]; and who the named release builder is, who makes G-10a's archive [R10-I1]. Until this is decided, plan A0 cannot meet P-6's two-builder Done-when. Interim (UI brainstorm ruling 2026-10-05 09:20Z, item 1, on P-6): A0, S1's pre-release builds (the H0 offline computer and the rehearsals) and F9a's pre-release fork builds (09:30Z, item 3) pass on G-13 alone, and add the independent rebuild once O-10 is decided; only S7's signed image, R1 and the release-signed fork image (F9b) need the second builder (G-13a) [R3-M10, R21-M2, R22-M1] | Brian |
+| O-10 | Who the second builder is, under G-13a's independence rules [C2-I3] (for the wallet's packages answered 2026-12-27, see G-13a's ruling); and who the named release builder is, who makes G-10a's archive [R10-I1]. Until this is decided, plan A0 cannot meet P-6's two-builder Done-when. Interim (UI brainstorm ruling 2026-10-05 09:20Z, item 1, on P-6): A0, S1's pre-release builds (the H0 offline computer and the rehearsals) and F9a's pre-release fork builds (09:30Z, item 3) pass on G-13 alone, and add the independent rebuild once O-10 is decided; only S7's signed image, R1 and the release-signed fork image (F9b) need the second builder (G-13a) [R3-M10, R21-M2, R22-M1] | Brian |
 | O-11 | Secret scope and residuals. **Decided:** the profile passphrase and the RPC password use the secret widget (P-12, adopted); a secret field is exposed without its value, labelled for example "Passphrase, hidden", its length only after the opt-in (P-14, adopted; 09:20Z item 4); a secret display likewise, labelled for example "Word 3, hidden", its word count and words only after the opt-in (UI §10.1, R41-M1; 09:30Z item 2) [R22-I2]; the stated residuals of §3's secret field and secret display are accepted, and words are not rasterised (P-13, adopted; Brian's card 10:35Z) [C2-C1, C2-I7, F2-I3, F2-M6]. **Closed.** | Closed (Brian 10:35Z) |
 | O-12 | Is v1.0.1 the FOSS release? It decides when G-10a's archive, the signatures and the attestations become public (§6). UI brainstorm ruling 2026-10-05 09:20Z, item 2, on P-8: R4 publishes the archive with the first public release, and every builder mirrors it [R3-M9] | Brian |
 | O-13 | macOS is tier 2 (decided, Brian 2026-10-05 13:51Z). **Decided (Brian 2026-10-05 13:52Z):** v1.0 ships on Linux and Windows without waiting for macOS; macOS joins the first release after G-14 and G-17 pass (§1 "Platform tiers") | Closed |

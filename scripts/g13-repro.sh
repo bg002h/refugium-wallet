@@ -53,7 +53,7 @@
 # daemon that ignores a setting ("ignoring the client-specified setting") fails
 # the run anyway.
 #
-# usage: scripts/g13-repro.sh [target ...]     (default: linux-portable windows linux-nix-native)
+# usage: scripts/g13-repro.sh [target ...]     (default: release-linux release-windows linux-nix-native)
 # env:   G13_WORK       work dir (default: <repo>/target/g13). The stores are
 #                       deleted on EVERY exit, a failed or stopped run too,
 #                       unless G13_KEEP=1 (they are read-only trees that break
@@ -66,7 +66,7 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 targets=("$@")
-[ ${#targets[@]} -eq 0 ] && targets=(linux-portable windows linux-nix-native)
+[ ${#targets[@]} -eq 0 ] && targets=(release-linux release-windows linux-nix-native)
 work=${G13_WORK:-$root/target/g13}
 bd=${G13_BUILD_DIR:-/var/lib/refugium-g13-build}
 zone=${G13_ZONEINFO:-/usr/share/zoneinfo/Asia/Tokyo}
@@ -269,12 +269,17 @@ for t in "${targets[@]}"; do
   (cd "$storeA$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
     | sed "s|  \./|  $t/|" >> "$work/SHA256SUMS"
 done
-# G-8 on the shipped Linux binary.
+# G-8 on the shipped Linux binaries, which release-linux packs.
 for t in "${targets[@]}"; do
-  if [ "$t" = linux-portable ]; then
-    out=$(cd "$ca" && "${NIX[@]}" eval --raw ".#packages.x86_64-linux.$t.outPath")
-    bash "$root/scripts/g8-portable-check.sh" "$storeA$out/bin/mr-gui"
-  fi
+  case $t in
+    linux-portable | sitting-portable) portable=("$t") ;;
+    release-linux) portable=(linux-portable sitting-portable) ;;
+    *) continue ;;
+  esac
+  for p in "${portable[@]}"; do
+    out=$(cd "$ca" && "${NIX[@]}" eval --raw ".#packages.x86_64-linux.$p.outPath")
+    for bin in "$storeA$out"/bin/*; do bash "$root/scripts/g8-portable-check.sh" "$bin"; done
+  done
 done
 echo "== HEAD $head: identical in both clean stores"
 echo "== SHA256SUMS ($work/SHA256SUMS)"

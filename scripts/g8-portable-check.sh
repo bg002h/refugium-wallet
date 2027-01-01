@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Addendum G-8's CI gates on the SHIPPED Linux binary (`.#linux-portable`):
+# Addendum G-8's CI gates on a SHIPPED Linux binary (`.#linux-portable`, `.#sitting-portable`):
 #   - no `GLIBC_` symbol version above 2.28 (`objdump -T`);
 #   - linked libraries (DT_NEEDED) within the allow-list: libfontconfig,
-#     libudev, libm, libc, libpthread, libdl, libgcc_s;
+#     libudev, libm, libc, libpthread, libdl, libgcc_s, and the interpreter itself;
 #   - interpreter /lib64/ld-linux-x86-64.so.2 and no RUNPATH or RPATH.
 # usage: scripts/g8-portable-check.sh <binary>
 #        scripts/g8-portable-check.sh --expect-fail <binary>
@@ -19,7 +19,7 @@ for tool in objdump readelf; do
 done
 
 MAX_GLIBC=2.28
-ALLOWED='^lib(fontconfig\.so\.1|udev\.so\.1|m\.so\.6|c\.so\.6|pthread\.so\.0|dl\.so\.2|gcc_s\.so\.1)$'
+ALLOWED='^lib(fontconfig\.so\.1|udev\.so\.1|m\.so\.6|c\.so\.6|pthread\.so\.0|dl\.so\.2|gcc_s\.so\.1)$|^ld-linux-x86-64\.so\.2$'
 INTERP=/lib64/ld-linux-x86-64.so.2
 problems=()
 

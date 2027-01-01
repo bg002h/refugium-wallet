@@ -2,7 +2,7 @@
 # Fetch public dependencies for all targets. With --nix also evaluate
 # the flake packages to populate Nix's git cache. Later builds run offline.
 # usage: scripts/ci-fetch.sh [--nix [flake-attr ...] | --recovery-helper <new-directory>]
-#        (--nix with no attrs: linux-portable windows linux-nix-native)
+#        (--nix with no attrs: release-linux release-windows linux-nix-native)
 set -euo pipefail
 
 repo=https://github.com/bg002h/mnemonic-refugium
@@ -49,7 +49,7 @@ fi
 if [ "${1:-}" = --nix ]; then
   shift
   attrs=("$@")
-  [ ${#attrs[@]} -eq 0 ] && attrs=(linux-portable windows linux-nix-native)
+  [ ${#attrs[@]} -eq 0 ] && attrs=(release-linux release-windows linux-nix-native)
   for a in "${attrs[@]}"; do
     nix --extra-experimental-features 'nix-command flakes' eval --raw \
       ".#packages.x86_64-linux.$a.drvPath" > /dev/null

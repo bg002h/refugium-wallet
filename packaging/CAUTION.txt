@@ -1,0 +1,11 @@
+DO NOT USE THIS WALLET. YOU CAN LOSE ALL YOUR BITCOIN.
+
+This is unfinished alpha software. It has not been audited, it has known,
+unfixed defects, some of them in how it handles secrets, and more that nobody
+has found yet. File and card formats change without notice, and a backup made
+today may be unreadable tomorrow. There is no support and no promise that
+anything works.
+
+- Never enter a real seed phrase, private key or passphrase.
+- Never send real bitcoin to an address it shows.
+- Test seeds on signet or testnet only.

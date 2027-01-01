@@ -1,0 +1,28 @@
+Refugium Wallet @VERSION@ for Windows
+=====================================
+
+@CAUTION@
+
+It is made for 64-bit Windows 10 and 11. It is not yet tried on any Windows.
+There is a Linux and a Windows version, and no other.
+
+Unpack the .zip file (right-click it, Extract All), open the folder and start
+mr-gui.exe. Nothing is installed: to take it off, delete the folder. Your own
+files stay.
+
+Windows may say that it protected your PC, because this program carries no
+certificate that Windows knows. Only choose "More info", then "Run anyway"
+after the download passes the checks below.
+
+The wallet does not check for updates. Its release address is
+https://github.com/bg002h/refugium-wallet/releases
+If you downloaded a file, follow the checks under TO GET REFUGIUM WALLET
+on your printed page or, if that part is absent, on the release page.
+If there are no checks or a check fails, do not open the download.
+
+The seeds are made by another program, mr-sitting, on a computer with no
+network. It runs on Linux only and is in the Linux .tar.gz on the download page.
+
+Licences: LICENSE.txt and UNLICENSE.txt for our own work (take the one you
+like), THIRD-PARTY-LICENSES.txt and RUST-LIBRARY-COPYRIGHT.html for the work of
+others. Made with Slint (https://slint.dev).

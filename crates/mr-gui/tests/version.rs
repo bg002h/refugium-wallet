@@ -3,8 +3,9 @@
 //! `-dirty` when a tracked file differed from HEAD at the last commit or
 //! checkout (build.rs does not watch the sources: see its comment), or
 //! `(unknown)` when the build could not read a git checkout of this
-//! repository (the Nix builds, whose filtered source has no `.git`; no
-//! `git` on the PATH; or git refused the checkout).
+//! repository (no `git` on the PATH, or git refused the checkout). The Nix
+//! builds get the commit from flake.nix; scripts/packages-install-test.sh
+//! refuses a package that says `unknown`.
 
 use std::process::Command;
 

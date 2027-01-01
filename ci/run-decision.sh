@@ -190,6 +190,19 @@ CODE_DOCS=(
   design/assets/small-marks/countdown-clock-shield-amber.svg
   design/assets/small-marks/faceted-shield.svg
   design/assets/small-marks/inline-refugium.svg
+  # README.md is read by scripts/release-publish.sh; the check goes by file name, so every README.md is listed.
+  README.md
+  ci/fresh-recovery/README.md
+  ci/fresh-recovery/engraving_surface/README.md
+  ci/fresh-recovery/fresh/README.md
+  ci/fresh-recovery/utility_surface/README.md
+  ci/fresh-recovery/wallet_surface/README.md
+  ci/regtest/recovery-fixtures/README.md
+  design/assets/small-marks/README.md
+  design/mockups/README.md
+  design/recovery-package/README.md
+  scripts/README.md
+  third_party/accesskit_atspi_common/README.md
 )
 
 is_code_doc() {

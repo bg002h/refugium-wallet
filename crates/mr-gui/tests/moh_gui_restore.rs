@@ -695,10 +695,10 @@ fn moh_no_offline_computer_guide() {
     press_button(app, "How");
     let steps = [
         "On another computer, write a live Linux image, such as Ubuntu, to a USB stick.",
-        "Copy mr-sitting for Linux from Refugium's download page to a second USB stick.",
+        "Copy the Linux .tar.gz of Refugium Wallet to a second USB stick: mr-sitting is in it. If you download it, check it first as your printed page or the release page says. If there are no checks, do not use it.",
         "Unplug the spare computer's network cable, then start it from the first stick.",
         "In the live system, turn Wi-Fi off before anything else.",
-        "Plug in the second stick and run mr-sitting from it in a terminal.",
+        "Plug in the second stick and unpack the file into the home folder. Open a terminal in the new folder and type your command there, with ./ before mr-sitting.",
         "When done, shut the computer down: the live system keeps nothing.",
     ];
     let labels: Vec<String> = common::dump(app).into_iter().map(|n| n.label).collect();

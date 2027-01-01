@@ -99,6 +99,18 @@ on:
       - 'design/assets/small-marks/countdown-clock-shield-amber.svg'
       - 'design/assets/small-marks/faceted-shield.svg'
       - 'design/assets/small-marks/inline-refugium.svg'
+      - 'README.md'
+      - 'ci/fresh-recovery/README.md'
+      - 'ci/fresh-recovery/engraving_surface/README.md'
+      - 'ci/fresh-recovery/fresh/README.md'
+      - 'ci/fresh-recovery/utility_surface/README.md'
+      - 'ci/fresh-recovery/wallet_surface/README.md'
+      - 'ci/regtest/recovery-fixtures/README.md'
+      - 'design/assets/small-marks/README.md'
+      - 'design/mockups/README.md'
+      - 'design/recovery-package/README.md'
+      - 'scripts/README.md'
+      - 'third_party/accesskit_atspi_common/README.md'
   workflow_dispatch:
     inputs:
       full:
@@ -422,8 +434,10 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
       - name: Fetch dependencies
-        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh --recovery-helper "$RUNNER_TEMP/mr-source"
+      - env:
+          MR_SOURCE: ${{ runner.temp }}/mr-source
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/check-unwrap-deny.sh

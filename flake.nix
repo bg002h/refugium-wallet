@@ -60,9 +60,33 @@
       };
       cargoVendorDir = craneLib.vendorCargoDeps { inherit src; };
 
+      # What the packages hold beside the programs (packaging/packages.nix).
+      packagingSrc = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.unions [
+          ./LICENSE
+          ./UNLICENSE
+          ./crates/mr-gui-ui/ui/fonts
+          ./design/assets/small-marks/faceted-shield.svg
+          ./packaging/CAUTION.txt
+          ./packaging/licenses
+          ./packaging/linux
+          ./packaging/third-party-licenses.py
+          ./packaging/windows
+        ];
+      };
+
       # G-11: SOURCE_DATE_EPOCH is the commit time (self.lastModified is the
       # commit time of a clean git checkout, the tag commit for a release).
       sourceDateEpoch = toString self.lastModified;
+
+      # What `mr-gui --version` names (crates/mr-gui/build.rs): the filtered
+      # source has no .git. A `path:` flake has no revision and says `unknown`.
+      sourceRev = lib.optionalAttrs (self ? rev || self ? dirtyRev) {
+        MR_GUI_SOURCE_REV =
+          if self ? rev then builtins.substring 0 8 self.rev
+          else "${builtins.substring 0 8 self.dirtyRev}-dirty";
+      };
 
       # G-11: remap the (sandbox) build dir, cargo home and vendor dir out of
       # every embedded path. Computed at build time: the build dir is not known
@@ -75,15 +99,16 @@
         echo "g13-probe: uid=$(id -u) tz=$(date +%Z) dir=$PWD"
       '';
 
-      remapHook = extra: g13Probe + ''
-        export RUSTFLAGS="${extra} --remap-path-prefix=$PWD=/build/src --remap-path-prefix=$CARGO_HOME=/build/cargo-home --remap-path-prefix=${cargoVendorDir}=/build/vendor"
+      remapHookFor = vendorDir: extra: g13Probe + ''
+        export RUSTFLAGS="${extra} --remap-path-prefix=$PWD=/build/src --remap-path-prefix=$CARGO_HOME=/build/cargo-home --remap-path-prefix=${vendorDir}=/build/vendor"
         echo "RUSTFLAGS=$RUSTFLAGS"
       '';
+      remapHook = remapHookFor cargoVendorDir;
 
       common = {
         inherit src cargoVendorDir;
         pname = "mr-gui";
-        version = "0.1.0-alpha.1";
+        version = (lib.importTOML ./Cargo.toml).workspace.package.version;
         strictDeps = true;
         doCheck = false;
         SOURCE_DATE_EPOCH = sourceDateEpoch;
@@ -98,7 +123,7 @@
       # linux-portable below). Never shipped to ordinary distros (G-8): its
       # interpreter and RUNPATH point into /nix/store. Only the Sitting image
       # (G-15, NixOS) carries it.
-      linux-nix-native = craneLib.buildPackage (common // {
+      linux-nix-native = craneLib.buildPackage (common // sourceRev // {
         cargoExtraArgs = "--locked --offline -p mr-gui -p refugium-view --bins";
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [ pkgs.fontconfig pkgs.freetype ];
@@ -176,7 +201,7 @@
         exec ${mingwCC} "''${args[@]}"
       '';
 
-      windows = craneLib.buildPackage (common // {
+      windows = craneLib.buildPackage (common // sourceRev // {
         CARGO_BUILD_TARGET = "x86_64-pc-windows-gnu";
         HOST_CC = "${pkgs.stdenv.cc}/bin/cc";
         TARGET_CC = mingwCC;
@@ -193,7 +218,7 @@
 
       # The SHIPPED Linux build (G-8): zig links against a glibc 2.28 symbol
       # baseline with the FHS interpreter and no RUNPATH.
-      linux-portable = craneLib.buildPackage (common // {
+      linux-portable = craneLib.buildPackage (common // sourceRev // {
         pname = "mr-gui-portable";
         nativeBuildInputs = [ pkgs.pkg-config pkgs.zig pkgs.cargo-zigbuild ];
         buildInputs = [ pkgs.fontconfig ];
@@ -218,14 +243,122 @@
           cp target/x86_64-unknown-linux-gnu/release/{mr-gui,mr-finalize-sitting} $out/bin/
         '';
       });
+
+      # mr-sitting, which the .tar.gz and the .deb carry beside mr-gui (packaging
+      # spec, WP-D8): built like linux-portable, from the reviewed commit of
+      # mnemonic-refugium that the recovery drill runs (scripts/ci-fetch.sh).
+      mrRev = lib.fileContents ./ci/regtest/recovery-helper.rev;
+      mrSrc = builtins.fetchGit {
+        url = "https://github.com/bg002h/mnemonic-refugium";
+        rev = mrRev;
+        allRefs = true;
+      };
+      mrCommon = {
+        src = mrSrc;
+        cargoVendorDir = craneLib.vendorCargoDeps { src = mrSrc; };
+        version = (lib.importTOML "${mrSrc}/Cargo.toml").workspace.package.version;
+        strictDeps = true;
+        SOURCE_DATE_EPOCH = toString mrSrc.lastModified;
+        cargoArtifacts = null;
+      };
+      # crates/mr-cli/build.rs asks git for the commit that `mr-sitting --version`
+      # names, and a source from Nix has no .git. This answers in git's place: the
+      # source is exactly mrRev. Any other question fails, and the program would
+      # then say `unknown`, which scripts/packages-install-test.sh refuses.
+      mrGit = pkgs.writeShellScriptBin "git" ''
+        [ "$1" = -C ] || exit 1
+        cd "$2" || exit 1
+        shift 2
+        case "$*" in
+          "rev-parse --show-toplevel") cd ../.. && pwd ;;
+          "rev-parse --absolute-git-dir" | "rev-parse --git-common-dir") echo /no-git-here ;;
+          "rev-parse HEAD") echo ${mrRev} ;;
+          "--no-optional-locks status --porcelain --untracked-files=no") ;;
+          *) exit 1 ;;
+        esac
+      '';
+      sitting-portable = craneLib.buildPackage (mrCommon // {
+        pname = "mr-sitting-portable";
+        doCheck = false;
+        nativeBuildInputs = [ pkgs.zig pkgs.cargo-zigbuild ];
+        CFLAGS_x86_64_unknown_linux_gnu = "-g0"; # as in linux-portable
+        doNotPostBuildInstallCargoBinaries = true;
+        preBuild = (remapHookFor mrCommon.cargoVendorDir "") + ''
+          export PATH=${mrGit}/bin:$PATH
+          export HOME=$TMPDIR/home XDG_CACHE_HOME=$TMPDIR/xdg-cache CARGO_ZIGBUILD_CACHE_DIR=$TMPDIR/zigbuild-cache
+          mkdir -p $HOME $XDG_CACHE_HOME $CARGO_ZIGBUILD_CACHE_DIR
+        '';
+        buildPhaseCargoCommand = ''
+          cargo zigbuild --release --locked --offline -p mr-sitting --target x86_64-unknown-linux-gnu.2.28
+        '';
+        installPhaseCommand = ''
+          mkdir -p $out/bin
+          cp target/x86_64-unknown-linux-gnu/release/mr-sitting $out/bin/
+        '';
+      });
+      # THIRD-PARTY-LICENSES-mr-sitting.txt.
+      sitting-licenses = craneLib.mkCargoDerivation (mrCommon // {
+        pname = "mr-sitting-licenses";
+        doInstallCargoArtifacts = false;
+        nativeBuildInputs = [ pkgs.python3 ];
+        buildPhaseCargoCommand = ''
+          ${g13Probe}
+          cargo metadata --locked --offline --format-version 1 > metadata.json
+          cargo tree --locked --offline -p mr-sitting -e normal,no-proc-macro --target x86_64-unknown-linux-gnu --prefix none -f '{p}' > tree.txt
+          python3 -I ${packagingSrc}/packaging/third-party-licenses.py mr-sitting metadata.json tree.txt ${packagingSrc}/packaging/licenses > linux.txt
+        '';
+        installPhaseCommand = "mkdir $out; cp linux.txt $out/";
+      });
+
+      # THIRD-PARTY-LICENSES.txt for each platform, from the crates that are
+      # linked into its program (packaging spec, WP-D9).
+      licenses = craneLib.mkCargoDerivation {
+        inherit src cargoVendorDir;
+        inherit (common) version strictDeps SOURCE_DATE_EPOCH;
+        pname = "refugium-wallet-licenses";
+        cargoArtifacts = null;
+        doInstallCargoArtifacts = false;
+        nativeBuildInputs = [ pkgs.python3 ];
+        buildPhaseCargoCommand = ''
+          ${g13Probe}
+          cp -r ${packagingSrc}/packaging/licenses licenses
+          chmod -R u+w licenses
+          fonts=${packagingSrc}/crates/mr-gui-ui/ui/fonts
+          cp $fonts/OFL-Cinzel.txt licenses/parts/Cinzel-font.txt
+          cp $fonts/OFL-IBMPlex.txt licenses/parts/IBM-Plex-fonts.txt
+          cp $fonts/LICENSE-Liberation licenses/parts/Liberation-fonts.txt
+          tar -xOf ${mingw.windows.pthreads.src} --wildcards '*/COPYING.MinGW-w64-runtime.txt' > licenses/parts/MinGW-w64-runtime.txt
+          tar -xOf ${mingw.windows.pthreads.src} --wildcards '*/winpthreads/COPYING' > licenses/parts/winpthreads.txt
+          cargo metadata --locked --offline --format-version 1 > metadata.json
+          list() { # target, output, parts
+            cargo tree --locked --offline -p mr-gui -e normal,no-proc-macro --target "$1" --prefix none -f '{p}' > tree.txt
+            python3 -I ${packagingSrc}/packaging/third-party-licenses.py "Refugium Wallet" metadata.json tree.txt licenses "''${@:3}" > "$2"
+          }
+          list x86_64-unknown-linux-gnu linux.txt Slint Cinzel-font IBM-Plex-fonts Liberation-fonts AppImage-runtime
+          list x86_64-pc-windows-gnu windows.txt Slint Cinzel-font IBM-Plex-fonts Liberation-fonts MinGW-w64-runtime winpthreads
+        '';
+        installPhaseCommand = "mkdir $out; cp linux.txt windows.txt $out/";
+      };
+
+      # The files people download, made from the four shipped programs.
+      release = import ./packaging/packages.nix {
+        inherit pkgs lib licenses packagingSrc windows sitting-portable sitting-licenses;
+        inherit (common) version;
+        portable = linux-portable;
+        commonEnv = { SOURCE_DATE_EPOCH = sourceDateEpoch; LC_ALL = "C"; TZ = "UTC"; };
+        probe = g13Probe;
+        rustLibraryCopyright = "${toolchain}/share/doc/rust/COPYRIGHT-library.html";
+      };
     in {
       packages.${system} = {
-        inherit linux-portable windows linux-nix-native;
+        inherit linux-portable sitting-portable windows linux-nix-native;
+        release-linux = release.linux;
+        release-windows = release.windows;
         default = linux-portable;
       };
 
       # G-10a: every Refugium source store path the flake creates.
-      refugiumSources = [ src ];
+      refugiumSources = [ src packagingSrc mrSrc ];
 
       # A shell with the pinned toolchain and the mingw cross compiler, for
       # `cargo clippy --target x86_64-pc-windows-gnu` (CI) and local work.
@@ -257,6 +390,11 @@
         # if an admin grants one, names the host's /usr/bin/unshare).
         g13 = pkgs.mkShell {
           nativeBuildInputs = [ toolchain pkgs.python3 pkgs.git pkgs.binutils-unwrapped pkgs.file ];
+        };
+
+        # scripts/release-build.sh and scripts/release-publish.sh.
+        release = pkgs.mkShell {
+          nativeBuildInputs = [ pkgs.python3 pkgs.git pkgs.dpkg pkgs.minisign pkgs.gh ];
         };
 
         # scripts/xvfb-tests.sh (addendum G-4's real-window tests, REVIEW R1 I9):

@@ -1,18 +1,33 @@
 //! Stamps the git commit into `mr-gui --version` (process audit
 //! 2026-10-06, Part 2 item A): `MR_GUI_GIT_COMMIT` is HEAD's 8-digit short
 //! hash, with `-dirty` when a tracked file differs from HEAD, or `unknown`
-//! when this crate is not built from its own git checkout (the Nix builds'
-//! filtered source has no `.git`; a vendored copy inside another
-//! repository; no `git` on the PATH). No dependency: it runs `git` and
-//! falls back quietly.
+//! when this crate is not built from its own git checkout (a vendored copy
+//! inside another repository; no `git` on the PATH). The Nix builds' filtered
+//! source has no `.git`: flake.nix gives the commit in `MR_GUI_SOURCE_REV`.
+//! No dependency: it runs `git` and falls back quietly.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// The commit, given by a build that has no git checkout (flake.nix).
+const SOURCE_REV: &str = "MR_GUI_SOURCE_REV";
+
+/// Eight hex digits, with or without `-dirty`.
+fn is_stamp(s: &str) -> bool {
+    let hash = s.strip_suffix("-dirty").unwrap_or(s);
+    hash.len() == 8 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 fn main() {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let stamp = stamp(&manifest).unwrap_or_else(|| "unknown".to_owned());
+    println!("cargo:rerun-if-env-changed={SOURCE_REV}");
+    let stamp = match std::env::var(SOURCE_REV) {
+        Ok(rev) if is_stamp(&rev) => rev,
+        // A wrong value stops the build: a package must not say `unknown`.
+        Ok(rev) => panic!("{SOURCE_REV}={rev:?} is not 8 hex digits, with or without `-dirty`"),
+        Err(_) => stamp(&manifest).unwrap_or_else(|| "unknown".to_owned()),
+    };
     println!("cargo:rustc-env=MR_GUI_GIT_COMMIT={stamp}");
     // Live-preview marker (development only, scripts/dev-live-preview.sh): set
     // for that build alone, so the normal build's window title is unchanged.

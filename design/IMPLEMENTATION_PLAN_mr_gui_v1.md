@@ -2910,7 +2910,8 @@ only after the opt-in (the spec's §10.1 after its R41-M1; UI brainstorm ruling
   pass on the release invocation; the shipped tip anchor's height is within a stated
   number of blocks of the tip at release; the builders meet addendum
   G-13a (no shared Nix store, OS install or admin account; the CI runner is not a
-  builder; before signing, each checks the named release builder's archive as G-10a
+  builder; for the wallet's packages three machines, the runner among them: addendum
+  G-13a's ruling of 2026-12-27; before signing, each checks the named release builder's archive as G-10a
   sets out); every signer other than the release builder passes G-10a's checks 1 to 5
   ("What every other builder checks before signing") before signing, and every
   signature is over `ATTESTATION-1`; CI's pre-signing rebuild of the unsigned release
