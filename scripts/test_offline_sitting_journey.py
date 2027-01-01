@@ -692,7 +692,11 @@ class WalletPageLineTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parent.parent
         k2 = (root / "crates/refugium-view/src/create/k2.rs").read_text()
-        rust = re.search(r'pub const E18_RECEIVE_LINE: &str =\s*"([^"]+)";', k2).group(1)
+        self.assertIn(
+            "pub const E18_RECEIVE_LINE: &str = refugium_words::create::RECEIVE_AFTER_KIT_CHECK;", k2
+        )
+        words = (root / "crates/refugium-words/src/create.rs").read_text()
+        rust = re.search(r'pub const RECEIVE_AFTER_KIT_CHECK: &str =\s*"([^"]+)";', words).group(1)
         src = (Path(__file__).with_name("visible_wallet_journey.py")).read_text()
         self.assertIn(f'E18_RECEIVE_LINE = "{rust}"', src)
         self.assertIn('d.wait(lambda: d.find(E18_RECEIVE_LINE), "E18\'s line on the wallet page")', src)
