@@ -1,3 +1,4 @@
+//! A locked wallet whose way to spend needs a group of keys is told as locked.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 #[path = "regtest_support/cards.rs"]
 mod cards;

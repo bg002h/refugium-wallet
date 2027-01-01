@@ -1,3 +1,4 @@
+//! The dashboard's row line never gives the wait alone where a block or a date is asked too.
 use refugium_view::balance::FirstEpoch;
 use refugium_view::dashboard::grid::{Grid, GridRead, GridWallet};
 use refugium_view::epoch::EpochValues;
