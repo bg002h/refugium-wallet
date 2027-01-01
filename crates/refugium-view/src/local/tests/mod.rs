@@ -18,7 +18,11 @@ use crate::balance::amount::sats;
 
 mod answers;
 mod funding;
+#[cfg(feature = "test-regtest")]
+mod random_payments;
 mod reading;
+#[cfg(feature = "test-regtest")]
+mod real;
 mod records;
 
 /// The name every row uses for its Refugium.

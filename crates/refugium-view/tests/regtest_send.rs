@@ -23,7 +23,7 @@ use refugium_view::restore::Step6State;
 use refugium_view::send::{self, SendModel};
 use regtest_support::*;
 use serde_json::Value;
-use watch_support::model;
+use watch_support::{SET_ID, model};
 
 const AT: ClockTime = ClockTime {
     hour: 14,
@@ -52,6 +52,28 @@ fn build(s: &mut Session, send: &mut SendModel, b: &BalanceModel) {
             .unwrap()
     });
     send.finish_build(&mut s.node, done);
+}
+
+/// Opening Receive, on a `STACK_BYTES` thread.
+fn receive_read(s: &mut Session, b: &mut BalanceModel) {
+    let call = b.begin_receive(&s.m, &mut s.node).unwrap();
+    let mut core = s.core(call.values());
+    let done = std::thread::scope(|t| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(t, || {
+                refugium_view::balance::run_receive(
+                    call,
+                    core.as_mut(),
+                    &SystemClock,
+                    &RealAddressApi,
+                )
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    });
+    b.finish_receive(&s.m, &mut s.node, done);
 }
 
 /// A wallet of the test's own with 101 blocks mined to it; its address.
@@ -230,6 +252,66 @@ fn regtest_send_everything_no_change() {
     assert_eq!(d["tx"]["vout"].as_array().unwrap().len(), 1);
 }
 
+/// The rule itself (SPEC_no_trace 1): Connect, Restore, Balance, Receive and a Build, and then Bitcoin
+/// Core's own log and folders tell nothing of this Refugium. The test makes no wallet in this node:
+/// Core logs a wallet's payments with their txid.
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_nt_leaves_nothing() {
+    let Some(r) = Regtest::start("leaves-nothing") else {
+        return;
+    };
+    let wallets = || {
+        let mut names: Vec<String> = std::fs::read_dir(r.datadir.join("regtest/wallets"))
+            .map(|d| {
+                d.map(|e| e.unwrap().file_name().into_string().unwrap())
+                    .collect()
+            })
+            .unwrap_or_default();
+        names.sort();
+        (names, r.cli(&["listwalletdir"]), r.cli(&["listwallets"]))
+    };
+    let before = wallets();
+    let mut s = first_session(&r);
+    let ours = mr_addr(&s, 0, 0);
+    let mined: Value = serde_json::from_str(&r.cli(&["generatetoaddress", "1", &ours])).unwrap();
+    let block = r.cli(&["getblock", mined[0].as_str().unwrap()]);
+    let block: Value = serde_json::from_str(&block).unwrap();
+    let txid = block["tx"][0].as_str().unwrap().to_owned();
+    r.mine(100);
+
+    let mut b = BalanceModel::new();
+    balance_read(&mut s, &mut b);
+    receive_read(&mut s, &mut b);
+    let mut send = SendModel::new();
+    assert!(send.choose_from(&b, &s.m, &s.node, 0));
+    assert!(!send.edit_pay_to("bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080"));
+    assert!(!send.edit_amount("0.5"));
+    assert!(!send.edit_fee("2"));
+    build(&mut s, &mut send, &b);
+    let v = send.view(&b, &s.m, &s.node, Duration::ZERO);
+    assert!(v.review.is_some(), "{:?} {:?}", v.result, v.shown);
+
+    // What a reader of Core's files would look for: this program's name for the Refugium, its set id,
+    // its payment, and the addresses and scripts of each chain's first five indexes.
+    let mut marks = vec!["watch-".to_owned(), SET_ID[..8].to_owned(), txid];
+    let kept = s.m.kept(&s.node).unwrap();
+    for d in &kept.descriptors {
+        for a in mr_codec::export::addresses(&d.descriptor, [0, 4], MrNetwork::Regtest).unwrap() {
+            let a: Value = serde_json::from_str(&r.cli(&["validateaddress", &a])).unwrap();
+            marks.push(a["address"].as_str().unwrap().to_owned());
+            marks.push(a["scriptPubKey"].as_str().unwrap().to_owned());
+        }
+    }
+    assert_eq!(wallets(), before);
+    drop((s, b, send));
+    r.stop();
+    let log = std::fs::read_to_string(r.datadir.join("regtest/debug.log")).unwrap();
+    assert!(log.contains("UpdateTip"), "the log is the node's");
+    for m in &marks {
+        assert!(!log.contains(m.as_str()), "debug.log holds {m}");
+    }
+}
 // ---- FIX_xr_send_change_refuge: a card with two refuges ----------------------------
 
 /// Two refuges on one card, minted by `mr create` (mnemonic-refugium fe4e09b8,

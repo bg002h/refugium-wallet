@@ -130,7 +130,7 @@ scripts/g13-repro.sh [target ...]              # G-13: two clean stores per targ
 scripts/g8-portable-check.sh BINARY            # G-8: glibc <= 2.28, DT_NEEDED allow-list
 scripts/ci-fetch.sh [--nix]                    # CI: the one online step
 scripts/regtest.sh <core-bin-dir>              # the ignored regtest rows on Bitcoin Core
-                                               # 31.1.0 or 29.0.0 (CI: the nightly regtest job)
+                                               # 32.1.0, 31.1.0 or 29.0.0 (CI: the nightly regtest job)
 ```
 
 This block lists the scripts a contributor runs to check a change; `scripts/` also holds other CI helpers, design-plan gate scripts and manual drills that it does not list.
