@@ -5,8 +5,16 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 #[allow(dead_code)]
+#[path = "support/family.rs"]
+mod family;
+#[path = "support/kits.rs"]
+mod kits;
+#[allow(dead_code)]
 #[path = "support/menu_records.rs"]
 mod menu_records;
+#[allow(dead_code)]
+#[path = "support/mint.rs"]
+mod mint;
 #[allow(dead_code)]
 mod support;
 #[path = "support/taproot.rs"]
@@ -2763,6 +2771,89 @@ fn press(
 fn mint_now(m: &mut CreateModel, api: &dyn CreateApi) {
     let (mut node, sc) = connected(324_700);
     press(m, &mut node, &sc, api, NOW, 324_700, u64::from(TIP_TIME));
+}
+
+/// One open owner path plus two secondary heirs in the same Vault. Send
+/// has no dated choice for this mix, so neither heir can get a page yet.
+#[test]
+fn kits_mixed_date_kinds_refuse_both_heir_pages() {
+    use refugium_view::create::Consent;
+    use refugium_view::kits::{
+        DOWNLOAD_ADDRESS, NodeView,
+        page::{NoPage, Press, make_page},
+    };
+    use refugium_view::saveload::items::setup_records;
+    let (mut m, alice) = alice_only();
+    let bob = person(&mut m, "Bob", &[Role::Heir]);
+    let carol = person(&mut m, "Carol", &[Role::Heir]);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[alice], PathKind::Multisig);
+    add_path(&mut m, vault, &[bob], PathKind::SecondaryHeir);
+    let second = add_path(&mut m, vault, &[carol], PathKind::SecondaryHeir);
+    m.set_nb_mode(second, NbMode::Date);
+    m.set_field(second, Field::NotBefore, "2031-12-24");
+    assert_eq!(m.refuges_gate().reason, None);
+    ready(&mut m);
+
+    // Retain the public key and check records from the same real signet mint.
+    let output = std::sync::Mutex::new(String::new());
+    let api = Edited(|lines: &mut Vec<String>| {
+        *output.lock().unwrap() = lines.join("\n");
+    });
+    let (mut node, sc) = connected(324_700);
+    press(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        NOW,
+        324_700,
+        u64::from(TIP_TIME),
+    );
+    assert_eq!(s4_override_offers(&m, &node), [Consent::AcceptSetEnd]);
+    s4_override_tick(&mut m, Consent::AcceptSetEnd, &mut node, &sc, &api);
+    let (_, mut records) = setup_records(&m).expect("a saved Create wallet");
+    records.extend(
+        mint::minted(&output.into_inner().unwrap())
+            .into_iter()
+            .filter(|r| matches!(r.kind, kits::PLATE | kits::SEAT_CHECK)),
+    );
+    let model = kits::model_of(&records);
+    let synced = NodeView {
+        state: "Synced".into(),
+        tip: Some(m.minted().unwrap().tip),
+        coins: None,
+    };
+    let press = Press {
+        node: &synced,
+        address: DOWNLOAD_ADDRESS,
+        release: true,
+    };
+    for (seat, name, when) in [
+        (
+            1,
+            "heir1",
+            "block 429,820, expected between August 2028 and November 2028",
+        ),
+        (2, "heir2", "24 December 2031"),
+    ] {
+        let i = kits::who(&model, name);
+        assert!(model.people()[i].seats().contains(&seat));
+        let why = match make_page(&records, &model, i, &press, &|_| Some("<svg/>".into())) {
+            Err(NoPage::Unwritten(lines)) => lines,
+            Err(e) => panic!("{name}: expected KP-54, got {e:?}"),
+            Ok(_) => panic!("{name}: a page was made for the mixed dates"),
+        };
+        assert_eq!(
+            why,
+            [format!(
+                "This version cannot write the steps {name} would need for one way to spend: \
+             Spend from Vault, alone, money that has rested there for 65,535 blocks \
+             (409 to 501 days), but not before {when}. The page cannot be made yet. \
+             Everything else on this kit can go on."
+            )]
+        );
+    }
 }
 
 #[test]
