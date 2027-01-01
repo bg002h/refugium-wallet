@@ -318,3 +318,12 @@ pub const SIGN_START: &str = " This is for every line above that needs another p
 pub const SIGN_LOCKED: &str = " If that line has a date or a waiting time, do not begin here: begin with <blocks>, below. It sends you back to step 2.";
 /// Kit cover, sign together.
 pub const SIGN_TOGETHER: &str = " Each of you keeps your own plate and signs on your own device. Nobody needs the plate or the words of another. 1. One of you opens the wallet in Refugium Wallet, chooses Send, says where the money goes and how much, presses \"<build>\", reads what it shows and presses \"<save>\". 2. Each of you, on the page of the same wallet, under \"<card>\", saves the policy as a file and imports it on your own device. If that device is a Coldcard, it needs EDGE firmware. 3. The one who made the payment tells the others the address and the sum, in person or on a number they already had. Each of you compares them with what your own device shows. If they differ, do not sign. 4. The first signs the file on the device and sends the signed file to the next, who signs it too. E-mail will do: nobody can change where a signed payment goes, but whoever reads it sees the payment. 5. When as many have signed as your line says, the last one sends the payment with the program Bitcoin Core: in its File menu choose \"Load PSBT from file…\", then press \"Broadcast Tx\".";
+
+/// T-LW-60.
+pub const LW_60: &str = "For <w>, first choose \"<label>\" under \"Who will sign?\". ";
+
+/// T-LW-64.
+pub const LW_64: &str = "Never send only a part: others whose time has come can take what you leave behind.";
+
+/// T-LW-66.
+pub const LW_66: &str = "Money that came in later can have a later date. Refugium Wallet shows it.";

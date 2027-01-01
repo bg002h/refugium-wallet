@@ -572,3 +572,60 @@ pub fn opens_to_your_heirs_at_or_on_plain(
 pub fn not_named_for_deposits(e: impl std::fmt::Display) -> String {
     format!("mr does not name {e} for deposits today.")
 }
+
+/// T-LW-01.
+pub const LW_01: &str = "Nobody can spend these coins yet, not even you. The earliest that anybody can is {when}.";
+
+/// T-LW-02.
+pub const LW_02: &str = "Nobody can ever spend these coins: no way to spend from this wallet opens before the year 10000.";
+
+/// T-LW-03.
+pub const LW_03: &str = "Not for this wallet: its coins can move only once a date or a wait has opened them. Use Send then.";
+
+/// T-LW-04.
+pub const LW_04: &str = "Coins here can be spent now. The list below says when each way to spend opens, and how many keys it needs.";
+
+/// T-LW-05.
+pub const LW_05: &str = "{amount} · nobody can spend it before {when}";
+
+/// T-LW-06.
+pub const LW_06: &str = "{amount} · can be spent now";
+
+/// T-LW-07.
+pub const LW_07: &str = "nobody can spend before this";
+
+/// T-LW-08.
+pub const LW_08: &str = "this date has come";
+
+/// T-LW-09.
+pub const LW_09: &str = "nobody can spend before the first of these";
+
+/// T-LW-10.
+pub const LW_10: &str = "Nobody can spend what you send here at first, not even you. The earliest that anybody can is {when}.";
+
+/// T-LW-11.
+pub const LW_11: &str = "Nobody could ever spend money sent here: no way to spend from this wallet opens before the year 10000.";
+
+/// T-LW-12.
+pub const LW_12: &str = "Nobody can spend a deposit at first. The earliest that anybody can is {when}.";
+
+/// T-LW-14.
+pub const LW_14: &str = "one of these has come";
+
+/// T-LW-15.
+pub const LW_15: &str = "both of these have come";
+
+/// T-LW-16.
+pub const LW_16: &str = "Money sent here can be spent as soon as it confirms, by those whose lock has come and who need no rest: {locks}.";
+
+/// T-LW-57.
+pub const LW_57: &str = "This version does not move coins into a wallet that starts locked.";
+
+/// T-LW-58.
+pub const LW_58: &str = "somebody can spend now";
+
+/// T-LW-59.
+pub const LW_59: &str = "Those coins open first, so the ring, the mark and the tag follow them.";
+
+/// T-LW-67.
+pub const LW_67: &str = "This version does not move coins out of a variant that starts locked.";

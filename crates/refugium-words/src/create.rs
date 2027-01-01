@@ -2592,3 +2592,27 @@ pub fn only_the_first_address_other_wallet(
 /// T-RS-15.
 pub const COMPARED_ON_THE_DEVICES: &str =
     "I compared this address on those devices, and it is the same.";
+
+/// T-LW-20.
+pub const LW_20: &str = "Nobody can spend from this refuge at first, not even you. The first who can: {firsts}. Until then the coins stay where they are, and nobody can make that sooner. To be able to spend at any time, add a spending path with no wait and no Not before.";
+
+/// T-LW-21.
+pub const LW_21: &str = "I understand: at first nobody can spend from this refuge, not even I.";
+
+/// T-LW-22.
+pub const LW_22: &str = "Tick on {refuge}'s card that at first nobody can spend from it.";
+
+/// T-LW-23.
+pub const LW_23: &str = "{name} can spend from {refuge} alone once their spending path opens, even while you live. You can keep that from happening only if a path of yours opens first: then send the money to a new wallet before {name}'s path opens.";
+
+/// T-LW-24.
+pub const LW_24: &str = "Send a small amount to {refuge}'s first address from another wallet and look whether it arrives. Spending cannot be tested yet: at first nobody can spend from {refuge}, and the small amount stays locked too.";
+
+/// T-LW-25.
+pub const LW_25: &str = "You can choose a nearer one: {phrase}.";
+
+/// T-LW-26.
+pub const LW_26: &str = "To be able to spend at any time, press Edit on spending path {n} and set \"Wait after each deposit (blocks)\" to 0.";
+
+/// T-LW-68.
+pub const LW_68: &str = "A nearer date is {when}.";
