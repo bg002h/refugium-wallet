@@ -331,7 +331,7 @@ impl refugium_view::balance::AddressApi for EpochOne {
                     crate::w2_receive_warns_screen::restore_address(
                         HEIGHT,
                         req.epoch as u32,
-                        req.index as u32,
+                        req.index,
                     )
                 }),
             )),
