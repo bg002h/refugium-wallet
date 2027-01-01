@@ -877,6 +877,36 @@ impl Walk {
             .is_some_and(|s| s.root.is_none() || s.device == "later")
     }
 
+    // Only keys on the same path need a different device. Two roles or two
+    // unrelated paths of the same person need not share a signing quorum.
+    fn other_devices(&self, letter: char) -> String {
+        let Some(seed) = self.seed(letter) else {
+            return String::new();
+        };
+        let mut others = BTreeSet::new();
+        for refuge in &self.input.refuges {
+            for path in &refuge.paths {
+                let letters = path
+                    .keys
+                    .iter()
+                    .filter_map(|&i| refuge.seat_letters.get(usize::from(i)).copied());
+                if letters.clone().any(|l| l == letter) {
+                    others.extend(letters.filter(|&l| {
+                        l != letter && self.seed(l).is_some_and(|s| s.person == seed.person)
+                    }));
+                }
+            }
+        }
+        let letters: Vec<_> = others.into_iter().collect();
+        match letters.as_slice() {
+            [] => String::new(),
+            [other] => refugium_words::create::use_another_device_than_one(other),
+            _ => refugium_words::create::use_another_device_than(super::menu::plate_letters(
+                &letters,
+            )),
+        }
+    }
+
     /// The instruction line of a seed screen (W1 to W4, spec 5.3); the old text is
     /// [`Walk::seed_more`].
     pub fn seed_instruction(&self, screen: SeedScreen) -> String {
@@ -884,10 +914,9 @@ impl Walk {
             SeedScreen::Load(l) => {
                 // A brought seed has no backup page from the sitting: today's W1 text stays
                 // (review rw#326 s1 I3; decision W7-1 is reversed for that case).
-                if self.input.skip || self.seed(l).is_some_and(|s| s.brought) {
-                    return self.seed_text(screen);
-                }
-                if self.own_page(l) {
+                let mut line = if self.input.skip || self.seed(l).is_some_and(|s| s.brought) {
+                    self.seed_text(screen)
+                } else if self.own_page(l) {
                     if self.input.words_qr {
                         refugium_words::create::scan_the_compactseedqr_on_seed_s(l)
                     } else {
@@ -896,7 +925,9 @@ impl Walk {
                 } else {
                     let n = self.seed(l).and_then(|s| s.root).unwrap_or(1);
                     refugium_words::create::on_the_offline_computer_regrow_seed(l, n)
-                }
+                };
+                line.push_str(&self.other_devices(l));
+                line
             }
             SeedScreen::Fp(_) | SeedScreen::Addr(..) | SeedScreen::Counted(..) => {
                 self.seed_text(screen)

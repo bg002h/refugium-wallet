@@ -736,6 +736,77 @@ fn kit_block(records: &[Record], name: &str, set: &str) -> Option<String> {
     None
 }
 
+/// A restored card fixes the plate order, but says nothing about which
+/// key was an emergency key. Only original kit notes can name roles or roots.
+fn plate_lines(person: &Person, notes: Option<&str>) -> Vec<String> {
+    use crate::create::menu::separation_line;
+    let letters = cover::seeds_by_seat(person)
+        .iter()
+        .map(|s| s.letter)
+        .collect::<Vec<_>>();
+    let Some(notes) = notes else {
+        return separation_line(&letters, false).into_iter().collect();
+    };
+    // kit_block has already selected this person and set. Keep roles separate
+    // even when two roles share the same printed name.
+    let mut groups = Vec::<(&str, BTreeSet<char>, bool)>::new();
+    let mut role = None;
+    for line in notes.lines() {
+        if line.starts_with("kit ") {
+            role = line
+                .strip_suffix("):")
+                .and_then(|s| s.rsplit_once(" ("))
+                .map(|(_, r)| r)
+                .filter(|r| matches!(*r, "creator" | "co-signer" | "heir" | "executor"));
+            continue;
+        }
+        let Some(name) = role else { continue };
+        let i = groups.iter().position(|g| g.0 == name).unwrap_or_else(|| {
+            groups.push((name, BTreeSet::new(), false));
+            groups.len() - 1
+        });
+        let (_, seeds, root) = &mut groups[i];
+        if let Some(list) = line.trim_start().strip_prefix("ms1 plates: ") {
+            for item in list.split(',') {
+                if let Some(id) = item.trim().strip_prefix("seed ") {
+                    let letter = id.split('#').next().unwrap_or_default();
+                    if let Ok(l) = letter.parse::<char>() {
+                        seeds.insert(l);
+                    }
+                }
+            }
+        } else if let Some(list) = line.trim_start().strip_prefix("root plates: ") {
+            *root |= list
+                .split(" (")
+                .next()
+                .unwrap_or_default()
+                .split(", ")
+                .any(|p| p == "root 1");
+        }
+    }
+    groups
+        .into_iter()
+        .filter_map(|(_, seeds, root)| {
+            let marked = letters
+                .iter()
+                .copied()
+                .filter(|l| seeds.contains(l))
+                .collect::<Vec<_>>();
+            separation_line(&marked, root)
+        })
+        .collect()
+}
+
+/// Keep each square with its caption when extra instructions lengthen the page.
+/// With no new text the printed file is byte for byte the same as before.
+fn plate_guidance(html: &mut String, lines: &[String]) -> &'static str {
+    if lines.is_empty() {
+        return "<figure>";
+    }
+    paragraphs(html, lines);
+    "<figure style=\"break-inside:avoid\">"
+}
+
 /// The plate table (8.5).
 fn table(facts: &Facts<'_>, person: &Person, kit: &Kit) -> Vec<[String; 4]> {
     let check = |seat: u8| {
@@ -1028,8 +1099,9 @@ pub fn page_of(
         html.push_str("</tr>\n");
     }
     html.push_str("</table>\n");
+    let figure = plate_guidance(&mut html, &plate_lines(person, parts.notes.as_deref()));
     for (n, text) in squares.iter().enumerate() {
-        html.push_str("<figure>");
+        html.push_str(figure);
         // No square is left out without a word: the page is not made.
         let Some(svg) = qr(text) else {
             let head: String = text.chars().take(SQUARE_NAME).collect();
@@ -1242,5 +1314,82 @@ fn a_date_has_come_on_the_page_when_send_says_so() {
             (own, others),
             "{lock:?} at {now}"
         );
+    }
+}
+
+#[cfg(test)]
+mod several_keys {
+    use super::*;
+    fn brian(letters: &str) -> Person {
+        Person {
+            name: "Brian".into(),
+            role: Role::Owner,
+            seeds: letters
+                .chars()
+                .zip(0u8..)
+                .map(|(letter, i)| people::Seed {
+                    letter,
+                    seats: vec![i],
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn skp_kit_page_lines() {
+        let p = brian("BC");
+        let expected = "Keep seed plates B and C in different places, so that nobody who finds one finds them all.";
+        assert_eq!(plate_lines(&p, None), [expected]);
+        assert_eq!(
+            plate_lines(
+                &p,
+                Some("kit Brian (creator):\n  ms1 plates: seed B, seed C\n")
+            ),
+            [expected]
+        );
+        assert!(plate_lines(&p,Some("kit Brian (co-signer):\n  ms1 plates: seed B\nkit Brian (heir):\n  ms1 plates: seed C\n")).is_empty());
+        assert_eq!(
+            plate_lines(
+                &p,
+                Some(
+                    "kit Brian (creator):\n  ms1 plates: seed C\n  root plates: root 1 (kept apart from the card and from these notes)\n"
+                )
+            ),
+            [
+                "Keep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all."
+            ]
+        );
+        assert!(
+            plate_lines(
+                &p,
+                Some("kit Brian (creator):\n  ms1 plates: none\n  root plates: root 1\n")
+            )
+            .is_empty()
+        );
+        assert!(plate_lines(&brian("B"), None).is_empty());
+        let p = brian("ABCDEFGHIJKLMNOP");
+        let lines = plate_lines(
+            &p,
+            Some(
+                "kit Brian (co-signer):\n  ms1 plates: seed A, seed B, seed C, seed D, seed E, seed F, seed G, seed H\nkit Brian (heir):\n  ms1 plates: seed I, seed J, seed K, seed L, seed M, seed N, seed O, seed P\n",
+            ),
+        );
+        assert_eq!(lines.len(), 2);
+        let mut html = HEAD.to_owned();
+        let figure = plate_guidance(&mut html, &lines);
+        for line in &lines {
+            assert!(html.contains(&format!("<p>{line}</p>")));
+        }
+        assert!(figure.contains("break-inside:avoid"));
+    }
+
+    #[test]
+    fn skp_no_guidance_leaves_the_page_as_it_was() {
+        let mut html = String::new();
+        assert_eq!(plate_guidance(&mut html, &[]), "<figure>");
+        assert!(html.is_empty());
+        let figure = plate_guidance(&mut html, &["one".into(), "two".into()]);
+        assert_eq!(html, "<p>one</p>\n<p>two</p>\n");
+        assert!(figure.contains("break-inside:avoid"));
     }
 }

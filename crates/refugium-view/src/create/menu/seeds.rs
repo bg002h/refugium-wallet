@@ -20,16 +20,23 @@ pub enum SeedKind {
     Emergency,
 }
 
-/// One seed: a person's seed of a kind.
+/// One numbered seed of a person and role.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SeedId {
     /// The person.
     pub person: RowId,
     /// The seed's kind.
     pub kind: SeedKind,
+    /// Ordinal within this person and kind, starting at one.
+    pub n: u32,
 }
 
 impl SeedId {
+    /// The first seed for this person and kind.
+    pub fn first(person: RowId, kind: SeedKind) -> Self {
+        Self { person, kind, n: 1 }
+    }
+
     /// Whether this is an emergency key.
     pub fn is_emergency(self) -> bool {
         self.kind == SeedKind::Emergency
@@ -52,26 +59,28 @@ pub fn kind_on(people: &People, kind: PathKind, person: RowId) -> SeedKind {
     }
 }
 
-/// Which seed of `new` the seed `o` of `old` is (S5-3's Identity): the seed of
-/// the same person and kind, else, for a person who had one seed other than an
-/// emergency key and has one still, that one (only its kind changed).
+/// Preserve the ordinal on a change between two unambiguous roles.
 pub fn carry(old: &[SeedId], new: &[SeedId], o: SeedId) -> Option<SeedId> {
     if new.contains(&o) {
         return Some(o);
     }
-    let main = |set: &[SeedId]| -> Vec<SeedId> {
-        let mut v: Vec<SeedId> = Vec::new();
-        for s in set {
-            if s.person == o.person && !s.is_emergency() && !v.contains(s) {
-                v.push(*s);
-            }
-        }
-        v
-    };
-    match (o.is_emergency(), main(old).len(), main(new).as_slice()) {
-        (false, 1, [n]) => Some(*n),
-        _ => None,
+    if o.is_emergency() {
+        return None;
     }
+    let only_kind = |set: &[SeedId]| {
+        let mut kinds = set
+            .iter()
+            .filter(|s| s.person == o.person && !s.is_emergency())
+            .map(|s| s.kind);
+        let kind = kinds.next()?;
+        kinds.all(|k| k == kind).then_some(kind)
+    };
+    only_kind(old)?;
+    let next = SeedId {
+        kind: only_kind(new)?,
+        ..o
+    };
+    new.contains(&next).then_some(next)
 }
 
 /// The letters A to P.
@@ -88,27 +97,27 @@ pub fn seeds(people: &People, plane: &Plane) -> Vec<SeedId> {
     let mut main = Vec::new();
     let mut emergency = Vec::new();
     for person in people.ids() {
-        let mut kinds: Vec<SeedKind> = Vec::new();
-        for r in plane.ordered() {
-            for p in &r.paths {
-                if p.people().contains(&person) {
-                    let k = kind_on(people, p.kind(), person);
-                    if !kinds.contains(&k) {
-                        kinds.push(k);
-                    }
+        for kind in [
+            SeedKind::Creator,
+            SeedKind::Cosigner,
+            SeedKind::Heir,
+            SeedKind::Emergency,
+        ] {
+            let count = plane
+                .ordered()
+                .into_iter()
+                .flat_map(|r| &r.paths)
+                .filter(|p| kind_on(people, p.kind(), person) == kind)
+                .map(|p| p.keys_of(person))
+                .max()
+                .unwrap_or(0);
+            if kind == SeedKind::Emergency {
+                if count != 0 {
+                    emergency.push(SeedId::first(person, kind));
                 }
+            } else {
+                main.extend((1..=count).map(|n| SeedId { person, kind, n }));
             }
-        }
-        for k in [SeedKind::Creator, SeedKind::Cosigner, SeedKind::Heir] {
-            if kinds.contains(&k) {
-                main.push(SeedId { person, kind: k });
-            }
-        }
-        if kinds.contains(&SeedKind::Emergency) {
-            emergency.push(SeedId {
-                person,
-                kind: SeedKind::Emergency,
-            });
         }
     }
     main.extend(emergency);
@@ -120,17 +129,28 @@ pub fn seeds(people: &People, plane: &Plane) -> Vec<SeedId> {
 /// "<row title>'s Heir seed".
 pub fn title(people: &People, plane: &Plane, s: SeedId) -> String {
     let t = people.title(s.person);
-    let two = seeds(people, plane)
-        .iter()
-        .filter(|x| x.person == s.person && !x.is_emergency())
-        .count()
-        > 1;
+    let mine = seeds(people, plane)
+        .into_iter()
+        .filter(|x| x.person == s.person)
+        .collect::<Vec<_>>();
+    let two = both_roles(&mine);
+    let numbered = mine.iter().filter(|x| x.kind == s.kind).count() > 1;
     match s.kind {
         SeedKind::Emergency => refugium_words::create::s_emergency_key(&t),
+        SeedKind::Cosigner if two && numbered => {
+            refugium_words::create::s_co_signer_seed_n(&t, s.n)
+        }
+        SeedKind::Heir if two && numbered => refugium_words::create::s_heir_seed_n(&t, s.n),
+        _ if numbered => refugium_words::create::s_seed_n(&t, s.n),
         SeedKind::Cosigner if two => refugium_words::create::s_co_signer_seed(&t),
         SeedKind::Heir if two => refugium_words::create::s_heir_seed(&t),
         _ => refugium_words::create::s_seed(&t),
     }
+}
+
+pub(super) fn both_roles(mine: &[SeedId]) -> bool {
+    mine.iter().any(|s| s.kind == SeedKind::Cosigner)
+        && mine.iter().any(|s| s.kind == SeedKind::Heir)
 }
 
 /// Titles joined as the tick label joins them.

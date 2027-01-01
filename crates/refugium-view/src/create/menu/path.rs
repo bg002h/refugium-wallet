@@ -708,6 +708,53 @@ impl Path {
         })
     }
 
+    /// In row order, one entry per person and the number of keys they hold.
+    pub fn holders(&self) -> Vec<(RowId, u32)> {
+        self.people
+            .chunk_by(|a, b| a == b)
+            .map(|ids| (ids[0], ids.len() as u32))
+            .collect()
+    }
+
+    /// How many keys this person holds on this path.
+    pub fn keys_of(&self, id: RowId) -> u32 {
+        self.people.iter().filter(|&&p| p == id).count() as u32
+    }
+
+    pub(in crate::create) fn person_count(title: String, n: u32) -> String {
+        if n == 1 {
+            refugium_words::create::person_one_key(title)
+        } else {
+            refugium_words::create::person_keys(title, n)
+        }
+    }
+
+    pub(in crate::create) fn holder_titles(&self, title: &dyn Fn(RowId) -> String) -> Vec<String> {
+        let holders = self.holders();
+        let numbered = holders.len() != self.people.len();
+        holders
+            .into_iter()
+            .map(|(id, n)| {
+                if numbered {
+                    Self::person_count(title(id), n)
+                } else {
+                    title(id)
+                }
+            })
+            .collect()
+    }
+
+    fn holders_phrase(&self, title: &dyn Fn(RowId) -> String) -> String {
+        let names = self.holder_titles(title);
+        if names.len() == self.people.len() {
+            join_names(&names)
+        } else if names.len() == 1 {
+            refugium_words::create::one_persons_keys(title(self.people[0]), self.people.len())
+        } else {
+            refugium_words::create::keys_held_by(self.people.len(), join_names(&names))
+        }
+    }
+
     /// The row text after "Spending path <j>: " (S4-5 "The path's summary").
     /// A field that is empty or refused counts as absent.
     pub fn summary(&self, title: &dyn Fn(RowId) -> String, now: u64) -> String {
@@ -726,7 +773,7 @@ impl Path {
             };
             return refugium_words::create::of_then_of_them(
                 self.keys,
-                join_names(&names),
+                self.holders_phrase(title),
                 self.keys_after,
                 label,
                 &when,
@@ -736,6 +783,9 @@ impl Path {
         let who = match (self.kind, names.as_slice()) {
             (PathKind::Emergency, [one]) => refugium_words::create::s_emergency_key_alone(one),
             (_, [one]) => format!("{one} alone"),
+            _ if self.holders().len() < names.len() => {
+                format!("{} of {}", self.keys, self.holders_phrase(title))
+            }
             _ if self.keys as usize >= names.len() => format!("{} together", join_names(&names)),
             _ => format!("{} of {}", self.keys, join_names(&names)),
         };
@@ -749,7 +799,7 @@ pub struct Picker {
     /// The refuge it adds to.
     pub(crate) refuge: Option<super::RefugeId>,
     /// Who is ticked, in step 2's row order.
-    pub(crate) ticked: Vec<RowId>,
+    pub(crate) ticked: Vec<(RowId, u32)>,
     /// The chosen pill.
     pub(crate) chosen: Option<PathKind>,
     /// The offer that opened it (M2 or M3): Cancel removes its refuge.

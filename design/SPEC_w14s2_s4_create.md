@@ -1,5 +1,7 @@
 # SPEC W-14 Stage 2 S4: Create's "Build my own" entry, its refuges and the spending-path menu
 
+**Erratum, 2027-01-01.** In S4-5 the picker assigns one or more keys per person on a Multisig or Decaying path. The defaults, limits and thresholds use the number of keys. S4-6 counts each holder’s keys for warnings A and B and items 7 and 10. See the coordinator’s `design/SPEC_several_keys_per_person_v0_1.md`.
+
 Status: draft 1 for review (spec round 1). Every value this author chose is marked
 PROVISIONAL with its question number (§S4-14). Branch `spec/w14s2-s4`, base
 origin/main b1b2d1c.

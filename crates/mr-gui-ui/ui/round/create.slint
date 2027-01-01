@@ -508,6 +508,13 @@ export struct CrPathRow {
 }
 
 export struct CrPickPerson {
+    keys: int,
+    more: bool,
+    keys-label: string,
+    fewer-spoken: string,
+    more-spoken: string,
+    note: string,
+    tick-reason: string,
     id: int,
     label: string,
     ticked: bool,
@@ -523,6 +530,7 @@ export struct CrPickKind {
 }
 
 export struct CrPicker {
+    limit-reason: string,
     open: bool,
     title: string,
     people: [CrPickPerson],
@@ -871,6 +879,7 @@ export global CreateBridge {
     callback set-refuge-name(int, string);
     callback open-picker(int);
     callback picker-tick(int, bool);
+    callback picker-keys(int, int);
     callback picker-choose(int);
     callback picker-add();
     callback picker-cancel();
@@ -2225,12 +2234,62 @@ component MenuPicker inherits VerticalLayout {
     property <int> about: -1;
     spacing: Theme.sp-8;
     RowTitle { text: root.picker.title; }
-    for p in root.picker.people: TickBox {
-        label: p.label;
-        checked: p.ticked;
-        enabled: CreateBridge.inputs-enabled;
-        reason: CreateBridge.inputs-reason;
-        toggled => { CreateBridge.picker-tick(p.id, !p.ticked); }
+    for p in root.picker.people: VerticalLayout {
+        spacing: Theme.sp-4;
+        // Keep the full name on the check box for speech. The visible text
+        // wraps at the available width even when the whole name is one word.
+        Rectangle {
+            min-height: max(Theme.min-target, name.preferred-height);
+            tick := TickBox {
+                spoken: p.label;
+                checked: p.ticked;
+                enabled: CreateBridge.inputs-enabled && p.tick-reason == "";
+                reason: p.tick-reason != "" ? p.tick-reason : CreateBridge.inputs-reason;
+                toggled => { CreateBridge.picker-tick(p.id, !p.ticked); }
+            }
+            name := Text {
+                x: 22px + Theme.sp-10;
+                width: max(0px, parent.width - self.x);
+                text: p.label;
+                vertical-alignment: center;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                opacity: tick.enabled ? 1 : 0.5;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        if p.ticked: HorizontalLayout {
+            spacing: Theme.sp-8;
+            Muted {
+                text: p.keys-label;
+                min-width: 0px;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+            QuietButton {
+                label: "−";
+                spoken: p.fewer-spoken;
+                enabled: p.keys > 1 && CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                clicked => { CreateBridge.picker-keys(p.id, p.keys - 1); }
+            }
+            Text {
+                text: p.keys;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            QuietButton {
+                label: "+";
+                spoken: p.more-spoken;
+                enabled: p.more && CreateBridge.inputs-enabled;
+                reason: !p.more ? root.picker.limit-reason : CreateBridge.inputs-reason;
+                clicked => { CreateBridge.picker-keys(p.id, p.keys + 1); }
+            }
+        }
+        if p.ticked && p.note != "": Muted { text: p.note; }
     }
     if root.picker.hint != "": Muted { text: root.picker.hint; }
     PillRow {

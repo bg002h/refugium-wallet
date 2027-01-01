@@ -247,11 +247,25 @@ impl CreateModel {
         if self.entry != Entry::BuildMyOwn {
             return Vec::new();
         }
-        self.build_seeds()
-            .into_iter()
+        let seeds = self.build_seeds();
+        seeds
+            .iter()
+            .copied()
             .filter(|s| s.kind != SeedKind::Heir)
-            .filter(|s| self.makes.get(*s).is_some())
+            .filter(|s| self.makes.get(*s).is_some() && !self.ambiguous_brought(*s, &seeds))
             .collect()
+    }
+
+    /// A brought parent has only a person and role in the plan, no ordinal.
+    pub(super) fn ambiguous_brought(&self, s: SeedId, seeds: &[SeedId]) -> bool {
+        matches!(s.kind, SeedKind::Creator | SeedKind::Cosigner)
+            && self.phone_brought(s)
+            && seeds.iter().any(|&other| {
+                other != s
+                    && other.person == s.person
+                    && other.kind == s.kind
+                    && self.phone_brought(other)
+            })
     }
 
     /// The persons offered, in row order.
@@ -338,7 +352,17 @@ impl CreateModel {
             (
                 match letter {
                     Some(l) => w2_h_02(&title, l, h.words),
-                    None => w2_h_08(&self.people.title(holder), &title),
+                    None => {
+                        let numbered = self.build_seeds().iter().any(|&s| {
+                            s != parent && s.person == parent.person && s.kind == parent.kind
+                        });
+                        let name = if numbered {
+                            self.seed_title(parent)
+                        } else {
+                            title.clone()
+                        };
+                        w2_h_08(&self.people.title(holder), &name)
+                    }
                 },
                 W2_H_06.to_owned(),
             )
@@ -413,7 +437,8 @@ impl CreateModel {
     /// The notice of a hand-back with no `hot` block for a plan with one (§W2-12).
     pub fn phone_notice(&self) -> Option<HotNotice> {
         let e = self.sitting.exported.as_ref()?;
-        let planned = plan::parse(&e.bytes).ok()?.hot?;
+        let plan = plan::parse(&e.bytes).ok()?;
+        let planned = plan.hot?;
         let hb = handback::parse(&self.sitting.read.as_ref()?.bytes).ok()?;
         if hb.hot.is_some() {
             return None;
@@ -430,8 +455,11 @@ impl CreateModel {
                 let l = hb
                     .keys
                     .iter()
-                    .find(|k| k.person == person && k.role == role)
-                    .map_or('?', |k| k.letter);
+                    .zip(&plan.keys)
+                    .find(|(_, k)| {
+                        k.person == person && k.role == role && k.make == plan::Make::Existing
+                    })
+                    .map_or('?', |(k, _)| k.letter);
                 w2_h_07(l)
             }
         };

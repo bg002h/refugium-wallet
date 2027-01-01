@@ -974,7 +974,7 @@ impl CreateModel {
                 .collect::<Vec<_>>()
                 .join("\n"));
         }
-        m.take_result(result, inputs.consents, inputs.creator_letters, m.now);
+        m.take_result(result, inputs.consents, inputs.seed_letters, m.now);
         let view = m.minted().ok_or(INVALID)?;
         if m.sitting.closing.bytes.is_empty() {
             return Err(refugium_words::create::THE_OFFLINE_WALLET_HAS_NO_CLOSING.into());

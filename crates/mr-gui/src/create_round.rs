@@ -1685,15 +1685,32 @@ fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
     if model.picker_refuge() != Some(r) {
         return CrPicker::default();
     }
-    let ticked = model.picker_ticked();
+    use create::texts;
+    let full = model.picker_holders().len() >= create::menu::checks::MAX_SEEDS;
     let chosen = model.picker_chosen();
     let people: Vec<CrPickPerson> = model
         .picker_people()
         .into_iter()
-        .map(|id| CrPickPerson {
-            id: id_i32(id.0),
-            label: model.person_title(id).into(),
-            ticked: ticked.contains(&id),
+        .map(|id| {
+            let name = model.person_title(id);
+            let keys = model.picker_keys(id);
+            CrPickPerson {
+                id: id_i32(id.0),
+                ticked: keys > 0,
+                keys: id_i32(keys),
+                more: model.picker_more(id),
+                keys_label: texts::keys_on_this_path(&name).into(),
+                fewer_spoken: texts::fewer_keys_for(&name).into(),
+                more_spoken: texts::more_keys_for(&name).into(),
+                note: model.picker_keys_note(id).unwrap_or_default().into(),
+                tick_reason: if full && keys == 0 {
+                    texts::ONE_PATH_TAKES_AT_MOST_16_KEYS
+                } else {
+                    ""
+                }
+                .into(),
+                label: name.into(),
+            }
         })
         .collect();
     let kinds: Vec<CrPickKind> = PathKind::ALL
@@ -1713,6 +1730,7 @@ fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
         .collect();
     CrPicker {
         open: true,
+        limit_reason: texts::ONE_PATH_TAKES_AT_MOST_16_KEYS.into(),
         title: path::PICKER_TITLE.into(),
         people: ModelRc::new(VecModel::from(people)),
         hint: model.picker_hint().unwrap_or_default().into(),
@@ -1888,6 +1906,14 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         act(&w, &c, |m| {
             if let Some(id) = row_id(id) {
                 m.picker_tick(id, on);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_keys(move |id, n| {
+        act(&w, &c, |m| {
+            if let (Some(id), Ok(n)) = (row_id(id), u32::try_from(n)) {
+                m.picker_set_keys(id, n);
             }
         });
     });
