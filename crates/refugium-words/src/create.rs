@@ -1047,7 +1047,9 @@ pub const PHOTOGRAPH_THIS_PAGE_IT_HOLDS_NO: &str =
     "Photograph this page; it holds no secret. Then close it and check your photo.";
 pub const GENERAL_WARNING: &str = "If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit.";
 pub fn choose_where_to_save_s_wallet(kit: impl std::fmt::Display) -> String {
-    format!("Choose where to save {kit}'s wallet restore page, then print it from your browser.")
+    format!(
+        "Choose where to save {kit}'s wallet restore page, then print it from a private window of your browser."
+    )
 }
 pub fn seed_has_a_passphrase_anyone_holding(letter: impl std::fmt::Display) -> String {
     format!(
@@ -1841,6 +1843,12 @@ pub fn alone_after_each_deposit(p1: impl std::fmt::Display) -> String {
 
 // Words of refugium-view `create/sitting.rs` (Studio P0, B-18).
 pub const CHOOSE_THE_SITTING_FOLDER: &str = "Choose the sitting folder…";
+/// After "Print wallet restore page" saved the page (SPEC_no_trace 4.8).
+pub fn restore_page_saved(path: impl std::fmt::Display) -> String {
+    format!(
+        "The page was saved to {path}. Open it in a private window of your browser to print it: a normal window keeps it in the browser's history."
+    )
+}
 /// Export asked for the sitting folder and got none (SPEC_no_trace 4.8).
 pub const NO_SITTING_FOLDER: &str = "No folder was chosen, so nothing was exported. If no window opened to choose one, this desktop has no file chooser: install xdg-desktop-portal or zenity, then try again.";
 pub const IT_HAS_NO_ROOT_1: &str = "it has no root 1";
