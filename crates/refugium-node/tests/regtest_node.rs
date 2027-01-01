@@ -7,7 +7,7 @@
 
 mod support;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -30,26 +30,22 @@ fn free_port() -> u16 {
     l.local_addr().unwrap().port()
 }
 
-/// `RW_BITCOIN_BIN`, or `None` to skip; with `RW_REQUIRE_BITCOIND=1` a missing
-/// Core fails the row instead.
-fn core_bin() -> Option<PathBuf> {
-    let required = std::env::var("RW_REQUIRE_BITCOIND").is_ok_and(|v| v == "1");
-    match std::env::var_os("RW_BITCOIN_BIN") {
-        Some(d) if Path::new(&d).join("bitcoind").exists() => Some(PathBuf::from(d)),
-        _ => {
-            assert!(
-                !required,
-                "RW_REQUIRE_BITCOIND=1 and no bitcoind in RW_BITCOIN_BIN"
-            );
-            eprintln!("skipped: no RW_BITCOIN_BIN");
-            None
-        }
-    }
+/// These rows are already ignored by default. An explicitly selected row
+/// must fail if it cannot start Core, even outside scripts/regtest.sh.
+fn core_bin() -> PathBuf {
+    let dir = PathBuf::from(
+        std::env::var_os("RW_BITCOIN_BIN").expect("set RW_BITCOIN_BIN to Core's bin folder"),
+    );
+    assert!(
+        dir.join("bitcoind").is_file(),
+        "no bitcoind in RW_BITCOIN_BIN"
+    );
+    dir
 }
 
 impl Regtest {
-    fn start(name: &str) -> Option<Regtest> {
-        let bin = core_bin()?;
+    fn start(name: &str) -> Regtest {
+        let bin = core_bin();
         // `free_port` frees its port before bitcoind binds it, so a parallel row
         // can take the same one: then this bitcoind exits at start, and the
         // next try takes fresh ports.
@@ -64,7 +60,7 @@ impl Regtest {
                 child: None,
             };
             match r.try_launch() {
-                Ok(()) => return Some(r),
+                Ok(()) => return r,
                 Err(e) => last = e,
             }
         }
@@ -161,7 +157,10 @@ impl Drop for Regtest {
 }
 
 fn expected_version() -> u64 {
-    std::env::var("RW_CORE_VERSION").unwrap().parse().unwrap()
+    std::env::var("RW_CORE_VERSION")
+        .expect("set RW_CORE_VERSION as in scripts/regtest.sh")
+        .parse()
+        .expect("RW_CORE_VERSION must be a number")
 }
 
 /// A Node on this regtest node: its port and cookie typed into the fields.
@@ -180,9 +179,7 @@ fn connect(n: &mut Node) {
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
 fn regtest_core31_checks_pass() {
-    let Some(r) = Regtest::start("core31") else {
-        return;
-    };
+    let r = Regtest::start("core31");
     r.mine_one();
     let mut n = node_on(&r);
     connect(&mut n);
@@ -194,9 +191,7 @@ fn regtest_core31_checks_pass() {
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
 fn regtest_core26_checks_pass() {
-    let Some(r) = Regtest::start("core26") else {
-        return;
-    };
+    let r = Regtest::start("core26");
     r.mine_one();
     let mut n = node_on(&r);
     connect(&mut n);
@@ -226,9 +221,7 @@ fn balance_first_call(n: &mut Node) -> Result<String, Reply> {
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
 fn regtest_restart_gives_node_not_reachable() {
-    let Some(mut r) = Regtest::start("restart") else {
-        return;
-    };
+    let mut r = Regtest::start("restart");
     r.mine_one();
     // Two Nodes connected before the stop, so each can start a job (a job
     // other than a Connect starts only while Synced; a Connect after the

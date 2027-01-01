@@ -484,7 +484,7 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
         Delta::None
     };
     let Some(mut f) = Fx::new(&format!("rnd-{}", kind.name), &template, kind.seats, delta) else {
-        return 0;
+        panic!("no Core");
     };
     let wait_of = |later: bool| if later { b } else { a };
     for seat in 0..kind.seats {
@@ -695,6 +695,7 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
         }
     }
     eprintln!("{}, waits {waits:?}: {judged}", kind.name);
+    assert!(judged > 0, "{} judged no payments", kind.name);
     judged
 }
 
@@ -711,12 +712,15 @@ fn regtest_rest_random_wallets() {
             .zip(1u64..)
             .map(|(kind, n)| t.spawn(move || random_wallet(kind, n * 0x9e37_79b9, 30)))
             .collect();
-        rows.into_iter().map(|r| r.join().unwrap()).sum()
+        rows.into_iter()
+            .map(|r| {
+                r.join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .sum()
     });
     eprintln!("judged: {judged}");
-    if std::env::var_os("RW_BITCOIN_BIN").is_some() {
-        assert!(judged >= 300, "{judged}");
-    }
+    assert!(judged >= 300, "{judged}");
 }
 
 /// Real signed payments on either side of a height or median-time boundary.
