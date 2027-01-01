@@ -497,12 +497,12 @@ fn vm_button_off_o_refused() {
 
 /// VM-5 orders 5 and 6.
 #[test]
-fn vm_button_off_taproot() {
+fn vm_button_off_no_anytime() {
     let d = FirstEpoch::Epoch(1);
     let any = variant_label(1, 1, VAR_26);
     let b = button(&input(&d, &d, &any, "tr(abc)#aaaaaaaa"));
-    assert!(!b.enabled);
-    assert_eq!(b.reason.as_deref(), Some(refugium_view::send::TAPROOT_TEXT));
+    assert!(b.enabled);
+    assert_eq!(b.reason, None);
     let none = variant_label(1, 1, "@1 each UTXO's confirmation + 26,280 blocks");
     let b = button(&input(&d, &d, &none, "wsh(a)#aaaaaaaa"));
     assert!(!b.enabled);

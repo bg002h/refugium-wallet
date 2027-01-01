@@ -34,6 +34,19 @@ pub const MEMBER_00_PREFIX: &str = "member (0, 0) ";
 /// `api::address`, as Receive calls it: the real call in the app, a
 /// recording or constructing stand-in in tests.
 pub trait AddressApi: Send + Sync {
+    /// Whole input weights for this specific wallet member. Unsupported calls fail closed.
+    fn input_weights(
+        &self,
+        card: Vec<String>,
+        shape: usize,
+        epoch: u64,
+        slot: usize,
+        network: Network,
+    ) -> Result<Vec<api::InputWeight>, String> {
+        let _ = (card, shape, epoch, slot, network);
+        Err(String::new())
+    }
+
     /// One `api::address` call.
     fn address(
         &self,
@@ -72,6 +85,16 @@ pub enum FirstEpoch {
 pub struct RealAddressApi;
 
 impl AddressApi for RealAddressApi {
+    fn input_weights(
+        &self,
+        card: Vec<String>,
+        shape: usize,
+        epoch: u64,
+        slot: usize,
+        network: Network,
+    ) -> Result<Vec<api::InputWeight>, String> {
+        api::input_weights(card, Some(shape), epoch, slot, network).map_err(|e| e.message)
+    }
     fn first_receivable_epoch(
         &self,
         req: FirstReceivableEpochRequest,

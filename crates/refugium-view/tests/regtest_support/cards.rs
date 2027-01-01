@@ -95,6 +95,18 @@ impl Minted {
 /// `accept_deadline`: a small `after()` is closer than `--min-lead`. `delta` is the epoch delta a
 /// template's `after()` needs (`None` for a card with only `older()` locks).
 pub fn mint(template: &str, seats: usize, height: u32, time: u32, delta: Delta) -> Minted {
+    mint_with_row(template, seats, height, time, delta, None)
+}
+
+/// As mint, with one optional variant rows file.
+pub fn mint_with_row(
+    template: &str,
+    seats: usize,
+    height: u32,
+    time: u32,
+    delta: Delta,
+    row: Option<&'static str>,
+) -> Minted {
     let template = template.to_owned();
     stack(move || {
         let letters: Vec<String> = (0..seats)
@@ -102,7 +114,11 @@ pub fn mint(template: &str, seats: usize, height: u32, time: u32, delta: Delta) 
             .collect();
         let mut a = CreateRequest::default();
         a.template = Some(template);
-        a.preset = Some("none".into());
+        if let Some(path) = row {
+            a.slots = Some(path.into());
+        } else {
+            a.preset = Some("none".into());
+        }
         a.height = Some(height);
         a.time = Some(time);
         a.accept_tip = true;

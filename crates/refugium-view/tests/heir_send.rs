@@ -39,7 +39,7 @@ const REST: &str = "An heir whose money must rest 65,535 blocks (409 to 501 days
 const EVERYTHING: &str = "Send everything from this wallet";
 const EVERYTHING_RESTED: &str = "Send everything that has rested";
 const NO_MONEY: &str = "This wallet holds no confirmed money now. Nothing was built.";
-const CANNOT_SIGN: &str = "An heir whose money must rest cannot sign this PSBT alone. If you are that heir, do not save it: find the line with your waiting time under \"Who will sign?\". If you can choose it, choose it and build again. If it is off, no sum has rested long enough yet, and the line says from when you can pay.";
+const CANNOT_SIGN: &str = "Whoever can spend only after the money has rested cannot sign this PSBT. If that is you, do not save it: find the line with your waiting time under \"Who will sign?\". If you can choose it, choose it and build again. If it is off, the line says why.";
 const ISMINE_RESTED: &str = "This address belongs to this Refugium. Money you pay there follows the rules of the wallet it goes to: a waiting time there starts from the beginning, and a date there that has not come still holds. To have the money for yourself, pay an address of a new wallet that is only yours.";
 /// What Send's check of the PSBT's bytes says (T-VM-35).
 const CHECK_FAILED: &str = refugium_view::variants::PSBT_CHECK_FAILED;
@@ -1230,4 +1230,352 @@ fn rp_openings_match_the_rule_500() {
         turned += usize::from(before[0] != after[0]);
     }
     assert!(turned > 50, "sums came to rest between the two: {turned}");
+}
+
+const UNREADABLE: &str = "Refugium Wallet could not read when these coins came in, so it cannot tell which have rested. Press Recheck balance on the wallet screen to read again.";
+fn custom(path: &str) -> (Rig, String) {
+    let key = |i: usize| LINES[21 + i].split_once('=').unwrap().1;
+    let desc = |chain: u32| {
+        (0..4).fold(format!("wsh(or_d(pk(@0),{path}))"), |s, i| {
+            s.replace(&format!("@{i}"), &format!("{}/{chain}/*", key(i)))
+        })
+    };
+    let label = "member (0, 0) [card 0af3092e]: chain 0, change chain 1; @0 any time; shape 0 (id 41a87051)";
+    let r = Rig::new(
+        vec![wd(label, &desc(0), false), wd("", &desc(1), true)],
+        &[],
+    );
+    (r, desc(0))
+}
+fn day() -> (Rig, Vec<String>) {
+    let (r, d) = custom("and_v(v:pkh(@1),older(4254304))");
+    (r, outs(&d, &[(1, "0.30000000", 2), (2, "0.10000000", 1)]))
+}
+fn headers(sc: &ScriptedCore, variant: u8) {
+    use refugium_node::core::Failure;
+    for i in 0..2 {
+        sc.reply(
+            Method::GetBlockHash,
+            json!(format!("{:064x}", i + if variant == 2 { 3 } else { 1 })),
+        );
+        if (variant == 1 && i == 1) || variant == 3 || (variant == 5 && i == 0) {
+            sc.fail(
+                Method::GetBlockHeader,
+                if variant == 1 || variant == 5 {
+                    Failure::Rpc {
+                        code: -5,
+                        message: "not found".into(),
+                    }
+                } else {
+                    Failure::NoReply
+                },
+            );
+            if variant == 5 {
+                continue;
+            }
+            return;
+        }
+        sc.reply(
+            Method::GetBlockHeader,
+            json!({"mediantime":TIP_TIME-30_720_000+i*600+if variant==4{1}else{0}}),
+        );
+    }
+}
+fn day_read(r: &mut Rig, coins: &[String], variant: u8) {
+    script_read(
+        &r.sc,
+        r.tip,
+        &unspent(coins),
+        &balances("0.00000000", "0.00000000"),
+    );
+    headers(&r.sc, variant);
+    read(&mut r.b, &r.m, &mut r.node, &r.sc).unwrap();
+    if variant != 3 {
+        r.from(0);
+    }
+}
+#[test]
+fn pw_times_unreadable() {
+    let (mut r, coins) = day();
+    day_read(&mut r, &coins, 1);
+    assert_eq!(r.choices()[1].off.as_deref(), Some(UNREADABLE));
+    assert!(!r.choose(1));
+    assert!(r.choose(0));
+    r.fill();
+    r.build(
+        &coins,
+        &Psbt {
+            inputs: vec![(1, "0.30000000", TODAY), (2, "0.10000000", TODAY)],
+            paid: "0.39999598",
+            ..one(TODAY)
+        },
+        false,
+    );
+    assert!(r.view().review.is_some());
+}
+#[test]
+fn pw_times_disconnect() {
+    let (mut r, coins) = day();
+    day_read(&mut r, &coins, 3);
+    assert!(
+        r.b.balance(&r.m, &r.node, std::time::Duration::ZERO)
+            .sums
+            .is_none()
+    );
+}
+fn day_build(variant: u8) -> Rig {
+    let (mut r, coins) = day();
+    day_read(&mut r, &coins, 0);
+    assert!(r.choose(1));
+    r.fill();
+    r.sc.reply(Method::GetBlockchainInfo, tip_reply(TIP, TIP_TIME));
+    script_validate(&r.sc, PAY, true);
+    script_addressinfo(&r.sc, PAY, false);
+    script_unspent(&r.sc, &coins);
+    headers(&r.sc, variant);
+    if variant == 0 {
+        one(4254304).script(&r.sc);
+    }
+    r.press();
+    r
+}
+#[test]
+fn pw_build_times_changed_or_missing() {
+    for variant in [1, 2] {
+        let r = day_build(variant);
+        assert!(!r.funded());
+        assert_eq!(r.view().result, [UNREADABLE]);
+    }
+}
+#[test]
+fn pw_build_days() {
+    let r = day_build(0);
+    let (_, p) = funded_call(&r.sc);
+    assert_eq!(
+        p["inputs"],
+        json!([{"txid":txid(1),"vout":0,"sequence":4254304}])
+    );
+    assert_eq!(p["locktime"], 0);
+    assert!(r.view().review.is_some(), "{:?}", r.view().result);
+    assert!(
+        r.s.save_dialog_path(std::path::Path::new("."))
+            .ends_with("unsigned-rested-356-days.psbt")
+    );
+}
+/// A date that has come when Send reads the money, and has not when it builds (blocks undone in
+/// between): no payment.
+#[test]
+fn pw_build_date_undone() {
+    let (mut r, d) = custom("and_v(v:pkh(@1),and_v(v:older(52560),after(1260000)))");
+    let coins = outs(&d, &[(1, "0.30000000", 52560)]);
+    r.tip = 1260000;
+    r.read(&coins);
+    r.from(0);
+    assert!(r.choose(1));
+    r.fill();
+    r.tip = 1259999;
+    r.build(&coins, &one(52560), false);
+    assert!(!r.funded());
+    assert!(r.view().result[0].starts_with(
+        "The date has not come yet. Nothing can be paid before block 1,260,000, estimated between"
+    ));
+}
+#[test]
+fn pw_build_rest_and_date() {
+    let (mut r, d) = custom("and_v(v:pkh(@1),and_v(v:older(52560),after(1260000)))");
+    let coins = outs(&d, &[(1, "0.30000000", 52560)]);
+    r.read(&coins);
+    r.from(0);
+    assert!(r.choices()[1].lines[0].starts_with(
+        "The date has not come yet. Nothing can be paid before block 1,260,000, estimated between"
+    ));
+    assert!(!r.choose(1));
+    r.tip = 1260000;
+    r.read(&coins);
+    assert!(r.choose(1));
+    r.fill();
+    r.build(
+        &coins,
+        &Psbt {
+            locktime: 1260000,
+            ..one(52560)
+        },
+        false,
+    );
+    let (_, p) = funded_call(&r.sc);
+    assert_eq!(p["locktime"], 1260000);
+    assert_eq!(p["inputs"][0]["sequence"], 52560);
+    assert!(
+        r.view()
+            .review
+            .unwrap()
+            .not_signed
+            .contains("and whose date, block 1,260,000, has come, alone")
+    );
+}
+
+fn pair(dated_wait: bool) -> (Rig, String) {
+    let age = |lock| {
+        if dated_wait {
+            format!("and_v(v:older(52560),after({lock}))")
+        } else {
+            format!("after({lock})")
+        }
+    };
+    custom(&format!(
+        "or_i(and_v(v:pkh(@1),{}),and_v(v:pkh(@2),{}))",
+        age(1260000),
+        age(1300000)
+    ))
+}
+#[test]
+fn pw_some_dates_come() {
+    let (mut r, d) = pair(true);
+    r.tip = 1260000;
+    r.read(&outs(&d, &[(1, "0.30000000", 52560)]));
+    r.from(0);
+    assert_eq!(
+        r.choices()[1].lines[0],
+        "A date has come: block 1,260,000. Not yet: block 1,300,000. If yours is not yet, this choice is not for you."
+    );
+}
+#[test]
+fn pw_no_date_come_yet() {
+    let (mut r, d) = pair(true);
+    r.read(&outs(&d, &[(1, "0.30000000", 52560)]));
+    r.from(0);
+    assert!(
+        r.choices()[1]
+            .off
+            .as_deref()
+            .unwrap()
+            .contains("before block 1,260,000, estimated between")
+    );
+}
+fn today_at((mut r, d): (Rig, String), tip: u64, locktime: u32) -> String {
+    let coins = outs(&d, &[(1, "0.30000000", 52560)]);
+    r.tip = tip;
+    r.read(&coins);
+    r.from(0);
+    if locktime > 0 {
+        assert!(r.view().signers.is_none());
+    }
+    r.fill();
+    r.build(
+        &coins,
+        &Psbt {
+            locktime,
+            ..one(TODAY)
+        },
+        false,
+    );
+    assert_eq!(funded_call(&r.sc).1["locktime"], locktime);
+    r.view().review.unwrap().not_signed
+}
+#[test]
+fn pw_today_keeps_zero() {
+    today_at(pair(true), 1260000, 0);
+}
+#[test]
+fn pw_today_two_dates() {
+    assert!(
+        today_at(pair(false), 1260000, 1260000).contains("whose date has come: block 1,260,000.")
+    );
+    assert!(
+        today_at(pair(false), 1300000, 1300000).contains("block 1,260,000 and block 1,300,000")
+    );
+}
+#[test]
+fn pw_today_with_dates() {
+    assert!(
+        today_at(
+            custom("and_v(v:pkh(@1),after(1700000000))"),
+            TIP,
+            1700000000
+        )
+        .contains("whose date has come: 15 November 2023.")
+    );
+}
+
+#[test]
+fn pw_change_lines() {
+    for (who, prefix) in [
+        ("pkh(@1)", "If you sign as the heir"),
+        (
+            "and_v(v:pkh(@1),pkh(@2))",
+            "If you sign together after the money has rested",
+        ),
+    ] {
+        let (mut r, d) = custom(&format!("and_v(v:{who},and_v(v:older(9),after(300)))"));
+        let coins = outs(&d, &[(1, "0.30000000", 10)]);
+        r.read(&coins);
+        r.from(0);
+        assert!(r.choose(1));
+        r.fill();
+        r.s.set_everything(false);
+        assert!(!r.s.edit_amount("0.1"));
+        r.build(
+            &coins,
+            &Psbt {
+                inputs: vec![(1, "0.30000000", 9)],
+                locktime: 300,
+                ..part()
+            },
+            false,
+        );
+        let lines = r.view().review.unwrap().lines;
+        assert!(lines.iter().any(|s| s.starts_with(prefix)), "{lines:?}");
+        assert!(
+            !lines
+                .iter()
+                .any(|s| s.contains("If you sign because your date has come"))
+        );
+    }
+}
+
+#[test]
+fn pw_recheck_time_after_build() {
+    let mut r = day_build(0);
+    let (_, coins) = day();
+    for variant in [4, 5, 0] {
+        r.sc.clear();
+        script_read(
+            &r.sc,
+            r.tip,
+            &unspent(&coins),
+            &balances("0.00000000", "0.00000000"),
+        );
+        headers(&r.sc, variant);
+        read(&mut r.b, &r.m, &mut r.node, &r.sc).unwrap();
+        let view = r.view();
+        let above = view.review.unwrap().above;
+        match variant {
+            4 => assert!(
+                above
+                    .unwrap()
+                    .starts_with("Bitcoin Core undid blocks after this PSBT was built")
+            ),
+            5 => assert_eq!(above.as_deref(), Some(UNREADABLE)),
+            _ => assert_eq!(above, None),
+        }
+        assert_eq!(view.save_label.is_some(), variant != 5);
+        assert_eq!(r.s.psbt(&r.b, &r.m, &r.node).is_some(), variant != 5);
+    }
+}
+
+#[test]
+fn pw_hidden_wait_warns_without_a_chooser() {
+    let (mut r, d) =
+        custom("or_i(and_v(v:pkh(@1),older(4254210)),and_v(v:pkh(@2),older(4254211)))");
+    let coins = outs(&d, &[(1, "0.30000000", 12)]);
+    r.read(&coins);
+    r.from(0);
+    assert!(r.view().signers.is_none());
+    r.fill();
+    r.build(&coins, &one(TODAY), false);
+    let lines = r.view().review.unwrap().lines;
+    assert_eq!(
+        lines[lines.len() - 2],
+        format!("{CANNOT_SIGN} If there is no such line, this version cannot build your payment.")
+    );
 }

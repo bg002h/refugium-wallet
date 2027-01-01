@@ -155,9 +155,13 @@ pub enum Kind {
     Open,
     /// The person's key alone, on the wallet's heir's path.
     Date,
-    /// One key of the person alone, one waiting time in blocks the only lock, in a wallet with an
+    /// One key of the person alone after a wait, with or without a date, in a wallet with an
     /// open path: Send has an answer for it (`SPEC_heir_send_restore` 3.1).
     Rest,
+    /// A dated path signed with others.
+    DateTogether,
+    /// A waiting path signed with others.
+    RestTogether,
     /// A locked path the page has no steps for (KP-54).
     Unwritten,
 }
@@ -182,17 +186,146 @@ fn heir_height(wallet: &[Spend]) -> Option<i64> {
 
 /// The kinds of the person's paths in one wallet: (path's place, kind). A path the person has no
 /// line for by kind is left out; with an open path the person opens alone, so is every locked one,
-/// and of one key's waiting times the first is the one that counts. Send does not work for a
-/// `taproot` wallet, so it has neither a date path nor a rest path.
-pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>, taproot: bool) -> Vec<(usize, Kind)> {
+/// and redundant waits on the same key are left out.
+pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>) -> Vec<(usize, Kind)> {
+    for_wallet(wallet, own, false)
+}
+
+impl Kind {
+    pub(super) fn base(self) -> Self {
+        match self {
+            Self::RestTogether => Self::Rest,
+            Self::DateTogether => Self::Date,
+            x => x,
+        }
+    }
+    pub(super) fn together(self) -> bool {
+        self.base() != self
+    }
+}
+
+// Normalize only locks Send can represent on one input and one transaction.
+fn limits(p: &Spend) -> Option<(u32, u32)> {
+    use crate::send::timing::TIME_FLAG;
+    let (mut date, mut wait) = (0, 0);
+    for &(kind, value) in &p.locks {
+        let n = u32::try_from(value).ok()?;
+        match kind {
+            LockKind::Time | LockKind::Height => date = date.max(n),
+            LockKind::Blocks | LockKind::Seconds => {
+                if !(1..=65535).contains(&n) {
+                    return None;
+                }
+                let w = if kind == LockKind::Seconds {
+                    TIME_FLAG | n
+                } else {
+                    n
+                };
+                if wait != 0 && (wait ^ w) & TIME_FLAG != 0 {
+                    return None;
+                }
+                wait = wait.max(w);
+            }
+        }
+    }
+    Some((date, wait))
+}
+
+fn one_required(p: &Spend, own: &BTreeSet<u8>) -> bool {
+    p.sets.iter().any(|s| s.intersection(own).count() == 1)
+        || p.groups.as_ref().is_some_and(|(mand, groups)| {
+            mand.intersection(own).count()
+                + groups
+                    .iter()
+                    .map(|(k, s)| k.saturating_sub(s.difference(own).count()))
+                    .sum::<usize>()
+                <= 1
+        })
+}
+
+pub(super) fn for_wallet(
+    wallet: &[Spend],
+    own: &BTreeSet<u8>,
+    taproot: bool,
+) -> Vec<(usize, Kind)> {
+    use crate::send::timing::{TIME_FLAG, days};
+    if taproot {
+        return legacy(wallet, own);
+    }
+    let mine = |p: &Spend| !p.seats.is_disjoint(own);
+    let open = wallet.iter().any(|p| p.locks.is_empty());
+    let in_open = wallet.iter().any(|p| p.locks.is_empty() && mine(p));
+    let alone = wallet.iter().any(|p| p.locks.is_empty() && p.alone(own));
+    let has = |kind| {
+        wallet
+            .iter()
+            .flat_map(|p| &p.locks)
+            .any(|(k, _)| *k == kind)
+    };
+    let mixed = has(LockKind::Height) && has(LockKind::Time);
+    let times: BTreeSet<_> = wallet
+        .iter()
+        .flat_map(|p| &p.locks)
+        .filter_map(|&(k, v)| (k == LockKind::Seconds).then_some(u32::try_from(v).ok()?))
+        .collect();
+    let mut result = Vec::new();
+    for (i, p) in wallet.iter().enumerate().filter(|(_, p)| mine(p)) {
+        if p.locks.is_empty() {
+            result.push((i, Kind::Open));
+            continue;
+        }
+        if alone {
+            continue;
+        }
+        let key = p.one_key(own);
+        let locks = limits(p);
+        if let (Some(key), Some((date, wait))) = (key, locks)
+            && wallet.iter().enumerate().any(|(j, q)| {
+                q.one_key(own) == Some(key)
+                    && limits(q).is_some_and(|(d, w)| {
+                        let earlier =
+                            d <= date && (w == 0 || ((wait ^ w) & TIME_FLAG == 0 && w <= wait));
+                        earlier && (d < date || w < wait || j < i) && (!mixed || d == 0)
+                    })
+            })
+        {
+            continue;
+        }
+        let writable = locks.filter(|&(d, w)| {
+            open && one_required(p, own)
+                // Two keys of the person that open it without anyone else: no steps are written for
+                // that, and those for several people would name others that her line does not.
+                && (key.is_some() || !p.alone(own))
+                && (!mixed || d == 0)
+                && (w & TIME_FLAG == 0
+                    || times
+                        .iter()
+                        .filter(|&&n| days(n) == days(w & 65535))
+                        .count()
+                        == 1)
+        });
+        let kind = match writable {
+            Some((_, 0)) if key.is_some() => Kind::Date,
+            Some((_, 0)) => Kind::DateTogether,
+            Some(_) if key.is_some() => Kind::Rest,
+            Some(_) => Kind::RestTogether,
+            None if !in_open || p.alone(own) => Kind::Unwritten,
+            None => continue,
+        };
+        result.push((i, kind));
+    }
+    result
+}
+
+fn legacy(wallet: &[Spend], own: &BTreeSet<u8>) -> Vec<(usize, Kind)> {
     let mine = |p: &Spend| !p.seats.is_disjoint(own);
     let in_open = wallet.iter().any(|p| p.locks.is_empty() && mine(p));
     let open_alone = wallet.iter().any(|p| p.locks.is_empty() && p.alone(own));
-    let height = heir_height(wallet).filter(|_| !taproot);
+    let height = heir_height(wallet);
     let open = wallet.iter().any(|p| p.locks.is_empty());
     // The key and the blocks of a rest path.
     let rest = |p: &Spend| match p.locks.as_slice() {
-        [(LockKind::Blocks, w)] if open && !taproot && (1..=0xffff).contains(w) => {
+        [(LockKind::Blocks, w)] if open && (1..=0xffff).contains(w) => {
             p.one_key(own).map(|k| (k, *w))
         }
         _ => None,

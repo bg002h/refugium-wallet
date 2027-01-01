@@ -79,6 +79,7 @@ impl PolicyCtl {
 
 /// What the card needs of the models.
 pub(super) struct Seen {
+    device: Option<&'static str>,
     call: Option<PolicyCall>,
     /// Balance's text while it shows no amounts.
     waits: String,
@@ -88,6 +89,7 @@ pub(super) struct Seen {
 pub(super) fn see(balance: &BalanceModel, r: &RestoreModel, n: &Node, at: (usize, u64)) -> Seen {
     let call = policy_call(r, balance, n, at);
     Seen {
+        device: words::script_notice(r, n, at),
         waits: if call.is_some() {
             String::new()
         } else {
@@ -301,11 +303,7 @@ pub(super) fn draw(
     b.set_reason(reason.as_str().into());
     b.set_text(if p.open { text } else { "" }.into());
     b.set_saved(p.saved.as_str().into());
-    b.set_notes(strings(&[
-        words::POLICY_COLDCARD.to_owned(),
-        words::POLICY_OTHER_DEVICES.to_owned(),
-        words::POLICY_PRIVACY.to_owned(),
-    ]));
+    b.set_notes(strings(&words::policy_notes(seen.device)));
 }
 
 fn start(app: &AppWindow, tx: Sender<Made>, call: PolicyCall) -> bool {

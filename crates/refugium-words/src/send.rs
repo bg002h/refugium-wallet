@@ -36,9 +36,16 @@ pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
 /// From, when no member is listed.
 pub const FROM_NONE_TEXT: &str = "No refuge has confirmed funds yet.";
 
-/// From: a greyed `tr(` member (MD23-17).
-pub const TAPROOT_TEXT: &str = "This version cannot build a PSBT for a taproot refuge: Bitcoin \
-Core would under-count its size and fee, and mr's library gives no input weight to correct it.";
+/// No input weight available before a payment or sweep.
+pub fn no_weight(message: &str) -> String {
+    let text =
+        "The size of a payment from this wallet could not be worked out, so no PSBT was built.";
+    if message.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{text} mr says: {message}")
+    }
+}
 
 /// From: a greyed member whose label has no ` any time` part.
 pub const NO_ANYTIME_TEXT: &str = "No spending path of these coins spends at any time; this version builds PSBTs for that path only.";
@@ -360,7 +367,7 @@ pub fn if_you_sign_as_an_heir_whose_money(
 }
 
 /// T-RP-12: under today's payment, in a wallet with an heir whose money must rest.
-pub const RESTING_HEIR_CANNOT_SIGN: &str = "An heir whose money must rest cannot sign this PSBT alone. If you are that heir, do not save it: find the line with your waiting time under \"Who will sign?\". If you can choose it, choose it and build again. If it is off, no sum has rested long enough yet, and the line says from when you can pay.";
+pub const RESTING_HEIR_CANNOT_SIGN: &str = "Whoever can spend only after the money has rested cannot sign this PSBT. If that is you, do not save it: find the line with your waiting time under \"Who will sign?\". If you can choose it, choose it and build again. If it is off, the line says why.";
 
 /// T-RP-13.
 pub const NO_CONFIRMED_MONEY_NOW: &str =
@@ -389,4 +396,39 @@ pub const ISMINE_RESTED_TEXT: &str = "This address belongs to this Refugium. Mon
 /// T-RP-16: the save dialog's default file name.
 pub fn unsigned_rested_blocks_psbt(blocks: impl std::fmt::Display) -> String {
     format!("unsigned-rested-{blocks}-blocks.psbt")
+}
+
+/// T-PW-07.
+pub const MISSING_TIMES: &str = "Refugium Wallet could not read when these coins came in, so it cannot tell which have rested. Press Recheck balance on the wallet screen to read again.";
+/// T-PW-01.
+pub const PW_01: &str =
+    r#"Those who can spend at any time: {parts}, or those whose date has come: {locks}"#;
+/// T-PW-05.
+pub const PW_05: &str = r#"The date has not come yet. Nothing can be paid before {lock}, and each sum must also have rested {wait}."#;
+/// T-PW-06.
+pub const PW_06: &str = r#"A date has come: {locks}. Not yet: {locks}. If yours is not yet, this choice is not for you."#;
+/// T-PW-08.
+pub const PW_08: &str =
+    r#"by an heir whose money must rest {wait} and whose date, {locks}, has come, alone"#;
+/// T-PW-09.
+pub const PW_09: &str =
+    r#"by several together, after the money has rested {wait} and their date, {locks}, has come"#;
+/// T-PW-10.
+pub const PW_10: &str = r#"Not signed. This PSBT can be signed by a path that spends at any time: {parts}, or by those whose date has come: {locks}. Refugium Wallet cannot sign or broadcast in this version."#;
+/// T-PW-11.
+pub const PW_11: &str = r#"If you sign together after the money has rested {wait}: the change, {change}, starts to rest again when this payment confirms. You cannot spend it that way before it has rested that long again. To keep it within your reach, do not save this PSBT: put an address of the new wallet you agreed on in Pay to, tick "Send everything that has rested" and build again."#;
+/// T-PW-12.
+pub const PW_12: &str = r#"If you sign because your date has come: you cannot spend the change, {change}, that way before {lock}. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick "{everything}" and build again."#;
+pub const WHICHEVER_DATE: &str = ", whichever is your date";
+pub const PW_02: &str = "An heir whose money must rest {w} and whose date must have come, alone";
+pub const PW_03: &str = "Several together, once the money has rested {w}";
+pub const PW_04: &str = "Several together, once the money has rested {w} and their date has come";
+pub const NO_SUCH_LINE: &str = " If there is no such line, this version cannot build your payment.";
+pub fn about_days(n: impl std::fmt::Display) -> String {
+    let n = n.to_string();
+    if n == "1" {
+        "about 1 day".to_owned()
+    } else {
+        format!("about {n} days")
+    }
 }

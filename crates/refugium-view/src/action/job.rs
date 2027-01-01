@@ -85,6 +85,8 @@ impl ActionCall {
 /// How a Continue ended.
 #[derive(Debug)]
 pub(crate) enum Outcome {
+    /// No open path with a known weight.
+    NoWeight(String),
     /// The PSBT, built and decoded, mr's panel of the hand-out and the target wallet's name.
     Built(Box<Built>, Shown, String),
     /// The kind of wallet (k, e), or the target, differs from what step 1 showed.
@@ -175,6 +177,18 @@ fn calls(
     }
     let t = target.ok_or(unreadable(Method::GetBlockchainInfo))?;
     let name = crate::balance::wallet_name(&call.refuge, t);
+    let tap = match crate::send::taproot::weights(
+        api,
+        &call.inputs.card,
+        &call.descriptors,
+        &call.from,
+        network,
+        0,
+        0,
+    ) {
+        Ok(t) => t,
+        Err(e) => return Ok(Outcome::NoWeight(e)),
+    };
     let Some(r) = crate::wallet::wallet_descriptor(&call.descriptors, k, t) else {
         return Ok(Outcome::NoMember { name });
     };
@@ -202,11 +216,12 @@ fn calls(
         }
         _ => return Ok(Outcome::Refused { shown }),
     };
-    match sweep(job, &call.wallet, &call.from, &address, call.fee) {
+    match sweep(job, &call.wallet, &call.from, &address, call.fee, tap) {
         // The move-in's check (bug hunt 2026-11-25 wallet#3): exactly the swept outputs, all
         // to the one address mr and Core agreed on.
         Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(Box::new(b), shown, name)),
         Ok(_) => Ok(Outcome::Mismatch),
+        Err(SweepStop::Mismatch) => Ok(Outcome::Mismatch),
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
     }
@@ -260,6 +275,7 @@ fn calls_move_in(
     let name = crate::balance::wallet_name(&call.refuge, e);
     let set = match move_set(job, &call.wallet, &call.from) {
         Ok(s) => s,
+        Err(SweepStop::Mismatch) => return Ok(Outcome::Mismatch),
         Err(SweepStop::Reply) => return Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => return Ok(Outcome::Unreadable(m)),
     };
@@ -279,6 +295,18 @@ fn calls_move_in(
                 .collect(),
         ));
     }
+    let tap = match crate::send::taproot::weights(
+        api,
+        &call.inputs.card,
+        &call.descriptors,
+        &call.from,
+        network,
+        0,
+        0,
+    ) {
+        Ok(t) => t,
+        Err(e) => return Ok(Outcome::NoWeight(e)),
+    };
     let Some(r) = crate::wallet::wallet_descriptor(&call.descriptors, k, e) else {
         return Ok(Outcome::NoMember { name });
     };
@@ -305,9 +333,10 @@ fn calls_move_in(
         }
         _ => return Ok(Outcome::Refused { shown }),
     };
-    match fund_set(job, &call.wallet, &set, &address, call.fee) {
+    match fund_set(job, &call.wallet, &set, &address, call.fee, tap) {
         Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(Box::new(b), shown, name)),
         Ok(_) => Ok(Outcome::Mismatch),
+        Err(SweepStop::Mismatch) => Ok(Outcome::Mismatch),
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
     }

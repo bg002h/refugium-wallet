@@ -3805,9 +3805,9 @@ RED tests, `crates/refugium-view/tests/send.rs`:
 | `send_disabled_states` | SND-1, BAL-1; JS-9 | Send is enabled only while Balance shows amounts; in each case of `balance_shown_only_when` where it shows none (items 1 to 8, each named), Send is disabled with Balance's text (the doubt text while item 5a rescans, among them) | draft 23's Send gated on check 10 and Reconnecting only (enabled while item 5a rescans, with the sums of a wallet that has not found every payment) |
 | `send_from_list` | SND-3; MD24-10; plan review r3 tests I-4 | members with a 1-confirmation output, `wsh(` receive descriptor and an ` any time` label part, with label and confirmed sum, from Balance's latest read (opening Send makes no Core call: the scripted Core records none); a 1-confirmation output whose `parent_descs` hold only the member's change descriptor (the `WatchDescriptor` after its receive one) is counted in that member's confirmed sum | a From matched against the receive descriptor alone (the change-chain output left out of the sum), and a Send that reads `listunspent` when it opens |
 | `send_from_none` | SND-3 | "No member has confirmed funds yet." | |
-| `send_from_taproot_greyed` | SND-3, MD23-17; JS-3 | the taproot text, not selectable | |
+| `ts_from_taproot_on` | SND-3, MD23-17; JS-3 | selectable, no reason | |
 | `send_from_no_anytime_greyed` | SND-3; JS-4 | the "No path of this member spends at any time…" text | |
-| `send_from_both_failing` | SND-3; PMD-7g | a `tr(` member with no any-time part gives the taproot text (From's first test) | |
+| `send_from_taproot_locked` | SND-3; PMD-7g | a `tr(` member with no any-time part gives the no-any-time text | |
 | `send_payto_invalid` | SND-4, SND-9; JS-1 | at Build, `validateaddress` `isvalid` false: Build ends there, Pay to shows its refusal text until it changes, no `getaddressinfo` and no later call (the scripted Core's calls are `getblockchaininfo` and `validateaddress` only); "Build PSBT" enabled again | a Build that goes on to `getaddressinfo` after `isvalid` false (row R10's -5 shown in place of Pay to's text) |
 | `send_payto_checked_by_build_only` | SND-4, NODE-1; MD24-10 | Pay to losing focus makes no call (the scripted Core records none); `validateaddress` is called only by Build, right after its `getblockchaininfo` | draft 23's `validateaddress` on focus loss (a call with no job) |
 | `send_payto_trim` | SND-4; PMD-7s | spaces and line breaks are removed at both ends of Pay to before `validateaddress` | |
@@ -4119,7 +4119,7 @@ has at least one test; the totals are under the table.
 | Balance and Receive (§12.2) | RCV-7 | `receive_same_until_payment` (D23-6); `regtest_receive_pay_next_index` (D23-6); `round_no_call_on_mock_time` (D23-8) |
 | Balance and Receive (§12.2) | RCV-8 | `receive_open_rows_never` (D23-6) |
 | Send (§12.3) | SND-1 | `send_disabled_states` (D23-7); `send_node_not_reachable_drops_unsaved` (D23-7) |
-| Send (§12.3) | SND-3 | `send_from_list` (D23-7); `send_from_none` (D23-7); `send_from_taproot_greyed` (D23-7); `send_from_no_anytime_greyed` (D23-7); `send_from_both_failing` (D23-7) |
+| Send (§12.3) | SND-3 | `send_from_list` (D23-7); `send_from_none` (D23-7); `ts_from_taproot_on` (D23-7); `send_from_no_anytime_greyed` (D23-7); `send_from_taproot_locked` (D23-7) |
 | Send (§12.3) | SND-4 | `send_payto_invalid` (D23-7); `send_payto_checked_by_build_only` (D23-7); `send_payto_trim` (D23-7) |
 | Send (§12.3) | SND-5 | `send_amount_field` (D23-7); `send_everything` (D23-7) |
 | Send (§12.3) | SND-6 | `send_fee_field` (D23-7) |
@@ -4171,7 +4171,7 @@ has at least one test; the totals are under the table.
 | Restore journeys (§12.1) | JR-26 | `run_e29_other_setup` (D23-5) |
 | Send journeys (§12.3) | JS-1 | `send_payto_invalid` (D23-7) |
 | Send journeys (§12.3) | JS-2 | `send_payto_testnet_address` (D23-7) |
-| Send journeys (§12.3) | JS-3 | `send_from_taproot_greyed` (D23-7) |
+| Send journeys (§12.3) | JS-3 | `ts_from_taproot_on` (D23-7) |
 | Send journeys (§12.3) | JS-4 | `send_from_no_anytime_greyed` (D23-7) |
 | Send journeys (§12.3) | JS-5 | `send_payto_ismine_warning` (D23-7) |
 | Send journeys (§12.3) | JS-6 | `send_amount_field` (D23-7) |
@@ -4288,7 +4288,7 @@ the rule named. **Closed**: an earlier fold closed it; the named test confirms.
 | r2 send M-2 ("quorum path only" wording) | Deferred-minor (spec text) | D23-7 | none |
 | r2 send M-3 (Send call with no reply) | Closed by row R4 (every call) | D23-2 | `reply_r4_no_reply` |
 | r2 send M-4 (no default cookie) | Settled by draft 24 (§4.2.1 Cookie file, review r1 I-5); PMD-7f superseded | D23-2 | `default_cookie_paths` |
-| r2 send N-1 (`tr(` and no any-time part) | PMD-7g | D23-7 | `send_from_both_failing` |
+| r2 send N-1 (`tr(` and no any-time part) | PMD-7g | D23-7 | `send_from_taproot_locked` |
 | r3 create M-1 (fingerprint `00000000` record) | Deferred-minor (mr refuses; fails closed) | D23-3 | none |
 | r3 create M-2 (`@j=@j=`) | PMD-7h | D23-3 | `create_step3_key_normalisation` |
 | r3 create M-3 (`--network main` legend) | Deferred-minor (spec text) | D23-3 | none |

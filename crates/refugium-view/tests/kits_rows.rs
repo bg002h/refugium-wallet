@@ -148,23 +148,16 @@ fn kits_paths_kinds() {
     let height = (LockKind::Height, 1_260_000);
     // The heir's key alone on the wallet's one height: a date, whatever the tip.
     let wallet = [open.clone(), spend(&[1], &[height], &[&[1]])];
-    assert_eq!(kinds(&wallet, &own, false), [(1, Kind::Date)]);
-    // A block lock and a waiting time together: no steps.
-    let wallet = [
-        open.clone(),
-        spend(&[1], &[height, (LockKind::Blocks, 100)], &[&[1]]),
-    ];
-    assert_eq!(kinds(&wallet, &own, false), [(1, Kind::Unwritten)]);
-    // A waiting time in days, and a calendar date.
-    for lock in [
-        (LockKind::Seconds, 5_184_000),
-        (LockKind::Time, 1_900_000_000),
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Date)]);
+    for (locks, kind) in [
+        (vec![height, (LockKind::Blocks, 52560)], Rest),
+        (vec![(LockKind::Seconds, 60_000)], Rest),
+        (vec![(LockKind::Time, 2000000000)], Date),
+        (vec![(LockKind::Seconds, 5184000)], Kind::Unwritten),
     ] {
-        let wallet = [open.clone(), spend(&[1], &[lock], &[&[1]])];
         assert_eq!(
-            kinds(&wallet, &own, false),
-            [(1, Kind::Unwritten)],
-            "{lock:?}"
+            kinds(&[open.clone(), spend(&[1], &locks, &[&[1]])], &own),
+            [(1, kind)]
         );
     }
     // A waiting time in blocks alone: rest.
@@ -172,14 +165,84 @@ fn kits_paths_kinds() {
         open.clone(),
         spend(&[1], &[(LockKind::Blocks, 65_535)], &[&[1]]),
     ];
-    assert_eq!(kinds(&wallet, &own, false), [(1, Kind::Rest)]);
-    // A group of two heirs: neither alone, so no steps.
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Rest)]);
     let wallet = [open, spend(&[1, 2], &[height], &[&[1, 2]])];
-    assert_eq!(kinds(&wallet, &own, false), [(1, Kind::Unwritten)]);
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::DateTogether)]);
+}
+
+#[test]
+fn kits_paths_more_kinds() {
+    use Kind::*;
+    let path = |keys: &[u8], locks: Vec<_>| Spend {
+        seats: keys.iter().copied().collect(),
+        locks,
+        sets: vec![keys.iter().copied().collect()],
+        groups: None,
+        known: vec![],
+    };
+    let own = BTreeSet::from([1, 2]);
+    let w = (LockKind::Blocks, 52560);
+    let h = (LockKind::Height, 1260000);
+    let t = (LockKind::Time, 2000000000);
+    let group = path(&[1, 3], vec![w]);
+    let open = path(&[0], vec![]);
+    assert_eq!(
+        kinds(&[open.clone(), group.clone()], &own),
+        [(1, RestTogether)]
+    );
+    assert_eq!(
+        kinds(&[path(&[1, 4], vec![]), group], &own),
+        [(0, Open), (1, RestTogether)]
+    );
+    let mixed = [
+        open.clone(),
+        path(&[1], vec![h]),
+        path(&[3], vec![t]),
+        path(&[2], vec![w]),
+    ];
+    assert_eq!(kinds(&mixed, &own), [(1, Unwritten), (3, Rest)]);
+    for p in [
+        path(&[1], vec![w, (LockKind::Seconds, 1)]),
+        path(&[1, 2], vec![h]),
+    ] {
+        assert_eq!(kinds(&[open.clone(), p], &own), [(1, Unwritten)]);
+    }
+    // Two day waits that read the same have no answer in Send, so no steps; two that differ do.
+    let days = |units: i64| (LockKind::Seconds, units);
+    for (other, kind) in [(59907, Unwritten), (59400, Rest)] {
+        let wallet = [
+            open.clone(),
+            path(&[1], vec![days(59906)]),
+            path(&[3], vec![days(other)]),
+        ];
+        assert_eq!(kinds(&wallet, &own), [(1, kind)], "{other}");
+    }
+    // Blocks and days are two clocks: neither line of one key hides the other.
+    let wallet = [
+        open.clone(),
+        path(&[1], vec![w]),
+        path(&[1], vec![days(60000)]),
+    ];
+    assert_eq!(kinds(&wallet, &own), [(1, Rest), (2, Rest)]);
+    // Two of three, and the person holds two of them: she needs nobody, so steps that speak of
+    // "the others that your line names" are not hers. With one of the three she needs them.
+    let seats = |s: &[u8]| s.iter().copied().collect::<BTreeSet<u8>>();
+    for (lock, kind) in [(w, RestTogether), (h, DateTogether), (t, DateTogether)] {
+        let two_of_three = Spend {
+            seats: seats(&[1, 2, 3]),
+            locks: vec![lock],
+            sets: vec![seats(&[1, 2]), seats(&[1, 3]), seats(&[2, 3])],
+            groups: None,
+            known: vec![],
+        };
+        let wallet = [open.clone(), two_of_three];
+        assert_eq!(kinds(&wallet, &own), [(1, Unwritten)]);
+        assert_eq!(kinds(&wallet, &seats(&[3])), [(1, kind)]);
+    }
 }
 
 /// The page promises only what Send does (`SPEC_heir_send_restore` K6): a rest path is one key
-/// of the person alone, in a wallet with an open path; a taproot wallet has no date or rest path.
+/// of the person alone, in a wallet with an open path.
 #[test]
 fn kits_rest_needs_open_path_and_one_key() {
     let seats = |s: &[u8]| s.iter().copied().collect::<BTreeSet<u8>>();
@@ -198,30 +261,25 @@ fn kits_rest_needs_open_path_and_one_key() {
     let unwritten = vec![(1, Kind::Unwritten)];
 
     let wallet = [open.clone(), hers.clone()];
-    assert_eq!(kinds(&wallet, &own, false), [(1, Kind::Rest)]);
-    assert_eq!(kinds(&wallet, &own, true), unwritten, "taproot, a wait");
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Rest)]);
     // No path spends at any time.
     let dated = spend(&[0], &[height], &[&[0]]);
-    assert_eq!(kinds(&[dated, hers.clone()], &own, false), unwritten);
+    assert_eq!(kinds(&[dated, hers.clone()], &own), unwritten);
     // Both of the person's keys are needed.
     let both = spend(&[1, 2], &[rest(9)], &[&[1, 2]]);
-    assert_eq!(kinds(&[open.clone(), both], &own, false), unwritten);
+    assert_eq!(kinds(&[open.clone(), both], &own), unwritten);
     // More blocks than a payment can count.
     let long = spend(&[1], &[rest(65_536)], &[&[1]]);
-    assert_eq!(kinds(&[open.clone(), long], &own, false), unwritten);
+    assert_eq!(kinds(&[open.clone(), long], &own), unwritten);
     // A date.
     let date = [open.clone(), spend(&[1], &[height], &[&[1]])];
-    assert_eq!(kinds(&date, &own, false), [(1, Kind::Date)]);
-    assert_eq!(kinds(&date, &own, true), unwritten, "taproot, a date");
+    assert_eq!(kinds(&date, &own), [(1, Kind::Date)]);
     // Two waits of one key: Send has an answer for the first alone. Of two keys: both.
     let later = |seat: u8| spend(&[seat], &[rest(20)], &[&[seat]]);
     let wallet = [open.clone(), later(1), hers.clone()];
-    assert_eq!(kinds(&wallet, &own, false), [(2, Kind::Rest)]);
+    assert_eq!(kinds(&wallet, &own), [(2, Kind::Rest)]);
     let wallet = [open, later(2), hers];
-    assert_eq!(
-        kinds(&wallet, &own, false),
-        [(1, Kind::Rest), (2, Kind::Rest)]
-    );
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Rest), (2, Kind::Rest)]);
 }
 
 /// Every plan and page file name of the Refugium.

@@ -9,6 +9,7 @@
 //! (the change step calls `api::address`, §4.1.1); the model takes the
 //! result back ([`super::SendModel::finish_build`]).
 
+use super::{schedule, timing};
 use std::collections::HashMap;
 use std::str::FromStr;
 
@@ -23,6 +24,7 @@ use serde_json::{Map, Value, json};
 
 use super::amounts::{amount_string, fee_string};
 use super::fallback::{Ack, FallbackKind, FallbackText, fallback_text};
+use super::taproot::{Weights, weights};
 use crate::balance::receive::LAST_INDEX;
 use crate::balance::{AddressApi, FirstEpoch, first_epoch, sats};
 use crate::dashboard::format::{Dating, when};
@@ -62,6 +64,9 @@ pub struct BuildCall {
     /// The rest choice W the holder made (heir spec 3.4): only coins with W or more confirmations,
     /// each with sequence W. `None` is today's payment.
     pub(crate) rest: Option<u32>,
+    pub(crate) choice: Option<schedule::Choice>,
+    pub(crate) plan: schedule::Schedule,
+    pub(crate) parent_times: timing::Times,
     /// The From member's waiting times for one key alone ([`super::rest::rest_waits`]).
     pub(crate) waits: Vec<u32>,
     /// Its waiting times for several keys together ([`super::rest::group_waits`]).
@@ -123,14 +128,16 @@ pub(crate) struct Built {
     pub(crate) bytes_agree: bool,
     /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
     pub(crate) change_name: Option<String>,
-    /// The `locktime` the PSBT was funded with: the From member's reached heir height
-    /// ([`reached_height`]), else 0.
+    /// The exact consensus locktime selected for this payment (height, Unix time or zero).
     pub(crate) lock_height: u32,
     /// With a `lock_height` and change: the block, with its dates, before which the heir cannot
     /// spend the change alone. `None` when the change is open to the heir too.
     pub(crate) relock: Option<String>,
-    /// The waiting time every input's sequence was asked for and has, in blocks (heir spec 3.4).
+    pub(crate) custom: bool,
+    /// The exact relative lock encoded in every input (including its BIP68 unit bit).
     pub(crate) rest: Option<u32>,
+    pub(crate) choice: Option<schedule::Choice>,
+    pub(crate) plan: schedule::Schedule,
     /// [`BuildCall`]'s `waits`; empty for a sweep.
     pub(crate) waits: Vec<u32>,
     /// [`BuildCall`]'s `groups`; empty for a sweep.
@@ -199,6 +206,8 @@ impl Built {
 /// How a Build ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
+    /// No open path with a known weight.
+    NoWeight(String),
     /// `decodepsbt` returned: the PSBT and its Review.
     Built(Box<Built>),
     /// Core rejected the address or it does not parse on the selected network.
@@ -380,7 +389,7 @@ pub(crate) struct Unspent {
     pub(crate) sats: u64,
     pub(crate) confirmations: u64,
     pub(crate) parents: Vec<String>,
-    /// The output's definite descriptor (display only: the paid fee rate).
+    /// The output's definite descriptor (also binds the Taproot leaf proofs).
     pub(crate) desc: Option<String>,
     /// `listunspent`'s `scriptPubKey`: the bytes check compares each input's `witness_utxo` script with it.
     pub(crate) spk: ScriptBuf,
@@ -471,7 +480,7 @@ fn same_address(a: &str, b: &str) -> bool {
 }
 
 /// The locks a PSBT is asked for, and then checked for: its `locktime` (0 for none) and the
-/// waiting time of every input, in blocks.
+/// BIP68 sequence of every input, if a waiting answer is selected.
 #[derive(Clone, Copy, Debug, Default)]
 struct Locks {
     height: u32,
@@ -479,7 +488,7 @@ struct Locks {
 }
 
 impl Locks {
-    /// Every input's sequence: the rest choice's blocks, else 0xfffffffd.
+    /// Every input's sequence: the chosen BIP68 value, else 0xfffffffd.
     fn sequence(self) -> miniscript::bitcoin::Sequence {
         self.rest.map_or(
             miniscript::bitcoin::Sequence::ENABLE_RBF_NO_LOCKTIME,
@@ -492,11 +501,11 @@ impl Locks {
 /// `walletcreatefundedpsbt` returned (kept, saved and handed to the signer), are the
 /// transaction `decodepsbt` described in `raw` and `outputs`, so that no check reads only the
 /// node's account of them. The bytes must parse as a PSBT whose unsigned transaction has
-/// the exact requested lock height (`locks.height`, 0 for no lock) and spends `decodepsbt`'s
+/// the exact requested locktime (`locks.height`, 0 for no lock) and spends `decodepsbt`'s
 /// `tx.vin` in order; every input's sequence is the one asked for ([`Locks::sequence`]:
 /// 0xfffffffd, replaceable, no relative lock, so no `older()` path is satisfiable; or exactly the
-/// rest choice's blocks, and then the transaction's version is 2, since in version 1 no waiting
-/// time counts; a reached height can satisfy `after()`, never a timestamp); each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
+/// chosen BIP68 sequence with transaction version 2, since version 1 ignores relative locks).
+/// Each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
 /// which is `listunspent`'s for that output among `mine`, and whose script is `listunspent`'s
 /// `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the
 /// transaction it spends (its txid), whose output at the input's vout is exactly `witness_utxo`
@@ -509,8 +518,9 @@ fn bytes_agree(
     outputs: &[ReviewOutput],
     mine: &[&Unspent],
     locks: Locks,
+    tap: Option<Weights>,
 ) -> bool {
-    bytes_agree_at(psbt, raw, outputs, mine, locks).is_some()
+    bytes_agree_at(psbt, raw, outputs, mine, locks, tap).is_some()
 }
 
 fn bytes_agree_at(
@@ -519,10 +529,11 @@ fn bytes_agree_at(
     outputs: &[ReviewOutput],
     mine: &[&Unspent],
     locks: Locks,
+    tap: Option<Weights>,
 ) -> Option<()> {
     let p = Psbt::deserialize(psbt).ok()?;
     let tx = &p.unsigned_tx;
-    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::from_height(locks.height).ok()?)
+    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::from_consensus(locks.height))
         .then_some(())?;
     (locks.rest.is_none() || tx.version == miniscript::bitcoin::transaction::Version::TWO)
         .then_some(())?;
@@ -549,6 +560,16 @@ fn bytes_agree_at(
         let coin = mine.iter().find(|o| o.txid == *txid && o.vout == *vout)?;
         (utxo.value.to_sat() == *amount && *amount == coin.sats).then_some(())?;
         (utxo.script_pubkey == coin.spk).then_some(())?;
+        if let Some(t) = tap {
+            t.agrees(
+                input,
+                coin.desc.as_deref(),
+                &coin.spk,
+                locks.height,
+                locks.rest.unwrap_or(0),
+            )
+            .then_some(())?;
+        }
         (txin.sequence == locks.sequence()).then_some(())?;
         if let Some(prev) = &input.non_witness_utxo {
             (prev.compute_txid() == at.txid).then_some(())?;
@@ -625,8 +646,49 @@ fn change_step(
     }
 }
 
-/// The block, with its dates, before which the heir of wallet `at` cannot spend it alone; `None`
-/// when the tip has reached it or the wallet has no such height ([`heir_height`]).
+/// Dates opened by this payment that have not come in the change wallet.
+/// A later epoch advances every date of a shape in the same order.
+fn next_dates(
+    source: &schedule::Schedule,
+    target: &schedule::Schedule,
+    lock: u32,
+    wait: Option<u32>,
+    tip: Tip,
+) -> Option<String> {
+    let mut later = std::collections::BTreeSet::new();
+    let mut compare = |before: &[u32], after: &[u32]| {
+        for (&a, &b) in before.iter().zip(after) {
+            if a <= lock && !timing::reached(b, tip.blocks, tip.mediantime) {
+                later.insert(b);
+            }
+        }
+    };
+    compare(&source.today, &target.today);
+    if let Some(w) = wait {
+        for (c, dates) in &source.answers {
+            if c.dated
+                && c.sequence <= w
+                && (c.sequence ^ w) & timing::TIME_FLAG == 0
+                && let Some((_, next)) = target.answers.iter().find(|(a, _)| a == c)
+            {
+                compare(dates, next);
+            }
+        }
+    }
+    if later.is_empty() {
+        return None;
+    }
+    let mut line = later
+        .iter()
+        .map(|&d| timing::when(d, tip.blocks, tip.mediantime))
+        .collect::<Vec<_>>()
+        .join(" or ");
+    if later.len() > 1 {
+        line.push_str(super::texts::WHICHEVER_DATE);
+    }
+    Some(line)
+}
+
 fn relock(descriptors: &[WatchDescriptor], at: (usize, u64), tip: Tip) -> Option<String> {
     let descs: Vec<String> = descriptors
         .iter()
@@ -683,6 +745,35 @@ fn calls(
             .ok_or(unreadable(Method::GetAddressInfo))?,
     );
 
+    let dates = match call.choice {
+        None => &call.plan.today,
+        Some(c) => {
+            let Some((_, dates)) = call.plan.answers.iter().find(|(a, _)| *a == c) else {
+                return Ok(Outcome::Mismatch);
+            };
+            if let Some(line) = schedule::date_off(dates, c.sequence, tip.blocks, tip.mediantime) {
+                return Ok(Outcome::NothingRested(line));
+            }
+            dates
+        }
+    };
+    let locks = Locks {
+        height: schedule::reached(dates, tip.blocks, tip.mediantime)
+            .last()
+            .copied()
+            .unwrap_or(0),
+        rest: call.rest,
+    };
+    let tap = weights(
+        api,
+        &call.inputs.card,
+        &call.descriptors,
+        &call.from,
+        mr_network(call.ticket.network()),
+        locks.height,
+        locks.rest.unwrap_or(0),
+    )
+    .map_err(|e| Stop::Outcome(Outcome::NoWeight(e)))?;
     // The change step: only a Build that sends an amount makes change (SP-10).
     let (change, change_name, change_at) = match call.amount {
         Some(_) => {
@@ -703,7 +794,32 @@ fn calls(
     if let Some(w) = call.rest {
         let coins: Vec<super::rest::Coin> =
             mine.iter().map(|o| (o.sats, o.confirmations)).collect();
-        mine.retain(|o| super::rest::rested(o.confirmations, w));
+        if w & timing::TIME_FLAG != 0 {
+            let mut current = timing::Times::new();
+            let missing = || Outcome::NothingRested(super::texts::MISSING_TIMES.to_owned());
+            for o in &mine {
+                let Some(h) = tip.blocks.checked_sub(o.confirmations) else {
+                    return Ok(missing());
+                };
+                let now = current.entry(h).or_insert_with(|| job.parent_time(h));
+                if now.is_none() || call.parent_times.get(&h) != Some(now) {
+                    return Ok(missing());
+                }
+            }
+            mine.retain(|o| {
+                timing::opens_at(&current, tip.blocks, o.confirmations, w)
+                    .is_some_and(|t| t <= tip.mediantime)
+            });
+            if mine.is_empty() {
+                let r =
+                    super::rest::Rested::by_time(&coins, w, tip.blocks, tip.mediantime, &current);
+                return Ok(Outcome::NothingRested(r.none.unwrap_or_else(|| {
+                    super::texts::NO_CONFIRMED_MONEY_NOW.to_owned()
+                })));
+            }
+        } else {
+            mine.retain(|o| super::rest::rested(o.confirmations, w));
+        }
         if mine.is_empty() {
             let line = super::rest::none_rested(&coins, w, tip.blocks, tip.mediantime)
                 .unwrap_or_else(|| super::texts::NO_CONFIRMED_MONEY_NOW.to_owned());
@@ -730,14 +846,8 @@ fn calls(
         call.fee,
         change.as_deref(),
         call.amount.is_none(),
-        Locks {
-            // A sequence of W opens no date, so a rest choice has no height (heir spec 3.4).
-            height: match call.rest {
-                Some(_) => 0,
-                None => reached_height(&call.from, tip.blocks),
-            },
-            rest: call.rest,
-        },
+        locks,
+        tap,
     )
     .map(|mut b| {
         // The paid output is bound to the Pay to typed, by script (a bech32 address typed in
@@ -747,10 +857,28 @@ fn calls(
             return Outcome::Mismatch;
         }
         b.change_name = change_name;
+        b.choice = call.choice;
+        b.plan.clone_from(&call.plan);
+        b.custom = if call.choice.is_some() {
+            call.from.iter().all(|s| s.starts_with("wsh("))
+        } else {
+            b.lock_height > 0 && reached_height(&call.from, tip.blocks) != b.lock_height
+        };
         b.waits.clone_from(&call.waits);
         b.groups.clone_from(&call.groups);
         if b.lock_height > 0 && b.outputs.iter().any(|o| o.change) {
-            b.relock = change_at.and_then(|at| relock(&call.descriptors, at, tip));
+            b.relock = change_at.filter(|&at| Some(at) != call.at).and_then(|at| {
+                if !b.custom {
+                    return relock(&call.descriptors, at, tip);
+                }
+                let ds = call
+                    .descriptors
+                    .iter()
+                    .filter(|d| super::is_wallet_member(&d.label, at.0, at.1))
+                    .map(|d| d.descriptor.clone())
+                    .collect::<Vec<_>>();
+                next_dates(&call.plan, &schedule::of(&ds), b.lock_height, b.rest, tip)
+            });
         }
         Outcome::Built(Box::new(b))
     })
@@ -758,6 +886,7 @@ fn calls(
 
 /// Why [`sweep`] stopped.
 pub(crate) enum SweepStop {
+    Mismatch,
     /// A reply ended the job (it is in the job's end).
     Reply,
     /// A result the job cannot use.
@@ -773,9 +902,11 @@ pub(crate) fn sweep(
     from: &[String],
     pay_to: &str,
     fee_rate: u64,
+    tap: Option<Weights>,
 ) -> Result<Built, SweepStop> {
     let part = |s: Stop| match s {
         Stop::Reply => SweepStop::Reply,
+        Stop::Outcome(Outcome::Mismatch) => SweepStop::Mismatch,
         Stop::Outcome(Outcome::Unreadable(m)) => SweepStop::Unreadable(m),
         Stop::Outcome(_) => SweepStop::Unreadable(Method::ListUnspent),
     };
@@ -802,6 +933,7 @@ pub(crate) fn sweep(
         None,
         true,
         Locks::default(),
+        tap,
     )
     .map_err(part)
 }
@@ -831,9 +963,11 @@ pub(crate) fn fund_set(
     mine: &[Unspent],
     pay_to: &str,
     fee_rate: u64,
+    tap: Option<Weights>,
 ) -> Result<Built, SweepStop> {
     let part = |s: Stop| match s {
         Stop::Reply => SweepStop::Reply,
+        Stop::Outcome(Outcome::Mismatch) => SweepStop::Mismatch,
         Stop::Outcome(Outcome::Unreadable(m)) => SweepStop::Unreadable(m),
         Stop::Outcome(_) => SweepStop::Unreadable(Method::WalletCreateFundedPsbt),
     };
@@ -852,12 +986,24 @@ pub(crate) fn fund_set(
         None,
         true,
         Locks::default(),
+        tap,
     )
     .map_err(part)
 }
 
 /// The first Bitcoin Core whose `walletcreatefundedpsbt` takes `psbt_version` (32.0).
 const CORE_PSBT_VERSION_PARAM: u64 = 320_000;
+
+pub(super) fn funding_input(o: &Unspent, rest: Option<u32>, tap: Option<Weights>) -> Value {
+    let mut input = json!({"txid":o.txid,"vout":o.vout});
+    if let Some(w) = rest {
+        input["sequence"] = json!(w);
+    }
+    if let Some(t) = tap {
+        input["weight"] = json!(t.largest);
+    }
+    input
+}
 
 /// `walletcreatefundedpsbt` over exactly `mine` as inputs (with `add_inputs` false), one output of
 /// `amount` to `pay_to`, and `decodepsbt` of the result; the change address when given, the fee
@@ -873,6 +1019,7 @@ fn fund(
     change: Option<&str>,
     subtract_fee: bool,
     locks: Locks,
+    tap: Option<Weights>,
 ) -> Result<Built, Stop> {
     let n = wallet;
     let mut options = Map::new();
@@ -890,10 +1037,7 @@ fn fund(
         "inputs".into(),
         Value::Array(
             mine.iter()
-                .map(|o| match locks.rest {
-                    Some(w) => json!({ "txid": o.txid, "vout": o.vout, "sequence": w }),
-                    None => json!({ "txid": o.txid, "vout": o.vout }),
-                })
+                .map(|o| funding_input(o, locks.rest, tap))
                 .collect(),
         ),
     );
@@ -922,6 +1066,16 @@ fn fund(
         .decode(b64.as_bytes())
         .map_err(|_| unreadable(Method::WalletCreateFundedPsbt))?;
 
+    let (psbt, b64) = if let Some(t) = tap {
+        let mut p = Psbt::deserialize(&psbt).map_err(|_| Stop::Outcome(Outcome::Mismatch))?;
+        t.trim(&mut p, mine, locks.height, locks.rest.unwrap_or(0))
+            .ok_or(Stop::Outcome(Outcome::Mismatch))?;
+        let bytes = p.serialize();
+        let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        (bytes, encoded)
+    } else {
+        (psbt, b64)
+    };
     let raw = job
         .call(None, Method::DecodePsbt, vec![json!(b64)])
         .map_err(|_| Stop::Reply)?;
@@ -953,8 +1107,11 @@ fn fund(
     let local_weight = Psbt::deserialize(&psbt)
         .ok()
         .map(|p| p.unsigned_tx.weight().to_wu());
-    let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs, locks.height, locks.rest));
-    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, locks);
+    let vsize = local_weight.and_then(|w| match tap {
+        Some(t) => t.vsize(w, mine.len()),
+        None => super::rate::vsize(w, &descs, locks.height, locks.rest),
+    });
+    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, locks, tap);
     Ok(Built {
         psbt,
         outputs,
@@ -975,6 +1132,9 @@ fn fund(
         change_name: None,
         lock_height: locks.height,
         relock: None,
+        choice: None,
+        plan: Default::default(),
+        custom: false,
         rest: locks.rest,
         waits: Vec::new(),
         groups: Vec::new(),
@@ -1081,6 +1241,26 @@ mod reached_tests {
     use miniscript::{Descriptor, DescriptorPublicKey, policy::Liftable};
     use std::str::FromStr;
     #[test]
+    fn ts_unusable_key_is_nobody() {
+        use crate::send::{any_time_parts, rest, texts};
+        let p1 = include_str!("../../tests/support/taproot-coins.txt")
+            .lines()
+            .next()
+            .unwrap()
+            .to_owned();
+        let from = [p1];
+        assert_eq!(super::heir_height(&from), Some(300));
+        assert!(rest::rest_waits(&from).is_empty());
+        let parts = any_time_parts(
+            "member (0, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height 300; shape 0 (id 01020300)",
+        );
+        assert_eq!(parts, ["@0 any time"]);
+        assert_eq!(
+            texts::not_signed(&parts),
+            "Not signed. This PSBT can be signed only by a path that spends at any time: @0 any time. Refugium Wallet cannot sign or broadcast in this version."
+        );
+    }
+    #[test]
     fn send_selects_only_a_common_reached_height() {
         let owner = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
         let heir = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
@@ -1151,10 +1331,10 @@ mod reached_tests {
         }
     }
 
-    /// Forms the text "the heir's path" would be false for keep locktime 0.
+    /// The single-height description stays off. The full schedule can still offer a lock.
     #[test]
     fn heir_height_leaves_other_forms() {
-        for d in [
+        for (row, d) in [
             // a co-signer's own key after the date
             two_of_three(&format!("and_v(v:pkh({}),after(101))", K[0])),
             // two heirs together
@@ -1174,12 +1354,27 @@ mod reached_tests {
                 "or_i(and_v(v:pkh({}),after(101)),and_v(v:pkh({}),after(102)))",
                 K[3], K[4]
             )),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             assert!(
                 Descriptor::<DescriptorPublicKey>::from_str(&d).is_ok(),
                 "{d}"
             );
             assert_eq!(reached_height(std::slice::from_ref(&d), 200), 0, "{d}");
+            let plan = super::schedule::of(&[d]);
+            match row {
+                1 => assert_eq!(plan.today, [101]),
+                2 => assert!(
+                    plan.answers
+                        .iter()
+                        .any(|(a, dates)| a.sequence == 5 && dates == &[101])
+                ),
+                3 => assert!(plan.today.is_empty() && plan.answers.is_empty()),
+                4 => assert_eq!(plan.today, [101, 102]),
+                _ => {}
+            }
         }
     }
 
@@ -1207,4 +1402,35 @@ mod reached_tests {
         assert_eq!(super::relock(&all, (0, 1), tip(52_661)), None);
         assert_eq!(super::relock(&all, (0, 2), tip(101)), None);
     }
+}
+
+#[test]
+fn pw_change_two_dates() {
+    let plan = |today| schedule::Schedule {
+        today,
+        ..Default::default()
+    };
+    let a = plan(vec![1260000, 1300000]);
+    let b = plan(vec![1312560, 1352560]);
+    let tip = Tip {
+        blocks: 1300000,
+        mediantime: 1790000000,
+    };
+    let line = next_dates(&a, &b, 1300000, None, tip).unwrap();
+    assert!(line.starts_with("block 1,312,560, estimated between"));
+    assert!(line.contains(" or block 1,352,560, estimated between"));
+    assert!(line.ends_with(", whichever is your date"));
+    assert_eq!(
+        next_dates(
+            &a,
+            &a,
+            1260000,
+            None,
+            Tip {
+                blocks: 1260000,
+                ..tip
+            }
+        ),
+        None
+    );
 }
