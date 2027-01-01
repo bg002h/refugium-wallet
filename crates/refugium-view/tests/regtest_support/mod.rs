@@ -94,6 +94,26 @@ impl Regtest {
         panic!("bitcoind exited at start on 5 tries; the last: {last}");
     }
 
+    /// A node of the Core in `bin` with no block of its own: for a row that gives it another
+    /// node's chain, and runs it beside a node of `RW_BITCOIN_BIN`.
+    pub fn start_bare(bin: PathBuf, name: &str) -> Arc<Regtest> {
+        let mut last = String::new();
+        for _ in 0..5 {
+            let r = Arc::new(Regtest {
+                bin: bin.clone(),
+                datadir: dir(&format!("regtest-{name}")),
+                rpc_port: free_port(),
+                p2p_port: free_port(),
+                child: Mutex::new(None),
+            });
+            match r.try_launch() {
+                Ok(()) => return r,
+                Err(e) => last = e,
+            }
+        }
+        panic!("bitcoind exited at start on 5 tries; the last: {last}");
+    }
+
     pub fn launch(&self) {
         if let Err(e) = self.try_launch() {
             panic!("bitcoind exited at start: {e}");

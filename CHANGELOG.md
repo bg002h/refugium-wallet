@@ -10,6 +10,11 @@ the crates still take version 0.1.0-alpha.1.
   "Scan again from block"), a month from before it, typed in the same sitting
   without Close, now gets the offer to rescan the chain. Before, Watch scanned
   nothing older and said nothing.
+- Bitcoin Core 32: Send, "Refresh the wait", "Move forward" and the move-in build
+  their PSBT again. Core 32 makes a version 2 PSBT unless asked for version 0, and
+  the wallet reads version 0, so each of them ended with `Bitcoin Core answered
+  decodepsbt with an error: HTTP 200.` The wallet now asks for version 0 from Core
+  32.0 on. Core 31 and earlier get the same request as before.
 - Cards that hold keys, made by an earlier build, do not read any more (`md1 field
   0x02 is not one this release reads`), and earlier builds do not read the new ones.
   Make such a card again with `mr upgrade` from the new `md1`. A later card of such a
