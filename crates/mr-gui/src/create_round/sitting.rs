@@ -96,6 +96,8 @@ pub(super) struct SittingUi {
     /// The chooser's generation: an answer of an older one is dropped (the holder left its
     /// screen, or the work was replaced, while it was open).
     chooser_gen: u64,
+    /// Export's folder chooser gave no folder: nothing was exported, and the section says so.
+    no_folder: bool,
     pick_tx: Sender<(u64, PickFor, Option<PathBuf>)>,
     pick_rx: Receiver<(u64, PickFor, Option<PathBuf>)>,
 }
@@ -138,6 +140,7 @@ impl SittingUi {
             backup_watch: Default::default(),
             chooser_open: false,
             chooser_gen: 0,
+            no_folder: false,
             pick_tx,
             pick_rx,
         }
@@ -147,6 +150,7 @@ impl SittingUi {
     /// the work was replaced.
     pub(super) fn drop_chooser_answers(&mut self) {
         self.chooser_gen = self.chooser_gen.wrapping_add(1);
+        self.no_folder = false;
     }
 
     /// Another wallet is open: what this section kept of the sitting before goes.
@@ -496,6 +500,7 @@ fn open_chooser(app: &AppWindow, c: &Shared, what: PickFor) {
             return;
         }
         ctl.sit.chooser_open = true;
+        ctl.sit.no_folder = false;
         (
             ctl.sit.picker.clone(),
             crate::picker::start_dir(ctl.model.sitting_folder(), &ctl.home),
@@ -534,7 +539,11 @@ fn finish_picks(app: &AppWindow, c: &Shared) {
             }
             next.map(|(generation, what, answer)| {
                 // An answer of an older generation changes nothing.
-                (what, answer.filter(|_| generation == ctl.sit.chooser_gen))
+                let current = generation == ctl.sit.chooser_gen;
+                if current && what == PickFor::ExportFolder && answer.is_none() {
+                    ctl.sit.no_folder = true;
+                }
+                (what, answer.filter(|_| current))
             })
         };
         let Some((what, answer)) = next else { break };
@@ -576,6 +585,7 @@ fn export(app: &AppWindow, c: &Shared) {
     if c.borrow().sit.chooser_open {
         return;
     }
+    c.borrow_mut().sit.no_folder = false;
     // MOH A5: on a preset route with no save file open, the Save dialog comes first.
     if c.borrow().model.moh_route() && !c.borrow().save.session.is_open() {
         crate::save_load::save_first_for_export(app, c);
@@ -1300,9 +1310,11 @@ pub(super) fn draw(
             .unwrap_or_default()
             .into(),
     );
-    b.set_sitting_refusal(super::strings_of(
-        section.as_ref().map_or(Vec::new(), |s| s.refusal.clone()),
-    ));
+    let mut refusal = section.as_ref().map_or(Vec::new(), |s| s.refusal.clone());
+    if sit.no_folder {
+        refusal.push(refugium_view::create::texts::NO_SITTING_FOLDER.to_owned());
+    }
+    b.set_sitting_refusal(super::strings_of(refusal));
     b.set_sitting_stale(section.as_ref().and_then(|s| s.stale).unwrap_or("").into());
     let (start, command) = match &sit.start {
         Some((t, warn)) => (

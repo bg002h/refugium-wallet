@@ -339,6 +339,15 @@ class PortalPickerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Failed creating new xdo instance"):
             desk.portal_picker()
 
+    def test_nt_portal_chooser_stops_the_journey(self):
+        """The `zenity` stand-in is asked only where no portal answers: a portal's window says so."""
+        desk = self.desktop(
+            'case "$1" in search) echo 78;; '
+            'getwindowgeometry) echo "  Geometry: 900x600";; esac\n'
+        )
+        with self.assertRaisesRegex(RuntimeError, "where none is installed"):
+            desk.block_height()
+
     def test_rw_portal_picker_1214_large_portal_window_is_found(self):
         desk = self.desktop(
             'case "$1" in search) echo 77; echo 78;; '

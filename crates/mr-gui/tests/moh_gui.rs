@@ -4,6 +4,8 @@
 
 use crate::common;
 
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -11,6 +13,7 @@ use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::InstantClock;
 use mr_gui::create_round::CreateHandle;
+use mr_gui::picker::{PickReply, Picker};
 use mr_gui::shell::{self, Installed};
 use mr_gui::ui::{
     AppWindow, CreateBridge, HelpBridge, NodeBridge, RoundBridge, Route, ShellBridge,
@@ -396,7 +399,37 @@ fn scratch_dir(name: &str) -> std::path::PathBuf {
     d
 }
 
-/// Create at step 4 on the preselected route, over save services of `dir`.
+/// A folder chooser that gives these answers in turn, then none.
+struct Folders(RefCell<Vec<Option<PathBuf>>>);
+
+impl Folders {
+    fn new(answers: &[Option<&Path>]) -> Rc<Folders> {
+        let answers = answers.iter().map(|a| a.map(Path::to_path_buf)).collect();
+        Rc::new(Folders(RefCell::new(answers)))
+    }
+}
+
+impl Picker for Folders {
+    fn pick_folder(&self, _start: Option<&Path>, reply: PickReply) {
+        let mut left = self.0.borrow_mut();
+        reply(if left.is_empty() {
+            None
+        } else {
+            left.remove(0)
+        });
+    }
+    fn pick_file(&self, _start: Option<&Path>, reply: PickReply) {
+        reply(None);
+    }
+}
+
+/// The folder the holder picks for the sitting in [`at_step_4_in`].
+fn stick(dir: &Path) -> PathBuf {
+    dir.join("stick")
+}
+
+/// Create at step 4 on the preselected route, over save services of `dir`. The folder chooser
+/// gives [`stick`] once.
 fn at_step_4_in(dir: &std::path::Path) -> (AppWindow, CreateHandle) {
     at_step_4_core(dir, script())
 }
@@ -404,6 +437,8 @@ fn at_step_4_in(dir: &std::path::Path) -> (AppWindow, CreateHandle) {
 fn at_step_4_core(dir: &std::path::Path, sc: ScriptedCore) -> (AppWindow, CreateHandle) {
     let (app, create) = rig_core(sc);
     create.set_services(services_in(dir));
+    std::fs::create_dir_all(stick(dir)).unwrap();
+    create.set_picker(Folders::new(&[Some(&stick(dir))]));
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     settle(&app);
     assert!(app.global::<CreateBridge>().invoke_open_step(4));
@@ -422,10 +457,9 @@ fn pump_saved(app: &AppWindow) {
 }
 
 /// R-5 (A5): Export with no file opens the Save dialog first, at `<owner> and <heir>.refugium`;
-/// the password may stay empty; the sitting folder is `<stem>-sitting` next to the file and holds
-/// the plan. Cancel returns to A4 and writes no plan file and no folder.
+/// the password may stay empty. Cancel returns to A4 and writes no plan file and no folder.
 #[test]
-fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
+fn moh_a5_export_saves_first() {
     use mr_gui::ui::SaveLoadBridge;
     use refugium_view::restore::config_dir::{ConfigOs, config_dir};
     // Cancel leg.
@@ -444,9 +478,27 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     assert!(!b.get_sitting_guide_open());
     assert!(!cfg.join("Owner and Heir.refugium").exists(), "no file");
     assert!(!cfg.join("Owner and Heir-sitting").exists(), "no folder");
-    // Save leg.
+}
+
+/// NT 4.8 (A5): after the save the app makes no folder and asks for one. No folder chosen: nothing
+/// is exported and the section says so, until the next Export. A folder chosen gets the plan.
+#[test]
+fn nt_sitting_folder_asked() {
+    use mr_gui::ui::SaveLoadBridge;
+    use refugium_view::create::texts::NO_SITTING_FOLDER;
+    use refugium_view::restore::config_dir::{ConfigOs, config_dir};
     let dir = scratch_dir("a5_save");
     let (app, create) = at_step_4_in(&dir);
+    let stick = stick(&dir);
+    create.set_picker(Folders::new(&[None, None, Some(&stick)]));
+    let said = || {
+        let lines = app.global::<CreateBridge>().get_sitting_refusal();
+        let n = lines.iter().filter(|l| l == NO_SITTING_FOLDER).count();
+        assert!(n <= 1);
+        assert_eq!(has_label(&app, NO_SITTING_FOLDER), n == 1);
+        n == 1 && lines.iter().last().is_some_and(|l| l == NO_SITTING_FOLDER)
+    };
+    let to = || create.with_model(&app, |m| m.exported_to().map(Path::to_path_buf));
     let cfg = config_dir(ConfigOs::this(), &services_in(&dir).env).unwrap();
     let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
     b.invoke_export_plan();
@@ -463,16 +515,30 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     pump_saved(&app);
     settle(&app);
     assert!(file.exists(), "the file is written with the empty password");
-    let folder = cfg.join("Owner and Heir-sitting");
-    assert!(folder.is_dir(), "the sitting folder is next to the file");
-    // The plan lives in the approval (RW-2): the export's folder is the one next to the file.
-    let to = create.with_model(&app, |m| m.exported_to().map(|p| p.to_path_buf()));
-    assert_eq!(
-        to.as_deref(),
-        Some(folder.as_path()),
-        "the plan lands next to the file"
-    );
+    let in_cfg = || {
+        let mut names: Vec<_> = std::fs::read_dir(&cfg)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let only_the_file = ["Owner and Heir.refugium", "Owner and Heir.refugium.lock"];
+    assert_eq!(in_cfg(), only_the_file, "the app made no folder");
+    assert!(said(), "no folder was chosen");
+    assert!(to().is_none() && !b.get_sitting_guide_open());
+    // "Choose the sitting folder…" and no answer: the line goes, and nothing else changes.
+    b.invoke_choose_sitting_folder();
+    settle(&app);
+    assert!(!said());
+    assert!(to().is_none());
+    // Export again, and a folder.
+    b.invoke_export_plan();
+    settle(&app);
+    assert!(!said());
+    assert_eq!(to().as_deref(), Some(stick.as_path()));
     assert!(b.get_sitting_guide_open(), "the export went on");
+    assert_eq!(in_cfg(), only_the_file);
 }
 
 /// Export on the preset route through the Save dialog (A5) up to A6's page.
@@ -635,6 +701,8 @@ fn moh_a6_no_node_tells_a_far_heir_date() {
     );
     let (app, create) = rig_core(sc);
     create.set_services(services_in(&dir));
+    std::fs::create_dir_all(stick(&dir)).unwrap();
+    create.set_picker(Folders::new(&[Some(&stick(&dir))]));
     app.global::<mr_gui::ui::ShellBridge>()
         .invoke_navigate(mr_gui::ui::Route::Start);
     settle(&app);

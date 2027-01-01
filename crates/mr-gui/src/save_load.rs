@@ -1760,20 +1760,8 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
         app.global::<RestoreBridge>().invoke_watch_saved();
     }
     if export_resume {
-        // MOH A5: the save went through; the sitting folder is `<file stem>-sitting` next to the
-        // file, and the export goes on into it.
-        let folder = {
-            let ctl = c.borrow();
-            ctl.save.session.file_path().and_then(|p| {
-                let stem = p.file_stem()?.to_string_lossy().into_owned();
-                Some(p.parent()?.join(format!("{stem}-sitting")))
-            })
-        };
-        if let Some(folder) = folder
-            && std::fs::create_dir_all(&folder).is_ok()
-        {
-            c.borrow_mut().model.choose_sitting_folder(folder);
-        }
+        // MOH A5: the save went through, and the export goes on. It asks for the sitting folder: the
+        // app makes none itself (SPEC_no_trace 4.8).
         app.global::<CreateBridge>().invoke_export_plan();
     }
 }

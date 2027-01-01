@@ -1841,6 +1841,8 @@ pub fn alone_after_each_deposit(p1: impl std::fmt::Display) -> String {
 
 // Words of refugium-view `create/sitting.rs` (Studio P0, B-18).
 pub const CHOOSE_THE_SITTING_FOLDER: &str = "Choose the sitting folder…";
+/// Export asked for the sitting folder and got none (SPEC_no_trace 4.8).
+pub const NO_SITTING_FOLDER: &str = "No folder was chosen, so nothing was exported. If no window opened to choose one, this desktop has no file chooser: install xdg-desktop-portal or zenity, then try again.";
 pub const IT_HAS_NO_ROOT_1: &str = "it has no root 1";
 pub const IT_HAS_A_ROOT_1_AND: &str = "it has a root 1, and the plan has none";
 pub const ROOT_1S_LETTERS_DIFFER: &str = "root 1's letters differ";
