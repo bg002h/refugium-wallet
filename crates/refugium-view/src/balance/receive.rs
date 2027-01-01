@@ -249,6 +249,8 @@ pub fn receive_limit(
     if want.is_empty() {
         return None;
     }
+    let mut other = None;
+    let mut checked_here = false;
     for item in body.items.iter().filter(|i| i.kind == 3) {
         let one = |kind: u16| {
             let mut all = item.records.iter().filter(|r| r.kind == kind);
@@ -279,16 +281,18 @@ pub fn receive_limit(
                     WalkRecord::from_bytes(&r.data)?,
                 ))
             });
-        match walk {
-            Some(w) => {
-                if let Some(note) = w.limit_note(refuge, epoch) {
-                    return Some(note);
-                }
+        let Some(w) = walk else {
+            return Some(ReceiveNote::closed());
+        };
+        match w.limit_note(refuge, epoch) {
+            None => checked_here = true,
+            Some(n) if n.condition == crate::create::walk::RcvCondition::OtherWallet => {
+                other.get_or_insert(n);
             }
-            None => return Some(ReceiveNote::closed()),
+            Some(n) => return Some(n),
         }
     }
-    None
+    if checked_here { None } else { other }
 }
 
 /// What started a Receive read (SP-7: row R14 names the starting button).

@@ -1495,7 +1495,7 @@ fn receive_limit_checks_the_wallet_epoch() {
         "lifted at its own epoch"
     );
     let n = receive_limit(&body, &card, 0, 1).expect("another epoch is registered on its own");
-    assert_eq!(n.condition, RcvCondition::Epoch);
+    assert_eq!(n.condition, RcvCondition::OtherWallet);
 }
 
 /// Review (b): an item that holds walk records but whose card or draft record is missing or
@@ -1546,4 +1546,113 @@ fn receive_limit_legacy_note_kept() {
         .is_none(),
         "an item with no walk at all is one made before the walk existed"
     );
+}
+
+fn count_device(w: &mut refugium_view::create::walk::Walk, letter: char) {
+    assert!(w.answer_fp(letter, true).is_none());
+    assert!(w.answer_addr(letter, 0, true).is_some());
+}
+fn lifted_at(epoch: u64) -> refugium_view::create::walk::Walk {
+    let mut w = two_seed_walk();
+    w.set_epoch(0, epoch);
+    w.set_first_address(0, "tb1qexample");
+    count_device(&mut w, 'A');
+    count_device(&mut w, 'B');
+    w
+}
+#[test]
+fn rc_limit_not_lifted() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut w = two_seed_walk();
+    let n = w.limit_note(0, 1).unwrap();
+    assert_eq!(n.condition, RcvCondition::None);
+    assert!(n.text.contains("Savings"));
+    count_device(&mut w, 'A');
+    let n = w.limit_note(0, 1).unwrap();
+    assert_eq!(n.condition, RcvCondition::Part);
+    assert!(n.text.contains('B'), "{}", n.text);
+}
+#[test]
+fn rc_limit_other_wallet() {
+    use refugium_view::create::walk::RcvCondition;
+    let w = lifted_at(0);
+    let n = w.limit_note(0, 1).unwrap();
+    assert_eq!(n.condition, RcvCondition::OtherWallet);
+    assert!(
+        n.text.contains("Origin of Savings, not with Epoch I"),
+        "{}",
+        n.text
+    );
+    assert!(n.skip_note.is_none() && n.unchecked_note.is_none());
+    assert!(w.limit_note(0, 0).is_none());
+}
+#[test]
+fn rc_limit_old_counts_survive_a_move() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut w = lifted_at(0);
+    w.set_epoch(0, 1);
+    assert!(w.limit_note(0, 0).is_none());
+    assert_eq!(w.limit_note(0, 1).unwrap().condition, RcvCondition::Epoch);
+    assert_eq!(w.limit_note(0, 2).unwrap().condition, RcvCondition::None);
+}
+#[test]
+fn rc_limit_two_epochs_counted() {
+    use refugium_view::create::walk::{RcvCondition, Walk};
+    // A device stores its last comparison per refuge. Separate signing paths
+    // let the walk retain real comparisons for both epochs at the same time.
+    let mut input = two_seed_walk().input().clone();
+    input.refuges[0].paths[0].quorum =
+        mr_codec::paths::Quorum::Sets(vec![[0u8].into(), [1u8].into()]);
+    let mut w = Walk::new(input);
+    count_device(&mut w, 'A');
+    w.set_epoch(0, 1);
+    w.set_first_address(0, "tb1qsecond");
+    count_device(&mut w, 'B');
+    assert!(w.limit_note(0, 0).is_none());
+    assert!(w.limit_note(0, 1).is_none());
+    assert_eq!(
+        w.limit_note(0, 2).unwrap().condition,
+        RcvCondition::OtherWallet
+    );
+}
+fn pair_limit(
+    second: &refugium_view::create::walk::Walk,
+    reverse: bool,
+) -> Option<refugium_view::create::walk::ReceiveNote> {
+    use refugium_view::saveload::format::{KIND_WALK_INPUT, KIND_WALK_RECORD};
+    let card = vec!["mr1qcard".to_owned()];
+    let item = |w: &refugium_view::create::walk::Walk| {
+        saved_item(
+            &card,
+            &[
+                (KIND_WALK_INPUT, w.input().to_bytes()),
+                (KIND_WALK_RECORD, w.record().to_bytes()),
+            ],
+        )
+    };
+    let mut body = item(&lifted_at(0));
+    body.items.extend(item(second).items);
+    body.items[1].id = [8; 16];
+    if reverse {
+        body.items.reverse();
+    }
+    refugium_view::balance::receive_limit(&body, &card, 0, 1)
+}
+#[test]
+fn rc_limit_two_items() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut w = two_seed_walk();
+    count_device(&mut w, 'A');
+    for reverse in [false, true] {
+        assert_eq!(
+            pair_limit(&w, reverse).unwrap().condition,
+            RcvCondition::Part
+        );
+    }
+}
+#[test]
+fn rc_limit_two_items_same_epoch() {
+    for reverse in [false, true] {
+        assert!(pair_limit(&lifted_at(1), reverse).is_none());
+    }
 }
