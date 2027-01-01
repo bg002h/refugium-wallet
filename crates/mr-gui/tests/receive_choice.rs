@@ -15,6 +15,9 @@ fn rc_picker_all_off_keys() {
 }
 fn choose_origin() -> (AppWindow, ScriptedCore) {
     let (app, sc) = wait_wallet_at(Epoch(1), Epoch(1), Some(a_of(0)));
+    // High enough for the whole Receive section, whose sentence names the date and the wait.
+    app.window()
+        .set_size(slint::LogicalSize::new(1440., 1800.));
     app.global::<ShellBridge>().invoke_close_page();
     pump_until(&app, "dashboard", |a| route(a) == Route::Dashboard);
     app.window()

@@ -1594,6 +1594,12 @@ fn rc_limit_old_counts_survive_a_move() {
     assert!(w.limit_note(0, 0).is_none());
     assert_eq!(w.limit_note(0, 1).unwrap().condition, RcvCondition::Epoch);
     assert_eq!(w.limit_note(0, 2).unwrap().condition, RcvCondition::None);
+    assert!(
+        w.limit_note(0, 2)
+            .unwrap()
+            .text
+            .contains("checked with an earlier wallet of Savings")
+    );
 }
 #[test]
 fn rc_limit_two_epochs_counted() {

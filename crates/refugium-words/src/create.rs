@@ -2578,6 +2578,13 @@ pub fn keep_blocks(n: impl std::fmt::Display) -> String {
     format!("Keep {n} blocks")
 }
 
+/// OP-RCV-NONE for another wallet than the walk's, with a device counted for an earlier one.
+pub fn only_the_first_address_earlier_wallet(name: impl std::fmt::Display) -> String {
+    format!(
+        "Only the first address is shown: the signing devices registered so far were checked with an earlier wallet of {name}, not with the one it uses now. Register them again under Signing devices."
+    )
+}
+
 /// T-RS-14.
 pub fn only_the_first_address_other_wallet(
     name: impl std::fmt::Display,
