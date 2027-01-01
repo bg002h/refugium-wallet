@@ -1506,7 +1506,7 @@ fn s4_request_fields() {
     // `shapes` is a file holding the shapes text.
     let f = r.shapes.clone().expect("a shapes file");
     assert_eq!(std::fs::read_to_string(&f).unwrap(), m.shapes_text(G4_TIP));
-    std::fs::remove_file(&f).unwrap();
+    let _ = std::fs::remove_file(&f);
     // (E3) main letter P, emergency letter F: `creator:P,F`, not sorted.
     let mut m = ex.m.clone();
     letters(
@@ -5737,6 +5737,7 @@ fn xr_s10_red_shapes_unwritable_mint() {
     if in_child_without_temp_dir("xr_s10_red_shapes_unwritable_mint") {
         return;
     }
+    refugium_view::create::set_memory_files(false);
     let mut m = example().m;
     ready(&mut m);
     let api = Rec::with(Fake::Card);
@@ -5766,6 +5767,7 @@ fn xr_s10_red_shapes_unwritable_path_line() {
     if in_child_without_temp_dir("xr_s10_red_shapes_unwritable_path_line") {
         return;
     }
+    refugium_view::create::set_memory_files(false);
     let (node, _sc) = connected(324_700);
     let mut m = example().m;
     assert!(big(
@@ -8264,7 +8266,7 @@ fn rw241_s2_i3_a_combined_draft_load_refuses_each_inconsistency() {
 fn rw241_shapes_text(req: &CreateRequest) -> String {
     let path = req.shapes.as_ref().expect("a combined set writes shapes");
     let text = std::fs::read_to_string(path).unwrap();
-    std::fs::remove_file(path).unwrap();
+    let _ = std::fs::remove_file(path);
     text
 }
 
@@ -8304,6 +8306,7 @@ fn rw241_s2_i5_a_combined_mint_is_refused_when_the_shapes_file_cannot_be_written
     const TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
     let mut m = rw241_two_presets();
     ready(&mut m);
+    refugium_view::create::set_memory_files(false);
     let (mut node, sc) = connected(324_700);
     // SAFETY: nextest runs each test in its own process, and nothing else runs here.
     unsafe {
@@ -8780,7 +8783,7 @@ fn named_preset_set_round_trips_and_mints_both_policies() {
         let req = m.mint_request(G4_TIP);
         let path = req.shapes.as_ref().unwrap();
         let shapes = std::fs::read_to_string(path).unwrap();
-        std::fs::remove_file(path).unwrap();
+        let _ = std::fs::remove_file(path);
         shapes
     };
     let shapes = shapes_of(&loaded);

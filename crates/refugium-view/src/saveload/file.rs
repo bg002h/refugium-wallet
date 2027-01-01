@@ -13,7 +13,7 @@ use super::format::{
     self, BODY0_OFFSET, Body, FILE_SIZE, Item, KdfParams, NONCE_LEN, PART_BODY, PART_WRAP,
     Password, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET, SecretBytes, WRAP_LEN,
 };
-use crate::restore::scan_record::ConfigEnv;
+use crate::restore::config_dir::ConfigEnv;
 
 /// The clock: Unix seconds.
 pub trait Clock: Send + Sync {
@@ -178,7 +178,7 @@ impl Drop for DiskHold {
 
 /// The hold's lock and the file identity, per target (SL-E39, SL-E40). Unix: flock on the whole
 /// file (`try_lock_shared` for the hold, `try_lock` for the probe), which stops no read or write.
-/// Windows: one byte at 2^62, past any file's end (the range restore/lock_diag.rs locks), so it
+/// Windows: one byte at 2^62, past any file's end, so it
 /// stops no read or write either; std's whole-range lock would.
 #[cfg(unix)]
 mod hold_sys {
@@ -771,31 +771,19 @@ fn wrap_trial(p: &[u8; 32], slot: u16, salt: &[u8; SALT_LEN], bytes: &[u8]) -> O
     opened
 }
 
-pub(super) enum TmpError {
+enum TmpError {
     Write(io::Error),
     InTheWay(io::Error),
 }
 
 /// Write `bytes` to the temporary file, created new: an entry already at its name is never written
-/// through. With `remove_left_over` (Refugium's own settings file in the app-data folder) a regular
-/// file there is removed and the create tried once more; any other entry, a regular file beside a save
-/// file (the Open dialog and Create's and Send's exports can put a holder's file at that name), or a
-/// failure of that removal or second create, is `InTheWay` (SL-2 "Writing", SL-E20). A failure after
-/// this call's own create removes the file.
-pub(super) fn write_tmp(
-    svc: &SaveServices,
-    tmp: &Path,
-    bytes: &[u8],
-    remove_left_over: bool,
-) -> Result<(), TmpError> {
+/// through. Any entry there (the Open dialog and Create's and Send's exports can put a holder's file at
+/// that name) is `InTheWay` (SL-2 "Writing", SL-E20). A failure after this call's own create removes
+/// the file.
+fn write_tmp(svc: &SaveServices, tmp: &Path, bytes: &[u8]) -> Result<(), TmpError> {
     let mut w = match svc.ops.create(tmp) {
         Ok(w) => w,
         Err(e) => match svc.ops.is_regular_file(tmp) {
-            Ok(true) if remove_left_over => svc
-                .ops
-                .remove(tmp)
-                .and_then(|()| svc.ops.create(tmp))
-                .map_err(TmpError::InTheWay)?,
             Ok(_) => return Err(TmpError::InTheWay(e)),
             Err(_) => return Err(TmpError::Write(e)),
         },
@@ -862,7 +850,7 @@ mod backup {
 
 /// Rename the temporary file over `path`, removing it on failure, then flush
 /// the folder (best effort, as the scan record does).
-pub(super) fn finish_rename(ops: &dyn FileOps, tmp: &Path, path: &Path) -> io::Result<()> {
+fn finish_rename(ops: &dyn FileOps, tmp: &Path, path: &Path) -> io::Result<()> {
     if let Err(e) = ops.rename(tmp, path) {
         let _ = ops.remove(tmp);
         return Err(e);
@@ -898,7 +886,7 @@ impl OpenFile {
         }
         let mut id = [0u8; 16];
         svc.random.fill(&mut id);
-        let body = Body {
+        let mut body = Body {
             items: vec![Item {
                 id,
                 kind,
@@ -909,7 +897,7 @@ impl OpenFile {
         if super::clean::body_holds_private_key(&body) {
             return Err(CreateError::HoldsKey);
         }
-        let plain = SecretBytes::new(body.encode().map_err(|_| CreateError::Full)?);
+        let plain = encode_without_chain(&mut body, true).ok_or(CreateError::Full)?;
 
         // The whole file from the CSPRNG; the salt is kept; slot 0 is sealed
         // over its part of it.
@@ -950,7 +938,7 @@ impl OpenFile {
         wrap_kept.copy_from_slice(&file[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN]);
 
         let tmp = tmp_path(path);
-        write_tmp(svc, &tmp, &file, false).map_err(|e| match e {
+        write_tmp(svc, &tmp, &file).map_err(|e| match e {
             TmpError::Write(e) => CreateError::Write(e),
             TmpError::InTheWay(e) => CreateError::TmpInTheWay(e),
         })?;
@@ -1120,10 +1108,12 @@ impl OpenFile {
         self.commit(|body, svc| edit_rewrite(body, svc, item, kind, records))
     }
 
-    /// Replace `item`'s kits record (kind 0x0013) by `record`, in its place, or append it when
-    /// the item has none; every other record stays byte for byte. With `save`'s checks and write.
+    /// Replace `item`'s record of `record`'s kind, one of [`OWN_KINDS`], by `record`, in its
+    /// place, or append it when the item has none; every other record stays byte for byte. With
+    /// `save`'s checks and write.
     pub fn set_kits(&mut self, item: [u8; 16], record: Record) -> Result<(), SaveError> {
-        self.commit(|body, svc| edit_kits(body, svc, item, record))
+        let spare = record.kind != super::format::KIND_CHAIN_READ;
+        self.commit_with(spare, |body, svc| edit_kits(body, svc, item, record))
     }
 
     /// Replace `item`'s Restore plates and seat checks (kinds 0x0006 and 0x0007) by `records`,
@@ -1187,6 +1177,16 @@ impl OpenFile {
         &mut self,
         edit: impl FnOnce(&mut Body, &SaveServices) -> Option<R>,
     ) -> Result<R, SaveError> {
+        self.commit_with(true, edit)
+    }
+
+    /// As [`OpenFile::commit`]; `spare`: in a body that is too large, what was read from the chain
+    /// makes room.
+    fn commit_with<R>(
+        &mut self,
+        spare: bool,
+        edit: impl FnOnce(&mut Body, &SaveServices) -> Option<R>,
+    ) -> Result<R, SaveError> {
         if !self.is_open() {
             return Err(SaveError::Changed);
         }
@@ -1209,7 +1209,7 @@ impl OpenFile {
         if super::clean::body_holds_private_key(&body) {
             return Err(SaveError::HoldsKey);
         }
-        let plain = SecretBytes::new(body.encode().map_err(|_| SaveError::Full)?);
+        let plain = encode_without_chain(&mut body, spare).ok_or(SaveError::Full)?;
         let Some(k1) = self.k1.as_ref().and_then(SecretBytes::as_key) else {
             return Err(SaveError::Changed);
         };
@@ -1222,7 +1222,7 @@ impl OpenFile {
         drop(plain);
         bytes[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN].copy_from_slice(&block);
         let tmp = tmp_path(&self.path);
-        write_tmp(&self.svc, &tmp, &bytes, false).map_err(|e| match e {
+        write_tmp(&self.svc, &tmp, &bytes).map_err(|e| match e {
             TmpError::Write(e) => SaveError::Write(e),
             TmpError::InTheWay(e) => SaveError::TmpInTheWay(e),
         })?;
@@ -1287,10 +1287,11 @@ fn edit_rewrite(
     }
     let mut fresh = records.iter();
     let mut merged: Vec<Record> = Vec::new();
-    // A kits record stays unless the new records hold one: no other save carries it.
-    let kits = records.iter().any(|r| r.kind == super::format::KIND_KITS);
+    // A record with its own save stays unless the new records hold one of its kind.
+    let stays =
+        |kind: u16| OWN_KINDS.contains(&kind) && !records.iter().any(|new| new.kind == kind);
     for old in &target.records {
-        if KNOWN_KINDS.contains(&old.kind) && (kits || old.kind != super::format::KIND_KITS) {
+        if KNOWN_KINDS.contains(&old.kind) && !stays(old.kind) {
             merged.extend(fresh.next().cloned());
         } else {
             merged.push(old.clone());
@@ -1304,12 +1305,11 @@ fn edit_rewrite(
 /// The body change `set_kits` makes.
 fn edit_kits(body: &mut Body, svc: &SaveServices, item: [u8; 16], record: Record) -> Option<()> {
     let target = body.items.iter_mut().find(|i| i.id == item)?;
-    target.saved_at = svc.clock.now_secs();
-    match target
-        .records
-        .iter_mut()
-        .find(|r| r.kind == super::format::KIND_KITS)
-    {
+    // The others are no work of the holder's: "Last saved" does not count them.
+    if record.kind == super::format::KIND_KITS {
+        target.saved_at = svc.clock.now_secs();
+    }
+    match (target.records.iter_mut()).find(|r| r.kind == record.kind) {
         Some(old) => *old = record,
         None => target.records.push(record),
     }
@@ -1372,37 +1372,47 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_BACKUP_STATUS,
     super::format::KIND_WALLET_STATE,
     super::format::KIND_KITS,
+    super::format::KIND_CHAIN_READ,
+    super::format::KIND_GRID_SETTINGS,
 ];
+
+/// The kinds of [`KNOWN_KINDS`] that are written by their own save ([`OpenFile::set_kits`]): no
+/// other save carries them.
+pub const OWN_KINDS: &[u16] = &[
+    super::format::KIND_KITS,
+    super::format::KIND_CHAIN_READ,
+    super::format::KIND_GRID_SETTINGS,
+];
+
+/// `body` in its stored form. When it is too large and `spare` is true, what was read from the
+/// chain goes first: the next opening can read it again. `None`: still too large.
+fn encode_without_chain(body: &mut Body, spare: bool) -> Option<SecretBytes> {
+    let first = body.encode();
+    if let Ok(bytes) = first {
+        return Some(SecretBytes::new(bytes));
+    }
+    if !spare {
+        return None;
+    }
+    for item in &mut body.items {
+        (item.records).retain(|r| r.kind != super::format::KIND_CHAIN_READ);
+    }
+    body.encode().ok().map(SecretBytes::new)
+}
 
 /// A device registration file: the wallet it is for, and what it holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Registration {
     /// The wallet's name, as somebody typed it.
     pub name: String,
-    /// What tells this wallet from another of its name: the first digits of its set id.
-    pub set: String,
     /// The file: `mr`'s policy in the Coldcard form.
     pub bytes: Vec<u8>,
 }
 
-/// Where a registration file was written.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Registered {
-    /// The file.
-    pub path: PathBuf,
-    /// Its first choice of a name, while something that is not this wallet's has it.
-    pub taken: Option<String>,
-}
-
-impl Registered {
-    /// The line that says so.
-    pub fn line(&self) -> String {
-        match &self.taken {
-            None => refugium_words::restore::registration_saved(self.path.display()),
-            Some(name) => {
-                refugium_words::restore::registration_saved_beside(self.path.display(), name)
-            }
-        }
+impl Registration {
+    /// The name its save dialog offers: the wallet's name as one plain file name.
+    pub fn file_name(&self) -> String {
+        format!("{}.json", plain_file_name(&self.name))
     }
 }
 
@@ -1447,64 +1457,6 @@ pub(crate) fn plain_file_name(name: &str) -> String {
         return format!("wallet-{plain}").trim_end_matches('-').to_owned();
     }
     plain.to_owned()
-}
-
-/// The keys of a registration file, in one order; `None` for any other file.
-fn registered_keys(file: &[u8]) -> Option<Vec<String>> {
-    let v: serde_json::Value = serde_json::from_slice(file).ok()?;
-    v.get("desc_template")?.as_str()?;
-    let mut keys = v
-        .get("keys_info")?
-        .as_array()?
-        .iter()
-        .map(|k| k.as_str().map(str::to_owned))
-        .collect::<Option<Vec<_>>>()?;
-    keys.sort();
-    (!keys.is_empty()).then_some(keys)
-}
-
-/// Write a device registration file in `dir`, whole and private, under the wallet's name as one
-/// plain file name ([`plain_file_name`]). The wallet's own file is replaced: a second device takes
-/// the same file, and later dates, with the same keys, need a new one. Anything else of that name
-/// stays, the file of another wallet and a link among them; this one then goes beside it under a
-/// name with the set id's first digits.
-pub fn write_registration(dir: &Path, file: &Registration) -> io::Result<Registered> {
-    let ours = registered_keys(&file.bytes).ok_or(io::ErrorKind::InvalidInput)?;
-    let name = plain_file_name(&file.name);
-    let set = plain_file_name(&file.set);
-    let first = format!("{name}.json");
-    let names: Vec<String> = [first.clone(), format!("{name}-{set}.json")]
-        .into_iter()
-        .chain((2..100).map(|n| format!("{name}-{set}-{n}.json")))
-        .collect();
-    let is_file = |path: &Path| fs::symlink_metadata(path).is_ok_and(|m| m.is_file());
-    let old = names.iter().find(|n| {
-        let path = dir.join(n);
-        is_file(&path) && fs::read(&path).is_ok_and(|f| registered_keys(&f).as_ref() == Some(&ours))
-    });
-    let free = || {
-        names.iter().find(|n| {
-            fs::symlink_metadata(dir.join(n)).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
-        })
-    };
-    let to = old.or_else(free).ok_or(io::ErrorKind::AlreadyExists)?;
-    let path = dir.join(to);
-    // Whatever a name holds, the file stands in `dir` itself.
-    if path.parent() != Some(dir) || path.file_name() != Some(std::ffi::OsStr::new(to)) {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
-    temp.write_all(&file.bytes)?;
-    sync_export(temp.as_file())?;
-    if old.is_some() {
-        temp.persist(&path).map_err(|e| e.error)?;
-    } else {
-        temp.persist_noclobber(&path).map_err(|e| e.error)?;
-    }
-    Ok(Registered {
-        path,
-        taken: (*to != first && fs::symlink_metadata(dir.join(&first)).is_ok()).then_some(first),
-    })
 }
 
 #[cfg(test)]

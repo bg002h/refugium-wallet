@@ -5,6 +5,7 @@ import html
 import json
 import re
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -83,11 +84,11 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
                   "-d", "-x", "330", "-y", "98", "-s", "walk", *args[1:]])
 """)
         terminal.chmod(0o700)
-        # K1 Print opens the saved page with the first xdg-open on PATH; a real browser would keep
-        # writing into the test home while it is removed, so the journey gets a no-op opener.
-        opener = termdir / "xdg-open"
-        opener.write_text("#!/bin/sh\nexit 0\n")
-        opener.chmod(0o700)
+        # Where no desktop portal answers, the app's folder chooser is `zenity`: this one picks the
+        # test's directory.
+        chooser = termdir / "zenity"
+        chooser.write_text(f"#!/bin/sh\nprintf '%s\\n' {shlex.quote(str(work))}\n")
+        chooser.chmod(0o700)
         self.env["PATH"] = os.pathsep.join(
             (str(termdir), str(binaries), self.env["PATH"])
         )
@@ -95,7 +96,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         prefs.parent.mkdir(parents=True)
         prefs.write_text(
             json.dumps(
-                {"v": 1, "definitions": False, "explained": [], "intro_seen": True}
+                {"v": 1, "definitions": False, "intro_seen": True}
             )
         )
 
@@ -354,6 +355,14 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
                 return bool(o.do_action(0))
         return False
 
+    def block_height(self):
+        """A6's height field, once the folder chooser has answered."""
+        if self.portal_picker():
+            raise RuntimeError(
+                "this computer's desktop portal opened the chooser; run this where none is installed"
+            )
+        return self.find("Today's block height", ("entry",))
+
     def portal_picker(self):
         """The folder chooser of an installed xdg-desktop-portal-gtk: a large unnamed window."""
         found = []
@@ -434,11 +443,9 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         assert not self.find("Brought", ("page tab", "radio button"))
         assert not self.find("Key record for", ("entry",))
         assert not self.find("No other mr1", ("check box",))
-        # A5: Export asks for the file first (no folder chooser). The sitting folder is
-        # `<file stem>-sitting` beside the file; a link to the test's directory stands in for it,
-        # so the approval and the result are where the Rust case reads them.
+        # A5: Export asks for the file first, then for the sitting folder. The chooser gives the
+        # test's directory, so the approval and the result are where the Rust case reads them.
         destination = self.work / "gui-wallet"
-        (self.work / "gui-wallet-sitting").symlink_to(self.work, target_is_directory=True)
         self.press("Export the plan and start the sitting")
         field = self.wait(
             lambda: self.find("Save to", ("entry",)), "Save this Refugium first dialog"
@@ -455,7 +462,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # release checkpoint of its network (C1); regtest has none.
         height, date = "324700", "2026-10-03"
         self.write(
-            self.wait(lambda: self.find("Today's block height", ("entry",)), "block height")[0],
+            self.wait(self.block_height, "block height")[0],
             height,
         )
         self.write(self.wait(lambda: self.find("Today's date", ("entry",)), "date")[0], date)

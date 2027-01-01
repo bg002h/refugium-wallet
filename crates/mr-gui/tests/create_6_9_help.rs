@@ -120,15 +120,8 @@ const RPLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgd
 const RPLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
-const RN: &str = "watch-52f7710e";
 
-fn r_usable() -> serde_json::Value {
-    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-fn r_descriptors() -> Vec<serde_json::Value> {
+fn set_descs() -> Vec<String> {
     use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
@@ -155,26 +148,12 @@ fn r_descriptors() -> Vec<serde_json::Value> {
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| w.descriptor)
                 .collect()
         })
         .unwrap()
         .join()
         .unwrap()
-}
-
-fn set_descs() -> Vec<String> {
-    r_descriptors()
-        .into_iter()
-        .map(|d| d["desc"].as_str().unwrap().to_owned())
-        .collect()
-}
-
-fn tip() -> serde_json::Value {
-    json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
-        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
-    })
 }
 
 fn restore_step5(sc: &ScriptedCore) -> (AppWindow, Installed) {
@@ -196,40 +175,15 @@ fn restore_step5(sc: &ScriptedCore) -> (AppWindow, Installed) {
     (app, installed)
 }
 
+/// A run that finds the two coins of [`common::two_coins`].
 fn script_run(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
-    );
-}
-
-fn script_read(sc: &ScriptedCore) {
     let d = set_descs();
-    let utxo = |n: u64, amount: &str, parent: &str| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.00150000", &d[0]),
-            utxo(2, "0.00050000", &d[1])
-        ),
-    );
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
+    sc.chain(common::chain_with(common::two_coins(
+        &d[0],
+        &d[1],
+        common::TIP,
+    )));
+    common::jobs(sc, 1);
 }
 
 fn watching(sc: &ScriptedCore) -> (AppWindow, Installed) {
@@ -245,14 +199,6 @@ fn watching(sc: &ScriptedCore) -> (AppWindow, Installed) {
     (app, installed)
 }
 
-/// The set id of the Refugium the fixture restores, as mr printed it.
-fn set_id(installed: &Installed) -> String {
-    installed
-        .restore
-        .with_model(|m| installed.node.with_ref(|n| m.step5(n).set_id))
-        .expect("Check printed a set id")
-}
-
 /// A fresh settings folder (or none).
 fn fresh_settings(name: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("c69-help-{name}-{}", std::process::id()));
@@ -262,20 +208,15 @@ fn fresh_settings(name: &str) -> std::path::PathBuf {
     d
 }
 
-/// The dashboard after Restore step 6's "Open your Refugium", its read done. With `explained` the
-/// set id is recorded as explained first, so no modal shows.
-fn dashboard(name: &str, explained: bool) -> (AppWindow, Installed, String, ScriptedCore) {
+/// The dashboard after Restore step 6's "Open your Refugium", its read done.
+fn dashboard(name: &str) -> (AppWindow, Installed, ScriptedCore) {
     fresh_settings(name);
     let sc = script();
     let (app, installed) = watching(&sc);
-    let id = set_id(&installed);
-    if explained {
-        app_settings::mark_explained(&id);
-    }
-    script_read(&sc);
+    common::jobs(&sc, 1);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
-    (app, installed, id, sc)
+    (app, installed, sc)
 }
 
 fn texts(app: &AppWindow) -> Vec<String> {
@@ -352,9 +293,8 @@ const B_14: &str = "Turned off the definitions of Refugium words? Turn them back
 #[test]
 fn c69_explainer_first_open() {
     // Walk intro: the dashboard no longer shows the explainer by itself (it shows once, on Start).
-    let (app, installed, id, _sc) = dashboard("first_open", false);
+    let (app, installed, _sc) = dashboard("first_open");
     assert!(!modal_open(&app), "no modal by itself on the dashboard");
-    assert!(!app_settings::is_explained(&id), "nothing recorded");
     assert!(has_label(&app, "Confirmed"), "the Recheck balance read ran");
     assert_eq!(
         ElementHandle::find_by_element_type_name(&app, "ExplainerModal").count(),
@@ -365,7 +305,7 @@ fn c69_explainer_first_open() {
 
 #[test]
 fn c69_explainer_header() {
-    let (app, _i, _id, _sc) = dashboard("header", true);
+    let (app, _i, _sc) = dashboard("header");
     assert!(!modal_open(&app));
     press(&app, "How Refugium works");
     assert!(modal_open(&app));
@@ -385,7 +325,7 @@ fn c69_explainer_header() {
 
 #[test]
 fn c69_explainer_line_always() {
-    let (app, _i, _id, _sc) = dashboard("line_always", true);
+    let (app, _i, _sc) = dashboard("line_always");
     press(&app, "How Refugium works");
     assert!(texts(&app).contains(&B_14.to_owned()), "definitions On");
     key(&app, slint::platform::Key::Escape);
@@ -397,7 +337,7 @@ fn c69_explainer_line_always() {
 
 #[test]
 fn c69_explainer_finding_your_way() {
-    let (app, _i, _id, _sc) = dashboard("fyw", true);
+    let (app, _i, _sc) = dashboard("fyw");
     for (entry, page) in [
         ("Finding your way", Route::FindingYourWay),
         ("Recovery manual", Route::ManualPage),
@@ -429,7 +369,7 @@ fn c69_explainer_finding_your_way() {
 
 #[test]
 fn c69p_e_explainer_form() {
-    let (app, _i, _id, _sc) = dashboard("form", true);
+    let (app, _i, _sc) = dashboard("form");
     press(&app, "How Refugium works");
     let y = |label: &str, role: AccessibleRole| {
         by_role(&app, role, label)
@@ -487,7 +427,7 @@ fn c69p_e_explainer_form() {
 
 #[test]
 fn c69p_e_explainer_focus() {
-    let (app, _i, _id, _sc) = dashboard("focus", true);
+    let (app, _i, _sc) = dashboard("focus");
     press(&app, "How Refugium works");
     assert_eq!(
         focused(&app).as_deref(),
@@ -517,13 +457,13 @@ fn c69p_e_explainer_focus() {
     press(&app, "Close");
     assert!(!modal_open(&app));
     // The dashboard has no automatic opening any more (walk intro).
-    let (app, _i, _id, _sc) = dashboard("focus_auto", false);
+    let (app, _i, _sc) = dashboard("focus_auto");
     assert!(!modal_open(&app));
 }
 
 #[test]
 fn c69_fw_settings_item() {
-    let (app, _i, _id, _sc) = dashboard("fw_item", true);
+    let (app, _i, _sc) = dashboard("fw_item");
     press(&app, "How Refugium works");
     press(&app, "Finding your way");
     let t = texts(&app);
@@ -548,7 +488,7 @@ fn c69_fw_settings_item() {
 
 #[test]
 fn c69_def_first_occurrence() {
-    let (app, _i, _id, _sc) = dashboard("def_first", true);
+    let (app, _i, _sc) = dashboard("def_first");
     let w = word(&app);
     assert_eq!(
         w.accessible_label().as_deref(),
@@ -569,7 +509,7 @@ fn c69_def_first_occurrence() {
 
 #[test]
 fn c69_def_card_more() {
-    let (app, _i, _id, _sc) = dashboard("def_more", true);
+    let (app, _i, _sc) = dashboard("def_more");
     tab_to(&app, "refuges");
     assert!(card_shown(&app), "the card opens at once on focus");
     let t = texts(&app);
@@ -589,7 +529,7 @@ fn c69_def_card_more() {
 
 #[test]
 fn c69_def_card_closes() {
-    let (app, _i, _id, _sc) = dashboard("def_closes", true);
+    let (app, _i, _sc) = dashboard("def_closes");
     tab_to(&app, "refuges");
     assert!(card_shown(&app));
     key(&app, slint::platform::Key::Escape);
@@ -611,7 +551,7 @@ fn c69_def_card_closes() {
 
 #[test]
 fn c69_def_link_focuses_switch() {
-    let (app, _i, _id, _sc) = dashboard("def_link", true);
+    let (app, _i, _sc) = dashboard("def_link");
     tab_to(&app, "refuges");
     press(&app, T_GR_65);
     assert_eq!(route(&app), Route::RailSettings);
@@ -624,7 +564,7 @@ fn c69_def_link_focuses_switch() {
 
 #[test]
 fn c69_settings_page() {
-    let (app, _i, _id, _sc) = dashboard("settings", true);
+    let (app, _i, _sc) = dashboard("settings");
     app.global::<ShellBridge>()
         .invoke_navigate(Route::RailSettings);
     pump(&app);
@@ -645,7 +585,7 @@ fn c69_settings_page() {
     // The rows open their pages and the page's Close returns to Settings.
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert!(texts(&app).contains(&"Watch wallet".to_owned()));
+    assert!(texts(&app).contains(&"Watch".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     // Esc returns to the dashboard.
@@ -661,7 +601,7 @@ fn open_settings(app: &AppWindow) {
 
 #[test]
 fn settings_from_start_returns_to_start_after_a_reference_page() {
-    let (app, _, _, _) = dashboard("appearance_from_start", true);
+    let (app, _, _) = dashboard("appearance_from_start");
     app.invoke_switch_profile();
     press(&app, "Settings");
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::RailSettings);
@@ -685,7 +625,7 @@ fn settings_from_start_returns_to_start_after_a_reference_page() {
 
 #[test]
 fn settings_design_and_palette_are_independent_and_persist() {
-    let (app, _installed, _id, _core) = dashboard("appearance", true);
+    let (app, _installed, _core) = dashboard("appearance");
     open_settings(&app);
     press(&app, "Register");
     press(&app, "Paper");
@@ -705,7 +645,7 @@ fn settings_design_and_palette_are_independent_and_persist() {
 
 #[test]
 fn settings_style_the_node_screen_after_navigation() {
-    let (app, _installed, _id, _core) = dashboard("appearance_node", true);
+    let (app, _installed, _core) = dashboard("appearance_node");
     for (design, palette, family) in [
         ("Cards", "Paper", "Liberation Serif"),
         ("Register", "Midnight", "Liberation Serif"),
@@ -731,7 +671,7 @@ fn settings_style_the_node_screen_after_navigation() {
 
 #[test]
 fn c69_off_modal() {
-    let (app, _i, _id, _sc) = dashboard("off_modal", true);
+    let (app, _i, _sc) = dashboard("off_modal");
     open_settings(&app);
     let sw = by_role(
         &app,
@@ -793,7 +733,7 @@ fn c69_off_modal() {
 
 #[test]
 fn c69_off_turn_back_on() {
-    let (app, _i, _id, _sc) = dashboard("off_back_on", true);
+    let (app, _i, _sc) = dashboard("off_back_on");
     open_settings(&app);
     let sw = by_role(
         &app,
@@ -827,7 +767,7 @@ fn c69_off_turn_back_on() {
 
 #[test]
 fn c69_off_no_underline() {
-    let (app, _i, _id, _sc) = dashboard("off_no_underline", true);
+    let (app, _i, _sc) = dashboard("off_no_underline");
     app_settings::set_definitions(false);
     app.global::<HelpBridge>().set_definitions(false);
     pump(&app);
@@ -846,7 +786,7 @@ fn c69_off_no_underline() {
 
 #[test]
 fn c69p_e_card_pointer_rest() {
-    let (app, _i, _id, _sc) = dashboard("pointer_rest", true);
+    let (app, _i, _sc) = dashboard("pointer_rest");
     let w = word(&app);
     let at = centre(&w);
     pointer_to(&app, at);
@@ -909,7 +849,7 @@ fn c69p_e_def_every_route() {
     // dashboard's is T-GR-01 and carries the underline; every other route's first occurrence
     // sits inside a running sentence, which Slint cannot underline inline (decision 33), so
     // no other element carries it.
-    let (app, _i, _id, _sc) = dashboard("every_route", true);
+    let (app, _i, _sc) = dashboard("every_route");
     let routes = [
         Route::Dashboard,
         Route::RailPlates,
@@ -960,7 +900,7 @@ fn c69p_e_def_every_route() {
 
 #[test]
 fn c69p_e_settings_rows_and_keys() {
-    let (app, _i, _id, _sc) = dashboard("rows_keys", true);
+    let (app, _i, _sc) = dashboard("rows_keys");
     assert!(app_settings::definitions(), "the default is On");
     open_settings(&app);
     let sw = by_role(
@@ -993,7 +933,7 @@ fn c69p_e_settings_rows_and_keys() {
 #[test]
 fn settings_list_rows_accept_space_and_return() {
     use slint::platform::Key;
-    let (app, _i, _id, _sc) = dashboard("rows_keyboard", true);
+    let (app, _i, _sc) = dashboard("rows_keyboard");
     open_settings(&app);
     for k in [Key::Space, Key::Return] {
         tab_to(&app, "Glossary");

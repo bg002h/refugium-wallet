@@ -87,11 +87,10 @@ pub fn bci_with(fields: Value) -> Value {
     v
 }
 
-/// The three answers of a Connect that passes checks 1 to 9 (Core 31.1).
+/// The two answers of a Connect that passes checks 1 to 9 (Core 31.1).
 pub fn push_synced(s: &FakeHttp) {
     s.push(Answer::result(networkinfo(310_100)));
     s.push(Answer::result(bci()));
-    s.push(Answer::result(json!([])));
 }
 
 /// A Node over the fake server's port, its cookie file at `cookie`.
@@ -124,7 +123,7 @@ pub fn synced(name: &str) -> Synced {
     let mut node = node_at(server.port(), &cookie);
     connect(&mut node, &clock);
     assert_eq!(*node.state(), NodeState::Synced, "the Connect gave Synced");
-    assert_eq!(server.count(), 3);
+    assert_eq!(server.count(), 2);
     Synced {
         server,
         cookie,
@@ -138,10 +137,9 @@ pub fn on_wallet(m: Method) -> Option<&'static str> {
     match m {
         Method::GetNetworkInfo
         | Method::GetBlockchainInfo
-        | Method::ListWallets
-        | Method::ListWalletDir
-        | Method::LoadWallet
-        | Method::CreateWallet
+        | Method::GetBlockHash
+        | Method::GetBlockHeader
+        | Method::GetDescriptorActivity
         | Method::DeriveAddresses
         | Method::ValidateAddress => None,
         _ => Some("w"),

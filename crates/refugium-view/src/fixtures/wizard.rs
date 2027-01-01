@@ -631,10 +631,7 @@ fn abandon_list() -> Vec<AbandonItem> {
             "Device registrations, printed kit sheets, calendar events, the check sheet",
             "delete or destroy them",
         ),
-        item(
-            "The Core watch wallet and the SeedHammer's payload region",
-            "remove the wallet; wipe the region",
-        ),
+        item("The SeedHammer's payload region", "wipe the region"),
         item(
             "The shared hot seed",
             "kept, and its wallet not swept, while any other setup uses it",

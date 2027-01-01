@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Needs Bitcoin Core 26.0, which ci/regtest/get-core.sh no longer fetches, and the repository as it was then.
 # xr-send-stale-review-fix-gate.sh: the gate of the FIX document for the stale Review after a Refresh (xhigh-review s8
 # OQ-1, ruled further by architect xr-send-stale-review-s1: a Refresh that no longer lists every
 # coin the PSBT spends withholds Send's Review and shows COINS_GONE_TEXT; small-fix track, funds path).

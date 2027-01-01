@@ -1,22 +1,16 @@
-//! The grid's local settings (design/SPEC_grid.md GR-9.8, GR-21 item 6): one file `grid-settings` in
-//! the app-data folder, UTF-8 JSON `{"v":1,"refugia":{"<hex key>":{"order":..,"yours":[..],
-//! "dismissed":[..]}}}`. The key is SHA-256("refugium-grid\n" + the set id as mr prints it), a dismissed
-//! entry SHA-256(set id + "\n" + txid + ":" + vout), so the file names no coin and no set id in clear. The hashes are unsalted: whoever holds the set id can test a candidate coin against the file, as the node's watch wallet on this computer names every coin in clear anyway.
-//! Written as the save file is (`.tmp`, flush, rename); a failure is silent, a convenience.
-
-use std::collections::BTreeMap;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+//! The grid's settings of one Refugium (design/SPEC_grid.md GR-9.8, GR-21 item 6; SPEC_no_trace 4.7
+//! and 4.8): the order, Your order and the dismissed notices. They live in memory for one run of
+//! the app, and in the save file's record 0x0016, UTF-8 JSON `{"v":1,"wallet":"watch-…",
+//! "order":..,"yours":[..],"dismissed":[..]}`. A dismissed entry is SHA-256(set id + "\n" + txid +
+//! ":" + vout). Nothing of it goes into the config folder.
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::order::Order;
+use crate::restore::run::wallet_name;
 
-/// The file's name in the app-data folder.
-pub const FILE: &str = "grid-settings";
-
-/// What the file keeps of one Refugium.
+/// What is kept of one Refugium.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Record {
     /// The active order.
@@ -31,13 +25,6 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The record's key: SHA-256("refugium-grid\n" + the set id), lowercase hex.
-pub fn key(set_id: &str) -> String {
-    hex(&Sha256::digest(
-        format!("refugium-grid\n{set_id}").as_bytes(),
-    ))
-}
-
 /// A dismissed entry: SHA-256(set id + "\n" + txid hex + ":" + vout decimal), lowercase hex.
 pub fn dismissed_entry(set_id: &str, txid: &str, vout: u32) -> String {
     hex(&Sha256::digest(
@@ -45,101 +32,90 @@ pub fn dismissed_entry(set_id: &str, txid: &str, vout: u32) -> String {
     ))
 }
 
-/// The settings of every Refugium this computer has opened, and where they are kept.
+/// The settings of the Refugium shown, in memory.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Store {
-    path: Option<PathBuf>,
-    records: BTreeMap<String, Record>,
+    set_id: Option<String>,
+    record: Record,
+    changes: u64,
 }
 
-fn parse(text: &str) -> Option<BTreeMap<String, Record>> {
-    let v: Value = serde_json::from_str(text).ok()?;
-    if v.get("v")?.as_u64()? != 1 {
+fn strings(v: &Value) -> Option<Vec<String>> {
+    (v.as_array()?.iter())
+        .map(|s| s.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The record 0x0016 of `wallet`; `None` when it is another wallet's or has another shape.
+fn read(bytes: &[u8], wallet: &str) -> Option<Record> {
+    let v: Value = serde_json::from_slice(bytes).ok()?;
+    let o = v.as_object()?;
+    if o.len() != 5 || o.get("v")?.as_u64()? != 1 || o.get("wallet")?.as_str()? != wallet {
         return None;
     }
-    let mut out = BTreeMap::new();
-    for (k, r) in v.get("refugia")?.as_object()? {
-        let order = Order::parse(r.get("order")?.as_str()?)?;
-        let yours = r
-            .get("yours")?
-            .as_array()?
-            .iter()
-            .map(|n| n.as_u64().and_then(|n| usize::try_from(n).ok()))
-            .collect::<Option<Vec<_>>>()?;
-        let dismissed = r
-            .get("dismissed")?
-            .as_array()?
-            .iter()
-            .map(|s| s.as_str().map(str::to_owned))
-            .collect::<Option<Vec<_>>>()?;
-        out.insert(
-            k.clone(),
-            Record {
-                order,
-                yours,
-                dismissed,
-            },
-        );
-    }
-    Some(out)
+    let yours = (o.get("yours")?.as_array()?.iter())
+        .map(|n| n.as_u64().and_then(|n| usize::try_from(n).ok()))
+        .collect::<Option<Vec<_>>>()?;
+    Some(Record {
+        order: Order::parse(o.get("order")?.as_str()?)?,
+        yours,
+        dismissed: strings(o.get("dismissed")?)?,
+    })
 }
 
 impl Store {
-    /// The settings kept in `dir` (the app-data folder); `None` keeps them for the session only. A file
-    /// that is missing, does not parse or has another `v` reads as absent.
-    pub fn open(dir: Option<&Path>) -> Store {
-        let path = dir.map(|d| d.join(FILE));
-        let records = path
-            .as_ref()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|t| parse(&t))
-            .unwrap_or_default();
-        Store { path, records }
-    }
-
-    /// The record of the Refugium with `set_id`; the default (Creation order, nothing else) when absent.
-    pub fn record(&self, set_id: &str) -> Record {
-        self.records.get(&key(set_id)).cloned().unwrap_or_default()
-    }
-
-    /// Keep `record` for `set_id` and write the file; the other Refugia's records stay. The write is
-    /// silent when it fails: the choice applies for the session.
-    pub fn set(&mut self, set_id: &str, record: Record) {
-        // Write only this change over the latest persisted choices. In particular,
-        // do not re-publish stale records this session loaded on opening.
-        let mut latest = self
-            .path
-            .as_ref()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|t| parse(&t))
-            .unwrap_or_else(|| self.records.clone());
-        for (k, r) in &latest {
-            self.records.entry(k.clone()).or_insert_with(|| r.clone());
+    /// The settings of the Refugium with `set_id`: the save file's record when `held` is one of
+    /// this Refugium, else the default (Creation order, nothing else).
+    pub fn open(set_id: &str, held: Option<&[u8]>) -> Store {
+        Store {
+            set_id: Some(set_id.to_owned()),
+            record: held
+                .and_then(|b| read(b, &wallet_name(set_id)))
+                .unwrap_or_default(),
+            changes: 0,
         }
-        latest.insert(key(set_id), record.clone());
-        self.records.insert(key(set_id), record);
-        let _ = self.write(&latest);
     }
 
-    fn write(&self, records: &BTreeMap<String, Record>) -> Option<()> {
-        let path = self.path.as_ref()?;
-        let refugia: serde_json::Map<String, Value> = records
-            .iter()
-            .map(|(k, r)| {
-                (
-                    k.clone(),
-                    json!({"order": r.order.key(), "yours": r.yours, "dismissed": r.dismissed}),
-                )
-            })
-            .collect();
-        let text = serde_json::to_string(&json!({"v": 1, "refugia": refugia})).ok()?;
-        std::fs::create_dir_all(path.parent()?).ok()?;
-        let tmp = path.with_extension("tmp");
-        let mut f = std::fs::File::create(&tmp).ok()?;
-        f.write_all(text.as_bytes()).ok()?;
-        f.flush().ok()?;
-        f.sync_all().ok()?;
-        drop(f);
-        std::fs::rename(&tmp, path).ok()
+    /// The Refugium these settings are of; `None` before one was shown.
+    pub fn set_id(&self) -> Option<&str> {
+        self.set_id.as_deref()
+    }
+
+    /// The settings.
+    pub fn record(&self) -> &Record {
+        &self.record
+    }
+
+    /// How often the settings changed since they were opened.
+    pub fn changes(&self) -> u64 {
+        self.changes
+    }
+
+    /// Keep `record`; the same one again is no change.
+    pub fn set(&mut self, record: Record) {
+        if record != self.record {
+            self.record = record;
+            self.changes += 1;
+        }
+    }
+
+    /// The save file's record 0x0016 when it has to be written: something changed, and the file
+    /// holds other bytes.
+    pub fn due(&self, held: Option<&[u8]>) -> Option<Vec<u8>> {
+        let set_id = self.set_id.as_deref().filter(|id| !id.is_empty())?;
+        if self.changes == 0 {
+            return None;
+        }
+        let r = &self.record;
+        let bytes = json!({
+            "v": 1,
+            "wallet": wallet_name(set_id),
+            "order": r.order.key(),
+            "yours": r.yours,
+            "dismissed": r.dismissed,
+        })
+        .to_string()
+        .into_bytes();
+        (held != Some(bytes.as_slice())).then_some(bytes)
     }
 }

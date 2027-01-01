@@ -22,6 +22,7 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
+use refugium_view::local::fake;
 use serde_json::json;
 use slint::{ComponentHandle, Model};
 
@@ -32,33 +33,10 @@ const PLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv
 const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 const TIP_TIME: u64 = 1_790_985_704;
-const N: &str = "watch-52f7710e";
-/// The restore set's export at the scripted tip: mr 922027fe gives 34.
-const DESCRIPTORS: usize = 34;
 /// BIP 173's testnet example (a signet address).
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-/// mr's change address at index 0 of the restore set (member (0, 0)'s change chain): the PSBT
-/// bytes pay it, so the scripted Build asserts the export gives it.
+/// mr's change address at index 0 of the restore set (member (0, 0)'s change chain).
 const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
-/// The PSBT `walletcreatefundedpsbt` gives, in base64 (bug hunt fix review r3 F1: Build checks the
-/// bytes): a real BIP 174 PSBT spending (txid 1, vout 0) and (txid 2, vout 0), each input's
-/// `witness_utxo` at its `listunspent` amount (150,000 and 50,000 sat), paying [`PAY`] 150,000 sat
-/// and the change address [`CHANGE0`] 49,859 sat. Generated once with `bitcoin` 0.32 (the shape of
-/// refugium-view's `send_support::psbt_bytes`).
-const PSBT_B64: &str = "cHNidP8BAKYCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8C8EkCAAAAAAAWABR1HnboGZGW1FSUHEXRs6Mj8UM71sPCAAAAAAAAIgAgpMcYZalRKauJhPpLbA0NmRD7iQtGQZ+qf4rWydQG770AAAAAAAEBK/BJAgAAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAQErUMMAAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAA==";
-/// [`PSBT_B64`]'s bytes (what Save writes).
-const PSBT_BYTES: &[u8] = &[
-    112, 115, 98, 116, 255, 1, 0, 166, 2, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 253, 255, 255, 255, 2, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 253, 255, 255, 255, 2, 240, 73, 2, 0, 0, 0, 0, 0, 22, 0, 20, 117, 30, 118, 232, 25, 145,
-    150, 212, 84, 148, 28, 69, 209, 179, 163, 35, 241, 67, 59, 214, 195, 194, 0, 0, 0, 0, 0, 0, 34,
-    0, 32, 164, 199, 24, 101, 169, 81, 41, 171, 137, 132, 250, 75, 108, 13, 13, 153, 16, 251, 137,
-    11, 70, 65, 159, 170, 127, 138, 214, 201, 212, 6, 239, 189, 0, 0, 0, 0, 0, 1, 1, 43, 240, 73,
-    2, 0, 0, 0, 0, 0, 34, 0, 32, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
-    7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0, 1, 1, 43, 80, 195, 0, 0, 0, 0, 0, 0, 34, 0, 32, 7, 7, 7, 7, 7,
-    7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0, 0, 0,
-];
 
 fn now() -> u64 {
     SystemClock.now()
@@ -69,11 +47,6 @@ fn tip() -> serde_json::Value {
         "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
         "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
     })
-}
-
-fn usable(txcount: u64) -> serde_json::Value {
-    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount })
 }
 
 /// The restore set's export: (member (0, 0)'s receive descriptor, its
@@ -119,82 +92,14 @@ fn export() -> (String, String, String, String) {
         .unwrap()
 }
 
-fn utxo(n: u64, amount: &str, parent: &str) -> String {
-    format!(
-        "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-         \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-         \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-        json!(parent)
-    )
-}
-
-/// A Connect that gives Synced; a Check; a run that imports to Watching; a
-/// Balance read finding 0.00200000 sBTC on member (0, 0); then a Build.
+/// A Connect that gives Synced; a Check; a run that finds the two coins of member (0, 0),
+/// 0.00200000 sBTC; a Balance read; then a Build.
 fn script(r: &str, c: &str, change: &str) -> ScriptedCore {
+    assert_eq!(change, CHANGE0);
     let sc = ScriptedCore::new().synced(now());
     sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array(
-            (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect(),
-        ),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
-    // Balance read.
-    let unspent = format!(
-        "[{}, {}]",
-        utxo(1, "0.00150000", r),
-        utxo(2, "0.00050000", c)
-    );
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply_text(Method::ListUnspent, &unspent);
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
-    // The Build.
-    assert_eq!(change, CHANGE0, "the change address PSBT_B64 pays");
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(
-        Method::ValidateAddress,
-        json!({ "isvalid": true, "address": PAY }),
-    );
-    sc.reply(
-        Method::GetAddressInfo,
-        json!({ "address": PAY, "ismine": false }),
-    );
-    sc.reply(Method::DeriveAddresses, json!([change]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-    sc.reply_text(Method::ListUnspent, &unspent);
-    sc.reply_text(
-        Method::WalletCreateFundedPsbt,
-        &format!("{{\"psbt\": \"{PSBT_B64}\", \"fee\": 0.00000141, \"changepos\": 1}}"),
-    );
-    sc.reply_text(
-        Method::DecodePsbt,
-        &format!(
-            "{{\"tx\": {{\"vin\": [{{\"txid\": \"{:064x}\", \"vout\": 0}}, {{\"txid\": \"{:064x}\", \"vout\": 0}}], \"vout\": [\
-             {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{PAY}\"}}}}, \
-             {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{change}\"}}}}]}}, \
-             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}",
-            1u64,
-            2u64
-        ),
-    );
+    sc.chain(common::chain_with(common::two_coins(r, c, common::TIP)));
+    common::jobs(&sc, 3);
     sc
 }
 
@@ -269,7 +174,7 @@ fn send_screen_builds_and_saves() {
     std::mem::forget(shell::install(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        common::node(&sc),
         Rc::new(TestClock::default()),
     ));
     app.show().unwrap();
@@ -326,7 +231,8 @@ fn send_screen_builds_and_saves() {
     assert!(
         review.iter().any(|l| l
             == &format!(
-                "{change}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Origin)"
+                "{change}: {} sBTC (Change, Owner and heir or emergency key, Origin)",
+                refugium_view::send::amount_string(50_000 - common::TWO_COINS_FEE)
             )),
         "{review:?}"
     );
@@ -367,7 +273,7 @@ fn send_screen_builds_and_saves() {
     drop(held);
     // SL-E39: a hard link to a save file this process holds (a real OpenFile) is refused too.
     {
-        use refugium_view::restore::scan_record::ConfigEnv;
+        use refugium_view::restore::config_dir::ConfigEnv;
         use refugium_view::saveload::file::{
             OpenFile, OsRandom, SaveServices, StdOps, SystemClock,
         };
@@ -401,7 +307,14 @@ fn send_screen_builds_and_saves() {
     s.set_save_path(path.display().to_string().into());
     press(&app, "Save");
     pump_until(&app, "saved", |a| !a.global::<SendBridge>().get_save_open());
-    assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES);
+    let (mut outputs, inputs) = fake::psbt_parts(&std::fs::read(&path).unwrap());
+    outputs.sort();
+    let mut paid = vec![
+        (PAY.to_owned(), 150_000),
+        (change, 50_000 - common::TWO_COINS_FEE),
+    ];
+    paid.sort();
+    assert_eq!((outputs, inputs.len()), (paid, 2));
     assert!(common::shows_line(
         &app,
         &format!("Saved to {}.", path.display())
@@ -425,7 +338,7 @@ fn send_replace_writes_only_the_file_asked() {
     std::mem::forget(shell::install(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        common::node(&sc),
         Rc::new(TestClock::default()),
     ));
     app.show().unwrap();
@@ -539,7 +452,7 @@ fn to_balance(size: (f32, f32)) -> (AppWindow, ScriptedCore, String) {
     std::mem::forget(shell::install(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        common::node(&sc),
         Rc::new(TestClock::default()),
     ));
     app.show().unwrap();

@@ -210,29 +210,17 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
         Rc::new(InstantClock::new()),
     );
     crate::node_screen::install_network_launcher(&app, renderer);
-    // The scan record in Refugium's config folder (UI §12.1, erratum
-    // D24-E6; STOP 1 ruled): only for a real node, so the scripted-Core
-    // test hook writes no file.
     if real_node {
         // R2's discovery reads this computer's own processes and files.
         installed
             .node
             .set_discovery_host(Box::new(refugium_node::procs::SystemHost));
-        use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, FileRecords, record_path};
-        if let Some(path) = record_path(ConfigOs::this(), &ConfigEnv::from_process()) {
-            // Erratum D24-E10: a write waiting for the lock tries it again
-            // at round_timers' pause, so step 6 shows who holds it.
-            let pause = std::sync::Arc::new(crate::round_timers::LockPause);
-            installed
-                .restore
-                .set_scan_records(std::sync::Arc::new(FileRecords::at(path).with_pacer(pause)));
-        }
     }
     // The remembered cookie files in the same folder (UI §4.2.1
     // "Remembered cookie files", D24-E17): for a real node only; no store
     // when there is no config folder (R-8).
     if real_node {
-        use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+        use refugium_view::restore::config_dir::{ConfigEnv, ConfigOs, config_dir};
         if let Some(dir) = config_dir(ConfigOs::this(), &ConfigEnv::from_process()) {
             installed
                 .node
@@ -243,7 +231,9 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     shell::start_up_connect(&app);
     crate::help::launch(&app);
     arm_first_frame_signal(&app, true);
-    match app.run() {
+    let ended = app.run();
+    crate::round_fields::clear_last_copy();
+    match ended {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             diag!("event loop failed: {e}");

@@ -60,7 +60,7 @@ pub fn saved_to(path: &str) -> String {
 }
 
 pub fn not_built(message: &str) -> String {
-    format!("Bitcoin Core refused: {message}")
+    format!("The payment was not built: {message}")
 }
 
 // ---- the values a Build uses ---------------------------------------------------------
@@ -249,8 +249,7 @@ pub fn send_ready_on(version: u64) -> (SendModel, BalanceModel, RestoreModel, No
     let (mut node, sc) = connected_on(version);
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
+    watched(&mut m, &mut node);
     sc.clear();
     let mut b = BalanceModel::new();
     script_read_send(&sc);
@@ -313,18 +312,13 @@ pub fn watching_set_in(
     outputs: &[String],
 ) -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore) {
     let (mut node, sc) = connected();
-    let n = descs.len();
     let api = SetApi {
         set_id: SET_ID.to_owned(),
         last_line: "verify: passed".to_owned(),
         descriptors: descs,
     };
     check_other(&mut m, &mut node, &sc, &api);
-    listed(&sc);
-    items_4_5(&sc, &[]);
-    import_all(&sc, n);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
+    watched(&mut m, &mut node);
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
     let mut b = BalanceModel::new();
     script_read(

@@ -4,13 +4,16 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::str::FromStr;
 
+use bitcoin::Address;
 use refugium_node::birth::{h_of_t, median_time_at};
 use refugium_node::core::{Core, CoreFactory, Failure, Method};
 use refugium_node::discover::{self, Candidate, Discovery};
-use refugium_node::fake::{ScriptedCore, synced_chain_info};
+use refugium_node::fake::{FakeChain, FakeEvent, ScriptedCore, synced_chain_info};
 use refugium_node::node::{Clock, Network, Node, NodeState, NodeValues};
 use refugium_view::create::RailStatus;
+use refugium_view::local::address_of;
 use refugium_view::restore::RestoreModel;
 use refugium_view::restore::birth::{Birth, BirthCode, BirthError};
 use refugium_view::restore::r2::{R2Page, R2Row};
@@ -62,9 +65,6 @@ fn script(f: &Fake) -> ScriptedCore {
         info["initialblockdownload"] = serde_json::json!(true);
     }
     sc.reply(Method::GetBlockchainInfo, info);
-    if f.synced && f.chain == "signet" {
-        sc.reply(Method::ListWallets, serde_json::json!([]));
-    }
     // Every chain answers getblockhash 1, so a drop by chain is not hidden by the block 1 drop.
     sc.reply(Method::GetBlockHash, serde_json::json!(f.block_1));
     sc
@@ -531,53 +531,100 @@ fn node_at(blocks: u64) -> (Node, ScriptedCore) {
     (node, sc)
 }
 
-/// The blocks one H(t) search asks Core for, scripted; the height it finds.
-fn script_h(sc: &ScriptedCore, tip: u64, t: u64) -> u64 {
-    let mut asked = Vec::new();
-    let h = h_of_t(
-        &mut |h| {
-            asked.push(h);
-            Ok(mt(h))
-        },
-        tip,
-        t,
-    )
-    .unwrap();
-    for h in asked {
-        script_block(sc, h);
+/// H(t) on the fake chain up to `tip`.
+fn h_at(tip: u64, t: u64) -> u64 {
+    h_of_t(&mut |h| Ok(mt(h)), tip, t).unwrap()
+}
+
+/// The fake chain up to `tip`, with one payment to the Refugium in each block of `paid`, or in
+/// the mempool for `None`.
+fn chain_at(tip: u64, paid: &[Option<u64>]) -> FakeChain {
+    let to = address_of(&ws::descriptors()[0].descriptor, 0).unwrap();
+    let to = Address::from_str(&to).unwrap().assume_checked();
+    let script = to.script_pubkey().to_hex_string();
+    FakeChain {
+        time: mt(tip),
+        events: (paid.iter().zip(1u32..))
+            .map(|(height, n)| FakeEvent::Receive {
+                height: *height,
+                txid: format!("{n:064x}"),
+                vout: 0,
+                amount: "0.00100000".to_owned(),
+                script: script.clone(),
+                coinbase: false,
+            })
+            .collect(),
+        ..ws::empty_chain(tip)
     }
-    h
 }
 
-/// One `getblockhash` and `getblockheader` pair for block `h`.
-fn script_block(sc: &ScriptedCore, h: u64) {
-    sc.reply(Method::GetBlockHash, json!(format!("{h:064x}")));
-    sc.reply(
-        Method::GetBlockHeader,
-        json!({ "height": h, "mediantime": mt(h) }),
-    );
+/// The node's answers to one run on [`chain_at`]: the reading asks for the tip twice, the birth
+/// observation once more.
+fn script_chain(sc: &ScriptedCore, tip: u64, paid: &[Option<u64>]) {
+    sc.clear();
+    sc.chain(chain_at(tip, paid));
+    for _ in 0..3 {
+        sc.reply(Method::GetBlockchainInfo, ws::tip_reply(tip, mt(tip)));
+    }
 }
 
-/// The restore set read by scanning, with `code1` when given, checked on the real mr.
+/// The first block that the run after event `skip` read.
+fn first_read(sc: &ScriptedCore, skip: usize) -> Option<u64> {
+    sc.events().into_iter().skip(skip).find_map(|e| match e {
+        Event::Call {
+            method: Method::GetDescriptorActivity,
+            params,
+            ..
+        } if params[0] != json!([]) => {
+            let hash = params[0][0].as_str().unwrap();
+            // Block 1 has the hash that every signet has; it does not fit in 64 bits.
+            Some(u64::from_str_radix(hash, 16).unwrap_or(1))
+        }
+        _ => None,
+    })
+}
+
+/// "Watch this Refugium" on [`chain_at`]; the first block read.
+fn run_at(
+    m: &mut RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    tip: u64,
+    paid: &[Option<u64>],
+) -> Option<u64> {
+    let skip = sc.events().len();
+    script_chain(sc, tip, paid);
+    ws::watch(m, node, sc);
+    first_read(sc, skip)
+}
+
+/// Check, with the node's last block at `tip`: the restore set's first receive and change chain.
+fn check_tip(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore, tip: u64) {
+    let api = ws::SetApi::restore().first(2);
+    ws::check_at_time(m, node, sc, &api, tip, mt(tip));
+    assert!(m.step5(node).state.watchable());
+}
+
+/// The restore set read by scanning, with `code1` when given, checked.
 fn read_and_check(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> RestoreModel {
     let mut m = read_codes(code1, node);
-    ws::check(&mut m, node, sc);
+    ws::check_other(&mut m, node, sc, &ws::SetApi::restore().first(2));
     m
+}
+
+/// [`read_and_check`] on a node whose last block is at `tip`.
+fn read_at(code1: Option<&str>, tip: u64) -> (Node, ScriptedCore, RestoreModel) {
+    let (mut node, sc) = node_at(tip);
+    let mut m = read_codes(code1, &mut node);
+    check_tip(&mut m, &mut node, &sc, tip);
+    (node, sc, m)
 }
 
 /// [`read_and_check`] with the Check's tip at the fake chain's own time, 2027-05-27: a month up to
 /// May 2027 has come.
 fn read_and_check_in_may(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> RestoreModel {
     let mut m = read_codes(code1, node);
-    ws::check_at_time(
-        &mut m,
-        node,
-        sc,
-        &refugium_view::restore::RealApi,
-        TIP,
-        mt(TIP),
-    );
-    assert!(m.step5(node).state.watchable());
+    check_tip(&mut m, node, sc, TIP);
     m
 }
 
@@ -597,58 +644,6 @@ fn read_codes(code1: Option<&str>, node: &mut Node) -> RestoreModel {
         m.scan_public_records(node, s).unwrap();
     }
     m
-}
-
-/// The run's calls after a first import: the objects' timestamps and the passes' starts.
-fn import_stamps_and_passes(sc: &ScriptedCore) -> (Vec<Value>, Vec<Value>) {
-    let mut stamps = Vec::new();
-    let mut passes = Vec::new();
-    for e in sc.events() {
-        if let Event::Call { method, params, .. } = e {
-            match method {
-                Method::ImportDescriptors => {
-                    for o in params[0].as_array().unwrap() {
-                        stamps.push(o["timestamp"].clone());
-                    }
-                }
-                Method::RescanBlockchain => passes.push(params[0].clone()),
-                _ => {}
-            }
-        }
-    }
-    (stamps, passes)
-}
-
-/// A first run on a loaded N with nothing in it, then one transaction found: `before` is what the
-/// run asks Core first (the start search), then the import and the pass.
-fn run_first(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore, before: impl FnOnce()) {
-    run_first_obs(m, node, sc, before, || {});
-}
-
-/// As [`run_first`], with the birth observation's replies (`after`) scripted behind the scan.
-fn run_first_obs(
-    m: &mut RestoreModel,
-    node: &mut Node,
-    sc: &ScriptedCore,
-    before: impl FnOnce(),
-    after: impl FnOnce(),
-) {
-    ws::listed(sc);
-    // Items 4 and 5 (ws::items_4_5 also scripts the floor's block, which a start search replaces).
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
-    before();
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        ws::import_ok(ws::descriptors().len()),
-    );
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(1));
-    sc.reply(Method::RescanBlockchain, ws::rescan_ok());
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(1));
-    after();
-    ws::watch(m, node, sc);
 }
 
 /// A record of an earlier build can hold a name as it was typed. Restore's code 1 is then the
@@ -694,35 +689,16 @@ fn moh_birth_code_written_and_scan_start() {
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
     assert_eq!(m.birth_code(), Some(BIRTH));
-    sc.clear();
-    let want_s = 301_099 - 144;
-    run_first(&mut m, &mut node, &sc, || {
-        assert_eq!(script_h(&sc, TIP, utc(2026, 12, 14)), 301_099);
-        script_block(&sc, want_s);
-    });
-    let (stamps, passes) = import_stamps_and_passes(&sc);
-    assert!(!stamps.is_empty());
-    assert!(
-        stamps.iter().all(|t| *t == json!(mt(want_s))),
-        "the import's timestamp is block S's median time, not the code's date: {stamps:?}"
-    );
-    assert_eq!(passes, vec![json!(want_s)], "the rescan starts at S");
+    assert_eq!(h_at(TIP, utc(2026, 12, 14)), 301_099);
+    let start = run_at(&mut m, &mut node, &sc, TIP, &[]);
+    assert_eq!(start, Some(301_099 - 144), "the reading starts at S");
 
     // A height below H(d): S = h - 144.
     let low = "wallet birth: signet 300500 2026-12-14 Owner and Heir";
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check(Some(low), &mut node, &sc);
-    sc.clear();
-    run_first(&mut m, &mut node, &sc, || {
-        assert_eq!(script_h(&sc, TIP, utc(2026, 12, 14)), 301_099);
-        script_block(&sc, 300_356);
-    });
-    let (stamps, passes) = import_stamps_and_passes(&sc);
-    assert!(
-        stamps.iter().all(|t| *t == json!(mt(300_356))),
-        "{stamps:?}"
-    );
-    assert_eq!(passes, vec![json!(300_356)]);
+    let start = run_at(&mut m, &mut node, &sc, TIP, &[]);
+    assert_eq!(start, Some(300_356));
 
     // A testnet4 code in a signet session is refused with the line.
     let mut m = RestoreModel::new();
@@ -769,31 +745,33 @@ fn moh_r4_month_year_and_floors() {
     assert_eq!(floor_for("regtest", 10), 0);
 
     // March 2026: S = H(2026-02-01) - 144.
-    sc.clear();
+    // Its blocks are read to where the test stops them: 90,000 blocks add nothing here.
     m.set_month(3, "2026");
-    let h = std::cell::Cell::new(0);
-    run_first(&mut m, &mut node, &sc, || {
-        h.set(script_h(&sc, TIP, utc(2026, 2, 1)));
-        script_block(&sc, h.get() - 144);
-    });
-    let (stamps, passes) = import_stamps_and_passes(&sc);
-    assert!(
-        stamps.iter().all(|t| *t == json!(mt(h.get() - 144))),
-        "{stamps:?}"
+    let s = h_at(TIP, utc(2026, 2, 1)) - 144;
+    let skip = sc.events().len();
+    script_chain(&sc, TIP, &[]);
+    let call = m.begin_watch(&mut node).unwrap();
+    let mut core = sc.clone();
+    let mut stop = |p| {
+        if let refugium_view::restore::Progress::Started { from, tip } = p {
+            assert_eq!((from, tip), (s, TIP));
+            sc.clear();
+            sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+        }
+    };
+    let done = refugium_view::restore::run_watch(call, &mut core, &ws::CLOCK, &mut stop);
+    m.finish_run(&mut node, done);
+    assert_eq!(
+        first_read(&sc, skip),
+        None,
+        "stopped before its first block"
     );
-    assert_eq!(passes, vec![json!(h.get() - 144)]);
 
     // Empty, on signet: S is the floor, 300,000.
     let (mut node, sc) = node_at(TIP);
     let mut e = read_and_check(None, &mut node, &sc);
-    sc.clear();
-    run_first(&mut e, &mut node, &sc, || script_block(&sc, 300_000));
-    let (stamps, passes) = import_stamps_and_passes(&sc);
-    assert!(
-        stamps.iter().all(|t| *t == json!(mt(300_000))),
-        "{stamps:?}"
-    );
-    assert_eq!(passes, vec![json!(300_000)]);
+    let start = run_at(&mut e, &mut node, &sc, TIP, &[]);
+    assert_eq!(start, Some(300_000));
 
     // A month before the floor is accepted (its S is that month's, not the floor's): January
     // 2020 is before block 0's median time here, so H is 0 and S is 0.
@@ -856,20 +834,9 @@ fn a_birth_month_that_has_not_come_is_refused() {
 
 #[test]
 fn moh_p_watch_saves_birth_and_scan_from() {
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-    sc.clear();
-    run_first_obs(
-        &mut m,
-        &mut node,
-        &sc,
-        || {
-            script_h(&sc, TIP, utc(2026, 12, 14));
-            script_block(&sc, 301_099 - 144);
-        },
-        // The tip read is 301,300: T - 144 is below the held birth, so it stays.
-        || observe(&sc, 301_300, Some(&[]), None),
-    );
+    // The last block is 301,300: T - 144 is below the held birth, so it stays.
+    let (mut node, sc, mut m) = read_at(Some(BIRTH), 301_300);
+    run_at(&mut m, &mut node, &sc, 301_300, &[]);
     let rec: Value = serde_json::from_slice(&m.wallet_state_record().unwrap()).unwrap();
     assert_eq!(rec["schema"], 1);
     assert_eq!(
@@ -985,102 +952,63 @@ fn state(m: &RestoreModel) -> Value {
     serde_json::from_slice(&m.wallet_state_record().unwrap()).unwrap()
 }
 
-/// The reads of one birth observation: the tip, `listsinceblock` (`txs`: each a confirmed
-/// transaction's block, or none for an unconfirmed one; `None` when it is not read), and the
-/// block whose median time dates the birth it sets (`None` when it sets none).
-fn observe(sc: &ScriptedCore, tip: u64, txs: Option<&[Option<u64>]>, dated: Option<u64>) {
-    sc.reply(Method::GetBlockchainInfo, ws::tip_reply(tip, mt(tip)));
-    if let Some(txs) = txs {
-        let list: Vec<Value> = txs
-            .iter()
-            .map(|h| match h {
-                Some(h) => {
-                    json!({"txid": format!("{h:064x}"), "confirmations": 1, "blockheight": h})
-                }
-                None => json!({"txid": format!("{:064x}", 7), "confirmations": 0}),
-            })
-            .collect();
-        sc.reply(
-            Method::ListSinceBlock,
-            json!({"transactions": list, "removed": [], "lastblock": format!("{tip:064x}")}),
-        );
-    }
-    if let Some(b) = dated {
-        script_block(sc, b);
-    }
-}
-
-fn rescan_starts(sc: &ScriptedCore) -> Vec<Value> {
-    import_stamps_and_passes(sc).1
-}
-
-/// A restored wallet's first scan with an empty month: S is the floor, a check event.
-fn first_scan(
-    code1: Option<&str>,
-    after: impl FnOnce(&ScriptedCore),
-) -> (Node, ScriptedCore, RestoreModel) {
+/// A restored wallet's first reading with an empty month: S is the floor, a check event.
+fn first_scan(tip: u64, paid: &[Option<u64>]) -> (Node, ScriptedCore, RestoreModel) {
     let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(code1, &mut node, &sc);
-    sc.clear();
-    run_first_obs(
-        &mut m,
-        &mut node,
-        &sc,
-        || script_block(&sc, 300_000),
-        || after(&sc),
-    );
+    let mut m = read_and_check(None, &mut node, &sc);
+    assert_eq!(run_at(&mut m, &mut node, &sc, tip, paid), Some(300_000));
     (node, sc, m)
 }
 
 /// A reopened wallet: the saved records loaded into a new model on a new node, checked, through
 /// the path the product takes for a watched wallet (A5's save is finished into a setup item, so
-/// "Open saved work" loads it with `from_setup`, rw#327 C1).
+/// "Open saved work" loads it with `from_setup`, rw#327 C1). The file holds no record of the chain.
 fn reopen(m: &RestoreModel) -> (Node, ScriptedCore, RestoreModel) {
-    let (mut node, sc) = node_at(TIP);
+    reopen_at(m, TIP)
+}
+
+/// [`reopen`] on a node whose last block is at `tip`.
+fn reopen_at(m: &RestoreModel, tip: u64) -> (Node, ScriptedCore, RestoreModel) {
+    let (mut node, sc) = node_at(tip);
     let mut r = RestoreModel::new();
     assert!(r.from_setup(&m.to_draft()));
-    ws::check(&mut r, &mut node, &sc);
+    check_tip(&mut r, &mut node, &sc, tip);
     (node, sc, r)
 }
 
-/// Press Watch on a reopened wallet whose descriptors Core holds: items 2 to 5, no scan, then
-/// `after`.
-fn watch_reopened(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore, after: impl FnOnce()) {
-    ws::listed(sc);
-    ws::items_4_5(sc, &ws::desc_texts(&ws::descriptors()));
-    after();
-    ws::watch(m, node, sc);
-}
-
-/// "Scan again from block <floor>" on a wallet that has been watched: items 2 to 5, the rescan
-/// from the floor, then `after`.
-fn scan_again_run(
+/// "Scan again from block <floor>" on a wallet that has been watched; the first block read.
+fn scan_again_at(
     m: &mut RestoreModel,
     node: &mut Node,
     sc: &ScriptedCore,
-    cut_off: bool,
-    after: impl FnOnce(),
-) {
-    sc.clear();
-    ws::listed(sc);
-    ws::items_4_5(sc, &ws::desc_texts(&ws::descriptors()));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(
-        Method::RescanBlockchain,
-        if cut_off {
-            json!({"start_height": 300_000, "stop_height": 310_000})
-        } else {
-            ws::rescan_ok()
-        },
-    );
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    after();
+    tip: u64,
+    paid: &[Option<u64>],
+) -> Option<u64> {
+    let skip = sc.events().len();
+    script_chain(sc, tip, paid);
     let mut core = sc.clone();
     m.scan_again(node, &mut core, &ws::CLOCK, Duration::ZERO)
         .unwrap();
+    first_read(sc, skip)
 }
 
+/// A run that Bitcoin Core refuses to go on with after its last block.
+fn cut_off(sc: &ScriptedCore, tip: u64, paid: &[Option<u64>]) {
+    script_chain(sc, tip, paid);
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, ws::tip_reply(tip, mt(tip)));
+    sc.fail(
+        Method::GetBlockchainInfo,
+        Failure::Rpc {
+            code: -1,
+            message: "no blocks".to_owned(),
+        },
+    );
+}
+
+/// "Nothing is missing", with one payment in block 321,000.
 fn press_nothing(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+    script_chain(sc, TIP, &[Some(321_000)]);
     let mut core = sc.clone();
     m.nothing_is_missing(node, &mut core, &ws::CLOCK, Duration::ZERO)
         .unwrap();
@@ -1091,16 +1019,16 @@ use std::time::Duration;
 /// A month well after the floor: S is above it.
 const LATE_MONTH: (u8, &str) = (5, "2027");
 
-fn late_first_scan() -> (Node, ScriptedCore, RestoreModel) {
+/// A first reading from that month's start, with a payment at `early`, before it, and one in block
+/// 321,000.
+fn late_first_scan(early: Option<u64>) -> (Node, ScriptedCore, RestoreModel) {
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check_in_may(None, &mut node, &sc);
-    sc.clear();
     m.set_month(LATE_MONTH.0, LATE_MONTH.1);
-    run_first(&mut m, &mut node, &sc, || {
-        let h = script_h(&sc, TIP, utc(2027, 4, 1));
-        assert!(h - 144 > 300_000);
-        script_block(&sc, h - 144);
-    });
+    let s = h_at(TIP, utc(2027, 4, 1)) - 144;
+    assert!(s > 300_000);
+    let paid: Vec<Option<u64>> = early.map(Some).into_iter().chain([Some(321_000)]).collect();
+    assert_eq!(run_at(&mut m, &mut node, &sc, TIP, &paid), Some(s));
     (node, sc, m)
 }
 
@@ -1110,127 +1038,90 @@ fn moh_missing_payments_line() {
     let line =
         "Does a payment seem to be missing? Scan again from block 300,000 to look further back.";
     // An empty month: S is the floor, no line.
-    let (node, _sc, m) = first_scan(None, |sc| observe(sc, TIP, Some(&[]), Some(TIP - 144)));
+    let (node, _sc, m) = first_scan(TIP, &[]);
     assert_eq!(m.missing_line(&node), None);
     assert_eq!(state(&m)["missing"], Value::Null);
 
     // S above the floor: the line, with its two buttons, persisted as open.
-    let (mut node, sc, mut m) = late_first_scan();
+    let (mut node, sc, mut m) = late_first_scan(None);
     let l = m.missing_line(&node).expect("the line shows");
     assert_eq!(l.text, line);
     assert_eq!(l.scan_again, "Scan again from block 300,000");
     assert_eq!(l.nothing, "Nothing is missing");
     assert_eq!(state(&m)["missing"], json!("open"));
 
-    // Neither pressed: it shows again after save and reopen.
+    // Neither pressed: it shows again after save and reopen, once the chain is read.
     let (mut node2, sc2, mut again) = reopen(&m);
+    assert_eq!(again.missing_line(&node2), None);
+    run_at(&mut again, &mut node2, &sc2, TIP, &[]);
     assert_eq!(
         again.missing_line(&node2).map(|l| l.text),
         Some(line.to_owned())
     );
 
-    // "Nothing is missing" removes it, and it stays removed after reopen.
-    press_nothing_with(&mut m, &mut node, &sc);
+    // "Nothing is missing" removes it, and it stays removed after reopen, with what the file holds
+    // of the chain.
+    press_nothing(&mut m, &mut node, &sc);
     assert_eq!(m.missing_line(&node), None);
     assert_eq!(state(&m)["missing"], json!("dismissed"));
-    let (node3, _sc3, back) = reopen(&m);
+    let (mut node3, sc3, mut back) = reopen(&m);
+    let item = (PathBuf::from("/nonexistent/wallet"), [7; 16]);
+    m.set_item(&node, None, Some(item.clone()));
+    let read = m.local_wallet().due_for(&item, None, false);
+    back.set_held(read, Some(item));
+    run_at(&mut back, &mut node3, &sc3, TIP, &[]);
     assert_eq!(back.missing_line(&node3), None);
 
-    // "Scan again" rescans from 300,000 and removes the line.
-    watch_reopened(&mut again, &mut node2, &sc2, || {});
-    scan_again_run(&mut again, &mut node2, &sc2, false, || {
-        observe(&sc2, TIP, Some(&[]), Some(TIP - 144))
-    });
-    assert_eq!(rescan_starts(&sc2), vec![json!(300_000)]);
+    // "Scan again" reads from 300,000 and removes the line.
+    let start = scan_again_at(&mut again, &mut node2, &sc2, TIP, &[]);
+    assert_eq!(start, Some(300_000));
     assert_eq!(again.missing_line(&node2), None);
     assert_eq!(state(&again)["missing"], json!("rescanned"));
-}
-
-/// "Nothing is missing" on a late-month wallet: the check's reads, a transaction at 321,000.
-fn press_nothing_with(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
-    sc.clear();
-    observe(sc, TIP, Some(&[Some(321_000)]), Some(320_856));
-    press_nothing(m, node, sc);
 }
 
 /// R-63 (fold STOP 1): the birth is set at the check, a day before the first transaction.
 #[test]
 fn moh_birth_set_at_check_day_before_first_tx() {
     // (a) an empty month, one transaction at block 300,500.
-    let (node, _sc, m) = first_scan(None, |sc| {
-        observe(sc, TIP, Some(&[Some(300_500)]), Some(300_356))
-    });
+    let (node, _sc, m) = first_scan(TIP, &[Some(300_500)]);
     assert_eq!(state(&m)["birth"], birth_json(300_356, true));
     let code1 = format!("wallet birth: signet 300356 {} {}", date_of(300_356), ws::N);
     assert_eq!(m.restored_page(&node).unwrap().codes[0].string, code1);
     // A restore from that page starts at or before 300,212.
     let (mut node2, sc2) = node_at(TIP);
     let mut again = read_and_check(Some(&code1), &mut node2, &sc2);
-    sc2.clear();
-    run_first_obs(
-        &mut again,
-        &mut node2,
-        &sc2,
-        || {
-            let (y, mo, d) = ymd(300_356);
-            let hd = script_h(&sc2, TIP, utc(y, mo, d));
-            script_block(&sc2, 300_356.min(hd) - 144);
-        },
-        || observe(&sc2, TIP, Some(&[Some(300_500)]), Some(300_356)),
-    );
-    let starts = rescan_starts(&sc2);
-    assert!(starts[0].as_u64().unwrap() <= 300_212, "{starts:?}");
+    let start = run_at(&mut again, &mut node2, &sc2, TIP, &[Some(300_500)]);
+    assert!(start.unwrap() <= 300_212, "{start:?}");
 
     // (b) a month typed: S above the floor; the birth stays null, code 1 reads unknown yet,
     // then "Nothing is missing" sets it.
-    let (mut node, sc, mut m) = late_first_scan();
+    let (mut node, sc, mut m) = late_first_scan(None);
     assert_eq!(state(&m)["birth"], Value::Null);
     assert_eq!(
         m.restored_page(&node).unwrap().codes[0].string,
         format!("wallet birth: signet unknown yet {}", ws::N)
     );
-    press_nothing_with(&mut m, &mut node, &sc);
+    press_nothing(&mut m, &mut node, &sc);
     assert_eq!(state(&m)["birth"], birth_json(320_856, true));
 
     // (c) as (b), but "Scan again from block 300,000" sets it at the rescan's end.
-    let (mut node, sc, mut m) = late_first_scan();
+    let (mut node, sc, mut m) = late_first_scan(Some(300_500));
     assert_eq!(state(&m)["birth"], Value::Null);
-    scan_again_run(&mut m, &mut node, &sc, false, || {
-        observe(&sc, TIP, Some(&[Some(300_500)]), Some(300_356))
-    });
+    let paid = [Some(300_500), Some(321_000)];
+    scan_again_at(&mut m, &mut node, &sc, TIP, &paid);
     assert_eq!(state(&m)["birth"], birth_json(300_356, true));
 
-    // (d) a scan cut off before its end sets nothing, and a later reopening changes nothing.
+    // (d) a reading cut off before its end sets nothing.
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check(None, &mut node, &sc);
-    sc.clear();
-    ws::listed(&sc);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
-    script_block(&sc, 300_000);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        ws::import_ok(ws::descriptors().len()),
-    );
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(1));
-    sc.reply(Method::RescanBlockchain, ws::rescan_ok());
-    let mut busy = ws::walletinfo(1);
-    busy["scanning"] = json!({"duration": 5, "progress": 0.5});
-    sc.reply(Method::GetWalletInfo, busy);
+    cut_off(&sc, TIP, &[Some(300_500)]);
     ws::watch(&mut m, &mut node, &sc);
     assert_eq!(state(&m)["birth"], Value::Null);
-    let (mut node, sc, mut back) = reopen(&m);
-    watch_reopened(&mut back, &mut node, &sc, || {});
-    assert_eq!(state(&back)["birth"], Value::Null);
 }
 
 /// A restored wallet after its check with no transaction at tip 310,000: birth 309,856.
 fn rolled() -> (Node, ScriptedCore, RestoreModel) {
-    let (node, sc, m) = first_scan(None, |sc| {
-        observe(sc, 310_000, Some(&[None]), Some(309_856))
-    });
+    let (node, sc, m) = first_scan(310_000, &[None]);
     assert_eq!(state(&m)["birth"], birth_json(309_856, false));
     (node, sc, m)
 }
@@ -1248,43 +1139,33 @@ fn moh_birth_rolls_forward_while_no_transaction() {
     };
     code1(&m, &node, 309_856);
 
-    // Reopened with the catch-up complete at tip 310,288: 310,144.
-    let (mut node, sc, mut r) = reopen(&m);
-    watch_reopened(&mut r, &mut node, &sc, || {
-        observe(&sc, 310_288, Some(&[]), Some(310_144))
-    });
+    // Reopened and read to 310,288: 310,144.
+    let (mut node1, sc1, mut r) = reopen_at(&m, 310_288);
+    run_at(&mut r, &mut node1, &sc1, 310_288, &[]);
     assert_eq!(state(&r)["birth"], birth_json(310_144, false));
-    code1(&r, &node, 310_144);
+    code1(&r, &node1, 310_144);
 
     // Unchanged: a lower tip (310,100).
-    let (mut node, sc, mut low) = reopen(&r);
-    watch_reopened(&mut low, &mut node, &sc, || {
-        observe(&sc, 310_100, Some(&[]), None)
-    });
+    let (mut node, sc, mut low) = reopen_at(&r, 310_100);
+    run_at(&mut low, &mut node, &sc, 310_100, &[]);
     assert_eq!(state(&low)["birth"], birth_json(310_144, false));
 
-    // Unchanged: `scanning` an object.
-    let (mut node, sc, mut busy) = reopen(&r);
-    ws::listed(&sc);
-    let mut info = ws::walletinfo(0);
-    info["scanning"] = json!({"duration": 5, "progress": 0.5});
-    sc.reply(Method::GetWalletInfo, info.clone());
-    sc.reply(Method::GetWalletInfo, info);
-    sc.reply(
-        Method::ListDescriptors,
-        ws::listdescriptors(&ws::desc_texts(&ws::descriptors())),
-    );
-    observe(&sc, 320_000, Some(&[]), Some(319_856));
-    ws::watch(&mut busy, &mut node, &sc);
-    assert_eq!(state(&busy)["birth"], birth_json(310_144, false));
-
-    // Unchanged: `initialblockdownload` true (the tip read is the only one).
+    // Unchanged: `initialblockdownload` true, with all but the last blocks read before.
     let (mut node, sc, mut ibd) = reopen(&r);
-    watch_reopened(&mut ibd, &mut node, &sc, || {
+    let item = (PathBuf::from("/nonexistent/wallet"), [7; 16]);
+    r.set_item(&node1, None, Some(item.clone()));
+    let read = r.local_wallet().due_for(&item, None, false);
+    ibd.set_held(read, Some(item));
+    script_chain(&sc, 320_000, &[]);
+    sc.clear();
+    for _ in 0..3 {
         let mut info = ws::tip_reply(320_000, mt(320_000));
         info["initialblockdownload"] = json!(true);
         sc.reply(Method::GetBlockchainInfo, info);
-    });
+    }
+    let skip = sc.events().len();
+    ws::watch(&mut ibd, &mut node, &sc);
+    assert_eq!(first_read(&sc, skip), Some(310_289));
     assert_eq!(state(&ibd)["birth"], birth_json(310_144, false));
 
     // Unchanged: a run with no node.
@@ -1299,13 +1180,13 @@ fn moh_birth_rolls_forward_while_no_transaction() {
     );
     assert_eq!(state(&r2)["birth"], birth_json(310_144, false));
 
-    // Unchanged: a scan cut off before its end (a rescan from the floor that stops short).
+    // Unchanged: a reading cut off before its end.
     let (mut node, sc, mut cut) = reopen(&r);
-    watch_reopened(&mut cut, &mut node, &sc, || {
-        observe(&sc, 310_288, Some(&[]), None)
-    });
-    sc.clear();
-    scan_again_run(&mut cut, &mut node, &sc, true, || {});
+    run_at(&mut cut, &mut node, &sc, 310_288, &[]);
+    cut_off(&sc, TIP, &[Some(300_500)]);
+    let mut core = sc.clone();
+    cut.scan_again(&mut node, &mut core, &ws::CLOCK, Duration::ZERO)
+        .unwrap();
     assert_eq!(state(&cut)["birth"], birth_json(310_144, false));
 }
 
@@ -1314,35 +1195,19 @@ fn moh_birth_rolls_forward_while_no_transaction() {
 fn moh_birth_fixes_at_first_transaction_and_never_changes() {
     let (mut node, sc, mut m) = rolled();
     // A transaction at 310,400, tip 310,500: the next completed scan fixes 310,256.
-    scan_again_run(&mut m, &mut node, &sc, false, || {
-        observe(&sc, 310_500, Some(&[Some(310_400)]), Some(310_256))
-    });
+    scan_again_at(&mut m, &mut node, &sc, 310_500, &[Some(310_400)]);
     assert_eq!(state(&m)["birth"], birth_json(310_256, true));
     // A later scan at tip 320,000 leaves it.
-    scan_again_run(&mut m, &mut node, &sc, false, || {
-        observe(&sc, 320_000, Some(&[Some(310_400)]), None)
-    });
+    scan_again_at(&mut m, &mut node, &sc, 320_000, &[Some(310_400)]);
     assert_eq!(state(&m)["birth"], birth_json(310_256, true));
     // The transaction reorged out of the chain: unchanged (E35).
-    scan_again_run(&mut m, &mut node, &sc, false, || {
-        observe(&sc, 320_100, Some(&[]), None)
-    });
+    scan_again_at(&mut m, &mut node, &sc, 320_100, &[]);
     assert_eq!(state(&m)["birth"], birth_json(310_256, true));
 
     // A wallet whose code 1 read 301,234 and whose first scan finds a transaction at 301,500.
-    let (mut node, sc) = node_at(TIP);
-    let mut c = read_and_check(Some(BIRTH), &mut node, &sc);
-    sc.clear();
-    run_first_obs(
-        &mut c,
-        &mut node,
-        &sc,
-        || {
-            script_h(&sc, TIP, utc(2026, 12, 14));
-            script_block(&sc, 301_099 - 144);
-        },
-        || observe(&sc, TIP, Some(&[Some(301_500)]), Some(301_356)),
-    );
+    let (mut node, sc, mut c) = read_at(Some(BIRTH), TIP);
+    let start = run_at(&mut c, &mut node, &sc, TIP, &[Some(301_500)]);
+    assert_eq!(start, Some(301_099 - 144));
     let b = state(&c)["birth"].clone();
     assert_eq!(b["height"], json!(301_356));
     assert_eq!(b["fixed"], json!(true));
@@ -1350,9 +1215,7 @@ fn moh_birth_fixes_at_first_transaction_and_never_changes() {
 
     // A floor rescan finds a payment at 305,000 below a rolled birth of 309,856 (E36).
     let (mut node, sc, mut m) = rolled();
-    scan_again_run(&mut m, &mut node, &sc, false, || {
-        observe(&sc, TIP, Some(&[Some(305_000)]), Some(304_856))
-    });
+    scan_again_at(&mut m, &mut node, &sc, TIP, &[Some(305_000)]);
     assert_eq!(state(&m)["birth"], birth_json(304_856, true));
 }
 
@@ -1367,9 +1230,8 @@ fn moh_created_and_code1_births_roll_forward() {
     let record =
         refugium_view::create::a8::wallet_state_record(&approval, "Owner and Heir", ws::NOW)
             .unwrap();
-    let created = |tip: u64, txs: &[Option<u64>], dated: Option<u64>| {
-        let (mut node, sc) = node_at(TIP);
-        let base = read_and_check(None, &mut node, &sc);
+    let created = |tip: u64, paid: &[Option<u64>]| {
+        let (mut node, sc, base) = read_at(None, tip);
         let mut draft = base.to_draft();
         draft.retain(|r| r.kind != KIND_WALLET_STATE);
         draft.push(refugium_view::saveload::format::Record {
@@ -1379,15 +1241,13 @@ fn moh_created_and_code1_births_roll_forward() {
         });
         let mut m = RestoreModel::new();
         assert!(m.from_setup(&draft));
-        ws::check(&mut m, &mut node, &sc);
+        check_tip(&mut m, &mut node, &sc, tip);
         assert_eq!(m.restored_page(&node).unwrap().codes[0].string, BIRTH);
-        watch_reopened(&mut m, &mut node, &sc, || {
-            observe(&sc, tip, Some(txs), dated)
-        });
+        run_at(&mut m, &mut node, &sc, tip, paid);
         (node, m)
     };
     // A completed catch-up at tip 311,000, no transaction: 310,856, K1 prints it.
-    let (node, m) = created(311_000, &[], Some(310_856));
+    let (node, m) = created(311_000, &[]);
     let b = state(&m)["birth"].clone();
     assert_eq!(
         (b["height"].clone(), b["fixed"].clone()),
@@ -1402,23 +1262,13 @@ fn moh_created_and_code1_births_roll_forward() {
     );
     // A restore from the string printed at the sitting still reads: S is earlier than the
     // new birth's.
-    let (mut node2, sc2) = node_at(TIP);
-    let mut from_print = read_and_check(Some(BIRTH), &mut node2, &sc2);
-    sc2.clear();
-    run_first_obs(
-        &mut from_print,
-        &mut node2,
-        &sc2,
-        || {
-            script_h(&sc2, TIP, utc(2026, 12, 14));
-            script_block(&sc2, 301_099 - 144);
-        },
-        || observe(&sc2, 311_000, Some(&[]), Some(310_856)),
-    );
-    assert!(rescan_starts(&sc2)[0].as_u64().unwrap() < 310_856 - 144);
+    let (mut node2, sc2, mut from_print) = read_at(Some(BIRTH), 311_000);
+    let start = run_at(&mut from_print, &mut node2, &sc2, 311_000, &[]);
+    assert_eq!(start, Some(301_099 - 144));
+    assert!(start.unwrap() < 310_856 - 144);
 
     // A created wallet that receives a transaction at 311,100 fixes at 310,956.
-    let (_n, m) = created(311_200, &[Some(311_100)], Some(310_956));
+    let (_n, m) = created(311_200, &[Some(311_100)]);
     let b = state(&m)["birth"].clone();
     assert_eq!(
         (b["height"].clone(), b["fixed"].clone()),
@@ -1426,38 +1276,18 @@ fn moh_created_and_code1_births_roll_forward() {
     );
 
     // A birth read from code 1 at R3 rolls after Watch's first scan with no transaction ...
-    let (mut node3, sc3) = node_at(TIP);
-    let mut c = read_and_check(Some(BIRTH), &mut node3, &sc3);
-    sc3.clear();
-    run_first_obs(
-        &mut c,
-        &mut node3,
-        &sc3,
-        || {
-            script_h(&sc3, TIP, utc(2026, 12, 14));
-            script_block(&sc3, 301_099 - 144);
-        },
-        || observe(&sc3, 311_000, Some(&[]), Some(310_856)),
-    );
+    let (mut node3, sc3, mut c) = read_at(Some(BIRTH), 311_000);
+    let start = run_at(&mut c, &mut node3, &sc3, 311_000, &[]);
+    assert_eq!(start, Some(301_099 - 144));
     let b = state(&c)["birth"].clone();
     assert_eq!(
         (b["height"].clone(), b["fixed"].clone()),
         (json!(310_856), json!(false))
     );
     // ... and fixes at F - 144 with one.
-    let (mut node4, sc4) = node_at(TIP);
-    let mut f = read_and_check(Some(BIRTH), &mut node4, &sc4);
-    sc4.clear();
-    run_first_obs(
-        &mut f,
-        &mut node4,
-        &sc4,
-        || {
-            script_h(&sc4, TIP, utc(2026, 12, 14));
-            script_block(&sc4, 301_099 - 144);
-        },
-        || observe(&sc4, 311_200, Some(&[Some(311_100)]), Some(310_956)),
-    );
+    let (mut node4, sc4, mut f) = read_at(Some(BIRTH), 311_200);
+    let start = run_at(&mut f, &mut node4, &sc4, 311_200, &[Some(311_100)]);
+    assert_eq!(start, Some(301_099 - 144));
     let b = state(&f)["birth"].clone();
     assert_eq!(
         (b["height"].clone(), b["fixed"].clone()),
@@ -1746,36 +1576,13 @@ fn moh_restore_device_key_registers() {
 #[test]
 fn pre_unix_wallet_birth_scans_from_genesis() {
     for date in ["0000-01-01", "1969-12-31", "1970-01-01"] {
-        let (mut node, sc) = node_at(TIP);
         let code = format!("wallet birth: signet 301234 {date} Owner and Heir");
-        let mut m = read_and_check(Some(&code), &mut node, &sc);
+        let (mut node, sc, mut m) = read_at(Some(&code), 500);
         assert_eq!(m.birth_code(), Some(code.as_str()));
-        sc.clear();
-        run_first(&mut m, &mut node, &sc, || {
-            assert_eq!(script_h(&sc, TIP, 0), 0);
-        });
-        // Core starts at genesis when rescanblockchain has no parameters.
-        let mut imports = 0;
-        let mut scans = 0;
-        for e in sc.events() {
-            if let Event::Call { method, params, .. } = e {
-                match method {
-                    Method::ImportDescriptors => {
-                        for entry in params[0].as_array().unwrap() {
-                            assert_eq!(entry["timestamp"], json!(0), "{date}");
-                            imports += 1;
-                        }
-                    }
-                    Method::RescanBlockchain => {
-                        assert!(params.is_empty(), "{date}");
-                        scans += 1;
-                    }
-                    _ => {}
-                }
-            }
-        }
-        assert!(imports > 0);
-        assert_eq!(scans, 1);
+        // Block 0 pays nobody: the whole chain is read from block 1.
+        let start = run_at(&mut m, &mut node, &sc, 500, &[]);
+        assert_eq!(start, Some(1), "{date}");
+        assert_eq!(state(&m)["scan_from"], json!(0), "{date}");
     }
 }
 
@@ -1909,21 +1716,12 @@ fn moh_5_3_create_finish_leaves_the_holders_wallet_state() {
         let (mut node, sc) = node_at(TIP);
         let mut m = RestoreModel::new();
         assert!(m.from_draft(saved));
-        let b = state_of(&m).unwrap()["birth"].clone();
-        let d = chrono::NaiveDate::parse_from_str(b["date"].as_str().unwrap(), "%Y-%m-%d");
-        let date = d.unwrap().and_hms_opt(0, 0, 0).unwrap().and_utc();
-        ws::check(&mut m, &mut node, &sc);
-        sc.clear();
-        run_first(&mut m, &mut node, &sc, || {
-            let h = script_h(&sc, TIP, date.timestamp() as u64);
-            script_block(&sc, h.min(b["height"].as_u64().unwrap()) - 144);
-        });
-        import_stamps_and_passes(&sc).1
+        check_tip(&mut m, &mut node, &sc, TIP);
+        run_at(&mut m, &mut node, &sc, TIP, &[])
     };
-    for (saved, first_import) in [(true, true), (true, false), (false, true), (false, false)] {
-        let what = format!("saved {saved}, first import {first_import}");
-        let (mut node, sc) = node_at(TIP);
-        let base = read_and_check(None, &mut node, &sc);
+    for saved in [true, false] {
+        let what = format!("saved {saved}");
+        let (mut node, sc, base) = read_at(None, 311_000);
         let texts = |v: Vec<&refugium_view::field_guard::GuardedText>| -> Vec<String> {
             v.iter().map(|t| t.text().to_owned()).collect()
         };
@@ -1947,19 +1745,11 @@ fn moh_5_3_create_finish_leaves_the_holders_wallet_state() {
         let before = state_of(&m);
         assert_eq!(before.is_some(), saved, "{what}");
         m.hold(given);
-        ws::check(&mut m, &mut node, &sc);
-        sc.clear();
-        let after = || observe(&sc, 311_000, Some(&[]), Some(310_856));
-        if first_import {
-            run_first_obs(&mut m, &mut node, &sc, || script_block(&sc, 300_000), after);
-        } else if saved {
-            watch_reopened(&mut m, &mut node, &sc, after);
-        } else {
-            watch_reopened(&mut m, &mut node, &sc, || {});
-        }
+        check_tip(&mut m, &mut node, &sc, 311_000);
+        run_at(&mut m, &mut node, &sc, 311_000, &[]);
         let during = m.to_draft();
         if saved {
-            assert_eq!(restored_scan(&during), [json!(300_955)], "{what}");
+            assert_eq!(restored_scan(&during), Some(300_955), "{what}");
         }
         assert_eq!(state_of(&m), before, "{what}: saved during the finish");
         m.release_held();
@@ -1969,150 +1759,22 @@ fn moh_5_3_create_finish_leaves_the_holders_wallet_state() {
 
 // ---- deep-read rw-restore 2026-12-25 ------------------------------------------------------
 
-/// `listdescriptors` as Core gives it: each descriptor with the `timestamp` it was imported at.
-fn held_since(time: u64) -> Value {
-    let mut v = ws::listdescriptors(&ws::desc_texts(&ws::descriptors()));
-    for d in v["descriptors"].as_array_mut().unwrap() {
-        d["timestamp"] = json!(time);
-    }
-    v
-}
-
-/// The first import, cut: Core has the descriptors, its scan never ended.
-fn cut_first_import(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
-    sc.clear();
-    ws::listed(sc);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
-    script_h(sc, TIP, utc(2026, 12, 14));
-    script_block(sc, 301_099 - 144);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.fail(Method::ImportDescriptors, Failure::NoReply);
-    ws::watch(m, node, sc);
-}
-
-/// A scan cut off counts for nothing (spec 5.3): the next opening finds every descriptor in Core
-/// (`importdescriptors` adds them before it scans) and an empty wallet, and the birth stays.
+/// A reading cut off counts for nothing (spec 5.3): the birth stays code 1's, and the next session
+/// reads from the same block.
 #[test]
 fn deep_read_cut_first_scan_never_rolls_the_birth() {
-    use refugium_view::restore::scan_record::MemoryRecords;
-    let records = std::sync::Arc::new(MemoryRecords::default());
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-    m.set_scan_records(records.clone());
-    cut_first_import(&mut m, &mut node, &sc);
+    cut_off(&sc, TIP, &[]);
+    ws::watch(&mut m, &mut node, &sc);
+    let page = m.restored_page(&node).unwrap();
+    assert_eq!(page.codes[0].string, BIRTH, "the page's code 1");
 
     // The next session: the same page is scanned again.
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-    m.set_scan_records(records);
-    sc.clear();
-    watch_reopened(&mut m, &mut node, &sc, || {
-        observe(&sc, TIP, Some(&[]), Some(TIP - 144))
-    });
-    assert!(!m.scanned(&node), "the offer stands");
-    let page = m.restored_page(&node).unwrap();
-    assert_eq!(page.codes[0].string, BIRTH, "the page's code 1");
-}
-
-/// The first restore was scanned from a month that is too late; the next one, an hour later, reads
-/// code 1. Nothing older was ever scanned, so the birth stays and the rescan is offered.
-#[test]
-fn deep_read_earlier_start_than_the_held_scan_is_offered() {
-    use refugium_view::restore::scan_record::MemoryRecords;
-    let records = std::sync::Arc::new(MemoryRecords::default());
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check_in_may(None, &mut node, &sc);
-    m.set_scan_records(records.clone());
-    sc.clear();
-    m.set_month(LATE_MONTH.0, LATE_MONTH.1);
-    let mut s = 0;
-    run_first(&mut m, &mut node, &sc, || {
-        s = script_h(&sc, TIP, utc(2027, 4, 1)) - 144;
-        script_block(&sc, s);
-    });
-    assert!(m.missing_line(&node).is_some());
-
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-    m.set_scan_records(records);
-    sc.clear();
-    ws::listed(&sc);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, held_since(mt(s)));
-    observe(&sc, TIP, Some(&[]), Some(TIP - 144));
-    ws::watch(&mut m, &mut node, &sc);
-    let page = m.restored_page(&node).unwrap();
-    let told = m.missing_line(&node).is_some() || m.offer_note(&node).is_some();
-    assert!(
-        told,
-        "blocks 301,099 to {s} were never scanned, and nothing says so"
-    );
-    assert_eq!(page.codes[0].string, BIRTH, "the page's code 1");
-    let offer = m.step6(&node, Duration::ZERO);
-    assert_eq!(
-        offer.lines,
-        [format!(
-            "Bitcoin Core may have looked only from {} on. If money seems to be missing, scan again from 2026-12-14. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.",
-            &date_of(s)[..7]
-        )]
-    );
-    assert_eq!(offer.actions.len(), 1, "{:?}", offer.actions);
-    // Balance, Receive and Send name the same cause.
-    assert_eq!(
-        m.offer_note(&node).as_deref(),
-        Some(&*format!(
-            "Bitcoin Core may have looked only from {} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan.",
-            &date_of(s)[..7]
-        ))
-    );
-}
-
-/// The scan is known by the wallet, not by the node's address: a scan cut off while the node had
-/// another port or cookie file counts for nothing either. An end recorded here after it does.
-#[test]
-fn deep_read_cut_scan_at_another_port_never_rolls_the_birth() {
-    use refugium_view::restore::scan_record::{MemoryRecords, RecordKey, ScanRecords};
-    let own = |port: u16, cookie: &str| RecordKey {
-        port,
-        cookie_file: cookie.into(),
-        wallet: ws::N.to_owned(),
-    };
-    let here = own(38332, resolve().to_str().unwrap());
-    for (what, there) in [
-        ("another port", own(38399, resolve().to_str().unwrap())),
-        ("another cookie file", own(38332, "/elsewhere/.cookie")),
-    ] {
-        for ended_here in [None, Some(false), Some(true)] {
-            let records = std::sync::Arc::new(MemoryRecords::default());
-            // An end here before the cut scan does not answer it; one after it does.
-            if ended_here == Some(false) {
-                records.record(&here, ws::NOW);
-            }
-            records.pending(&there).unwrap();
-            if ended_here == Some(true) {
-                records.record(&here, ws::NOW);
-            }
-            let (mut node, sc) = node_at(TIP);
-            let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-            m.set_scan_records(records);
-            sc.clear();
-            watch_reopened(&mut m, &mut node, &sc, || {
-                observe(&sc, TIP, Some(&[]), Some(TIP - 144))
-            });
-            let counts = ended_here == Some(true);
-            assert_eq!(m.scanned(&node), counts, "{what}, {ended_here:?}");
-            let page = m.restored_page(&node).unwrap();
-            assert_eq!(
-                page.codes[0].string == BIRTH,
-                !counts,
-                "{what}, {ended_here:?}: {}",
-                page.codes[0].string
-            );
-        }
-    }
+    let start = run_at(&mut m, &mut node, &sc, TIP, &[]);
+    assert_eq!(start, Some(301_099 - 144));
 }
 
 /// A registered device counts for the seat and the key it was registered for: an entry with
@@ -2284,22 +1946,8 @@ fn deep_read_another_card_drops_the_opened_wallets_state() {
 /// (birth, name, devices) is there again, and a first Watch on another computer keeps the birth.
 #[test]
 fn deep_read_card_typed_back_brings_its_state_back() {
-    let scan = |m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore| {
-        sc.clear();
-        run_first_obs(
-            m,
-            node,
-            sc,
-            || {
-                script_h(sc, TIP, utc(2026, 12, 14));
-                script_block(sc, 301_099 - 144);
-            },
-            || observe(sc, 301_300, Some(&[]), None),
-        );
-    };
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-    scan(&mut m, &mut node, &sc);
+    let (mut node, sc, mut m) = read_at(Some(BIRTH), 301_300);
+    run_at(&mut m, &mut node, &sc, 301_300, &[]);
     let before = state(&m);
     assert_eq!(before["birth"]["name"], "Owner and Heir");
 
@@ -2316,8 +1964,8 @@ fn deep_read_card_typed_back_brings_its_state_back() {
     assert_eq!(r.left_name(), Some("Owner and Heir"));
     r.edit_card(&card);
     let back = (r.left_name().map(str::to_owned), r.wallet_state_record());
-    ws::check(&mut r, &mut node, &sc);
-    scan(&mut r, &mut node, &sc);
+    check_tip(&mut r, &mut node, &sc, 301_300);
+    run_at(&mut r, &mut node, &sc, 301_300, &[]);
     assert_eq!(state(&r)["birth"], before["birth"], "after the next Watch");
     assert_eq!(back, (None, m.wallet_state_record()), "before it");
 }
@@ -2326,19 +1974,8 @@ fn deep_read_card_typed_back_brings_its_state_back() {
 /// opened wallet's own, and its state comes back as it does when the card is typed.
 #[test]
 fn card_scanned_back_brings_its_state_back() {
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-    sc.clear();
-    run_first_obs(
-        &mut m,
-        &mut node,
-        &sc,
-        || {
-            script_h(&sc, TIP, utc(2026, 12, 14));
-            script_block(&sc, 301_099 - 144);
-        },
-        || observe(&sc, 301_300, Some(&[]), None),
-    );
+    let (mut node, sc, mut m) = read_at(Some(BIRTH), 301_300);
+    run_at(&mut m, &mut node, &sc, 301_300, &[]);
     let (node, _sc, mut r) = reopen(&m);
     r.edit_card("");
     assert_eq!(r.left_name(), Some("Owner and Heir"));
@@ -2352,66 +1989,6 @@ fn card_scanned_back_brings_its_state_back() {
     assert_eq!(r.wallet_state_record(), m.wallet_state_record());
 }
 
-/// A wallet's file from one computer, opened on another whose Bitcoin Core holds the same wallet
-/// from a later time only: the start the file knows is the first computer's. An empty list there
-/// says nothing of the blocks before, so the birth stays, and the offer tells from when it looked.
-#[test]
-fn deep_read_state_of_another_computer_never_rolls_the_birth() {
-    let (_, _, m) = rolled();
-    let born = state(&m)["birth"].clone();
-    let started = state(&m)["scan_from"].clone();
-    assert!(started.is_u64(), "{started}");
-    let (mut node, sc, mut r) = reopen(&m);
-    ws::listed(&sc);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, held_since(mt(320_000)));
-    script_block(&sc, 300_000);
-    observe(&sc, TIP, Some(&[]), Some(TIP - 144));
-    ws::watch(&mut r, &mut node, &sc);
-    assert_eq!(state(&r)["birth"], born, "started {started}");
-    assert!(r.offer_note(&node).is_some());
-}
-
-/// A created wallet's file names no scan start, only its birth: on the computer whose scan began at
-/// that birth the offer is not raised and an empty list rolls the birth; on a computer whose Bitcoin
-/// Core took the wallet later, neither.
-#[test]
-fn deep_read_created_wallet_is_late_only_where_core_took_it_late() {
-    let approval = json!({
-        "network": "signet", "height": 301_234, "tip_source": "node",
-        "median_time": mt(301_234),
-    });
-    let record =
-        refugium_view::create::a8::wallet_state_record(&approval, "Owner and Heir", ws::NOW)
-            .unwrap();
-    for (since, own) in [(mt(301_234) - 86_400, true), (mt(320_000), false)] {
-        let (mut node, sc) = node_at(TIP);
-        let mut draft = read_and_check(None, &mut node, &sc).to_draft();
-        draft.retain(|r| r.kind != KIND_WALLET_STATE);
-        draft.push(refugium_view::saveload::format::Record {
-            kind: KIND_WALLET_STATE,
-            tier: 2,
-            data: record.clone(),
-        });
-        let mut m = RestoreModel::new();
-        assert!(m.from_setup(&draft));
-        ws::check(&mut m, &mut node, &sc);
-        sc.clear();
-        ws::listed(&sc);
-        sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-        sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-        sc.reply(Method::ListDescriptors, held_since(since));
-        script_block(&sc, 301_234);
-        if own {
-            observe(&sc, 311_000, Some(&[]), Some(310_856));
-        }
-        ws::watch(&mut m, &mut node, &sc);
-        let birth = state(&m)["birth"]["height"].clone();
-        assert_eq!(birth, json!(if own { 310_856 } else { 301_234 }), "{since}");
-    }
-}
-
 /// A node still behind the block the wallet's first scan started at: the run asks it for no block
 /// it does not have, and it still watches.
 #[test]
@@ -2421,26 +1998,22 @@ fn deep_read_a_start_above_the_nodes_tip_asks_for_no_block() {
     let (mut node, sc) = node_at(200_000);
     let mut r = RestoreModel::new();
     assert!(r.from_setup(&m.to_draft()));
-    ws::check_at(
-        &mut r,
-        &mut node,
-        &sc,
-        &refugium_view::restore::RealApi,
-        200_000,
-    );
-    sc.clear();
-    ws::listed(&sc);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, held_since(mt(190_000)));
-    let before = sc.calls().len();
-    ws::watch(&mut r, &mut node, &sc);
+    check_tip(&mut r, &mut node, &sc, 200_000);
+    run_at(&mut r, &mut node, &sc, 200_000, &[]);
     assert_eq!(state(&r)["birth"], born);
+    let asked = |e: &Event| match e {
+        Event::Call {
+            method: Method::GetBlockHash,
+            params,
+            ..
+        } => params[0].as_u64(),
+        _ => None,
+    };
+    let highest = sc.events().iter().filter_map(asked).max();
     assert!(
-        !sc.calls()[before..].contains(&Method::GetBlockHash),
-        "a block the node lacks was asked for"
+        highest <= Some(200_000),
+        "a block the node lacks: {highest:?}"
     );
-    assert!(r.offer_note(&node).is_some());
 }
 
 /// A wallet's file that knows no code 1. Its card is cleared, another wallet's code 1 and card are
@@ -2450,7 +2023,7 @@ fn card_scanned_back_takes_no_other_wallets_code_1() {
     // Another wallet's card over the same two keys (scan_public_kit.rs, `OTHER_CARD`).
     const OTHER: &str =
         "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
-    let (_, _, m) = late_first_scan();
+    let (_, _, m) = late_first_scan(None);
     assert_eq!(state(&m)["birth"], Value::Null);
     let (node, _sc, mut r) = reopen(&m);
     r.edit_card("");
@@ -2514,7 +2087,7 @@ fn empty_fields(opened: bool) -> (Node, ScriptedCore, RestoreModel) {
         let (node, sc) = node_at(TIP);
         return (node, sc, RestoreModel::new());
     }
-    let (_, _, file) = late_first_scan();
+    let (_, _, file) = late_first_scan(None);
     assert_eq!(state(&file)["birth"], Value::Null);
     let (node, sc, mut m) = reopen(&file);
     m.edit_card("");
@@ -2642,19 +2215,8 @@ fn a_code_1_goes_with_both_strings_of_its_card() {
 /// its own wins.
 #[test]
 fn a_state_with_a_code_1_keeps_it_over_one_offered() {
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
-    sc.clear();
-    run_first_obs(
-        &mut m,
-        &mut node,
-        &sc,
-        || {
-            script_h(&sc, TIP, utc(2026, 12, 14));
-            script_block(&sc, 301_099 - 144);
-        },
-        || observe(&sc, 301_300, Some(&[]), None),
-    );
+    let (mut node, sc, mut m) = read_at(Some(BIRTH), 301_300);
+    run_at(&mut m, &mut node, &sc, 301_300, &[]);
     let (node, _sc, mut r) = reopen(&m);
     let own = r.birth_code().map(str::to_owned);
     assert!(own.is_some());
@@ -2738,7 +2300,7 @@ fn walk_a_code_1_is_never_held_beside_another_card() {
         });
         refugium_view::create::a8::wallet_state_record(&approval, name, ws::NOW).unwrap()
     };
-    let unborn = late_first_scan().2.wallet_state_record().unwrap();
+    let unborn = late_first_scan(None).2.wallet_state_record().unwrap();
     let file = |w: usize, data: Vec<u8>| -> Vec<Record> {
         let mut m = RestoreModel::new();
         m.edit_card(CARDS[w]);
@@ -2860,162 +2422,63 @@ fn walk_a_code_1_is_never_held_beside_another_card() {
     assert!(brought_back > 20, "{brought_back}");
 }
 
-/// Press Watch again, with what stands in step 4, on a wallet whose descriptors Core took at block
-/// `since`; `asked` is the block whose median time the run reads. Gives step 6's lines.
-fn watch_held(
-    m: &mut RestoreModel,
-    node: &mut Node,
-    sc: &ScriptedCore,
-    since: u64,
-    asked: u64,
-) -> Vec<String> {
-    sc.clear();
-    ws::listed(sc);
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-    sc.reply(Method::ListDescriptors, held_since(mt(since)));
-    script_block(sc, asked);
-    observe(sc, TIP, Some(&[]), Some(TIP - 144));
-    ws::watch(m, node, sc);
-    m.step6(node, Duration::ZERO).lines
-}
-
-/// The offer and the offer note after an import at block `since` that began later than the typed
-/// month's start, `from`.
-fn looked_only_from(since: u64, from: &str) -> (String, String) {
-    let month = date_of(since)[..7].to_owned();
-    (
-        format!(
-            "Bitcoin Core may have looked only from {month} on. If money seems to be missing, scan again from {from}. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one."
-        ),
-        format!(
-            "Bitcoin Core may have looked only from {month} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan."
-        ),
-    )
-}
-
-/// Spec row E34: after a scan from the floor, an earlier month typed into the same sitting (no
-/// Close) is not covered by that scan: Watch offers the rescan, and the rescan is of the whole
-/// chain. The same after Close, which forgets the held scan.
+/// A request before the floor rereads from the requested month, including after a reopen.
 #[test]
-fn moh_earlier_month_after_a_floor_scan_is_offered() {
-    let (offer, note) = looked_only_from(300_000, "2026-08");
+fn moh_earlier_month_after_a_floor_scan_is_read() {
     for close in [false, true] {
-        let (mut node, sc, mut m) =
-            first_scan(None, |sc| observe(sc, TIP, Some(&[]), Some(TIP - 144)));
-        assert_eq!(state(&m)["scan_from"], json!(300_000));
-        assert_eq!(m.offer_note(&node), None);
-        let birth = state(&m)["birth"].clone();
+        let (mut node, sc, mut m) = first_scan(TIP, &[]);
         if close {
             m.clear();
             m.open(&node);
-            for s in [
-                CARD,
-                parts(PLATE0)[0],
-                parts(PLATE0)[1],
-                parts(PLATE1)[0],
-                parts(PLATE1)[1],
-                SC0,
-                SC1,
-            ] {
-                m.scan_public_records(&node, s).unwrap();
-            }
-            ws::check(&mut m, &mut node, &sc);
+            m = read_and_check(None, &mut node, &sc);
         }
         m.set_month(9, "2026");
-        let lines = watch_held(&mut m, &mut node, &sc, 300_000, 300_000);
-        assert_eq!(lines, std::slice::from_ref(&offer), "close = {close}");
-        assert_eq!(
-            m.offer_note(&node).as_deref(),
-            Some(&*note),
-            "close = {close}"
-        );
-        if !close {
-            assert_eq!(state(&m)["birth"], birth, "the birth does not roll");
-            sc.clear();
-            ws::listed(&sc);
-            ws::items_4_5(&sc, &ws::desc_texts(&ws::descriptors()));
-            sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-            sc.reply(Method::RescanBlockchain, ws::rescan_ok());
-            sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
-            observe(&sc, TIP, Some(&[]), Some(TIP - 144));
-            let mut core = sc.clone();
-            m.rescan(&mut node, &mut core, &ws::CLOCK, Duration::ZERO)
-                .unwrap();
-            let passes: Vec<Vec<Value>> = sc
-                .events()
-                .into_iter()
-                .filter_map(|e| match e {
-                    Event::Call {
-                        method: Method::RescanBlockchain,
-                        params,
-                        ..
-                    } => Some(params),
-                    _ => None,
-                })
-                .collect();
-            assert_eq!(passes.last(), Some(&Vec::new()), "from the first block");
-        }
+        let start = h_at(TIP, utc(2026, 8, 1)) - 144;
+        assert!(start < 300_000);
+        assert_eq!(run_at(&mut m, &mut node, &sc, TIP, &[]), Some(start));
     }
 }
 
-/// "Scan again from block 300,000" is a scan from the floor too: a month before the floor, typed
-/// after it, is offered the rescan.
 #[test]
-fn moh_earlier_month_after_scan_again_from_the_floor_is_offered() {
+fn moh_earlier_month_after_scan_again_from_the_floor_is_read() {
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check_in_may(None, &mut node, &sc);
-    sc.clear();
     m.set_month(LATE_MONTH.0, LATE_MONTH.1);
-    let mut s = 0;
-    run_first(&mut m, &mut node, &sc, || {
-        s = script_h(&sc, TIP, utc(2027, 4, 1)) - 144;
-        script_block(&sc, s);
-    });
-    scan_again_run(&mut m, &mut node, &sc, false, || {
-        observe(&sc, TIP, Some(&[]), Some(TIP - 144))
-    });
-    assert_eq!(state(&m)["missing"], json!("rescanned"));
+    run_at(&mut m, &mut node, &sc, TIP, &[]);
+    assert_eq!(
+        scan_again_at(&mut m, &mut node, &sc, TIP, &[]),
+        Some(300_000)
+    );
     m.set_month(9, "2026");
-    let (offer, note) = looked_only_from(s, "2026-08");
-    let lines = watch_held(&mut m, &mut node, &sc, s, 300_000);
-    assert_eq!(lines, [offer]);
-    assert_eq!(m.offer_note(&node).as_deref(), Some(&*note));
+    assert_eq!(
+        run_at(&mut m, &mut node, &sc, TIP, &[]),
+        Some(h_at(TIP, utc(2026, 8, 1)) - 144)
+    );
 }
 
-/// A month that the held scan covers draws no offer: after a floor scan, nothing typed (the floor
-/// again) or a month after the floor; after a scan from a month, the same month or a later one.
 #[test]
-fn moh_a_month_the_held_scan_covers_is_not_offered() {
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check_in_may(None, &mut node, &sc);
-    sc.clear();
-    run_first_obs(
-        &mut m,
-        &mut node,
-        &sc,
-        || script_block(&sc, 300_000),
-        || observe(&sc, TIP, Some(&[]), Some(TIP - 144)),
-    );
-    watch_held(&mut m, &mut node, &sc, 300_000, 300_000);
-    assert_eq!(m.offer_note(&node), None, "the floor again");
-    m.set_month(3, "2027");
-    watch_held(&mut m, &mut node, &sc, 300_000, 300_000);
-    assert_eq!(m.offer_note(&node), None, "a month after the floor");
-
-    let (mut node, sc) = node_at(TIP);
-    let mut m = read_and_check_in_may(None, &mut node, &sc);
-    sc.clear();
-    m.set_month(3, "2027");
-    let mut s = 0;
-    run_first(&mut m, &mut node, &sc, || {
-        s = script_h(&sc, TIP, utc(2027, 2, 1)) - 144;
-        script_block(&sc, s);
-    });
-    for month in [3, LATE_MONTH.0] {
-        m.set_month(month, "2027");
-        watch_held(&mut m, &mut node, &sc, s, s);
-        assert_eq!(m.offer_note(&node), None, "month {month}");
-        assert!(m.missing_line(&node).is_some(), "month {month}");
+fn moh_a_month_the_held_scan_covers_does_not_restart() {
+    for initial in [0, 3] {
+        let (mut node, sc) = node_at(TIP);
+        let mut m = read_and_check_in_may(None, &mut node, &sc);
+        if initial != 0 {
+            m.set_month(initial, "2027");
+        }
+        let start = run_at(&mut m, &mut node, &sc, TIP, &[]).unwrap();
+        assert_eq!(
+            start,
+            if initial == 0 {
+                300_000
+            } else {
+                h_at(TIP, utc(2027, 2, 1)) - 144
+            }
+        );
+        for month in [initial, 5] {
+            if month != 0 {
+                m.set_month(month, "2027");
+            }
+            assert_eq!(run_at(&mut m, &mut node, &sc, TIP, &[]), None);
+            assert_eq!(m.missing_line(&node).is_some(), initial != 0);
+        }
     }
 }

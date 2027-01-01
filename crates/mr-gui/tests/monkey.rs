@@ -97,8 +97,6 @@ const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
 /// A real BIP 174 PSBT in base64 (the Build fixtures' `PSBT_B64` in send_behaviour.rs), for typing.
 const PSBT_B64: &str = "cHNidP8BAKYCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8C8EkCAAAAAAAWABR1HnboGZGW1FSUHEXRs6Mj8UM71sPCAAAAAAAAIgAgpMcYZalRKauJhPpLbA0NmRD7iQtGQZ+qf4rWydQG770AAAAAAAEBK/BJAgAAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAQErUMMAAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAA==";
 const TIP_TIME: u64 = 1_790_985_704;
-const N: &str = "watch-52f7710e";
-const DESCRIPTORS: usize = 34;
 
 /// Published BIP-39 test vectors (the all-zero, all-ones and "legal winner"
 /// entropies of the reference list; not wallets).
@@ -417,7 +415,7 @@ fn valid_values() -> Vec<String> {
         "38332".into(),
         "Ann".into(),
         "0.00100000".into(),
-        N.into(),
+        "watch-52f7710e".into(),
     ];
     v.extend(BIP39.iter().map(|s| s.to_string()));
     v.extend(
@@ -955,80 +953,13 @@ fn tip() -> serde_json::Value {
     })
 }
 
-fn usable(txcount: u64) -> serde_json::Value {
-    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount })
-}
-
-/// The restore set's first receive address (needs mr's stack size).
-fn member00_address() -> String {
-    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
-    std::thread::Builder::new()
-        .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(|| {
-            let req = ExportRequest {
-                card: vec![CARD.to_owned()],
-                keys: KeyRequest {
-                    keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
-                    ..Default::default()
-                },
-                seat_checks: SeatCheckRequest {
-                    seat_check: vec![
-                        mr_codec::seatcheck::parse(SC0).unwrap(),
-                        mr_codec::seatcheck::parse(SC1).unwrap(),
-                    ],
-                },
-                height: Some(324_700),
-                time: Some(TIP_TIME as u32),
-                ..Default::default()
-            };
-            let mut io = ScriptedIo::new("");
-            let d = mr_codec::api::export(req, Network::Signet, &mut io)
-                .result
-                .unwrap()
-                .1;
-            mr_codec::export::addresses(&d[0].descriptor, [0, 0], Network::Signet).unwrap()[0]
-                .clone()
-        })
-        .unwrap()
-        .join()
-        .unwrap()
-}
-
-/// A Connect that gives Synced; a Check; a run that imports to Watching; a
+/// A Connect that gives Synced; a Check; a run that reads an empty chain; a
 /// Balance read; a Receive read (the scripted node of a Restore to Balance).
-fn script(a0: &str) -> ScriptedCore {
+fn script() -> ScriptedCore {
     let sc = ScriptedCore::new().synced(now());
     sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array(
-            (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect(),
-        ),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply_text(Method::ListUnspent, "[]");
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([a0]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    common::empty_chain(&sc);
+    common::jobs(&sc, 2);
     sc
 }
 
@@ -1121,8 +1052,7 @@ impl Real {
     /// and in prepared state `prepared`.
     fn new(prepared: u64) -> Real {
         i_slint_backend_testing::init_integration_test_with_mock_time();
-        let a0 = member00_address();
-        let sc = script(&a0);
+        let sc = script();
         let app = AppWindow::new().unwrap();
         common::quiet_settings();
         app.window()

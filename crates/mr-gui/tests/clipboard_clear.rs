@@ -8,7 +8,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use mr_gui::clipboard::Clipboard;
+use mr_gui::round_fields;
 use mr_gui::round_timers::{CLIPBOARD_CLEAR, ClipboardClear};
+use mr_gui::ui::{AppWindow, RoundBridge};
+use slint::ComponentHandle;
 
 /// A clipboard that holds one text and counts clears.
 #[derive(Clone, Default)]
@@ -71,6 +74,57 @@ fn rw_clipboard_clear_branch_untested_same_or_empty_is_cleared() {
         1,
         "an empty clipboard is cleared too"
     );
+}
+
+/// NT 4.8: at the end of the app the clipboard loses the text a "Copy" button put there, and no
+/// other.
+#[test]
+fn nt_clipboard_cleared_at_end() {
+    i_slint_backend_testing::init_integration_test_with_mock_time();
+    // Nothing copied: nothing is touched.
+    round_fields::clear_last_copy();
+    let app = AppWindow::new().unwrap();
+    let clip = Held::default();
+    round_fields::install(&app, Rc::new(clip.clone()));
+    let b = app.global::<RoundBridge>();
+    clip.set_text("the holder's");
+    round_fields::clear_last_copy();
+    assert_eq!(clip.text().as_deref(), Some("the holder's"));
+    assert_eq!(*clip.clears.borrow(), 0);
+    // Both kinds of "Copy".
+    for excluded in [false, true] {
+        let copy = |t: &str| {
+            if excluded {
+                b.invoke_copy_excluded(t.into());
+            } else {
+                b.invoke_copy(t.into());
+            }
+        };
+        *clip.clears.borrow_mut() = 0;
+        copy("the policy");
+        assert_eq!(clip.text().as_deref(), Some("the policy"));
+        round_fields::clear_last_copy();
+        assert_eq!(clip.text(), None, "excluded: {excluded}");
+        assert_eq!(*clip.clears.borrow(), 1);
+        // Another text put there in between stays.
+        copy("the policy");
+        clip.set_text("the holder's");
+        round_fields::clear_last_copy();
+        assert_eq!(clip.text().as_deref(), Some("the holder's"));
+        // The value was taken: a second end does nothing, whatever the clipboard holds.
+        clip.set_text("the policy");
+        round_fields::clear_last_copy();
+        assert_eq!(clip.text().as_deref(), Some("the policy"));
+        assert_eq!(*clip.clears.borrow(), 1);
+    }
+    // The program calls it when its window has closed, whatever the end was.
+    let child = include_str!("../src/child.rs");
+    let at = |line: &str| child.find(line).unwrap_or_else(|| panic!("{line}"));
+    let (run, clear) = (
+        at("let ended = app.run();"),
+        at("crate::round_fields::clear_last_copy();"),
+    );
+    assert!(run < clear && clear < at("match ended {"));
 }
 
 fn mock(d: Duration) {

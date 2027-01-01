@@ -32,9 +32,6 @@ const PLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv
 const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 const TIP_TIME: u64 = 1_790_985_704;
-const N: &str = "watch-52f7710e";
-/// The restore set's export at the scripted tip: mr 922027fe gives 34.
-const DESCRIPTORS: usize = 34;
 
 fn now() -> u64 {
     SystemClock.now()
@@ -45,11 +42,6 @@ fn tip() -> serde_json::Value {
         "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
         "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
     })
-}
-
-fn usable(txcount: u64) -> serde_json::Value {
-    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount })
 }
 
 /// The restore set's first exported descriptor (member (0, 0)'s receive
@@ -88,42 +80,13 @@ fn member00_address() -> String {
         .unwrap()
 }
 
-/// A Connect that gives Synced; a Check; a run that imports to Watching; a
-/// Balance read; a Receive read that finds index 0 unused at `a0`.
-fn script(a0: &str) -> ScriptedCore {
+/// A Connect that gives Synced; a Check; a run that reads an empty chain; a
+/// Balance read; a Receive read that finds index 0 unused.
+fn script() -> ScriptedCore {
     let sc = ScriptedCore::new().synced(now());
     sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array(
-            (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect(),
-        ),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
-    // Balance read.
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply_text(Method::ListUnspent, "[]");
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
-    // Receive read.
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([a0]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    common::empty_chain(&sc);
+    common::jobs(&sc, 2);
     sc
 }
 
@@ -208,7 +171,7 @@ fn fill_restore_set(b: &RestoreBridge) {
 fn receive_copy_clipboard_rule() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     let a0 = member00_address();
-    let sc = script(&a0);
+    let sc = script();
     crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
@@ -280,7 +243,7 @@ pub(crate) fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow,
     use crate::w2_receive_warns_screen as w2;
     let a0 = w2::member00_address_at(0);
     let a1 = w2::member00_address_at(1);
-    let sc = w2::script_receive(&[(a0.clone(), "0.00100000"), (a1.clone(), "0.00000000")]);
+    let sc = w2::script_receive_paid_zero();
     let (app, _) = w2::receive_with(w2::CARD, None, walk, sc);
     pump_until(&app, "Balance's read", |a| {
         idle(a) && has_label(a, "Confirmed")
@@ -296,9 +259,7 @@ pub(crate) fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow,
 /// The Balance screen of a saved Create item with the kits record `status`, after its read.
 pub(crate) fn balance_with_status(status: Vec<u8>) -> AppWindow {
     use crate::w2_receive_warns_screen as w2;
-    let a0 = w2::member00_address_at(0);
-    let a1 = w2::member00_address_at(1);
-    let sc = w2::script_receive(&[(a0, "0.00100000"), (a1, "0.00000000")]);
+    let sc = w2::script_receive_paid_zero();
     let (app, _) = w2::receive_with_status(w2::CARD, None, None, Some(status), sc);
     pump_until(&app, "Balance's read", |a| {
         idle(a) && has_label(a, "Confirmed")
@@ -347,14 +308,11 @@ fn rw2_receive_unreadable_walk_fails_closed() {
 }
 
 /// The address API of a wallet whose deposit epoch is 1: mr answers epoch 1 as the first
-/// receivable one and hands out a fixed address at index 0 and another at index 1.
-pub(crate) struct EpochOne;
+/// receivable one and hands out these addresses at index 0 and at index 1.
+pub(crate) struct EpochOne(pub(crate) [String; 2]);
 
 /// A chain height at which the restore set exports its epoch 1 wallets.
 pub(crate) const HEIGHT: u32 = 1_260_001;
-
-pub(crate) const EPOCH_ONE_ADDRESS_0: &str = "tb1qrw2epochonefixtureaddress0000000000000";
-pub(crate) const EPOCH_ONE_ADDRESS_1: &str = "tb1qrw2epochonefixtureaddress1111111111111";
 
 impl refugium_view::balance::AddressApi for EpochOne {
     fn address(
@@ -367,14 +325,15 @@ impl refugium_view::balance::AddressApi for EpochOne {
             report: mr_codec::api::Report::default(),
             result: Ok((
                 0,
-                Some(
-                    if req.index == 0 {
-                        EPOCH_ONE_ADDRESS_0
-                    } else {
-                        EPOCH_ONE_ADDRESS_1
-                    }
-                    .to_owned(),
-                ),
+                Some(if req.epoch == 1 {
+                    self.0[usize::from(req.index != 0)].clone()
+                } else {
+                    crate::w2_receive_warns_screen::restore_address(
+                        HEIGHT,
+                        req.epoch as u32,
+                        req.index,
+                    )
+                }),
             )),
         }
     }
@@ -401,16 +360,10 @@ fn rw2_receive_asks_the_limit_at_the_wallet_epoch() {
     assert!(walk.answer_fp('A', true).is_none());
     assert!(walk.answer_addr('A', 0, true).is_some());
     assert!(walk.limit_lifted(0));
-    let n = w2::descriptors_at(HEIGHT);
-    let sc = w2::script_receive_at(
-        u64::from(HEIGHT),
-        n,
-        &[
-            (EPOCH_ONE_ADDRESS_0.to_owned(), "0.00100000"),
-            (EPOCH_ONE_ADDRESS_1.to_owned(), "0.00000000"),
-        ],
-    );
-    mr_gui::balance_round::set_test_api(Some(std::sync::Arc::new(EpochOne)));
+    let given = [0, 1].map(|i| w2::restore_address(HEIGHT, 1, i));
+    let sc = w2::script_receive_at(HEIGHT, Some(&given[0]));
+    let api = EpochOne(given.clone());
+    mr_gui::balance_round::set_test_api(Some(std::sync::Arc::new(api)));
     let (app, _) = w2::receive_with(w2::CARD, None, Some(common::walk_bytes(&walk)), sc);
     mr_gui::balance_round::set_test_api(None);
     pump_until(&app, "Balance's read", |a| {
@@ -426,10 +379,10 @@ fn rw2_receive_asks_the_limit_at_the_wallet_epoch() {
         .unwrap();
     row.invoke_accessible_default_action();
     pump_until(&app, "Receive's read", |a| {
-        idle(a) && (has_label(a, EPOCH_ONE_ADDRESS_0) || has_label(a, EPOCH_ONE_ADDRESS_1))
+        idle(a) && given.iter().any(|g| has_label(a, g))
     });
     assert!(
-        has_label(&app, EPOCH_ONE_ADDRESS_1),
+        has_label(&app, &given[1]),
         "index 1 is offered once the walk's limit lifts"
     );
     assert!(

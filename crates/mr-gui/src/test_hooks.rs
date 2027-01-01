@@ -165,10 +165,12 @@ mod restore_set {
 
     use std::cell::Cell;
     use std::rc::Rc;
+    use std::sync::Arc;
 
     use refugium_node::core::Method;
-    use refugium_node::fake::ScriptedCore;
+    use refugium_node::fake::{FakeChain, ScriptedCore};
     use refugium_node::node::{Clock, SystemClock};
+    use refugium_view::local::fake::paid;
     use slint::ComponentHandle;
 
     use crate::diagnostics::to_stderr;
@@ -186,13 +188,11 @@ mod restore_set {
     const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
     const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
     const TIP_TIME: u64 = 1_790_985_704;
-    const N: &str = "watch-52f7710e";
     const PREFIX: &str = "scripted-core-restore-set";
 
     /// The restore set's export at the scripted tip: member (0, 0)'s
-    /// receive and change descriptors and the number of descriptors, from
-    /// mr, on a thread with mr's stack.
-    fn export() -> Option<(String, String, usize)> {
+    /// receive and change descriptors, from mr, on a thread with mr's stack.
+    fn export() -> Option<(String, String)> {
         std::thread::Builder::new()
             .stack_size(mr_codec::par::STACK_BYTES)
             .spawn(|| {
@@ -220,100 +220,43 @@ mod restore_set {
                     .result
                     .ok()?
                     .1;
-                Some((
-                    d.first()?.descriptor.clone(),
-                    d.get(1)?.descriptor.clone(),
-                    d.len(),
-                ))
+                Some((d.first()?.descriptor.clone(), d.get(1)?.descriptor.clone()))
             })
             .ok()?
             .join()
             .ok()?
     }
 
-    fn json_str(s: &str) -> String {
-        format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
-    }
-
-    /// A scripted Core: a Connect that gives Synced, a Check's tip, a run
-    /// that imports every descriptor into a loaded N, and a Balance read
-    /// that finds 0.00150000 sBTC on member (0, 0)'s receive chain and
-    /// 0.00050000 on its change chain.
+    /// A scripted Core: a Connect that gives Synced, a Check's tip, and a run and a Balance read of
+    /// a chain that holds 0.00150000 sBTC on member (0, 0)'s receive descriptor and 0.00050000 on
+    /// its change descriptor.
     pub(super) fn factory() -> NodeFactory {
         let now = SystemClock.now();
         let sc = ScriptedCore::new().synced(now);
         let tip = format!(
             "{{\"chain\": \"signet\", \"blocks\": 324700, \"headers\": 324700, \"time\": {now}, \
-             \"mediantime\": {TIP_TIME}, \"initialblockdownload\": false, \"pruned\": false}}"
+             \"mediantime\": {TIP_TIME}, \"initialblockdownload\": false, \"pruned\": false, \
+             \"bestblockhash\": \"{:064x}\"}}",
+            324_700
         );
-        let usable = format!(
-            "{{\"walletname\": \"{N}\", \"private_keys_enabled\": false, \"descriptors\": true, \
-             \"scanning\": false, \"txcount\": 0}}"
-        );
-        let (receive, change, count) = export().unwrap_or_default();
-        sc.reply_text(Method::GetBlockchainInfo, &tip);
-        sc.reply_text(Method::ListWallets, &format!("[\"{N}\"]"));
-        sc.reply_text(Method::GetWalletInfo, &usable);
-        sc.reply_text(Method::GetWalletInfo, &usable);
-        sc.reply_text(
-            Method::ListDescriptors,
-            &format!("{{\"wallet_name\": \"{N}\", \"descriptors\": []}}"),
-        );
-        // MOH R4: the first import starts at the signet floor: the block asked for its time.
-        sc.reply_text(Method::GetBlockHash, &format!("\"{:064x}\"", 300_000));
-        sc.reply_text(
-            Method::GetBlockHeader,
-            &format!(
-                "{{\"height\": 300000, \"mediantime\": {}}}",
-                TIP_TIME - 24_700 * 600
-            ),
-        );
-        sc.reply_text(Method::GetWalletInfo, &usable);
-        let imported = vec!["{\"success\": true}"; count].join(", ");
-        sc.reply_text(Method::ImportDescriptors, &format!("[{imported}]"));
-        sc.reply_text(Method::GetWalletInfo, &usable);
-        // MOH 5.3: the birth observation at the end of a floor-start scan.
-        sc.reply_text(
-            Method::GetBlockchainInfo,
-            &tip.replace('}', ", \"signet_challenge\": \"512103ad\"}"),
-        );
-        sc.reply_text(
-            Method::ListSinceBlock,
-            &format!(
-                "{{\"transactions\": [], \"removed\": [], \"lastblock\": \"{:064x}\"}}",
-                324_700
-            ),
-        );
-        sc.reply_text(Method::GetBlockHash, &format!("\"{:064x}\"", 324_556));
-        sc.reply_text(
-            Method::GetBlockHeader,
-            &format!(
-                "{{\"height\": 324556, \"mediantime\": {}}}",
-                TIP_TIME - 144 * 600
-            ),
-        );
-        let utxo = |n: u64, amount: &str, parent: &str| {
-            format!(
-                "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-                 \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-                 \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-                json_str(parent)
-            )
-        };
-        sc.reply_text(Method::GetBlockchainInfo, &tip);
-        sc.reply_text(Method::GetWalletInfo, &usable);
-        sc.reply_text(
-            Method::ListUnspent,
-            &format!(
-                "[{}, {}]",
-                utxo(1, "0.00150000", &receive),
-                utxo(2, "0.00050000", &change)
-            ),
-        );
-        sc.reply_text(
-            Method::GetBalances,
-            "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-        );
+        let (receive, change) = export().unwrap_or_default();
+        // A Check's tip; then the run's three: before and after the blocks, and the birth
+        // observation's; then the Balance read's three. The rest is answered from the chain.
+        for _ in 0..7 {
+            sc.reply_text(Method::GetBlockchainInfo, &tip);
+        }
+        sc.chain(FakeChain {
+            tip: 324_700,
+            fork: None,
+            time: TIP_TIME,
+            events: vec![
+                paid(1, "0.00150000", &receive, 0, Some(324_699)),
+                paid(2, "0.00050000", &change, 0, Some(324_699)),
+            ],
+            derive: Arc::new(|text, i| {
+                refugium_view::local::address_of(text, i).unwrap_or_default()
+            }),
+        });
         Box::new(sc.factory())
     }
 

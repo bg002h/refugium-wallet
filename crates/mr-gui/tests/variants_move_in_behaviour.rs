@@ -21,6 +21,7 @@ use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, SystemClock};
 use refugium_view::balance::FirstEpoch;
 use refugium_view::fixtures;
+use refugium_view::local::fake::paid;
 use serde_json::json;
 use slint::ComponentHandle;
 
@@ -118,13 +119,6 @@ const RPLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgd
 const RPLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
-const RN: &str = "watch-52f7710e";
-
-fn r_usable() -> serde_json::Value {
-    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
 
 /// The restore set's export, as the real `api::export` lists it.
 fn real_export() -> Vec<mr_codec::api::WatchDescriptor> {
@@ -257,44 +251,6 @@ fn restore_step5(sc: &ScriptedCore) -> AppWindow {
     app
 }
 
-fn listed() -> Vec<serde_json::Value> {
-    variant_descs(real_export())
-        .into_iter()
-        .map(|w| json!({ "desc": w.descriptor }))
-        .collect()
-}
-
-/// One Balance read: 0.35 confirmed on wallet (0, 0) and 0.02 confirmed on variant (0, 0, 1).
-fn script_read(sc: &ScriptedCore) {
-    let descs = variant_descs(real_export());
-    let v = descs
-        .iter()
-        .position(|w| !w.change && w.label.starts_with("member (0, 1) "))
-        .unwrap();
-    let utxo = |n: u64, amount: &str, parent: &str, conf: u64| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": {conf}, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.35000000", &descs[0].descriptor, 10),
-            utxo(2, "0.02000000", &descs[v].descriptor, 2)
-        ),
-    );
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.37000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
-}
-
 fn stub_cells(app: &AppWindow) -> Vec<(String, ElementHandle)> {
     let mut v: Vec<(String, ElementHandle)> =
         ElementHandle::find_by_element_type_name(app, "GridCell")
@@ -323,7 +279,8 @@ fn open_first_wallet(app: &AppWindow) {
     assert_eq!(route(app), Route::Wallet);
 }
 
-/// The dashboard of the card with a variant holding coins, then wallet (0, 0) opened.
+/// The dashboard of the card, 0.35 confirmed in wallet (0, 0) and 0.02 confirmed in variant
+/// (0, 0, 1); then wallet (0, 0) opened.
 fn variant_wallet() -> AppWindow {
     variant_wallet_with(FirstEpoch::Epoch(0), FirstEpoch::Epoch(0))
 }
@@ -331,13 +288,28 @@ fn variant_wallet() -> AppWindow {
 /// As [`variant_wallet`], with the card's d(k) and o(k) given.
 fn variant_wallet_with(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
     let sc = script();
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": listed() }),
-    );
+    let descs = variant_descs(real_export());
+    let v = descs
+        .iter()
+        .position(|w| !w.change && w.label.starts_with("member (0, 1) "))
+        .unwrap();
+    sc.chain(common::chain_with(vec![
+        paid(
+            1,
+            "0.35000000",
+            &descs[0].descriptor,
+            3,
+            Some(common::TIP - 9),
+        ),
+        paid(
+            2,
+            "0.02000000",
+            &descs[v].descriptor,
+            3,
+            Some(common::TIP - 1),
+        ),
+    ]));
+    common::jobs(&sc, 1);
     mr_gui::restore_round::set_test_api(Some(Arc::new(VariantApi)));
     mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
     let app = restore_step5(&sc);
@@ -350,7 +322,7 @@ fn variant_wallet_with(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
-    script_read(&sc);
+    common::jobs(&sc, 1);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     open_first_wallet(&app);

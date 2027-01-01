@@ -25,7 +25,8 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, SystemClock};
 use refugium_view::fixtures;
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::local::fake::{self, paid};
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
 };
@@ -180,7 +181,7 @@ fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        common::node(sc),
         Rc::new(InstantClock::new()),
     );
     if let Some(svc) = svc {
@@ -293,15 +294,8 @@ const RPLATE0: &str = "mk1pppf4dpqpcq42f5mzjdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgd
 const RPLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jeqvfch5jppuc9sa mk1ppr2dfpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv334x5muqca7p029q7sl32fe";
 const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
-const RN: &str = "watch-52f7710e";
 
-fn r_usable() -> serde_json::Value {
-    json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-fn r_descriptors() -> Vec<serde_json::Value> {
+fn set_descs() -> Vec<String> {
     use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
@@ -328,7 +322,7 @@ fn r_descriptors() -> Vec<serde_json::Value> {
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| w.descriptor)
                 .collect()
         })
         .unwrap()
@@ -379,13 +373,7 @@ fn scpp_open_saved_work_refuses_failed_revalidation() {
     let path = dir.join("home").join("work.dat");
     first_save(&app, &path);
     assert!(rb.invoke_open_step(5));
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
-    );
+    script_run(&sc);
     common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
@@ -440,13 +428,7 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     let path = dir.join("home").join("work.dat");
     first_save(&app, &path);
     assert!(rb.invoke_open_step(5));
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
-    );
+    script_run(&sc);
     common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
@@ -455,7 +437,7 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
     drop(rb);
     request_close(&app);
-    assert!(!app.window().is_visible(), "the window closes");
+    pump_until(&app, "the window's end", |a| !a.window().is_visible());
     drop(app);
     // Open saved work: the finished setup lands on the dashboard, Restore holding its inputs.
     // Offline, the file still opens and retains all the inputs for a later check.
@@ -513,24 +495,13 @@ fn scpp_open_saved_work_lands_on_dashboard() {
 
 // ---- the dashboard rows -----------------------------------------------------------------
 
-/// The restore set's descriptors (receive first, change second).
-fn set_descs() -> Vec<String> {
-    r_descriptors()
-        .into_iter()
-        .map(|d| d["desc"].as_str().unwrap().to_owned())
-        .collect()
-}
-
 /// The tip the balance read scripts (`tip()`): a test that moves a wallet forward sets one at which
 /// mr hands the target epoch out (W-E6; mr's e_hi at the tip less 180 days).
 static READ_BLOCKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(324_700);
 
 fn tip() -> serde_json::Value {
     let b = READ_BLOCKS.load(std::sync::atomic::Ordering::SeqCst);
-    json!({
-        "chain": "signet", "blocks": b, "headers": b, "time": now(),
-        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
-    })
+    common::tip_info(b, TIP_TIME)
 }
 
 /// Restore, over the script, through the inputs to step 5 (no save services).
@@ -553,49 +524,34 @@ fn restore_step5(sc: &ScriptedCore) -> AppWindow {
     app
 }
 
-/// The calls of a run that finds every descriptor present (Watching).
+/// A run at block 324,700. It finds the two coins of [`common::two_coins`], unless
+/// [`READ_BLOCKS`] is another block: then the coins come later.
 fn script_run(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
-    );
-}
-
-/// One Balance read that finds `trusted` and `untrusted` sBTC (text amounts).
-fn script_read(sc: &ScriptedCore, trusted: &str, untrusted: &str) {
-    script_read_conf(sc, trusted, untrusted, 2);
-}
-
-/// `script_read` with the second output at `conf` confirmations.
-fn script_read_conf(sc: &ScriptedCore, trusted: &str, untrusted: &str, conf: u64) {
-    let d = set_descs();
-    let utxo = |n: u64, amount: &str, parent: &str, conf: u64| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": {conf}, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
+    let coins = if READ_BLOCKS.load(std::sync::atomic::Ordering::SeqCst) == common::TIP {
+        let d = set_descs();
+        common::two_coins(&d[0], &d[1], common::TIP)
+    } else {
+        Vec::new()
     };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.00150000", &d[0], 2),
-            utxo(2, "0.00050000", &d[1], conf)
-        ),
-    );
-    sc.reply_text(
-        Method::GetBalances,
-        &format!(
-            "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": {untrusted}, \"immature\": 0.00000000}}}}"
-        ),
-    );
+    sc.chain(common::chain_with(coins));
+    common::jobs(sc, 1);
+}
+
+/// One Balance read of the chain at [`READ_BLOCKS`], the two coins 2 blocks deep there.
+fn script_read(sc: &ScriptedCore) {
+    let blocks = READ_BLOCKS.load(std::sync::atomic::Ordering::SeqCst);
+    if blocks != common::TIP {
+        let d = set_descs();
+        let coins = common::two_coins(&d[0], &d[1], blocks);
+        sc.chain(common::chain_at(blocks, TIP_TIME, coins));
+    }
+    read_job(sc);
+}
+
+/// The replies of one job that reads the wallet at [`READ_BLOCKS`].
+fn read_job(sc: &ScriptedCore) {
+    let blocks = READ_BLOCKS.load(std::sync::atomic::Ordering::SeqCst);
+    common::jobs_at(sc, 1, blocks, TIP_TIME);
 }
 
 /// The window at Watching on step 6, the script holding the Balance read `read`.
@@ -660,13 +616,13 @@ fn scp_step6_opens_dashboard() {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
     assert!(enabled(&app, "Open your Refugium"), "on at Watching");
-    script_read(&sc, "0.00200000", "0.00000000");
+    script_read(&sc);
     let before = sc.calls().len();
     press(&app, "Open your Refugium");
     assert_eq!(route(&app), Route::Dashboard);
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     assert!(
-        sc.calls()[before..].contains(&Method::ListUnspent),
+        sc.calls()[before..].contains(&Method::GetDescriptorActivity),
         "a read started: {:?}",
         sc.calls()
     );
@@ -685,7 +641,7 @@ fn script_run_held(sc: &ScriptedCore) -> std::sync::mpsc::Sender<()> {
 fn scpp_dashboard_header() {
     let sc = script();
     let app = watching(&sc);
-    script_read(&sc, "0.00200000", "0.00000000");
+    script_read(&sc);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     let total = format!(
@@ -730,15 +686,20 @@ fn scpp_dashboard_header() {
     );
     assert!(bs.width > 0.0);
     // Unconfirmed above zero: the of-which part.
-    script_read_conf(&sc, "0.00150000", "0.00050000", 0);
+    let d = set_descs();
+    let mut coins = common::two_coins(&d[0], &d[1], common::TIP);
+    coins.push(paid(3, "0.00050000", &d[0], 4, None));
+    sc.chain(common::chain_with(coins));
+    read_job(&sc);
     press(&app, "Recheck balance");
     pump_until(&app, "the second read", idle);
     let of = format!(
         "Total in this Refugium: {}, of which {} unconfirmed",
-        refugium_view::balance::sbtc(200_000),
+        refugium_view::balance::sbtc(250_000),
         refugium_view::balance::sbtc(50_000)
     );
     assert!(has_label(&app, &of), "T-DB-02 with of-which: {of}");
+    let amount = refugium_view::balance::sbtc(250_000);
     assert!(large().contains(&amount), "the figure drawn: {:?}", large());
     let tail = format!(
         "of which {} unconfirmed",
@@ -759,13 +720,13 @@ fn scpp_recheck_dims_and_disabled() {
     use refugium_node::job::JobKind;
     let sc = script();
     let app = watching(&sc);
-    script_read(&sc, "0.00200000", "0.00000000");
+    script_read(&sc);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     assert!(enabled(&app, "Recheck balance"));
     // Its own read, held.
     let go = sc.hold();
-    script_read(&sc, "0.00200000", "0.00000000");
+    script_read(&sc);
     press(&app, "Recheck balance");
     pump_until(&app, "the read runs", |a| {
         a.global::<NodeBridge>().get_job_running()
@@ -783,8 +744,7 @@ fn scpp_recheck_dims_and_disabled() {
     assert!(enabled(&app, "Recheck balance"));
     // Another job: a Receive read, held, then back to the dashboard.
     let go = sc.hold();
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([set_descs()[0].clone()]));
+    add_receive_read(&sc);
     press(&app, "Receive");
     pump_until(&app, "the Receive read runs", |a| {
         a.global::<NodeBridge>().get_job_running()
@@ -845,7 +805,7 @@ fn dashboard_at(width: f32) -> AppWindow {
 
 fn dashboard_with(sc: &ScriptedCore, width: f32) -> AppWindow {
     let app = watching(sc);
-    script_read(sc, "0.00200000", "0.00000000");
+    script_read(sc);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, width);
@@ -1064,7 +1024,7 @@ fn scpp_node_continue_returns() {
         assert_eq!(route(&app), Route::Node);
         if r == Route::Dashboard {
             // Continue opens the dashboard, which starts its read.
-            script_read(&sc, "0.00200000", "0.00000000");
+            script_read(&sc);
         }
         press(&app, label);
         pump_until(&app, label, idle);
@@ -1176,7 +1136,7 @@ fn reference_pages_show_session_and_return_to_the_opening_screen() {
     );
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert!(page_texts(&app).contains(&"Watch wallet".to_owned()));
+    assert!(page_texts(&app).contains(&"Watch".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailPlates, "Close returns to Plates");
     press(&app, "Recovery manual");
@@ -1921,7 +1881,6 @@ const TSC: [&str; 4] = [
     "4bd0732aa9c679de:@2=sc:de2b-6ae4-3d17-fd61-0559-cf3a-1c28-c45a",
     "4bd0732aa9c679de:@3=sc:7215-771c-6e5a-13c6-43bc-649c-c937-bd27",
 ];
-const TN: &str = "watch-4bd0732a";
 
 /// The two-refuge card's watch descriptors, as mr exports them.
 fn t_descriptors() -> Vec<mr_codec::api::WatchDescriptor> {
@@ -1963,58 +1922,18 @@ fn two_descriptors(
         .unwrap()
 }
 
-fn t_usable() -> serde_json::Value {
-    json!({ "walletname": TN, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": 0,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
-}
-
-/// The calls of a run that finds the two-refuge card's descriptors present (Watching).
+/// A run on the two-refuge card that finds 0.0015 sBTC in wallet (0, 0) and 0.0005 in (1, 0).
 fn script_run_two(sc: &ScriptedCore) {
-    let descs: Vec<serde_json::Value> = t_descriptors()
-        .into_iter()
-        .map(|w| json!({ "desc": w.descriptor }))
-        .collect();
-    sc.reply(Method::ListWallets, json!([TN]));
-    sc.reply(Method::GetWalletInfo, t_usable());
-    sc.reply(Method::GetWalletInfo, t_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": TN, "descriptors": descs }),
-    );
-}
-
-/// One Balance read of the two-refuge card: 0.0015 sBTC in wallet (0, 0), 0.0005 in (1, 0).
-fn script_read_two(sc: &ScriptedCore) {
     let d = t_descriptors();
     let recv = |k: usize| {
-        refugium_view::wallet::wallet_descriptor(&d, k, 0)
-            .expect("a receive descriptor")
-            .descriptor
-            .clone()
+        let w = refugium_view::wallet::wallet_descriptor(&d, k, 0);
+        w.expect("a receive descriptor").descriptor.clone()
     };
-    let utxo = |n: u64, amount: &str, parent: &str| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, t_usable());
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.00150000", &recv(0)),
-            utxo(2, "0.00050000", &recv(1))
-        ),
-    );
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
+    sc.chain(common::chain_with(vec![
+        paid(1, "0.00150000", &recv(0), 3, Some(common::TIP - 1)),
+        paid(2, "0.00050000", &recv(1), 3, Some(common::TIP - 1)),
+    ]));
+    common::jobs(sc, 1);
 }
 
 /// d(k) from the test, o(k) always the origin.
@@ -2078,15 +1997,12 @@ fn watch_pair<const N: usize>(
     });
     app
 }
-
-/// The dashboard of the two-refuge card with its read made over `d` (d(0), d(1)), at 1440 px.
 fn dashboard_two(d: Vec<FirstEpoch>) -> AppWindow {
     let sc = script();
     script_run_two(&sc);
-    // The window takes the address API at its installation.
     mr_gui::balance_round::set_test_api(Some(Arc::new(ShapeFake { d })));
     let app = watch_pair(&sc, TCARD, TPLATES, TSC);
-    script_read_two(&sc);
+    common::jobs(&sc, 1);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, 1440.0);
@@ -2351,11 +2267,18 @@ fn a_of(i: u32) -> String {
         .unwrap()
 }
 
-/// A Receive read that finds index 0 unused on wallet (0, 0).
+/// A Receive read that finds index 0 unused on wallet (0, 0); Bitcoin Core gives that address.
 fn add_receive_read(sc: &ScriptedCore) {
+    hand_out(sc, &a_of(0));
+}
+
+/// The replies of a job that hands out `address`: the tip, the address by Bitcoin Core, and the
+/// two tips of the wallet's reading.
+fn hand_out(sc: &ScriptedCore, address: &str) {
     sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([a_of(0)]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    sc.reply(Method::DeriveAddresses, json!([address]));
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetBlockchainInfo, tip());
 }
 
 /// SP-9: two refuges, the picker lists both with T-RC rows; one refuge, Receive opens wallet
@@ -2532,21 +2455,19 @@ fn scpp_recheck_reruns_receive_on_screen() {
         "T-RB-06 shows with the address"
     );
     // The Balance read, then the Receive read the press chains behind it.
-    script_read(&sc, "0.00200000", "0.00000000");
+    script_read(&sc);
     add_receive_read(&sc);
+    let before = sc.calls().len();
     press(&app, "Recheck balance");
+    let hand_out = |calls: &[Method]| calls.iter().position(|m| *m == Method::DeriveAddresses);
     pump_until(&app, "both reads", |a| {
-        idle(a) && sc.calls().last() == Some(&Method::GetReceivedByAddress)
+        idle(a) && hand_out(&sc.calls()[before..]).is_some()
     });
-    let methods = sc.calls();
-    assert_eq!(
-        methods.last(),
-        Some(&Method::GetReceivedByAddress),
-        "the Receive read ran after the Balance read: {methods:?}"
-    );
+    let methods = sc.calls().split_off(before);
+    let receive = hand_out(&methods).unwrap();
     assert!(
-        methods.contains(&Method::GetBalances),
-        "the Balance read ran: {methods:?}"
+        methods[..receive].contains(&Method::GetDescriptorActivity),
+        "the Balance read ran before it: {methods:?}"
     );
 }
 
@@ -2554,19 +2475,9 @@ fn scpp_recheck_reruns_receive_on_screen() {
 
 const SEND_PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
 /// mr's receive and change addresses at index 0 of the restore set (descriptors 0 and 1): the
-/// sweep and the Send PSBTs pay them, so the scripted Builds assert `addr_of` gives them.
+/// sweep and the Send PSBTs pay them.
 const RECEIVE0: &str = "tb1qpa9tgjmjwlauwrnny0c5g5am9xgxmcznk4pgyx5pav2gavml3tlstfsw2n";
 const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
-/// Send's PSBT from `walletcreatefundedpsbt`, in base64 (bug hunt fix review r3 F1: Build checks
-/// the bytes): a real BIP 174 PSBT spending (txid 1, vout 0) and (txid 2, vout 0) with
-/// `witness_utxo` 150,000 and 50,000 sat, paying [`SEND_PAY`] 150,000 sat and [`CHANGE0`] 49,859
-/// sat. Generated once with `bitcoin` 0.32 (the shape of refugium-view's
-/// `send_support::psbt_bytes`).
-const SEND_PSBT: &str = "cHNidP8BAKYCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8C8EkCAAAAAAAWABR1HnboGZGW1FSUHEXRs6Mj8UM71sPCAAAAAAAAIgAgpMcYZalRKauJhPpLbA0NmRD7iQtGQZ+qf4rWydQG770AAAAAAAEBK/BJAgAAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAQErUMMAAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAA==";
-/// Refresh the wait's and Move forward's PSBT: the same inputs, all 199,859 sat to [`RECEIVE0`]
-/// (the target, `addr_of(0, 0)`), no change.
-const SWEEP_PSBT: &str = "cHNidP8BAIcCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8BswwDAAAAAAAiACAPSrRLcnf7xw5zI/FEU7spkG3gU7VCghqB6xSOs3+K/wAAAAAAAQEr8EkCAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwABAStQwwAAAAAAACIAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHAAA=";
-
 /// The address of the restore set's descriptor `d` at index `i`.
 fn addr_of(d: usize, i: u32) -> String {
     std::thread::Builder::new()
@@ -2583,55 +2494,6 @@ fn addr_of(d: usize, i: u32) -> String {
         .unwrap()
         .join()
         .unwrap()
-}
-
-/// One Build over the restore set's two funded chains: the tip, Pay to, the change address (the
-/// first unused index of the change chain), the coins, the funded PSBT and its decoding.
-fn script_send_build(sc: &ScriptedCore) {
-    let d = set_descs();
-    let change = addr_of(1, 0);
-    assert_eq!(change, CHANGE0, "the change address SEND_PSBT pays");
-    let utxo = |n: u64, amount: &str, parent: &str| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(
-        Method::ValidateAddress,
-        json!({ "isvalid": true, "address": SEND_PAY }),
-    );
-    sc.reply(
-        Method::GetAddressInfo,
-        json!({ "address": SEND_PAY, "ismine": false }),
-    );
-    sc.reply(Method::DeriveAddresses, json!([change]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.00150000", &d[0]),
-            utxo(2, "0.00050000", &d[1])
-        ),
-    );
-    sc.reply_text(
-        Method::WalletCreateFundedPsbt,
-        &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": 1}}"),
-    );
-    sc.reply_text(
-        Method::DecodePsbt,
-        &format!(
-            "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
-             {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{SEND_PAY}\"}}}}, \
-             {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{change}\"}}}}]}}, \
-             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
-        ),
-    );
 }
 
 /// SP-10 (erratum E7): the lead T-SD-02 heads the screen, the From card and T-SD-04 show, the
@@ -2684,7 +2546,7 @@ fn scpp_send_texts_on_screen() {
     s.invoke_pay_to_edited(SEND_PAY.into());
     s.invoke_amount_edited("0.0015".into());
     s.invoke_fee_edited("1.5".into());
-    script_send_build(&sc);
+    read_job(&sc);
     press(&app, "Build PSBT");
     pump_until(&app, "the Build", |a| {
         idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
@@ -2729,7 +2591,7 @@ fn canvas_c3b_g4_r1_11_back_to_after_save() {
     s.invoke_pay_to_edited(SEND_PAY.into());
     s.invoke_amount_edited("0.0015".into());
     s.invoke_fee_edited("1.5".into());
-    script_send_build(&sc);
+    read_job(&sc);
     press(&app, "Build PSBT");
     pump_until(&app, "the Build", |a| {
         idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
@@ -2785,7 +2647,7 @@ fn send_built_at(width: f32) -> AppWindow {
     s.invoke_pay_to_edited(SEND_PAY.into());
     s.invoke_amount_edited("0.0015".into());
     s.invoke_fee_edited("1.5".into());
-    script_send_build(&sc);
+    read_job(&sc);
     press(&app, "Build PSBT");
     pump_until(&app, "the Build", |a| {
         idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
@@ -2904,15 +2766,7 @@ fn send_fallback_block(blocks: u64) -> AppWindow {
     s.invoke_amount_edited("0.0015".into());
     s.invoke_fee_edited("1.5".into());
     assert!(!s.get_has_fallback(), "no block before a Build");
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(
-        Method::ValidateAddress,
-        json!({ "isvalid": true, "address": SEND_PAY }),
-    );
-    sc.reply(
-        Method::GetAddressInfo,
-        json!({ "address": SEND_PAY, "ismine": false }),
-    );
+    read_job(&sc);
     press(&app, "Build PSBT");
     pump_until(&app, "the block", |a| {
         idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_fallback()
@@ -3024,7 +2878,9 @@ fn wait_descs(
             if i == 0 {
                 n.label = relabel(&real[0].label, e);
             }
-            n.descriptor = n.descriptor.replacen("wsh(", &format!("wsh(x{e}"), 1);
+            // Another chain for each epoch, without a checksum.
+            let text = n.descriptor.split('#').next().unwrap_or_default();
+            n.descriptor = text.replace("/*", &format!("/9{e}/*"));
             out.push(n);
         }
     }
@@ -3058,43 +2914,6 @@ impl refugium_view::restore::RestoreApi for WaitApi {
     }
 }
 
-/// The descriptors the node lists for [`WaitApi`]'s export.
-fn wait_listed(count: u64) -> Vec<serde_json::Value> {
-    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
-    std::thread::Builder::new()
-        .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(move || {
-            let req = ExportRequest {
-                card: vec![RCARD.to_owned()],
-                keys: KeyRequest {
-                    keys: vec![format!("@0={RPLATE0}"), format!("@1={RPLATE1}")],
-                    ..Default::default()
-                },
-                seat_checks: SeatCheckRequest {
-                    seat_check: vec![
-                        mr_codec::seatcheck::parse(RSC0).unwrap(),
-                        mr_codec::seatcheck::parse(RSC1).unwrap(),
-                    ],
-                },
-                height: Some(324_700),
-                time: Some(1_790_985_704),
-                ..Default::default()
-            };
-            let mut io = ScriptedIo::new("");
-            let real = mr_codec::api::export(req, Network::Signet, &mut io)
-                .result
-                .unwrap()
-                .1;
-            wait_descs(count, real)
-                .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
-                .collect()
-        })
-        .unwrap()
-        .join()
-        .unwrap()
-}
-
 /// The dashboard of the wait card read over `d` and `o`, then wallet (0, 0) opened.
 fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
     wait_wallet_at(d, o, None).0
@@ -3122,13 +2941,7 @@ fn wait_with_api(
 ) -> (AppWindow, ScriptedCore) {
     READ_BLOCKS.store(blocks, std::sync::atomic::Ordering::SeqCst);
     let sc = script();
-    sc.reply(Method::ListWallets, json!([RN]));
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(Method::GetWalletInfo, r_usable());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": RN, "descriptors": wait_listed(count) }),
-    );
+    script_run(&sc);
     mr_gui::restore_round::set_test_api(Some(Arc::new(WaitApi(count))));
     mr_gui::balance_round::set_test_api(Some(api));
     let app = restore_step5(&sc);
@@ -3141,7 +2954,7 @@ fn wait_with_api(
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
-    script_read(&sc, "0.00200000", "0.00000000");
+    script_read(&sc);
     press(&app, "Open your Refugium");
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
     resize(&app, 1440.0);
@@ -3389,7 +3202,7 @@ const WALK_WARNING: &str = "the deadline is near";
 fn scpp_walk_refresh() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
-    assert_eq!(target, RECEIVE0, "the target SWEEP_PSBT pays");
+    assert_eq!(target, RECEIVE0, "the target the sweep pays");
     let (app, sc) = wait_wallet_at_height(Epoch(2), Epoch(1), Some(target.clone()), 1_260_001);
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
@@ -3399,42 +3212,7 @@ fn scpp_walk_refresh() {
     a.invoke_fee_edited("1.5".into());
     a.invoke_sentence_edited("I know my heir can spend this immediately".into());
     pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
-    let d = set_descs();
-    let utxo = |n: u64, amount: &str, parent: &str| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    let script_continue = || {
-        sc.reply(Method::GetBlockchainInfo, tip());
-        sc.reply(Method::DeriveAddresses, json!([target]));
-        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-        sc.reply_text(
-            Method::ListUnspent,
-            &format!(
-                "[{}, {}]",
-                utxo(1, "0.00150000", &d[0]),
-                utxo(2, "0.00050000", &d[1])
-            ),
-        );
-        sc.reply_text(
-            Method::WalletCreateFundedPsbt,
-            &format!("{{\"psbt\": \"{SWEEP_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
-        );
-        sc.reply_text(
-            Method::DecodePsbt,
-            &format!(
-                "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
-                 {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
-                 \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-                 {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
-            ),
-        );
-    };
-    script_continue();
+    hand_out(&sc, &target);
     press(&app, "Continue");
     pump_until(&app, "step 2", |a| {
         idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
@@ -3444,13 +3222,13 @@ fn scpp_walk_refresh() {
         "mr's line in {:?}",
         texts_of_all(&app)
     );
-    assert_eq!(a.get_review_fee(), "0.00000141 sBTC");
+    assert_eq!(a.get_review_fee(), "0.00000338 sBTC");
     assert_eq!(a.get_review_inputs(), "0.00200000 sBTC");
-    assert_eq!(a.get_review_output(), "0.00199859 sBTC");
+    assert_eq!(a.get_review_output(), "0.00199662 sBTC");
     assert!(
         a.get_step2_text()
             .as_str()
-            .contains(&format!("{target}: 0.00199859 sBTC (")),
+            .contains(&format!("{target}: 0.00199662 sBTC (")),
         "the output with T-AC-30: {}",
         a.get_step2_text()
     );
@@ -3481,7 +3259,7 @@ fn scpp_walk_refresh() {
         "I know my heir can spend this immediately"
     );
     // Continue again, then Save.
-    script_continue();
+    hand_out(&sc, &target);
     press(&app, "Continue");
     pump_until(&app, "step 2", |a| {
         idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
@@ -3543,7 +3321,7 @@ fn journey_back_to_start_from_wallet() {
 fn scpp_walk_move_forward() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
-    assert_eq!(target, RECEIVE0, "the target SWEEP_PSBT pays");
+    assert_eq!(target, RECEIVE0, "the target the sweep pays");
     let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
     press(&app, "Move forward");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
@@ -3554,39 +3332,7 @@ fn scpp_walk_move_forward() {
     tall(&app);
     a.invoke_fee_edited("1.5".into());
     pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
-    let d = set_descs();
-    let utxo = |n: u64, amount: &str, parent: &str| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([target]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-    sc.reply_text(
-        Method::ListUnspent,
-        &format!(
-            "[{}, {}]",
-            utxo(1, "0.00150000", &d[0]),
-            utxo(2, "0.00050000", &d[1])
-        ),
-    );
-    sc.reply_text(
-        Method::WalletCreateFundedPsbt,
-        &format!("{{\"psbt\": \"{SWEEP_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
-    );
-    sc.reply_text(
-        Method::DecodePsbt,
-        &format!(
-            "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
-             {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
-             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
-        ),
-    );
+    hand_out(&sc, &target);
     press(&app, "Continue");
     pump_until(&app, "step 2", |a| {
         idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
@@ -3594,7 +3340,7 @@ fn scpp_walk_move_forward() {
     assert!(
         a.get_step2_text()
             .as_str()
-            .contains(&format!("{target}: 0.00199859 sBTC (")),
+            .contains(&format!("{target}: 0.00199662 sBTC (")),
         "the output with T-AC-30: {}",
         a.get_step2_text()
     );
@@ -3668,7 +3414,6 @@ fn scpp_header_receive_later_epoch() {
 #[test]
 fn scpp_walk_start_to_finish() {
     use refugium_view::balance::FirstEpoch::Epoch;
-    use sha2::{Digest, Sha256};
 
     let (app, sc) = wait_wallet_at(Epoch(0), Epoch(0), None);
     assert_eq!(route(&app), Route::Wallet);
@@ -3691,47 +3436,33 @@ fn scpp_walk_start_to_finish() {
     send.invoke_pay_to_edited(SEND_PAY.into());
     send.invoke_amount_edited("0.0015".into());
     send.invoke_fee_edited("1.5".into());
-    script_send_build(&sc);
+    read_job(&sc);
     press(&app, "Build PSBT");
     pump_until(&app, "payment review", |a| idle(a) && send.get_has_review());
-    // Build asked Core to fund exactly this payment: both of Origin's coins, the payee and
-    // amount typed, locktime 0 and the typed rate (the scripted reply does not depend on it).
-    let funded: Vec<serde_json::Map<String, serde_json::Value>> = sc
-        .events()
-        .into_iter()
-        .filter_map(|e| match e {
-            refugium_node::fake::Event::NamedCall {
-                method: Method::WalletCreateFundedPsbt,
-                params,
-                ..
-            } => Some(params),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(funded.len(), 1, "one Build request");
-    let req = &funded[0];
-    assert_eq!(req["locktime"], json!(0));
-    assert_eq!(req["outputs"], json!([{ SEND_PAY: "0.00150000" }]));
-    assert_eq!(req["options"]["fee_rate"], json!("1.500"));
-    assert_eq!(
-        req["inputs"],
-        json!([
-            { "txid": format!("{:064x}", 1), "vout": 0 },
-            { "txid": format!("{:064x}", 2), "vout": 0 },
-        ])
-    );
     press(&app, "Save unsigned PSBT…");
     pump_until(&app, "the save dialog", |_| send.get_save_open());
     let path = root("send").join("unsigned.psbt");
     send.set_save_path(path.display().to_string().into());
     press(&app, "Save");
     pump_until(&app, "saved", |_| !send.get_save_open());
-    // SHA-256 of the decoded public SEND_PSBT fixture, including payee and change.
-    let bytes = std::fs::read(path).unwrap();
-    assert_eq!(
-        format!("{:x}", Sha256::digest(&bytes)),
-        "e4960555ad62983fc83aef47fa9b538003949f71e09be4637731ff62c98a99b1"
-    );
+    // The file holds exactly this payment: both of Origin's coins, replaceable and with no wait,
+    // the payee and amount typed, and the rest, less the fee, to the change address.
+    let (mut outputs, mut inputs) = fake::psbt_parts(&std::fs::read(path).unwrap());
+    outputs.sort();
+    let mut paid_out = vec![
+        (SEND_PAY.to_owned(), 150_000),
+        (CHANGE0.to_owned(), 50_000 - common::TWO_COINS_FEE),
+    ];
+    paid_out.sort();
+    assert_eq!(outputs, paid_out);
+    inputs.sort();
+    let d = set_descs();
+    let mut coins: Vec<_> = common::two_coins(&d[0], &d[1], common::TIP)
+        .iter()
+        .map(|c| (fake::txid(c), 0, 0xffff_fffd))
+        .collect();
+    coins.sort();
+    assert_eq!(inputs, coins);
     press(&app, "Back to Origin");
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
     assert_eq!(app.global::<ShellBridge>().get_wallet_e(), 0);
@@ -3817,9 +3548,9 @@ fn w_a2_2_gui_coin_list_heading_and_rows() {
     assert_eq!(sb.get_wallet_activity_heading(), "Activity");
     assert!(sb.get_wallet_activity_note().contains("not listed"));
     let a = sb.get_wallet_activity().row_data(0).expect("a row");
-    assert_eq!(a.what, "Coin");
+    // The blocks show where the coin came from, so the row names it.
+    assert_eq!((a.what.as_str(), a.received), ("Received", true));
     assert!(common::shows_line(&app, "Activity"));
-    assert!(!common::shows_line(&app, "Received"));
 }
 
 // ---- canvas-cmp-1122 fixes, PR A (wallet): S-7, S-10, G2-N3 ----------------------------------------------
@@ -4431,7 +4162,7 @@ fn c3d_item9_g4_r1_10_same_coins_line_amber() {
     s.invoke_pay_to_edited(SEND_PAY.into());
     s.invoke_amount_edited("0.0015".into());
     s.invoke_fee_edited("1.5".into());
-    script_send_build(&sc);
+    read_job(&sc);
     press(&app, "Build PSBT");
     pump_until(&app, "the Build", |a| {
         idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
@@ -4652,6 +4383,9 @@ fn c3f_g2_c3_gui_received_row_has_glyph() {
             .filter(|p| p.within("ActivityCard") && p.commands.contains("M18 6 6 18"))
             .collect::<Vec<_>>()
     };
+    app.global::<ShellBridge>()
+        .set_wallet_activity(ModelRc::default());
+    pump_until(&app, "no rows", |_| true);
     assert!(
         arrow(&app).is_empty(),
         "no arrow before any row is a receipt"
@@ -4899,42 +4633,7 @@ fn arc218_m2_stepper_one_label_per_step() {
     a.invoke_fee_edited("1.5".into());
     a.invoke_sentence_edited("I know my heir can spend this immediately".into());
     pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
-    let d = set_descs();
-    let utxo = |n: u64, amount: &str, parent: &str| {
-        format!(
-            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-            json!(parent)
-        )
-    };
-    let script_continue = || {
-        sc.reply(Method::GetBlockchainInfo, tip());
-        sc.reply(Method::DeriveAddresses, json!([target]));
-        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-        sc.reply_text(
-            Method::ListUnspent,
-            &format!(
-                "[{}, {}]",
-                utxo(1, "0.00150000", &d[0]),
-                utxo(2, "0.00050000", &d[1])
-            ),
-        );
-        sc.reply_text(
-            Method::WalletCreateFundedPsbt,
-            &format!("{{\"psbt\": \"{SWEEP_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
-        );
-        sc.reply_text(
-            Method::DecodePsbt,
-            &format!(
-                "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
-                 {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
-                 \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-                 {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
-            ),
-        );
-    };
-    script_continue();
+    hand_out(&sc, &target);
     press(&app, "Continue");
     pump_until(&app, "step 2", |a| {
         idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()

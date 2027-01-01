@@ -11,7 +11,7 @@ use refugium_view::create::walk::{
 use refugium_view::create::walk_ui::WalkUi;
 use refugium_view::create::{CreateModel, RealApi};
 use refugium_view::restore::RestoreModel;
-use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::restore::config_dir::ConfigEnv;
 use refugium_view::saveload::file::{OpenFile, OsRandom, SaveServices, StdOps, SystemClock};
 use refugium_view::saveload::format::{
     KIND_BACKUP_STATUS, KIND_CREATE_DRAFT, KIND_WALK_INPUT, KIND_WALK_RECORD, KIND_WALLET_STATE,

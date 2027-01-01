@@ -1,8 +1,12 @@
 //! Private Core regtest for the actual holder coalitions and both output branches.
 use crate::regtest_support::Regtest;
 use crate::{gui, holders};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
 use bitcoin::secp256k1::Secp256k1;
+use refugium_node::core::{Core, Method};
+use refugium_view::send::{amount_string, fee_string};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -50,13 +54,53 @@ fn signer(r: &Regtest, descs: &[String], name: &str, seats: &[(usize, Xpriv)]) -
     wallet
 }
 
-fn psbt(r: &Regtest, watch: &str, coin: &Coin, sequence: u32, outputs: &Value) -> String {
-    let input = json!([{"txid":coin.txid,"vout":coin.vout,"sequence":sequence}]);
-    let raw = r.cli(&["createpsbt", &input.to_string(), &outputs.to_string()]);
-    rpc(r, &[watch, "walletprocesspsbt", &raw, "false"])["psbt"]
-        .as_str()
+/// The same one-output payment for each sequence. Ask the recovered local builder for
+/// a sweep at 1 sat/vB to measure its size, then choose the rate that leaves exactly
+/// the drill's original 1,000 sat fee. Do not edit the PSBT the builder returns.
+fn psbt(gui: &gui::GuiPayment, coin: &Coin, sequence: u32, payee: &str) -> String {
+    let mut core = gui.core();
+    let mut sweep = |rate| {
+        let params = json!({
+            "inputs": [{"txid":coin.txid, "vout":coin.vout, "sequence":sequence}],
+            "outputs": [{(payee):amount_string(coin.sats)}],
+            "options": {"fee_rate":fee_string(rate), "subtractFeeFromOutputs":[0]},
+        });
+        let raw = core
+            .call_named(
+                Some(&gui.watch),
+                Method::WalletCreateFundedPsbt,
+                params.as_object().unwrap().clone(),
+            )
+            .unwrap();
+        let result: Value = serde_json::from_str(raw.get()).unwrap();
+        let encoded = result["psbt"].as_str().unwrap();
+        let p = bitcoin::Psbt::deserialize(&STANDARD.decode(encoded).unwrap()).unwrap();
+        let tx = &p.unsigned_tx;
+        assert_eq!(tx.input.len(), 1);
+        assert_eq!(tx.input[0].previous_output.txid.to_string(), coin.txid);
+        assert_eq!(u64::from(tx.input[0].previous_output.vout), coin.vout);
+        assert_eq!(tx.input[0].sequence.0, sequence);
+        assert_eq!(tx.output.len(), 1);
+        assert_eq!(tx.output[0].script_pubkey, regtest_script(payee));
+        let fee = p.fee().unwrap().to_sat();
+        assert_eq!(tx.output[0].value.to_sat() + fee, coin.sats);
+        (encoded.to_owned(), fee)
+    };
+    let (_, vbytes) = sweep(1_000);
+    // The builder rounds the fee up, so truncating the rate loses less than one sat.
+    assert!((1..1_000).contains(&vbytes));
+    let (psbt, fee) = sweep(1_000_000 / vbytes);
+    assert_eq!(fee, 1_000);
+    psbt
+}
+
+fn regtest_script(address: &str) -> bitcoin::ScriptBuf {
+    address
+        .parse::<bitcoin::Address<_>>()
         .unwrap()
-        .to_owned()
+        .require_network(bitcoin::Network::Regtest)
+        .unwrap()
+        .script_pubkey()
 }
 
 fn signed(r: &Regtest, base: &str, wallets: &[String], mask: usize) -> Option<String> {
@@ -95,18 +139,34 @@ struct Coin {
     sats: u64,
 }
 
-fn confirmed(r: &Regtest, w: &str, txid: &str, address: &str, sats: u64) -> Coin {
+/// Bitcoin Core knows the funder's own outputs. The recovered wallet instead reports
+/// its confirmed unspent scripts through the same LocalCore used by Balance.
+fn recovered(gui: &gui::GuiPayment, txid: &str, address: &str, sats: u64) -> Coin {
+    let raw = gui
+        .core()
+        .call(Some(&gui.watch), Method::ListUnspent, vec![json!(1)])
+        .unwrap();
+    let list: Value = serde_json::from_str(raw.get()).unwrap();
+    let script = regtest_script(address).to_hex_string();
+    confirmed(&list, txid, "scriptPubKey", &script, sats)
+}
+
+fn paid_to_funder(r: &Regtest, w: &str, txid: &str, address: &str, sats: u64) {
     let list = rpc(r, &[w, "listunspent", "1"]);
+    confirmed(&list, txid, "address", address, sats);
+}
+
+fn confirmed(list: &Value, txid: &str, field: &str, wanted: &str, sats: u64) -> Coin {
     let matches: Vec<_> = list
         .as_array()
         .unwrap()
         .iter()
-        .filter(|u| u["txid"] == txid && u["address"] == address)
+        .filter(|u| u["txid"] == txid && u[field] == wanted)
         .collect();
     assert_eq!(
         matches.len(),
         1,
-        "expected confirmed wallet output at {address}"
+        "expected confirmed wallet output with {field} {wanted}"
     );
     let value: bitcoin::Amount = bitcoin::Amount::from_str_in(
         &matches[0]["amount"].to_string(),
@@ -165,19 +225,16 @@ fn confirmations(r: &Regtest, coin: &Coin) -> u64 {
 /// this outpoint's own confirmation height H; change has a new relative-lock clock.
 fn exercise_policy(
     r: &Regtest,
-    watch: &str,
+    gui: &gui::GuiPayment,
     coin: &Coin,
     payee: &str,
     actors: &Actors,
     selected: usize,
 ) -> String {
     assert_eq!(confirmations(r, coin), 1);
-    let amount = bitcoin::Amount::from_sat(coin.sats.checked_sub(1000).unwrap())
-        .to_string_in(bitcoin::Denomination::Bitcoin);
-    let outputs = json!([{(payee):amount}]);
-    let immediate = psbt(r, watch, coin, 0xffff_fffd, &outputs);
-    let five = psbt(r, watch, coin, 5, &outputs);
-    let six = psbt(r, watch, coin, 6, &outputs);
+    let immediate = psbt(gui, coin, 0xffff_fffd, payee);
+    let five = psbt(gui, coin, 5, payee);
+    let six = psbt(gui, coin, 6, payee);
     r.mine(4);
     assert_eq!(confirmations(r, coin), 5);
     let mut mature = Vec::new();
@@ -253,8 +310,8 @@ pub(super) fn run(rooted: bool) {
     for (d, receipt) in ds.iter().zip(issued.as_array().unwrap()) {
         assert_eq!(rpc(&r, &["deriveaddresses", d, "[0,1]"]), *receipt);
     }
-    let watch = &payment.watch;
-    let original = confirmed(&r, watch, &funding, receive, 100000);
+    assert_eq!(rpc(&r, &["listwallets"]), json!(["funder"]));
+    let original = recovered(&payment, &funding, receive, 100000);
     let actors = Actors::new(&r, ds, &h);
     let decoded = rpc(&r, &["decodepsbt", &payment.psbt]);
     let inputs = decoded["tx"]["vin"].as_array().unwrap();
@@ -263,22 +320,21 @@ pub(super) fn run(rooted: bool) {
     assert_eq!(inputs[0]["vout"], original.vout);
     assert_eq!(decoded["tx"]["vout"].as_array().unwrap().len(), 2);
     assert_eq!(Some(payment.change_address.as_str()), issued[1][0].as_str());
-    exercise_policy(&r, watch, &original, &payee, &actors, 0b110);
+    exercise_policy(&r, &payment, &original, &payee, &actors, 0b110);
     let gui_tx =
         signed(&r, &payment.psbt, &actors.wallets, 0b111).expect("sign the reviewed GUI PSBT");
     let spent = r.cli(&["sendrawtransaction", &gui_tx]);
     r.mine(1);
-    confirmed(&r, funder, &spent, &payee, 40000);
-    let change = confirmed(
-        &r,
-        watch,
+    paid_to_funder(&r, funder, &spent, &payee, 40000);
+    let change = recovered(
+        &payment,
         &spent,
         &payment.change_address,
         payment.change_sats,
     );
     let who = if rooted { 0b001 } else { 0b110 };
-    let spend_change = exercise_policy(&r, watch, &change, &payee, &actors, who);
+    let spend_change = exercise_policy(&r, &payment, &change, &payee, &actors, who);
     let txid = r.cli(&["sendrawtransaction", &spend_change]);
     r.mine(1);
-    confirmed(&r, funder, &txid, &payee, change.sats - 1000);
+    paid_to_funder(&r, funder, &txid, &payee, change.sats - 1000);
 }

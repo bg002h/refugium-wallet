@@ -140,7 +140,6 @@ impl Fx {
             .as_u64()
             .unwrap();
         self.r.mine(1);
-        wait_coin(&self.r, &kept.wallet, &txid);
         Coin { txid, vout }
     }
 

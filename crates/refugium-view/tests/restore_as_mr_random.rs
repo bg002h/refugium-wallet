@@ -24,16 +24,10 @@ use std::time::Duration;
 use bitcoin::bip32::DerivationPath;
 use miniscript::{Descriptor, DescriptorPublicKey};
 use mr_codec::api::{self, KeyRequest, Network, PlateUse, ScriptedIo, WatchDescriptor};
-use refugium_node::core::Method;
-use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::node::Node;
 use refugium_view::restore::{RealApi, RestoreModel, Step6State};
-use serde_json::{Value, json};
 use tie_support::{Key, key, path, stack};
-use watch_support::{
-    TIP_HEIGHT, TIP_TIME, check_at, connected, import_ok, model, observe_empty, start_block,
-    walletinfo, watch,
-};
+use watch_support::{TIP_HEIGHT, TIP_TIME, check_at, connected, model};
 
 const DEFAULT_SEED: u64 = 1;
 const DEFAULT_CASES: u64 = 480;
@@ -394,7 +388,6 @@ fn mr_descriptors(export: &str) -> BTreeSet<String> {
 struct Page {
     m: RestoreModel,
     node: Node,
-    sc: ScriptedCore,
 }
 
 impl Page {
@@ -404,7 +397,7 @@ impl Page {
         let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
         let mut m = model(&card.card.join("\n"), &plates, &checks);
         check_at(&mut m, &mut node, &sc, &RealApi, TIP_HEIGHT);
-        Page { m, node, sc }
+        Page { m, node }
     }
 
     /// What the page shows mr printed on Check's verify, line by line.
@@ -418,49 +411,12 @@ impl Page {
         self.m.step5(&self.node).state.watchable() || self.m.watch_gate(&self.node).enabled
     }
 
-    /// "Watch this Refugium" on a new wallet: the descriptors the page gave Core, each with
-    /// what the page holds of it.
+    /// The descriptors that step 6 watches, each with what the page holds of it.
     fn watched(&mut self) -> Vec<WatchDescriptor> {
-        let set_id = self.m.step5(&self.node).set_id.unwrap();
-        let wallet = format!("watch-{}", &set_id[..8]);
-        let sc = &self.sc;
-        sc.reply(Method::ListWallets, json!([wallet]));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        sc.reply(
-            Method::ListDescriptors,
-            json!({ "wallet_name": wallet, "descriptors": [] }),
-        );
-        start_block(sc);
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        sc.reply(Method::ImportDescriptors, import_ok(1));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        observe_empty(sc);
-        let before = sc.events().len();
-        watch(&mut self.m, &mut self.node, &self.sc);
+        self.m.stand_in_watched(&mut self.node).unwrap();
         let state = self.m.step6(&self.node, Duration::ZERO).state;
         assert_eq!(state, Step6State::Watching);
-        let kept = self.m.kept(&self.node).unwrap();
-        let given: Vec<String> = (self.sc.events().into_iter().skip(before))
-            .filter_map(|e| match e {
-                Event::Call {
-                    method: Method::ImportDescriptors,
-                    params,
-                    ..
-                } => Some(params),
-                _ => None,
-            })
-            .flat_map(|p| p[0].as_array().unwrap().clone())
-            .map(|o: Value| o["desc"].as_str().unwrap().to_owned())
-            .collect();
-        given
-            .iter()
-            .map(|d| {
-                let of = kept.descriptors.iter().find(|k| k.descriptor == *d);
-                of.unwrap_or_else(|| panic!("given to Core, not kept: {d}"))
-                    .clone()
-            })
-            .collect()
+        self.m.kept(&self.node).unwrap().descriptors
     }
 }
 
@@ -772,11 +728,13 @@ fn random_refugiums_restore_as_mr() {
 #[test]
 fn rc_random_selected_wallet() {
     use balance_support::{AT, REAL, balances, calls_with, receive_read_wallet};
+    use refugium_node::core::Method;
     use refugium_view::{
         balance::{BalanceModel, ReceiveStart, choice::needs_tick},
         wallet::{PickerRowKind, ReceiveEntry},
     };
-    use watch_support::{CLOCK, tip_reply};
+    use serde_json::json;
+    use watch_support::{CLOCK, tip_reply, walletinfo};
     const SEED: u64 = 20270101;
     const CASES: usize = 48;
     let mut rng = Rng(SEED);
@@ -791,7 +749,9 @@ fn rc_random_selected_wallet() {
             .expect("no usable public fixture");
         let mut page = Page::check(&card, &card.plates, &card.checks);
         let watched = page.watched();
-        let Page { sc, m, mut node } = page;
+        let Page { m, mut node } = page;
+        let sc = refugium_node::fake::ScriptedCore::new();
+        sc.cookie("__cookie__:aaaa");
         let mut b = BalanceModel::new();
         let height = TIP_HEIGHT + 8 * 52560;
         let time = TIP_TIME + 8 * 31536000;

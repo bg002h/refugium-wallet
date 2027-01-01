@@ -169,7 +169,7 @@ pub const RECOVERY_GUIDE: [&str; 6] = [
     "Use a separate entry for each key plate. Keep the mk1 strings engraved on the same plate together.",
     "Enter each available seat check from the kit notes in its own entry. These let mr check the keys against the seats assigned at minting.",
     "Run Check. Read mr’s result and any warnings. If a seat could not be tied, review the key plates and seat checks before using a receive address.",
-    "Review the watch-wallet details and follow the progress in Bitcoin Core. When Watching appears, choose Open your Refugium to see the dashboard.",
+    "Follow the reading of the chain. When Watching appears, choose Open your Refugium to see the dashboard.",
 ];
 
 /// Words used on the wallet, recovery and transaction screens.
@@ -203,8 +203,8 @@ pub const GLOSSARY_ENTRIES: [(&str, &str); 9] = [
         "A value from the kit notes that lets mr check whether a key plate matches a seat in the minted Refugium.",
     ),
     (
-        "Watch wallet",
-        "The wallet in Bitcoin Core that tracks the Refugium’s addresses, balances and transactions.",
+        "Watching",
+        "Refugium Wallet reads this Refugium’s payments from your Bitcoin Core and keeps them in your save file only.",
     ),
     (
         "PSBT",

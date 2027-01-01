@@ -45,18 +45,13 @@ fn wd(label: &str, descriptor: &str, change: bool) -> WatchDescriptor {
 fn watching_set(descs: Vec<WatchDescriptor>) -> (BalanceModel, RestoreModel, Node, ScriptedCore) {
     let (mut node, sc) = connected();
     let mut m = restore_set();
-    let n = descs.len();
     let api = SetApi {
         set_id: SET_ID.to_owned(),
         last_line: "verify: passed".to_owned(),
         descriptors: descs,
     };
     check_other(&mut m, &mut node, &sc, &api);
-    listed(&sc);
-    items_4_5(&sc, &[]);
-    import_all(&sc, n);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
+    watched(&mut m, &mut node);
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
     let mut b = BalanceModel::new();
     script_empty_read(&sc);
@@ -370,9 +365,7 @@ fn receive_not_tied_repeats_line() {
     assert_eq!(s5.state, refugium_view::restore::Step5State::NotEveryTied);
     let last = s5.panels[0].stdout.last().unwrap().clone();
     assert!(last.starts_with("verify: passed, but "), "{last}");
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
+    watched(&mut m, &mut node);
     let mut b = BalanceModel::new();
     script_read_a(&sc);
     read(&mut b, &m, &mut node, &sc).unwrap();
@@ -469,9 +462,7 @@ fn receive_not_tied_names_what_was_not_compared() {
         let s5 = m.step5(&node);
         assert_eq!(s5.state, refugium_view::restore::Step5State::NotEveryTied);
         let last = s5.panels[0].stdout.last().unwrap().clone();
-        script_import_run(&sc);
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
+        watched(&mut m, &mut node);
         let mut b = BalanceModel::new();
         script_read_a(&sc);
         read(&mut b, &m, &mut node, &sc).unwrap();
@@ -507,9 +498,7 @@ fn receive_not_everything_compared_repeats_line() {
         s5.state,
         refugium_view::restore::Step5State::NotEverythingCompared
     );
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
+    watched(&mut m, &mut node);
     let mut b = BalanceModel::new();
     script_read_a(&sc);
     read(&mut b, &m, &mut node, &sc).unwrap();
@@ -564,9 +553,7 @@ fn receive_names_the_seats_no_plate_was_compared_for() {
         refugium_view::restore::Step5State::NotEverythingCompared
     );
     assert_eq!(s5.lines, Vec::<String>::new());
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
+    watched(&mut m, &mut node);
     let mut b = BalanceModel::new();
     script_read_a(&sc);
     read(&mut b, &m, &mut node, &sc).unwrap();
@@ -602,9 +589,7 @@ fn receive_names_the_plate_of_another_wallet() {
         let s5 = m.step5(&node);
         assert!(s5.state.amber(), "{:?}", s5.state);
         assert_eq!(s5.strays, [line]);
-        script_import_run(&sc);
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
+        watched(&mut m, &mut node);
         let mut b = BalanceModel::new();
         script_read_a(&sc);
         read(&mut b, &m, &mut node, &sc).unwrap();
@@ -631,9 +616,7 @@ fn policy_card_names_the_seats_no_plate_was_compared_for() {
     check_at(&mut m, &mut node, &sc, &PlainPassApi, TIP_HEIGHT);
     let s5 = m.step5(&node);
     assert_eq!(s5.lines, Vec::<String>::new());
-    script_import_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    sc.clear();
+    watched(&mut m, &mut node);
     let mut b = BalanceModel::new();
     script_read_a(&sc);
     read(&mut b, &m, &mut node, &sc).unwrap();
@@ -758,17 +741,16 @@ fn receive_shown_only_when() {
             "Refresh reads; its first call"
         );
     }
-    let cases: [&str; 10] = [
+    let cases: [&str; 9] = [
         "item 1: a Connect giving Node not reachable (check 2, row N3)",
         "item 2: a seat check changed (row E1)",
         "item 2: a Connect giving Synced (row E25)",
-        "item 3: item 5c's first rescanblockchain held",
-        "item 4: the run's item 4 getwalletinfo held",
+        "item 4: the run's first getdescriptoractivity held",
         "item 5: the run ended by row E22",
         "item 6: Balance's Refresh finding scanning",
         "item 7: Balance's Refresh ended by row R10",
         "item 7: Balance's Refresh ended by row R14 (check 6)",
-        "item 8: a run reaching Watching by row E12",
+        "item 8: a run reaching Watching",
     ];
     for case in cases {
         let (mut b, mut m, mut node, sc, a) = address_ready();
@@ -788,46 +770,13 @@ fn receive_shown_only_when() {
                 m.edit_seat_check(1, "");
             }
             c if c.contains("E25") => reconnect(&mut node),
-            c if c.starts_with("item 3") => {
-                // A failed import clears "scanned" (row E14); the next run
-                // gives the offer (item 5a), and "Rescan the chain" runs
-                // item 5c (rescan ruling 2026-10-21).
-                check_fast(&mut m, &mut node, &sc);
-                listed(&sc);
-                items_4_5(&sc, &desc_texts(&descriptors())[1..]);
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.reply(
-                    Method::ImportDescriptors,
-                    json!([{ "success": false, "error": { "code": -5, "message": "no" } }]),
-                );
-                watch(&mut m, &mut node, &sc);
-                check_fast(&mut m, &mut node, &sc);
-                script_watching_run(&sc);
-                watch(&mut m, &mut node, &sc);
-                assert_eq!(m.step6(&node, Duration::ZERO).lines, [OFFER], "{case}");
-                listed(&sc);
-                items_4_5(&sc, &desc_texts(&descriptors()));
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                let go = sc.hold();
-                sc.reply(Method::RescanBlockchain, rescan_ok());
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
-                live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
-                held = Some((go, live));
-            }
             c if c.starts_with("item 4") => {
                 check_fast(&mut m, &mut node, &sc);
-                listed(&sc);
-                let go = sc.hold();
-                items_4_5(&sc, &desc_texts(&descriptors()));
-                let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-                live.wait_call(&sc, Method::GetWalletInfo, &mut m, Duration::ZERO);
-                held = Some((go, live));
+                held = Some(held_run(&mut m, &mut node, &sc, 0, |m, n| m.begin_watch(n)));
             }
             c if c.starts_with("item 5") => {
                 check_fast(&mut m, &mut node, &sc);
-                sc.fail(Method::ListWallets, rpc(-4, "Wallet already loading."));
-                watch(&mut m, &mut node, &sc);
+                end_run(&mut m, &mut node, &sc, "Core refused");
             }
             c if c.starts_with("item 6") => {
                 script_read_scanning(&sc, "0.4567");
@@ -848,9 +797,7 @@ fn receive_shown_only_when() {
             }
             _ => {
                 check_fast(&mut m, &mut node, &sc);
-                listed(&sc);
-                items_4_5(&sc, &desc_texts(&descriptors()));
-                watch(&mut m, &mut node, &sc);
+                watched(&mut m, &mut node);
                 assert_eq!(
                     m.step6(&node, Duration::ZERO).state,
                     Step6State::Watching,
@@ -939,21 +886,13 @@ fn receive_shown_only_when() {
 /// read (D23-6 STOP 2, option A).
 #[test]
 fn stop_2_address_not_kept_across_runs() {
-    for case in [
-        "a new run by row E12",
-        "a Connect (E25), then a run by item 5b (E12; rescan ruling 2026-10-21)",
-    ] {
+    for case in ["a new run", "a Connect (E25), then a run"] {
         let (mut b, mut m, mut node, sc, a) = address_ready();
         if case.contains("E25") {
             reconnect(&mut node);
-            check_fast(&mut m, &mut node, &sc);
-            script_watching_run(&sc);
-        } else {
-            check_fast(&mut m, &mut node, &sc);
-            script_watching_run(&sc);
         }
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
+        check_fast(&mut m, &mut node, &sc);
+        watched(&mut m, &mut node);
         assert_eq!(
             m.step6(&node, Duration::ZERO).state,
             Step6State::Watching,

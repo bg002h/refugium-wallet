@@ -13,7 +13,6 @@ mod watch_support;
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use base64::Engine;
 use mr_codec::api::Network as MrNetwork;
@@ -24,7 +23,6 @@ use refugium_view::create::SaveResult;
 use refugium_view::variants::VariantNotices;
 use regtest_support::*;
 use serde_json::Value;
-use watch_support::N;
 
 const AT: ClockTime = ClockTime {
     hour: 14,
@@ -43,22 +41,6 @@ fn funder(r: &Regtest) -> String {
     let a = r.cli(&["-rpcwallet=funder", "getnewaddress"]);
     r.cli(&["generatetoaddress", "101", &a]);
     a
-}
-
-/// Wallet N's outputs with 1 confirmation or more, once it lists `n`.
-fn confirmed(r: &Regtest, n: usize) -> Vec<Value> {
-    let until = Instant::now() + Duration::from_secs(60);
-    loop {
-        let v: Value =
-            serde_json::from_str(&r.cli(&[&format!("-rpcwallet={N}"), "listunspent", "1"]))
-                .unwrap();
-        let list = v.as_array().unwrap().clone();
-        if list.len() >= n {
-            return list;
-        }
-        assert!(Instant::now() < until, "wallet N did not see {n} outputs");
-        std::thread::sleep(Duration::from_millis(100));
-    }
 }
 
 /// mr's address of the kept export's descriptor `i` at `index`, on regtest.
@@ -86,15 +68,20 @@ fn vm_regtest_move_in() {
     let kept = s.m.kept(&s.node).unwrap();
     assert!(kept.descriptors[2].label.starts_with("member (0, 1) "));
     let variant_addr = mr_addr(&s, 2, 0);
-    r.cli(&[
+    let txid = r.cli(&[
         "-rpcwallet=funder",
         "sendtoaddress",
         &variant_addr,
         "0.02000000",
     ]);
+    let tx: Value = serde_json::from_str(&r.cli(&["getrawtransaction", &txid, "true"])).unwrap();
+    let paid = tx["vout"].as_array().unwrap().iter();
+    let vout = (paid.clone())
+        .find(|o| o["scriptPubKey"]["address"] == variant_addr)
+        .unwrap()["n"]
+        .as_u64()
+        .unwrap();
     r.cli(&["generatetoaddress", "1", &fa]);
-    let all = confirmed(&r, 1);
-    assert_eq!(all.len(), 1);
     let mut b = BalanceModel::new();
     balance_read(&mut s, &mut b);
     // The wallet screen names the variant: one notice, with its button on.
@@ -178,25 +165,16 @@ fn vm_regtest_move_in() {
             )
         })
         .collect();
-    let want: BTreeSet<(String, u64)> = all
-        .iter()
-        .map(|o| {
-            (
-                o["txid"].as_str().unwrap().to_owned(),
-                o["vout"].as_u64().unwrap(),
-            )
-        })
-        .collect();
+    let want = BTreeSet::from([(txid, vout)]);
     assert_eq!(ins, want, "the variant's outputs are the only inputs");
     let outs = d["tx"]["vout"].as_array().unwrap();
     assert_eq!(outs.len(), 1, "one output");
     let to = outs[0]["scriptPubKey"]["address"].as_str().unwrap();
-    let info: Value =
-        serde_json::from_str(&r.cli(&[&format!("-rpcwallet={N}"), "getaddressinfo", to])).unwrap();
-    assert_eq!(
-        info["parent_desc"].as_str().unwrap(),
-        kept.descriptors[0].descriptor,
-        "the output pays wallet (0, 0)'s receive chain"
+    let own =
+        mr_codec::export::addresses(&kept.descriptors[0].descriptor, [0, 20], MrNetwork::Regtest);
+    assert!(
+        own.unwrap().iter().any(|a| a == to),
+        "the output pays wallet (0, 0)'s receive chain: {to}"
     );
     let value = outs[0]["value"].as_f64().unwrap();
     let fee = d["fee"].as_f64().unwrap();

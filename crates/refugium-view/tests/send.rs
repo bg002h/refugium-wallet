@@ -109,22 +109,12 @@ fn send_disabled_states() {
             .unwrap();
         assert_disabled(&s, &b, &m, &node, "(1) a check's text");
     }
-    // Item 2: the check-again text after rows E1, E8, E18 and E25.
+    // Item 2: the check-again text after rows E1, E18 and E25.
     {
         let (s, b, mut m, node, _) = ready();
         m.edit_seat_check(1, "");
         assert_eq!(view(&s, &b, &m, &node).lines, owned(&[CHECK_AGAIN]));
         assert_disabled(&s, &b, &m, &node, "(2) after E1");
-    }
-    {
-        let (s, b, mut m, mut node, sc) = ready();
-        check_fast(&mut m, &mut node, &sc);
-        to_screen(&sc);
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
-        assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::WalletFile);
-        assert!(m.back_at_wallet_file(&mut node));
-        assert_disabled(&s, &b, &m, &node, "(2) after E8");
     }
     {
         let (s, mut b, m, mut node, sc) = ready();
@@ -140,115 +130,25 @@ fn send_disabled_states() {
         reconnect(&mut node);
         assert_disabled(&s, &b, &m, &node, "(2) after E25");
     }
-    // Item 3: while item 5c's rescan runs ("Rescan the chain" after the
-    // offer, rescan ruling 2026-10-21), the rescan text in amber with the
-    // elapsed-time display.
-    {
-        let (s, b, _, _, _) = ready();
-        let (mut node, sc) = connected();
-        let mut m = restore_set();
+    // Item 4: while a run is in progress (before a block is read, and after 100 with the
+    // elapsed-time display).
+    for batches in [0, 1] {
+        let (s, b, mut m, mut node, sc) = ready();
         check_fast(&mut m, &mut node, &sc);
-        script_watching_run(&sc);
-        watch(&mut m, &mut node, &sc);
-        listed(&sc);
-        items_4_5(&sc, &desc_texts(&descriptors()));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let go = sc.hold();
-        sc.reply(Method::RescanBlockchain, rescan_ok());
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
-        live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
+        let (go, live) = held_run(&mut m, &mut node, &sc, batches, |m, n| m.begin_watch(n));
         let v = s.view(&b, &m, &node, Duration::from_secs(61));
-        assert_eq!(v.lines, owned(&[RESCAN]));
-        assert!(v.amber, "(3) in amber");
-        assert_eq!(v.elapsed, elapsed(0, 1), "(3) the elapsed-time display");
-        assert_disabled(&s, &b, &m, &node, "(3) the rescan text");
+        assert_eq!(v.lines, owned(&[RUN_LINE, AMOUNTS_SHOW]));
+        let shown = if batches == 0 { vec![] } else { elapsed(0, 1) };
+        assert_eq!(v.elapsed, shown, "(4) after {batches} batches");
+        assert_disabled(&s, &b, &m, &node, "(4) while a run is in progress");
         go.send(()).unwrap();
         live.finish(&mut m, &mut node, Duration::ZERO);
     }
-    // Item 4: while another part of a run is in progress (at item 4; and
-    // during an import, with the elapsed-time display).
-    {
+    // Item 5: after a run that did not reach Watching.
+    for case in ENDS {
         let (s, b, mut m, mut node, sc) = ready();
         check_fast(&mut m, &mut node, &sc);
-        listed(&sc);
-        let go = sc.hold();
-        items_4_5(&sc, &desc_texts(&descriptors()));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-        live.wait_call(&sc, Method::GetWalletInfo, &mut m, Duration::ZERO);
-        assert_eq!(
-            view(&s, &b, &m, &node).lines,
-            owned(&[RUN_LINE, AMOUNTS_SHOW])
-        );
-        assert_disabled(&s, &b, &m, &node, "(4) at item 4");
-        go.send(()).unwrap();
-        live.finish(&mut m, &mut node, Duration::ZERO);
-    }
-    {
-        let (s, b, mut m, mut node, sc) = ready();
-        let present: Vec<String> = desc_texts(&descriptors()).into_iter().skip(1).collect();
-        check_fast(&mut m, &mut node, &sc);
-        listed(&sc);
-        items_4_5(&sc, &present);
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let go = sc.hold();
-        sc.reply(Method::ImportDescriptors, import_ok(1));
-        sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
-        live.wait_call(&sc, Method::ImportDescriptors, &mut m, Duration::ZERO);
-        let v = s.view(&b, &m, &node, Duration::from_secs(61));
-        assert_eq!(v.elapsed, elapsed(0, 1), "(4) the display during an import");
-        assert_disabled(&s, &b, &m, &node, "(4) during an import");
-        go.send(()).unwrap();
-        live.finish(&mut m, &mut node, Duration::ZERO);
-    }
-    // Item 5: after a run ended in Wallet unusable, Import failed, Core
-    // refused or Scanning.
-    for case in [
-        "Wallet unusable",
-        "Import failed",
-        "Core refused",
-        "Scanning",
-    ] {
-        let (s, b, mut m, mut node, sc) = ready();
-        check_fast(&mut m, &mut node, &sc);
-        match case {
-            "Wallet unusable" => {
-                listed(&sc);
-                sc.reply(
-                    Method::GetWalletInfo,
-                    json!({ "walletname": N, "private_keys_enabled": true, "descriptors": true,
-                            "scanning": false, "txcount": 0 }),
-                );
-            }
-            "Import failed" => {
-                listed(&sc);
-                items_4_5(&sc, &[]);
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.reply(
-                    Method::ImportDescriptors,
-                    json!([{ "success": false, "error": { "code": -4, "message": "Rescan failed." } }]),
-                );
-            }
-            "Core refused" => {
-                sc.fail(Method::ListWallets, rpc(-4, "Wallet already loading."));
-            }
-            _ => {
-                listed(&sc);
-                sc.reply(Method::GetWalletInfo, walletinfo(0));
-                sc.reply(
-                    Method::GetWalletInfo,
-                    serde_json::from_str(&format!(
-                        "{{\"walletname\": \"{N}\", \"private_keys_enabled\": false, \
-                         \"descriptors\": true, \"txcount\": 0, \
-                         \"scanning\": {{\"duration\": 3, \"progress\": 0.4567}}}}"
-                    ))
-                    .unwrap(),
-                );
-            }
-        }
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
+        end_run(&mut m, &mut node, &sc, case);
         assert_eq!(
             view(&s, &b, &m, &node).lines.last().map(String::as_str),
             Some(OPEN_STEP6),
@@ -286,9 +186,7 @@ fn send_disabled_states() {
     {
         let (s, b, mut m, mut node, sc) = ready();
         check_fast(&mut m, &mut node, &sc);
-        script_watching_run(&sc);
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
+        watched(&mut m, &mut node);
         assert_eq!(view(&s, &b, &m, &node).lines, owned(&[PRESS_REFRESH]));
         assert_disabled(&s, &b, &m, &node, "(8) no read");
     }
@@ -2055,7 +1953,10 @@ Please allow other inputs to be automatically selected or include more coins man
         Some(&Method::WalletCreateFundedPsbt)
     );
     let v = view(&s, &b, &m, &node);
-    assert_eq!(v.result, vec![format!("Bitcoin Core refused: {message}")]);
+    assert_eq!(
+        v.result,
+        vec![format!("The payment was not built: {message}")]
+    );
     assert!(v.build.enabled, "Build PSBT enabled again");
     // §12.3 Build: "after a refusal or error the fields are editable again".
     assert!(!v.read_only, "the fields editable again");
@@ -2527,8 +2428,7 @@ fn send_node_not_reachable_drops_unsaved() {
             assert!(s.psbt(&b, &m, &node).is_none(), "{case}: no PSBT held");
 
             // Retry gives Synced: the check-again text until Check and
-            // "Watch this Refugium" reach Watching again, with no rescan: row
-            // E18 left "scanned" (rescan ruling 2026-10-21, item 5b).
+            // "Watch this Refugium" reach Watching again.
             reconnect(&mut node);
             assert_eq!(
                 view(&s, &b, &m, &node).lines,
@@ -2541,13 +2441,7 @@ fn send_node_not_reachable_drops_unsaved() {
                 owned(&[CHECK_AGAIN]),
                 "{case}"
             );
-            script_watching_run(&sc);
-            watch(&mut m, &mut node, &sc);
-            assert!(
-                !sc.calls().contains(&Method::RescanBlockchain),
-                "{case}: no rescan"
-            );
-            sc.clear();
+            watched(&mut m, &mut node);
             script_read_send(&sc);
             read(&mut b, &m, &mut node, &sc).unwrap();
             sc.clear();
@@ -2685,35 +2579,21 @@ fn assert_no_review(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &No
 /// Watching is never shown again.
 #[test]
 fn stop_1_new_watching_drops_psbt() {
-    for case in ["E1", "E8", "E25", "a new run"] {
+    for case in ["E1", "E25", "a new run"] {
         let (s, mut b, mut m, mut node, sc) = built();
         match case {
             "E1" => {
                 m.edit_seat_check(1, "");
                 m.edit_seat_check(1, SC1);
                 check_fast(&mut m, &mut node, &sc);
-                script_watching_run(&sc);
-            }
-            "E8" => {
-                check_fast(&mut m, &mut node, &sc);
-                to_screen(&sc);
-                watch(&mut m, &mut node, &sc);
-                assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::WalletFile);
-                assert!(m.back_at_wallet_file(&mut node));
-                script_watching_run(&sc);
             }
             "E25" => {
                 reconnect(&mut node);
                 check_fast(&mut m, &mut node, &sc);
-                script_rescan_run(&sc);
             }
-            _ => {
-                check_fast(&mut m, &mut node, &sc);
-                script_watching_run(&sc);
-            }
+            _ => check_fast(&mut m, &mut node, &sc),
         }
-        watch(&mut m, &mut node, &sc);
-        sc.clear();
+        watched(&mut m, &mut node);
         assert_eq!(
             m.step6(&node, Duration::ZERO).state,
             Step6State::Watching,
@@ -3898,20 +3778,19 @@ fn funded_params_on(version: u64) -> serde_json::Map<String, Value> {
     funded_call(&sc).1
 }
 
-/// Core 32 makes a version 2 PSBT unless asked; the wallet reads version 0.
+/// The local builder supplies v0 independently of the connected node version.
 #[test]
-fn send_build_asks_core_32_for_psbt_version_0() {
+fn send_build_on_core_32_keeps_version_local() {
     for version in [320_000, 320_100, 330_000] {
         let params = funded_params_on(version);
-        assert_eq!(params.get("psbt_version"), Some(&json!(0)), "{version}");
-        // The parameter is the call's own, not one of its options.
+        assert!(params.get("psbt_version").is_none(), "{version}");
         assert!(params["options"].get("psbt_version").is_none(), "{version}");
     }
 }
 
 /// Before version 320000 Core has no such parameter and refuses the call that names it.
 #[test]
-fn send_build_asks_core_31_for_no_psbt_version() {
+fn send_build_on_core_31_keeps_version_local() {
     for version in [310_100, 319_999] {
         let params = funded_params_on(version);
         assert!(params.get("psbt_version").is_none(), "{version}");

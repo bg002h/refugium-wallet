@@ -590,8 +590,10 @@ fn preset_rig() -> (Rig, TempDir, TempDir) {
     let (d, stubs) = (TempDir::new(), TempDir::new());
     script(&stubs.0, "x-terminal-emulator", TERMINAL);
     script(&stubs.0, "mr-sitting", MR_SITTING);
-    // K1: the default browser's opener records what it was asked to open, next to the file.
-    script(&stubs.0, "xdg-open", r#"printf '%s\n' "$@" > "$1.opened""#);
+    // Rows that ask that no program opened a saved file: an opener here leaves its mark.
+    for opener in ["xdg-open", "open"] {
+        script(&stubs.0, opener, r#"printf '%s\n' "$@" > "$1.opened""#);
+    }
     r.create.set_env(stub_env(&stubs.0));
     r.create
         .with_model(&r.app, |m| m.set_platform(Platform::Linux));
@@ -3004,6 +3006,33 @@ pub(crate) fn preset_at_check_with(
 > {
     let (Rig { app, create, .. }, path, guards) = preset_at_check_rig(device_b)?;
     Ok((app, create, path, guards))
+}
+
+/// NT 4.8: after the restore page is saved the app starts no program on it.
+#[test]
+fn nt_page_not_opened() {
+    // An opener found by the process PATH leaves its mark too.
+    let fake = TempDir::new();
+    for opener in ["xdg-open", "open"] {
+        script(&fake.0, opener, r#"printf '%s\n' "$@" > "$1.opened""#);
+    }
+    // SAFETY: nextest runs each test in its own process, and nothing else runs here.
+    unsafe {
+        std::env::set_var("PATH", format!("{}:/usr/bin:/bin", fake.0.display()));
+    }
+    let (app, _create, path, _guards) = imported_preset();
+    let b = app.global::<CreateBridge>();
+    common::by_label(&app, "Print wallet restore page").invoke_accessible_default_action();
+    settle(&app);
+    let page = PathBuf::from(b.get_save_path().as_str());
+    assert_eq!(page.parent(), path.parent());
+    b.invoke_save();
+    settle(&app);
+    assert!(page.is_file(), "the page is saved");
+    // The stand-in opener would have left its mark by now.
+    std::thread::sleep(Duration::from_secs(1));
+    let mark = PathBuf::from(format!("{}.opened", page.display()));
+    assert!(!mark.exists(), "a program opened the page");
 }
 
 /// [`imported_preset`] with the window's Restore handle and scripted Core too (rewalk 1 fold:

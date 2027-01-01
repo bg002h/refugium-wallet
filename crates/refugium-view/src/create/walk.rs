@@ -711,7 +711,7 @@ impl Walk {
     /// A9's instruction (spec 3.3) for an owner-heir wallet, else OP-2's intro.
     pub fn devices_intro(&self) -> String {
         if self.is_moh() {
-            return refugium_words::create::PRESS_CREATE_THE_WALLET_TO_WATCH.to_owned();
+            return refugium_words::create::PRESS_WATCH_TO_READ.to_owned();
         }
         self.devices_more()
     }

@@ -5,9 +5,10 @@ use base64::Engine;
 use bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
 use bitcoin::secp256k1::Secp256k1;
 use mr_codec::api::{self, Network, ScriptedIo, VerifyRequest};
-use refugium_node::node::SystemClock;
+use refugium_node::node::{NodeValues, SystemClock};
 use refugium_view::balance::{BalanceModel, ClockTime, RealAddressApi, ReceiveState, ReceiveView};
 use refugium_view::create::SaveResult;
+use refugium_view::local::{LocalWallet, core::LocalCore};
 use refugium_view::restore::{RestoreModel, Step5State};
 use refugium_view::send::{self, SendModel};
 use serde_json::Value;
@@ -16,10 +17,23 @@ use std::time::Duration;
 
 pub(super) struct GuiPayment {
     pub watch: String,
+    local: LocalWallet,
+    values: NodeValues,
     pub descriptors: Vec<String>,
     pub psbt: String,
     pub change_address: String,
     pub change_sats: u64,
+}
+
+impl GuiPayment {
+    /// The recovered wallet of the very session that built the GUI payment. A new job
+    /// must catch up with blocks mined since the previous payment.
+    pub fn core(&self) -> LocalCore {
+        LocalCore::new(
+            (refugium_node::http::factory())(&self.values),
+            self.local.clone(),
+        )
+    }
 }
 
 /// The offline holder runs the real `mr verify` card form with the backed-up
@@ -152,7 +166,8 @@ pub(super) fn restore_and_pay(
     assert!(!send.edit_amount("0.00040000"));
     assert!(!send.edit_fee("2"));
     let call = send.begin_build(&b, &s.m, &mut s.node).unwrap();
-    let mut core = s.core(call.values());
+    let values = call.values().clone();
+    let mut core = s.core(&values);
     let done = big(|| send::run_build(call, core.as_mut(), &SystemClock, &RealAddressApi));
     send.finish_build(&mut s.node, done);
     let view = send.view(&b, &s.m, &s.node, Duration::ZERO);
@@ -182,7 +197,9 @@ pub(super) fn restore_and_pay(
     assert_eq!(saved.fee().unwrap().to_sat(), review.fee);
     let psbt = base64::engine::general_purpose::STANDARD.encode(bytes);
     GuiPayment {
-        watch: format!("-rpcwallet={}", kept.wallet),
+        watch: kept.wallet.clone(),
+        local: s.m.local_wallet().clone(),
+        values,
         descriptors,
         psbt,
         change_address: change.address.clone(),

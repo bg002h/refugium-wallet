@@ -53,20 +53,10 @@ const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-175
 const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
-const N: &str = "watch-52f7710e";
 /// The restore set's export at the scripted tip: mr 922027fe gives 34.
 const DESCRIPTORS: usize = 34;
 /// BIP 173's testnet example (a signet address).
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-/// mr's change address at index 0 of the restore set (member (0, 0)'s change chain): the PSBT
-/// bytes pay it, so the scripted Build asserts the export gives it.
-const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
-/// The PSBT `walletcreatefundedpsbt` gives, in base64 (bug hunt fix review r3 F1: Build checks the
-/// bytes): a real BIP 174 PSBT spending (txid 1, vout 0) and (txid 2, vout 0), each input's
-/// `witness_utxo` at its `listunspent` amount (150,000 and 50,000 sat), paying [`PAY`] 150,000 sat
-/// and the change address [`CHANGE0`] 49,859 sat. Generated once with `bitcoin` 0.32 (the shape of
-/// refugium-view's `send_support::psbt_bytes`).
-const PSBT_B64: &str = "cHNidP8BAKYCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8C8EkCAAAAAAAWABR1HnboGZGW1FSUHEXRs6Mj8UM71sPCAAAAAAAAIgAgpMcYZalRKauJhPpLbA0NmRD7iQtGQZ+qf4rWydQG770AAAAAAAEBK/BJAgAAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAQErUMMAAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAA==";
 /// Seed words, refused by every round field (UI §4.6.1).
 const SEED_WORDS: &str = "bacon bacon bacon bacon bacon bacon";
 const SEED_TEXT: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
@@ -123,28 +113,17 @@ fn tip_syncing() -> Value {
     })
 }
 
-fn usable(txcount: u64) -> Value {
-    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount })
-}
-
-fn imported() -> Value {
-    Value::Array(
-        (0..DESCRIPTORS)
-            .map(|_| json!({ "success": true }))
-            .collect(),
-    )
-}
-
-/// The restore set's export, read once from mr: every descriptor (with its
-/// checksum), member (0, 0)'s receive and change descriptors, mr's receive
-/// address at index 0 and change address at index 0.
+/// The restore set's export, read once from mr: member (0, 0)'s receive and
+/// change descriptors, and mr's receive address at index 0.
 struct Set {
-    descriptors: Vec<String>,
     receive: String,
     change: String,
     a0: String,
-    change0: String,
+}
+
+/// Member (0, 0)'s receive descriptor, the first of the export.
+pub(crate) fn receive_descriptor() -> &'static str {
+    &set().receive
 }
 
 fn set() -> &'static Set {
@@ -180,10 +159,8 @@ fn set() -> &'static Set {
                 };
                 Set {
                     a0: first(&d[0].descriptor),
-                    change0: first(&d[1].descriptor),
                     receive: d[0].descriptor.clone(),
                     change: d[1].descriptor.clone(),
-                    descriptors: d.into_iter().map(|w| w.descriptor).collect(),
                 }
             })
             .unwrap()
@@ -192,24 +169,15 @@ fn set() -> &'static Set {
     })
 }
 
-fn utxo(n: u64, amount: &str, parent: &str) -> String {
-    format!(
-        "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
-         \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-         \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
-        json!(parent)
-    )
-}
-
 /// Member (0, 0) holds 0.00150000 sBTC on its receive chain and 0.00050000
 /// on its change chain.
-fn unspent() -> String {
+fn two_coins(sc: &ScriptedCore) {
     let s = set();
-    format!(
-        "[{}, {}]",
-        utxo(1, "0.00150000", &s.receive),
-        utxo(2, "0.00050000", &s.change)
-    )
+    sc.chain(common::chain_with(common::two_coins(
+        &s.receive,
+        &s.change,
+        common::TIP,
+    )));
 }
 
 // ---- Scripts: one job's calls each ------------------------------------------
@@ -219,73 +187,25 @@ fn add_check(sc: &ScriptedCore) {
     sc.reply(Method::GetBlockchainInfo, tip());
 }
 
-/// A run on a loaded N that imports every descriptor and reaches Watching.
-fn add_run_import(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::ImportDescriptors, imported());
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(sc);
+/// A run that reads the chain, with member (0, 0)'s two coins, and reaches Watching.
+fn add_run(sc: &ScriptedCore) {
+    two_coins(sc);
+    common::jobs(sc, 1);
 }
 
-/// A Balance read that finds member (0, 0)'s two outputs.
+/// A Balance read of the same chain.
 fn add_balance_read(sc: &ScriptedCore) {
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply_text(Method::ListUnspent, &unspent());
-    sc.reply_text(
-        Method::GetBalances,
-        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-    );
+    common::jobs(sc, 1);
 }
 
-/// A Receive read that finds index 0 unused.
+/// A Receive read of the same chain: index 0 is unused.
 fn add_receive_read(sc: &ScriptedCore) {
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([set().a0]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    common::jobs(sc, 1);
 }
 
-/// A Build that pays 0.0015 sBTC to `PAY` from member (0, 0).
+/// A Build that pays 0.0015 sBTC to `PAY` from member (0, 0), from the same chain.
 fn add_build(sc: &ScriptedCore) {
-    let s = set();
-    sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(
-        Method::ValidateAddress,
-        json!({ "isvalid": true, "address": PAY }),
-    );
-    sc.reply(
-        Method::GetAddressInfo,
-        json!({ "address": PAY, "ismine": false }),
-    );
-    assert_eq!(s.change0, CHANGE0, "the change address PSBT_B64 pays");
-    sc.reply(Method::DeriveAddresses, json!([s.change0]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-    sc.reply_text(Method::ListUnspent, &unspent());
-    sc.reply_text(
-        Method::WalletCreateFundedPsbt,
-        &format!("{{\"psbt\": \"{PSBT_B64}\", \"fee\": 0.00000141, \"changepos\": 1}}"),
-    );
-    sc.reply_text(
-        Method::DecodePsbt,
-        &format!(
-            "{{\"tx\": {{\"vin\": [{{\"txid\": \"{:064x}\", \"vout\": 0}}, {{\"txid\": \"{:064x}\", \"vout\": 0}}], \"vout\": [\
-             {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{PAY}\"}}}}, \
-             {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{}\"}}}}]}}, \
-             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}",
-            1u64,
-            2u64,
-            s.change0
-        ),
-    );
+    common::jobs(sc, 1);
 }
 
 // ---- The window --------------------------------------------------------------
@@ -322,7 +242,7 @@ fn app_with(sc: &ScriptedCore, clock: &TestClock) -> AppWindow {
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        common::node(sc),
         Rc::new(clock.clone()),
     );
     common::keep_create(&installed.create);
@@ -454,6 +374,10 @@ fn create_open(app: &AppWindow) {
     to_start(app);
     by_label(app, "Create a Refugium").invoke_accessible_default_action();
     common::blank_start(app);
+    // What was read is saved first.
+    pump_until(app, "the save", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
     answer_new(app);
     assert_eq!(route(app), Route::CreateSetup);
 }
@@ -501,6 +425,10 @@ fn fill_restore_set(b: &RestoreBridge) {
 fn restore_step5(app: &AppWindow) {
     to_start(app);
     by_label(app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    // What was read is saved first.
+    pump_until(app, "the save", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
     answer_new(app);
     assert_eq!(route(app), Route::Restore);
     let b = app.global::<RestoreBridge>();
@@ -581,8 +509,7 @@ fn screen(app: &AppWindow) -> Vec<String> {
 /// Walk every screen this round adds, in one window, calling `visit` with
 /// each screen's name once it is drawn: the Node screen (Node not reachable
 /// and Synced), the start screen, Create steps 1 to 5 (with the save dialog
-/// and the close question), Restore steps 1 to 6 (with the wallet-file
-/// screen), Balance, Receive and Send (with a Review and the save dialog).
+/// and the close question), Restore steps 1 to 6, Balance, Receive and Send (with a Review and the save dialog).
 fn tour(visit: impl FnMut(&str, &AppWindow)) {
     tour_with(false, visit);
 }
@@ -686,26 +613,9 @@ fn tour_with(retypes: bool, mut visit: impl FnMut(&str, &AppWindow)) {
     });
     visit("Restore step 5, Checked", &app);
     // MOH R4 has no More: no "Show details" here.
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    common::watch_screen(&app);
-    pump_until(&app, "the wallet-file screen", |a| {
-        a.global::<RestoreBridge>().get_s6_kind() == 2
-    });
-    visit("Restore step 6, the wallet-file screen", &app);
-    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    common::start_block(&sc);
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::ImportDescriptors, imported());
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
-    press(&app, "Create the wallet");
+    add_run(&sc);
+    press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
@@ -1360,7 +1270,7 @@ fn round_entry_points() {
     // and it reads (moved here from D23-5's `watch_item8_watching`).
     let sc = ScriptedCore::new().synced(now());
     add_check(&sc);
-    add_run_import(&sc);
+    add_run(&sc);
     add_balance_read(&sc);
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
@@ -1378,11 +1288,11 @@ fn round_entry_points() {
         sc.calls()[before..],
         [
             Method::GetBlockchainInfo,
-            Method::GetWalletInfo,
-            Method::ListUnspent,
-            Method::GetBalances,
-            // G2-W7: one gettransaction for the confirmed coin's txid.
-            Method::GetTransaction
+            Method::GetBlockchainInfo,
+            // Is the last block read still there? Then the mempool, and a last look at the tip.
+            Method::GetBlockHash,
+            Method::GetDescriptorActivity,
+            Method::GetBlockchainInfo
         ],
         "opening Balance runs its read"
     );
@@ -1419,7 +1329,7 @@ fn round_entry_points() {
         Box::new(move || {
             let sc = ScriptedCore::new().synced(now());
             add_check(&sc);
-            add_run_import(&sc);
+            add_run(&sc);
             let app = app_with(&sc, &TestClock::default());
             start_up(&app);
             watching(&app);
@@ -1542,7 +1452,7 @@ type Then = fn(&ScriptedCore, &AppWindow);
 fn watching_then(then: Then) -> (ScriptedCore, AppWindow) {
     let sc = ScriptedCore::new().synced(now());
     add_check(&sc);
-    add_run_import(&sc);
+    add_run(&sc);
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     watching(&app);
@@ -1671,11 +1581,7 @@ fn stop_1_retry_beside_node_text() {
         pump_until(&app, "the Connect", idle);
         assert_eq!(
             sc.calls()[before..],
-            [
-                Method::GetNetworkInfo,
-                Method::GetBlockchainInfo,
-                Method::ListWallets
-            ],
+            [Method::GetNetworkInfo, Method::GetBlockchainInfo],
             "{case}: Retry runs a Connect"
         );
         assert_eq!(route(&app), at, "{case}: the screen stays");
@@ -2405,13 +2311,9 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 some("restore-s6-found", r.get_s6_found(), &mut out);
                 some("restore-device-line", r.get_device_line(), &mut out);
                 let v = strings(r.get_s6_lines());
-                let skip = usize::from(r.get_s6_amber() && !v.is_empty());
-                if skip == 1 {
-                    out.push(("restore-s6-amber", v[0].clone()));
-                }
-                let rest = v[skip..].join("\n");
-                if !rest.is_empty() {
-                    out.push(("restore-s6-lines", rest));
+                let lines = v.join("\n");
+                if !lines.is_empty() {
+                    out.push(("restore-s6-lines", lines));
                 }
             }
             _ => {}
@@ -2422,7 +2324,6 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             some("dashboard-total-head", b.get_total_head(), &mut out);
             some("dashboard-total-figure", b.get_total_figure(), &mut out);
             some("dashboard-total-tail", b.get_total_tail(), &mut out);
-            some("offer-note", b.get_offer_note(), &mut out);
             // The grid's footer blocks (GR-13.1): "All refuges" and one block per epoch cell.
             {
                 use slint::Model;
@@ -2472,7 +2373,6 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
         Route::RoundSend => {
             let b = app.global::<BalanceBridge>();
             let s = app.global::<SendBridge>();
-            some("offer-note", b.get_offer_note(), &mut out);
             if s.get_enabled() {
                 // D1: the lead T-SD-02 heads the screen.
                 some("send-lead-text", s.get_lead_text(), &mut out);
@@ -2577,14 +2477,14 @@ fn check_blocks(name: &str, app: &AppWindow, failures: &mut Vec<String>) {
 fn round_screens_selectable_blocks() {
     let mut failures = Vec::new();
     tour(|name, app| check_blocks(name, app, &mut failures));
-    // Restore step 6 while item 5c's rescan runs: step 6's amber line and
-    // its elapsed-time lines (the tour shows no elapsed-time line).
-    let (app, _sc, _clock, go) = held_run(Held::Rescan);
+    // Restore step 6 while the chain is read: its elapsed-time lines (the
+    // tour shows none).
+    let (app, _sc, _clock, go) = held_run(Held::Again);
     assert!(
         !strings(app.global::<RestoreBridge>().get_s6_elapsed()).is_empty(),
         "the elapsed-time lines show"
     );
-    check_blocks("Restore step 6, the rescan running", &app, &mut failures);
+    check_blocks("Restore step 6, the chain being read", &app, &mut failures);
     let _ = go.send(());
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
@@ -3066,17 +2966,6 @@ const LOOKS_S5B: &[Look] = &[
         "Theme.amber",
     ),
     (
-        "restore-s6-amber",
-        "round/restore.slint",
-        "restore-s6-amber",
-        "SelectableNotice",
-        "Theme.body",
-        "Theme.body-size",
-        "Theme.amber",
-        WARNING,
-        "Theme.amber",
-    ),
-    (
         "restore-s6-lines",
         "round/restore.slint",
         "restore-s6-lines",
@@ -3110,17 +2999,6 @@ const LOOKS_S5B: &[Look] = &[
         "",
     ),
     (
-        "offer-note (Balance, Receive)",
-        "round/balance.slint",
-        "offer-note",
-        "SelectableNotice",
-        "Theme.body",
-        "Theme.body-size",
-        "Theme.amber",
-        WARNING,
-        "Theme.amber",
-    ),
-    (
         "balance-confirmed",
         "round/balance.slint",
         "balance-confirmed",
@@ -3295,17 +3173,6 @@ const LOOKS_S5B: &[Look] = &[
         "Theme.text",
         "",
         "",
-    ),
-    (
-        "offer-note (Send)",
-        "round/send.slint",
-        "offer-note",
-        "SelectableNotice",
-        "Theme.body",
-        "Theme.body-size",
-        "Theme.amber",
-        WARNING,
-        "Theme.amber",
     ),
     (
         "lines-amber (Send)",
@@ -3455,106 +3322,41 @@ fn bci(fields: Value) -> Value {
     v
 }
 
-/// The run's start: N loaded and usable, `scanning` false.
-fn add_run_start(sc: &ScriptedCore) {
-    sc.reply(Method::ListWallets, json!([N]));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-}
-
-/// How the run of an in-progress case is held.
+/// Which reading of the chain is held.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Held {
-    /// Item 5c's first `rescanblockchain` (every descriptor present):
-    /// "Watch this Refugium" gives the offer, then "Rescan the chain" (rescan
-    /// ruling 2026-10-21).
-    Rescan,
-    /// Item 6's `importdescriptors`.
-    Import,
-    /// Item 7's `rescanblockchain` after an import (`txcount` rose).
-    Item7,
+    /// The first one, after "Watch this Refugium".
+    First,
+    /// "Read the chain again", pressed at Watching.
+    Again,
 }
 
-/// A window whose run is held at `held`, on step 6.
+/// A window whose reading is held at `held`, on step 6.
 fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
     let sc = ScriptedCore::new().synced(now());
     add_check(&sc);
-    add_run_start(&sc);
-    let present: Vec<Value> = set()
-        .descriptors
-        .iter()
-        .map(|d| json!({ "desc": d }))
-        .collect();
-    let go = match held {
-        Held::Rescan => {
-            // The first run ends at Watching with the offer (item 5a).
-            sc.reply(
-                Method::ListDescriptors,
-                json!({ "wallet_name": N, "descriptors": present.clone() }),
-            );
-            // "Rescan the chain": a run from item 2 (item 5c).
-            add_run_start(&sc);
-            sc.reply(
-                Method::ListDescriptors,
-                json!({ "wallet_name": N, "descriptors": present }),
-            );
-            sc.reply(Method::GetWalletInfo, usable(0));
-            let go = sc.hold();
-            sc.reply(
-                Method::RescanBlockchain,
-                json!({ "start_height": 0, "stop_height": 324_700 }),
-            );
-            go
-        }
-        Held::Import => {
-            sc.reply(
-                Method::ListDescriptors,
-                json!({ "wallet_name": N, "descriptors": [] }),
-            );
-            common::start_block(&sc);
-            sc.reply(Method::GetWalletInfo, usable(0));
-            let go = sc.hold();
-            sc.reply(Method::ImportDescriptors, imported());
-            go
-        }
-        Held::Item7 => {
-            sc.reply(
-                Method::ListDescriptors,
-                json!({ "wallet_name": N, "descriptors": [] }),
-            );
-            common::start_block(&sc);
-            sc.reply(Method::GetWalletInfo, usable(0));
-            sc.reply(Method::ImportDescriptors, imported());
-            sc.reply(Method::GetWalletInfo, usable(2));
-            let go = sc.hold();
-            sc.reply(
-                Method::RescanBlockchain,
-                json!({ "start_height": 0, "stop_height": 324_700 }),
-            );
-            go
-        }
-    };
-    sc.reply(Method::GetWalletInfo, usable(2));
-    common::observe_empty(&sc);
+    if held == Held::Again {
+        add_run(&sc);
+    }
+    two_coins(&sc);
+    let go = common::held_run(&sc);
     let clock = TestClock::default();
     let app = app_with(&sc, &clock);
     start_up(&app);
-    checked(&app);
-    press(&app, "Watch this Refugium");
-    common::watch_save(&app);
-    if held == Held::Rescan {
-        pump_until(&app, "the rescan offer", |a| {
-            has_label(a, "Rescan the chain") && !a.global::<NodeBridge>().get_job_running()
-        });
-        press(&app, "Rescan the chain");
+    match held {
+        Held::First => {
+            checked(&app);
+            press(&app, "Watch this Refugium");
+            common::watch_save(&app);
+        }
+        Held::Again => {
+            watching(&app);
+            press(&app, "Read the chain again");
+        }
     }
-    let want = match held {
-        Held::Import => Method::ImportDescriptors,
-        _ => Method::RescanBlockchain,
-    };
     let s2 = sc.clone();
     pump_until(&app, &format!("the held call ({held:?})"), move |a| {
-        s2.calls().last() == Some(&want) && has_label(a, ELAPSED_0)
+        s2.calls().last() == Some(&Method::GetDescriptorActivity) && has_label(a, ELAPSED_0)
     });
     (app, sc, clock, go)
 }
@@ -3593,7 +3395,7 @@ fn held_job(
 fn to_watching_script(more: impl FnOnce(&ScriptedCore)) -> ScriptedCore {
     let sc = ScriptedCore::new().synced(now());
     add_check(&sc);
-    add_run_import(&sc);
+    add_run(&sc);
     more(&sc);
     sc
 }
@@ -3606,9 +3408,8 @@ fn at_watching(more: impl FnOnce(&ScriptedCore), then: impl FnOnce(&AppWindow)) 
     })
 }
 
-/// A case at rest whose run ended in a state with its own button (§12.1
-/// step 6): `script` scripts the run after the Check.
-fn run_ended(script: fn(&ScriptedCore)) -> Case {
+/// A case at rest whose run ended in step 6's state `kind`: `script` scripts the run after the Check.
+fn run_ended(kind: i32, script: fn(&ScriptedCore)) -> Case {
     let sc = ScriptedCore::new().synced(now());
     add_check(&sc);
     script(&sc);
@@ -3618,9 +3419,15 @@ fn run_ended(script: fn(&ScriptedCore)) -> Case {
         press(a, "Watch this Refugium");
         common::watch_save(a);
         pump_until(a, "the run's end", |a| {
-            idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
+            idle(a) && a.global::<RestoreBridge>().get_s6_kind() == kind
         });
     })
+}
+
+/// A run whose first call Core refuses.
+fn refused(sc: &ScriptedCore) {
+    let message = "Out of memory".into();
+    sc.fail(Method::DeriveAddresses, Failure::Rpc { code: -7, message });
 }
 
 #[test]
@@ -3714,7 +3521,7 @@ fn round_no_call_on_mock_time() {
                 code: -18,
                 message: "Requested wallet does not exist or is not loaded".into(),
             },
-            "has not loaded",
+            "has not read",
         ),
         ("U7", Failure::CookieChanged, "has restarted since"),
     ];
@@ -3779,18 +3586,6 @@ fn round_no_call_on_mock_time() {
                 bci(json!({ "time": now() - 7201 })),
             ),
             "Tip old",
-        ),
-        (
-            "check 8",
-            ScriptedCore::new().synced_failing(
-                now(),
-                Method::ListWallets,
-                Failure::Rpc {
-                    code: -32601,
-                    message: "Method not found".into(),
-                },
-            ),
-            "Wallets disabled",
         ),
         (
             "check 9",
@@ -3896,60 +3691,33 @@ fn round_no_call_on_mock_time() {
         &mut failures,
     );
     run(
-        "Restore step 6, Scanning".into(),
-        run_ended(|sc| {
-            sc.reply(Method::ListWallets, json!([N]));
-            sc.reply(Method::GetWalletInfo, usable(0));
-            sc.reply(
-                Method::GetWalletInfo,
-                json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-                        "scanning": { "duration": 60, "progress": 0.4271 }, "txcount": 0 }),
-            );
-        }),
+        "Restore step 6, stopped".into(),
+        {
+            let (app, sc, clock, go) = held_run(Held::First);
+            press(&app, "Cancel");
+            go.send(()).unwrap();
+            pump_until(&app, "the run's end", |a| {
+                idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 2
+            });
+            Case {
+                app,
+                sc,
+                clock,
+                elapsed: false,
+                go: None,
+            }
+        },
         &mut failures,
     );
     run(
         "Restore step 6, Core refused".into(),
-        run_ended(|sc| {
-            add_run_start(sc);
-            sc.fail(
-                Method::ListDescriptors,
-                Failure::Rpc {
-                    code: -4,
-                    message: "Wallet is currently rescanning. Abort existing rescan or wait."
-                        .into(),
-                },
-            );
-        }),
+        run_ended(3, refused),
         &mut failures,
     );
     run(
-        "Restore step 6, Import failed".into(),
-        run_ended(|sc| {
-            add_run_start(sc);
-            sc.reply(
-                Method::ListDescriptors,
-                json!({ "wallet_name": N, "descriptors": [] }),
-            );
-            common::start_block(sc);
-            sc.reply(Method::GetWalletInfo, usable(0));
-            let mut r: Vec<Value> = (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect();
-            r[3] = json!({ "success": false, "error": { "code": -5, "message": "Invalid descriptor" } });
-            sc.reply(Method::ImportDescriptors, Value::Array(r));
-        }),
-        &mut failures,
-    );
-    run(
-        "Restore step 6, Wallet unusable".into(),
-        run_ended(|sc| {
-            sc.reply(Method::ListWallets, json!([N]));
-            sc.reply(
-                Method::GetWalletInfo,
-                json!({ "walletname": N, "private_keys_enabled": true, "descriptors": true,
-                        "scanning": false, "txcount": 0 }),
-            );
+        "Restore step 6, other addresses".into(),
+        run_ended(5, |sc| {
+            sc.reply(Method::DeriveAddresses, json!([PAY]));
         }),
         &mut failures,
     );
@@ -3990,28 +3758,17 @@ fn round_no_call_on_mock_time() {
         &mut failures,
     );
     run(
-        "Balance, item 5 (the latest run ended Import failed)".into(),
+        "Balance, item 5 (the latest run ended Core refused)".into(),
         {
             let sc = ScriptedCore::new().synced(now());
             add_check(&sc);
-            add_run_start(&sc);
-            sc.reply(
-                Method::ListDescriptors,
-                json!({ "wallet_name": N, "descriptors": [] }),
-            );
-            common::start_block(&sc);
-            sc.reply(Method::GetWalletInfo, usable(0));
-            let mut r: Vec<Value> = (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect();
-            r[3] = json!({ "success": false, "error": { "code": -5, "message": "Invalid descriptor" } });
-            sc.reply(Method::ImportDescriptors, Value::Array(r));
+            refused(&sc);
             at_rest(sc, |a| {
                 start_up(a);
                 checked(a);
                 press(a, "Watch this Refugium");
                 common::watch_save(a);
-                pump_until(a, "Import failed", |a| {
+                pump_until(a, "Core refused", |a| {
                     idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
                 });
                 a.global::<BalanceBridge>().invoke_opened();
@@ -4019,27 +3776,6 @@ fn round_no_call_on_mock_time() {
                 assert!(common::shows_line(a, "Open step 6 to go on."));
             })
         },
-        &mut failures,
-    );
-    run(
-        "Balance, item 6 (a read that found scanning)".into(),
-        at_watching(
-            |sc| {
-                sc.reply(Method::GetBlockchainInfo, tip());
-                sc.reply(
-                    Method::GetWalletInfo,
-                    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-                            "scanning": { "duration": 60, "progress": 0.4271 }, "txcount": 0 }),
-                );
-            },
-            |a| {
-                balance(a);
-                assert!(common::shows_line(
-                    a,
-                    "Bitcoin Core is scanning this Refugium's wallet: 42 %. Press Recheck balance when it has finished."
-                ));
-            },
-        ),
         &mut failures,
     );
     run(
@@ -4200,7 +3936,7 @@ fn round_no_call_on_mock_time() {
         let go = go_slot.borrow_mut().take().unwrap();
         run(
             "in progress: a Balance read's getblockchaininfo".into(),
-            held_job(sc, go, Method::GetBlockchainInfo, 4, |a| {
+            held_job(sc, go, Method::GetBlockchainInfo, 6, |a| {
                 start_up(a);
                 watching(a);
                 press(a, "Open your Refugium");
@@ -4219,7 +3955,7 @@ fn round_no_call_on_mock_time() {
         let go = go_slot.borrow_mut().take().unwrap();
         run(
             "in progress: a Receive read's getblockchaininfo".into(),
-            held_job(sc, go, Method::GetBlockchainInfo, 5, |a| {
+            held_job(sc, go, Method::GetBlockchainInfo, 9, |a| {
                 start_up(a);
                 watching(a);
                 balance(a);
@@ -4239,7 +3975,7 @@ fn round_no_call_on_mock_time() {
         let go = go_slot.borrow_mut().take().unwrap();
         run(
             "in progress: a Build's getblockchaininfo".into(),
-            held_job(sc, go, Method::GetBlockchainInfo, 5, |a| {
+            held_job(sc, go, Method::GetBlockchainInfo, 9, |a| {
                 start_up(a);
                 watching(a);
                 balance(a);
@@ -4251,35 +3987,9 @@ fn round_no_call_on_mock_time() {
     }
 
     // ---- In progress: a run.
-    {
-        let sc = ScriptedCore::new().synced(now());
-        add_check(&sc);
-        sc.reply(Method::ListWallets, json!([]));
-        sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-        let clock = TestClock::default();
-        let app = app_with(&sc, &clock);
-        start_up(&app);
-        checked(&app);
-        common::watch_screen(&app);
-        pump_until(&app, "the wallet-file screen", |a| {
-            a.global::<RestoreBridge>().get_s6_kind() == 2
-        });
-        run(
-            "in progress: a run waiting at item 3's wallet-file screen".into(),
-            Case {
-                app,
-                sc,
-                clock,
-                elapsed: false,
-                go: None,
-            },
-            &mut failures,
-        );
-    }
     for (held, what) in [
-        (Held::Rescan, "while item 5c's rescan runs"),
-        (Held::Import, "while an import runs"),
-        (Held::Item7, "during an item 7 pass after an import"),
+        (Held::First, "while the chain is read"),
+        (Held::Again, "while the chain is read again"),
     ] {
         let (app, sc, clock, go) = held_run(held);
         run(
@@ -4294,13 +4004,9 @@ fn round_no_call_on_mock_time() {
             &mut failures,
         );
     }
-    // Balance, Receive and Send showing item 3's rescan text and item 4's
-    // run line (the navigate hook: their screens are not reachable from step
-    // 6 while a run is in progress).
-    for (held, item) in [
-        (Held::Rescan, "item 3's rescan text"),
-        (Held::Import, "item 4's run line"),
-    ] {
+    // Balance and Send showing the run's line (the navigate hook: their
+    // screens are not reachable from step 6 while a run is in progress).
+    for held in [Held::First, Held::Again] {
         for (screen_name, r) in [("Balance", Route::Dashboard), ("Send", Route::RoundSend)] {
             let (app, sc, clock, go) = held_run(held);
             let b = app.global::<BalanceBridge>();
@@ -4309,23 +4015,12 @@ fn round_no_call_on_mock_time() {
                 _ => b.invoke_send_opened(),
             }
             app.global::<ShellBridge>().invoke_navigate(r);
-            let rescan = held == Held::Rescan;
-            assert_eq!(
-                common::shows_line(
-                    &app,
-                    "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without -blockfilterindex=1). Amounts and addresses show when it ends."
-                ),
-                rescan,
-                "{screen_name}, {item}"
+            assert!(
+                common::shows_line(&app, "Amounts show when it ends."),
+                "{screen_name}, {held:?}"
             );
-            if !rescan {
-                assert!(
-                    common::shows_line(&app, "Amounts show when it ends."),
-                    "{screen_name}, {item}"
-                );
-            }
             run(
-                format!("in progress: {screen_name} showing {item}"),
+                format!("in progress: {screen_name} during a run ({held:?})"),
                 Case {
                     app,
                     sc,
@@ -4462,8 +4157,9 @@ fn round_no_call_on_mock_time() {
         ));
     }
 
-    // 57: C2's SP-19 dropped the two legacy Receive-screen cases (59 before).
-    assert_eq!(ran.len(), 57, "the cases that ran: {ran:#?}");
+    // 52: C2's SP-19 dropped the two legacy Receive-screen cases, and SPEC_no_trace five of a wallet
+    // in Bitcoin Core (59 before).
+    assert_eq!(ran.len(), 52, "the cases that ran: {ran:#?}");
     assert!(
         failures.is_empty(),
         "{} of {} cases failed:\n{}",
@@ -4923,99 +4619,6 @@ fn walk1_m1_pick_keeps_focus() {
     );
 }
 
-const RUN_LINE: &str = "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends.";
-const RUN_WAITS_LINE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's Refugium plate, key plates and seat checks can change after that.";
-
-/// Restore at item 3's screen (the wallet file), the run waiting for the
-/// holder's answer.
-fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
-    add_check(sc);
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    let app = app_with(sc, &TestClock::default());
-    start_up(&app);
-    checked(&app);
-    common::watch_screen(&app);
-    pump_until(&app, "the wallet-file screen", |a| {
-        a.global::<RestoreBridge>().get_s6_kind() == 2
-    });
-    app
-}
-
-/// Fold rw181 I-1 (review-walk-create-1122): a run that waits from Restore's item 3, seen at Create's
-/// step 4 (no buttons below there), keeps Restore's own line: "open Restore, step 6".
-#[test]
-fn fold_rw181_i1_mint_gate_names_restore_step6() {
-    let sc = ScriptedCore::new().synced(now());
-    let app = at_wallet_file(&sc);
-    app.global::<ShellBridge>()
-        .invoke_navigate(Route::CreateSetup);
-    for _ in 0..5 {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-    }
-    let reason = app.global::<CreateBridge>().get_mint_reason().to_string();
-    assert_eq!(
-        reason, RUN_WAITS_LINE,
-        "Create step 4 has no wallet-file buttons"
-    );
-}
-
-#[test]
-fn walk1_m2_wallet_file_wait_line() {
-    let sc = ScriptedCore::new().synced(now());
-    let app = at_wallet_file(&sc);
-    let r = app.global::<RestoreBridge>();
-    let mut failures = Vec::new();
-    // Steps 2 to 4 (row E2): their fields disabled, with the run's waiting
-    // line (D24-E5), never "Bitcoin Core is setting up …".
-    for step in [2, 3, 4] {
-        assert!(r.invoke_open_step(step));
-        if r.get_inputs_enabled() {
-            failures.push(format!("step {step}: the fields are enabled"));
-        }
-        if r.get_inputs_reason() != RUN_WAITS_LINE || !has_label(&app, RUN_WAITS_LINE) {
-            failures.push(format!(
-                "step {step}: the line is {:?}",
-                r.get_inputs_reason()
-            ));
-        }
-        if has_label(&app, RUN_LINE) {
-            failures.push(format!(
-                "step {step}: shows \"Bitcoin Core is setting up …\""
-            ));
-        }
-    }
-    // Step 5's Check and the Node screen's Connect: the same line.
-    assert!(r.invoke_open_step(5));
-    if r.get_check_reason() != RUN_WAITS_LINE {
-        failures.push(format!("Check: {:?}", r.get_check_reason()));
-    }
-    if app.global::<NodeBridge>().get_job_line() != RUN_WAITS_LINE {
-        failures.push(format!(
-            "the Node screen: {:?}",
-            app.global::<NodeBridge>().get_job_line()
-        ));
-    }
-    // "Back" at the wallet-file screen (row E8): the run ends, the line goes.
-    assert!(r.invoke_open_step(6));
-    press(&app, "Back");
-    assert_eq!(r.get_s6_kind(), 0, "Watch this Refugium again");
-    assert!(r.invoke_open_step(2));
-    if !r.get_inputs_enabled() || !r.get_inputs_reason().is_empty() {
-        failures.push(format!(
-            "after Back: enabled {}, line {:?}",
-            r.get_inputs_enabled(),
-            r.get_inputs_reason()
-        ));
-    }
-    assert!(
-        failures.is_empty(),
-        "a run waiting at the wallet-file screen (walk1 M-2, D24-E5):\n{}",
-        failures.join("\n")
-    );
-}
-
 #[test]
 fn walk1_m3_disabled_buttons_accessible_state() {
     // Each button the walk found, disabled and then enabled; the testing
@@ -5023,8 +4626,8 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     // (tests/atspi_state.rs checks the AT-SPI side).
     let sc = ScriptedCore::new().synced(now());
     add_check(&sc);
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    two_coins(&sc);
+    let go = common::held_run(&sc);
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     let mut failures = Vec::new();
@@ -5051,23 +4654,26 @@ fn walk1_m3_disabled_buttons_accessible_state() {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     want(&app, "Watch this Refugium", true, "after a Check");
-    common::watch_screen(&app);
-    pump_until(&app, "the wallet-file screen", |a| {
-        a.global::<RestoreBridge>().get_s6_kind() == 2
+    press(&app, "Watch this Refugium");
+    common::watch_save(&app);
+    let s2 = sc.clone();
+    pump_until(&app, "the held run", move |_| {
+        s2.calls().last() == Some(&Method::GetDescriptorActivity)
     });
     let r = app.global::<RestoreBridge>();
     assert!(r.invoke_open_step(5));
-    want(&app, "Check", false, "while the run waits");
-    // FIX file workflow D2: one work per window, so Create cannot be filled while the Restore
-    // run waits; the New question's "Close without saving" discards the waiting run and gives
-    // back its node job lock (review rw#149 I-1), so Restore's Check works again and Create's
-    // Mint is enabled once Create is filled.
+    want(&app, "Check", false, "while the run reads the chain");
+    go.send(()).unwrap();
+    pump_until(&app, "Watching", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
+    });
+    // FIX file workflow D2: one work per window; "Close without saving" gives the new one.
     add_check(&sc);
     restore_step5(&app);
     pump_until(&app, "the second Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
-    want(&app, "Check", true, "after the waiting run was discarded");
+    want(&app, "Check", true, "after the run ended");
     create_step4(&app);
     let c = app.global::<CreateBridge>();
     want(&app, "Mint", true, "after the run ended");
@@ -5172,11 +4778,7 @@ fn canvas_q26_state_text_and_retry_once_in_the_panel() {
     pump_until(&app, "the Connect", idle);
     assert_eq!(
         sc.calls()[before..],
-        [
-            Method::GetNetworkInfo,
-            Method::GetBlockchainInfo,
-            Method::ListWallets
-        ],
+        [Method::GetNetworkInfo, Method::GetBlockchainInfo],
         "Retry runs a Connect"
     );
     assert_eq!(route(&app), Route::Dashboard, "the screen stays");
@@ -5248,22 +4850,20 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
         start_up(&app);
         watching(&app);
         balance(&app);
-        let nth = if job == JobKind::ReceiveRead {
+        if job == JobKind::ReceiveRead {
             press(&app, "Receive");
             pump_until(&app, "Receive's read", idle);
-            6
-        } else {
-            5
+        }
+        let tips = |sc: &ScriptedCore| {
+            let calls = sc.calls();
+            let of = |m: &&Method| **m == Method::GetBlockchainInfo;
+            calls.iter().filter(of).count()
         };
+        let before = tips(&sc);
         press(&app, "Recheck balance");
         let s2 = sc.clone();
         pump_until(&app, &format!("{case}: the held Refresh"), move |a| {
-            s2.calls()
-                .iter()
-                .filter(|m| **m == Method::GetBlockchainInfo)
-                .count()
-                == nth
-                && a.global::<NodeBridge>().get_job_running()
+            tips(&s2) == before + 1 && a.global::<NodeBridge>().get_job_running()
         });
         let line = job.line();
         let b = app.global::<BalanceBridge>();
@@ -5459,12 +5059,14 @@ fn walk1_n4_save_dialog_path_field_fills() {
     );
 }
 
+const RUN_LINE: &str = "Bitcoin Core is reading the chain for this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
+
 #[test]
 fn walk1_n7_mint_reason_names_restores_card() {
     // walk1 N-7: during a Restore run, Create step 4's Mint is disabled with
     // the Run's line, whose "The card, plates and seat checks" read as the
     // card being minted. Erratum D24-E9: it names Restore's card.
-    let (app, _sc, _clock, go) = held_run(Held::Import);
+    let (app, _sc, _clock, go) = held_run(Held::First);
     // MOH A5: the Watch saved a file, so the New question comes up (a moment after the click).
     to_start(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
@@ -6835,7 +6437,7 @@ fn app_with_api(sc: &ScriptedCore, clock: &TestClock, api: ScriptedCreate) -> Ap
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        common::node(sc),
         Rc::new(clock.clone()),
     );
     installed.create.set_api(std::sync::Arc::new(api));

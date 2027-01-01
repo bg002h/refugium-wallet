@@ -109,6 +109,6 @@ fn rail_done_input_change_clears_steps_5_and_6() {
 fn restore_step6_intro_as_board_d7() {
     assert_eq!(
         refugium_view::restore::STEP6_INTRO,
-        "Bitcoin Core watches this Refugium's wallet. Its amounts and addresses show on the dashboard."
+        "Refugium Wallet asks your Bitcoin Core for this Refugium's payments. It makes no wallet there and keeps what it finds in your save file only."
     );
 }

@@ -5,10 +5,10 @@
 
 mod support;
 
-use refugium_node::core::Method;
+use refugium_node::core::{Failure, Method};
 use refugium_node::job::JobKind;
 use refugium_node::node::NodeState;
-use refugium_node::reply::{Reason, Reply, TipCheck};
+use refugium_node::reply::{self, Reason, Reply, TipCheck};
 use serde_json::json;
 
 use support::fake_http::Answer;
@@ -229,21 +229,21 @@ fn reply_r3_wallet_not_found() {
     assert_eq!(*reason(r), Reason::U6);
     assert_eq!(
         r.text().unwrap(),
-        not_reachable("Bitcoin Core has not loaded this Refugium's wallet: it has restarted")
+        not_reachable("Refugium Wallet has not read this Refugium's payments yet")
     );
     assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U6));
 }
 
 #[test]
 fn reply_r3_run_wallet_call_stays_u6() {
-    // R3: a run's -18 to any call but `loadwallet` is still U6 (only `loadwallet`'s is R8).
+    // R3: a run's -18 is U6 too.
     let mut h = synced("r3-run");
     let ran = job(
         &mut h,
         JobKind::Run,
-        &[Method::ListWallets, Method::GetWalletInfo],
+        &[Method::GetBlockHash, Method::GetWalletInfo],
         vec![
-            Answer::result(json!([])),
+            Answer::result(json!("00")),
             Answer::rpc_error(500, -18, "Requested wallet does not exist or is not loaded"),
         ],
     );
@@ -336,66 +336,25 @@ fn reply_r4_http_503() {
 }
 
 #[test]
-fn reply_r6_already_loaded() {
-    let mut h = synced("r6");
-    let ran = job(
-        &mut h,
-        JobKind::Run,
-        &[
-            Method::ListWallets,
-            Method::LoadWallet,
-            Method::GetWalletInfo,
-        ],
-        vec![
-            Answer::result(json!([])),
-            Answer::rpc_error(500, -35, "Wallet \"w\" is already loaded."),
-            Answer::result(json!({"walletname": "w"})),
-        ],
-    );
-    assert_eq!(*ran.results[1].as_ref().unwrap_err(), Reply::GoOnAtItem4);
-    assert!(ran.results[2].is_ok(), "the run goes on");
-    assert_eq!(ran.ended(), None);
-    assert_eq!(*h.node.state(), NodeState::Synced);
-}
-
-#[test]
 fn reply_r8_core_refused() {
     let cases = [
         (
-            "loadwallet cannot load the wallet",
-            Method::LoadWallet,
-            -18,
-            "Wallet file could not be loaded.",
+            "a block that left the chain",
+            Method::GetDescriptorActivity,
+            -8,
+            "Block is not in main chain",
         ),
         (
-            "loadwallet already loading",
-            Method::LoadWallet,
-            -4,
-            "Wallet already loading.",
+            "no such height",
+            Method::GetBlockHash,
+            -8,
+            "Block height out of range",
         ),
         (
-            "importdescriptors rescanning",
-            Method::ImportDescriptors,
-            -4,
-            "Wallet is currently rescanning. Abort existing rescan or wait.",
-        ),
-        (
-            "rescanblockchain rescanning",
-            Method::RescanBlockchain,
-            -4,
-            "Wallet is currently rescanning. Abort existing rescan or wait.",
-        ),
-        (
-            "importdescriptors aborted",
-            Method::ImportDescriptors,
-            -1,
-            "Rescan aborted by user.",
-        ),
-        (
-            "rescanblockchain aborted",
-            Method::RescanBlockchain,
-            -1,
-            "Rescan aborted.",
+            "a descriptor Core cannot read",
+            Method::DeriveAddresses,
+            -5,
+            "Missing checksum",
         ),
     ];
     let mut h = synced("r8");
@@ -403,8 +362,11 @@ fn reply_r8_core_refused() {
         let ran = job(
             &mut h,
             JobKind::Run,
-            &[Method::ListWallets, m],
-            vec![Answer::result(json!([])), Answer::rpc_error(500, code, msg)],
+            &[Method::GetBlockHeader, m],
+            vec![
+                Answer::result(json!("00")),
+                Answer::rpc_error(500, code, msg),
+            ],
         );
         let r = ran.results[1].as_ref().unwrap_err();
         assert_eq!(
@@ -427,12 +389,12 @@ fn reply_r8_core_refused() {
     let ran = job(
         &mut h,
         JobKind::Run,
-        &[Method::ListWallets, Method::ImportDescriptors],
-        vec![Answer::result(json!([])), Answer::raw(500, "oops")],
+        &[Method::GetBlockHash, Method::GetDescriptorActivity],
+        vec![Answer::result(json!("00")), Answer::raw(500, "oops")],
     );
     match ran.results[1].as_ref().unwrap_err() {
         Reply::CoreRefused { method, message } => {
-            assert_eq!(*method, Method::ImportDescriptors);
+            assert_eq!(*method, Method::GetDescriptorActivity);
             assert!(message.contains("500"), "{message}");
         }
         other => panic!("{other:?}"),
@@ -464,7 +426,7 @@ fn reply_r9_not_built() {
     );
     assert_eq!(
         r.text().unwrap(),
-        "Bitcoin Core refused: Insufficient funds"
+        "The payment was not built: Insufficient funds"
     );
     assert_eq!(ran.ended(), Some(r));
     assert_eq!(ran.sent, 2, "decodepsbt is not sent");
@@ -712,13 +674,13 @@ fn reply_r14_tip_check() {
     );
     assert_eq!(later.sent, 2);
     assert!(later.results.iter().all(Result::is_ok));
-    // A run's first call is listwallets and gets no tip check.
+    // A run's calls get no tip check.
     let ran = job(
         &mut h,
         JobKind::Run,
-        &[Method::ListWallets, Method::GetBlockchainInfo],
+        &[Method::GetBlockHash, Method::GetBlockchainInfo],
         vec![
-            Answer::result(json!([])),
+            Answer::result(json!("00")),
             Answer::result(bci_with(json!({"chain": "main"}))),
         ],
     );
@@ -749,20 +711,20 @@ fn reply_r11_result_used() {
 #[test]
 fn reply_first_matching_row() {
     let mut h = synced("first-row");
-    // -35 (R6's error) to a run's importdescriptors: R8.
+    // -35 to a run's getdescriptoractivity: R8.
     let ran = job(
         &mut h,
         JobKind::Run,
-        &[Method::ListWallets, Method::ImportDescriptors],
+        &[Method::GetBlockHash, Method::GetDescriptorActivity],
         vec![
-            Answer::result(json!([])),
+            Answer::result(json!("00")),
             Answer::rpc_error(500, -35, "Wallet \"w\" is already loaded."),
         ],
     );
     assert!(matches!(
         ran.results[1].as_ref().unwrap_err(),
         Reply::CoreRefused {
-            method: Method::ImportDescriptors,
+            method: Method::GetDescriptorActivity,
             ..
         }
     ));
@@ -820,12 +782,12 @@ fn stop_3_reply_detail_forms() {
     let ran = job(
         &mut h,
         JobKind::Run,
-        &[Method::ListWallets, Method::ImportDescriptors],
-        vec![Answer::result(json!([])), Answer::raw(500, "oops")],
+        &[Method::GetBlockHash, Method::GetDescriptorActivity],
+        vec![Answer::result(json!("00")), Answer::raw(500, "oops")],
     );
     assert_eq!(
         ran.results[1].as_ref().unwrap_err().text().unwrap(),
-        "Bitcoin Core refused importdescriptors: HTTP 500"
+        "Bitcoin Core refused getdescriptoractivity: HTTP 500"
     );
     // R9, a body that is not a JSON-RPC reply.
     let ran = job(
@@ -836,7 +798,7 @@ fn stop_3_reply_detail_forms() {
     );
     assert_eq!(
         ran.results[1].as_ref().unwrap_err().text().unwrap(),
-        "Bitcoin Core refused: HTTP 500"
+        "The payment was not built: HTTP 500"
     );
     // R10, an RPC error: its code, a space, its message.
     let ran = job(
@@ -882,4 +844,34 @@ fn stop_3_reply_detail_forms() {
         "Bitcoin Core answered getblockchaininfo with an error: HTTP 200."
     );
     assert_eq!(*h.node.state(), NodeState::Synced);
+}
+
+/// Which errors say that the chain moved while it was read (SPEC_no_trace 4.1).
+#[test]
+fn nt_not_in_chain() {
+    let rpc = |code, message: &str| Failure::Rpc {
+        code,
+        message: message.to_owned(),
+    };
+    for method in [Method::GetBlockHash, Method::GetDescriptorActivity] {
+        for (code, message, moved) in [
+            (-8, "Block is not in main chain", true),
+            (-8, "Block height out of range", true),
+            (-5, "Block not found", true),
+            (-5, "Block is not in main chain", false),
+            (-8, "Block not found", false),
+            (-8, "Invalid parameter", false),
+        ] {
+            let failure = rpc(code, message);
+            assert_eq!(
+                reply::not_in_chain(method, &failure),
+                moved,
+                "{code} {message}"
+            );
+        }
+        assert!(!reply::not_in_chain(method, &Failure::NoReply));
+    }
+    for method in [Method::GetBlockHeader, Method::GetTxOut] {
+        assert!(!reply::not_in_chain(method, &rpc(-5, "Block not found")));
+    }
 }

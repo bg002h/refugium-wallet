@@ -6,7 +6,7 @@
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
-use crate::core::{Core, Failure, Method};
+use crate::core::{CallResult, Core, Failure, Method};
 use crate::identity::Identity;
 use crate::node::{Clock, Ticket, Tip};
 use crate::reply::{self, CallContext, Reason, Reply};
@@ -16,14 +16,6 @@ enum Params {
     List(Vec<Value>),
     Named(Map<String, Value>),
 }
-
-/// The Run's line while the run waits at §12.1 item 3's screen (the wallet
-/// file) for the holder's answer: nothing runs then, so "Bitcoin Core is
-/// setting up …" would be untrue (walk1 M-2; spec erratum D24-E5, ratified
-/// by Brian 2026-10-21). "Restore's card" (erratum D24-E9, ratified by
-/// Brian 2026-10-21: FOLLOWUPS `walk1-nits-provisional`), as in the Check's
-/// and the Run's lines: on Create, "the card" read as the minted card (walk1 N-7).
-pub const RUN_WAITS_LINE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's Refugium plate, key plates and seat checks can change after that.";
 
 /// The seven jobs of the jobs table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -67,7 +59,7 @@ impl JobKind {
                 "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends."
             }
             JobKind::Run => {
-                "Bitcoin Core is setting up this Refugium's wallet. Restore's Refugium plate, key plates and seat checks can change when it ends."
+                "Bitcoin Core is reading the chain for this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends."
             }
             JobKind::Mint => "Refugium Wallet is minting the Refugium.",
             JobKind::BalanceRead => {
@@ -219,14 +211,8 @@ impl<'a> JobRun<'a> {
         self.ticket.network()
     }
 
-    /// The Core version the job's requests are made for ([`Ticket::version`]).
-    pub fn version(&self) -> Option<u64> {
-        self.ticket.version()
-    }
-
-    /// One call. `Ok` is row R11's result; `Err` is any other row's reply
-    /// (R6's `GoOnAtItem4` does not end the job). After the job has ended,
-    /// every call returns the reply that ended it and sends nothing.
+    /// One call. `Ok` is row R11's result; `Err` is any other row's reply.
+    /// After the job has ended, every call returns the reply that ended it and sends nothing.
     pub fn call(
         &mut self,
         wallet: Option<&str>,
@@ -236,7 +222,7 @@ impl<'a> JobRun<'a> {
         self.send(wallet, method, Params::List(params), false)
     }
 
-    /// One call with named parameters (`createwallet`), as [`Self::call`].
+    /// One call with named parameters (`walletcreatefundedpsbt`), as [`Self::call`].
     pub fn call_named(
         &mut self,
         wallet: Option<&str>,
@@ -244,6 +230,46 @@ impl<'a> JobRun<'a> {
         params: Map<String, Value>,
     ) -> Result<Box<RawValue>, Reply> {
         self.send(wallet, method, Params::Named(params), false)
+    }
+
+    /// One call as [`Self::call`] sends and counts it, its answer classified by no row: the reader
+    /// of the chain asks again after some failures. [`Self::fail`] takes one that ends the job.
+    /// After the job has ended nothing is sent.
+    pub fn call_raw(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Vec<Value>,
+    ) -> CallResult {
+        if self.ended.is_some() {
+            return Err(Failure::NoReply);
+        }
+        self.calls += 1;
+        self.core.call(wallet, method, params)
+    }
+
+    /// The reply for a failure of [`Self::call_raw`]; it ends the job as a failed [`Self::call`].
+    pub fn fail(&mut self, method: Method, failure: Failure) -> Reply {
+        if let Some(r) = &self.ended {
+            return r.clone();
+        }
+        let r = reply::classify(&self.context(method, false), &Err(failure), self.clock);
+        self.ended = Some(r.clone());
+        r
+    }
+
+    /// What the replies table is told of a call.
+    fn context(&self, method: Method, first: bool) -> CallContext<'a> {
+        let values = self.ticket.values();
+        CallContext {
+            kind: self.ticket.kind(),
+            method,
+            first,
+            button: self.ticket.button(),
+            port: values.port,
+            cookie_file: &values.cookie_file,
+            network: self.ticket.network(),
+        }
     }
 
     /// Read the cookie file once more and send nothing (UI §12.1 item 7,
@@ -320,23 +346,13 @@ impl<'a> JobRun<'a> {
         if let Some(r) = &self.ended {
             return Err(r.clone());
         }
-        let kind = self.ticket.kind();
         let first = self.calls == 0;
         self.calls += 1;
         let result = match params {
             Params::List(p) => self.core.call(wallet, method, p),
             Params::Named(p) => self.core.call_named(wallet, method, p),
         };
-        let values = self.ticket.values();
-        let ctx = CallContext {
-            kind,
-            method,
-            first,
-            button: self.ticket.button(),
-            port: values.port,
-            cookie_file: &values.cookie_file,
-            network: self.ticket.network(),
-        };
+        let ctx = self.context(method, first);
         let (r, checked_tip) = reply::classify_with_tip(&ctx, &result, self.clock);
         match (r, result) {
             (Reply::Used, Ok(raw)) => {

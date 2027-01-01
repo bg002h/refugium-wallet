@@ -323,7 +323,7 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "check 4",
             "Node too old",
-            "Your node is Core 25.2. Refugium Wallet needs Core 26.0 or newer.".into(),
+            "Your node is Core 25.2. Refugium Wallet needs Core 29.0 or newer.".into(),
             old,
         ),
         (
@@ -350,26 +350,9 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
                 Method::GetBlockchainInfo, bci(json!({"time": now() - 7201}))),
         ),
         (
-            "check 8",
-            "Wallets disabled",
-            "Your node runs with wallets disabled. Restart it without -disablewallet, then press Retry."
-                .into(),
-            ScriptedCore::new().synced_failing(
-                now(),
-                Method::ListWallets,
-                Failure::Rpc {
-                    code: -32601,
-                    message: "Method not found".into(),
-                },
-            ),
-        ),
-        (
             "check 9",
             "Pruned",
-            "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for \
-             descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see \
-             funds confirmed before its prune height)\nRefugium Wallet needs an unpruned node."
-                .into(),
+            refugium_node::checks::PRUNED_TEXT.into(),
             ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, bci(json!({"pruned": true}))),
         ),
         (
@@ -477,7 +460,6 @@ fn node_screen_state_text_and_retry() {
         json!({"chain": "signet", "blocks": 1, "headers": 1, "time": now(), "mediantime": now(),
                "initialblockdownload": false, "pruned": false, "signet_challenge": "512103ad"}),
     );
-    sc.reply(Method::ListWallets, json!([]));
     let app = app_with(&sc);
     open_node_screen(&app);
     by_label(&app, "Connect").invoke_accessible_default_action();
@@ -914,11 +896,11 @@ fn node_form_show_details() {
     assert!(by_role(&app, AccessibleRole::Button, "Hide details").is_none());
     drop(app);
 
-    // Core 26.0.
+    // Core 29.0, the oldest that connects.
     let sc = ScriptedCore::new().synced_but(
         now(),
         Method::GetNetworkInfo,
-        json!({ "version": 260_000 }),
+        json!({ "version": 290_000 }),
     );
     let app = app_with(&sc);
     open_node_screen(&app);
@@ -926,7 +908,7 @@ fn node_form_show_details() {
     let show = by_role(&app, AccessibleRole::Button, "Show details").expect("Show details");
     show.invoke_accessible_default_action();
     let hide = by_role(&app, AccessibleRole::Button, "Hide details").unwrap();
-    let l = by_label(&app, "Signet challenge: not shown for Core before 29.0");
+    let l = by_label(&app, "Signet challenge: 512103ad");
     assert!(rect(&l).1 > rect(&hide).1, "under the button");
 }
 

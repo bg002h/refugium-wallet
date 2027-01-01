@@ -18,9 +18,10 @@ use mr_gui::ui::{
     AppWindow, DashboardBridge, KitsBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge,
     ShellBridge,
 };
-use refugium_node::core::{Failure, Method};
-use refugium_node::fake::{Event, ScriptedCore};
+use refugium_node::core::Method;
+use refugium_node::fake::{FakeEvent, ScriptedCore};
 use refugium_view::fixtures;
+use refugium_view::local::fake::{paid, spent};
 use refugium_view::saveload::format::Record;
 use serde_json::json;
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -190,7 +191,7 @@ fn window_switched(
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
-        Box::new(sc.factory()),
+        common::node(&sc),
         Rc::new(InstantClock::new()),
     );
     installed.create.set_services(svc);
@@ -4308,11 +4309,12 @@ fn kits_pack_double_click_answers_one_question() {
     }
 }
 
-/// What `mr export` gives of the family's card at `blocks`, as Core lists it.
-fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
-    descriptors_for(&support::setup(), blocks, mediantime)
+/// What `mr export` gives of the family's card at `blocks`.
+fn family_descriptors(blocks: u32) -> Vec<mr_codec::api::WatchDescriptor> {
+    descriptors_for(&support::setup(), blocks)
 }
-fn descriptors_for(records: &[Record], blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
+fn descriptors_for(records: &[Record], blocks: u32) -> Vec<mr_codec::api::WatchDescriptor> {
+    let mediantime = u32::try_from(median()).unwrap();
     use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
     let text = |r: &Record| String::from_utf8(r.data.clone()).unwrap();
     let of = move |records: &[Record], kind: u16| -> Vec<String> {
@@ -4363,9 +4365,6 @@ fn descriptors_for(records: &[Record], blocks: u32, mediantime: u32) -> Vec<serd
                 .result
                 .unwrap()
                 .1
-                .into_iter()
-                .map(|w| json!({ "desc": w.descriptor, "label": w.label }))
-                .collect()
         })
         .unwrap()
         .join()
@@ -4376,7 +4375,7 @@ fn descriptors_for(records: &[Record], blocks: u32, mediantime: u32) -> Vec<serd
 /// Balance read made at the press, not the tip of the Connect or the Check.
 #[test]
 fn kits_page_of_a_watched_setup_uses_the_reads_tip() {
-    let (w, html) = watched_page("watched-tip", "0.00000000");
+    let (w, html) = watched_page("watched-tip", Vec::new());
     let right = page_by_hand(Some(Vec::new()), "watched-tip-by-hand");
     if html != right {
         let _ = std::fs::write(w.dir.join("got.html"), &html);
@@ -4389,11 +4388,12 @@ fn kits_page_of_a_watched_setup_uses_the_reads_tip() {
     );
 }
 
-/// P-B171: a page made from a read that Core's total does not agree with takes every epoch,
+/// P-B171: a page made from a read that leaves coins out (newly mined ones) takes every epoch,
 /// not the epochs the read saw coins in.
 #[test]
 fn kits_page_of_an_incomplete_read_has_every_epoch() {
-    let (w, html) = watched_page("watched-incomplete", "0.00050000");
+    let mined = mined(8, "0.00050000", &first_descriptor(324_700), 1_249_998);
+    let (w, html) = watched_page("watched-incomplete", vec![mined]);
     let every = page_by_hand(None, "watched-every-epoch");
     let seen = page_by_hand(Some(Vec::new()), "watched-seen-epochs");
     assert!(every != seen, "the row cannot tell the two apart");
@@ -4408,21 +4408,16 @@ fn kits_page_of_an_incomplete_read_has_every_epoch() {
 /// takes every epoch up to the one in use and the coin's.
 #[test]
 fn kits_page_of_an_incomplete_read_keeps_a_seen_later_epoch() {
-    let watched = family_descriptors(1_000_000, u32::try_from(median()).unwrap());
-    let parent = watched
+    let watched = family_descriptors(1_000_000);
+    let later = watched
         .iter()
-        .find(|d| {
-            let label = d["label"].as_str().unwrap();
-            label.starts_with("member (3, 0)") && label.contains("; shape 0 ")
-        })
-        .unwrap()["desc"]
-        .as_str()
+        .find(|w| w.label.starts_with("member (3, 0)") && w.label.contains("; shape 0 "))
         .unwrap();
-    let unspent = format!(
-        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
-        7
-    );
-    let (w, html, ..) = watched_page_from(1_000_000, "watched-later-epoch", &unspent, "0.00150000");
+    let coins = vec![
+        paid(7, "0.00100000", &later.descriptor, 0, Some(1_249_998)),
+        mined(8, "0.00050000", &watched[0].descriptor, 1_249_998),
+    ];
+    let (w, html, ..) = watched_page_from(1_000_000, "watched-later-epoch", coins);
     let wallets = support::model_of(&fay_answered()).wallets().len();
     let mut held = vec![std::collections::BTreeSet::from([0, 1]); wallets];
     held[0].insert(3);
@@ -4461,13 +4456,14 @@ fn kits_pack_without_an_owner_says_why() {
 /// P-B177: the watched read with a coin: the page takes the policy of the epoch that holds it.
 #[test]
 fn kits_page_of_a_watched_read_with_a_coin() {
-    let watched = family_descriptors(324_700, u32::try_from(median()).unwrap());
-    let parent = watched[0]["desc"].as_str().unwrap();
-    let unspent = format!(
-        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
-        7
+    let coin = paid(
+        7,
+        "0.00100000",
+        &first_descriptor(324_700),
+        0,
+        Some(1_249_998),
     );
-    let (w, html, sc, usable) = watched_page_holding("watched-coin", &unspent, "0.00100000");
+    let (w, html, sc) = watched_page_from(324_700, "watched-coin", vec![coin.clone()]);
     let wallets = support::model_of(&fay_answered()).wallets().len();
     let mut held = vec![std::collections::BTreeSet::new(); wallets];
     held[0].insert(0);
@@ -4485,7 +4481,9 @@ fn kits_page_of_a_watched_read_with_a_coin() {
     // The coin is spent: the page made again is read again.
     settle(&w.app);
     sc.clear();
-    balance_reply(&sc, &usable, 1_250_000, "[]", "0.00000000");
+    let gone = spent(9, &coin, None);
+    holds(&sc, 1_250_000, vec![coin, gone]);
+    reads_at(&sc, 1, 1_250_000);
     press_make_page(&w);
     wait(&w, "the save dialog again", dialog);
     let second = w.dir.join("page-again.html");
@@ -4527,81 +4525,119 @@ fn page_by_hand(coins: Option<Vec<std::collections::BTreeSet<u64>>>, dir: &str) 
     no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
 }
 
-/// Fay's page saved in the window of a watched setup: opened at block 324,700, pressed when the
-/// read says block 1,250,000, no coin and Core's `trusted`.
-fn watched_page(name: &str, trusted_at_the_press: &str) -> (Win, String) {
-    let (w, html, ..) = watched_page_holding(name, "[]", trusted_at_the_press);
+/// Fay's page saved in the window of a watched setup: opened at block 324,700 with no coin,
+/// pressed at block 1,250,000, when the chain holds `coins`.
+fn watched_page(name: &str, coins: Vec<FakeEvent>) -> (Win, String) {
+    let (w, html, ..) = watched_page_from(324_700, name, coins);
     (w, html)
 }
 
-/// [`watched_page`] with what `listunspent` answers at the press.
-fn watched_page_holding(
+/// [`watched_page`] with the file opened at block `opened`.
+fn watched_page_from(
+    opened: u64,
     name: &str,
-    at_the_press: &str,
-    trusted_at_the_press: &str,
-) -> (Win, String, ScriptedCore, serde_json::Value) {
-    watched_page_from(324_700, name, at_the_press, trusted_at_the_press)
+    coins: Vec<FakeEvent>,
+) -> (Win, String, ScriptedCore) {
+    let (w, sc) = watched_dialog(opened, name, coins);
+    let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
+    let html = html.replace("\r", "");
+    (w, html, sc)
 }
 
-/// [`watched_page_holding`] with the file opened at block `opened`.
-fn watched_page_from(
-    opened: u32,
-    name: &str,
-    at_the_press: &str,
-    trusted_at_the_press: &str,
-) -> (Win, String, ScriptedCore, serde_json::Value) {
-    let set = support::model_of(&support::family_setup())
-        .record()
-        .set
-        .clone();
-    let wallet = format!("watch-{}", &set[..8]);
-    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
-        "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": format!("{opened:064x}"), "height": opened } });
+/// The timer of the saves runs out twice, and each save ends.
+fn run_timers(w: &Win) {
+    for _ in 0..2 {
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(2000));
+        settle(&w.app);
+    }
+}
+
+/// [`watched_page_from`] up to the save dialog of the page.
+fn watched_dialog(opened: u64, name: &str, coins: Vec<FakeEvent>) -> (Win, ScriptedCore) {
     let sc = ScriptedCore::new().synced(now());
-    // The Check of the file's opening.
-    sc.reply(Method::GetBlockchainInfo, chain(u64::from(opened)));
-    sc.reply(Method::ListWallets, json!([wallet]));
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(opened, u32::try_from(median()).unwrap()) }),
-    );
-    // The Balance read of the opening.
-    balance_reply(&sc, &usable, u64::from(opened), "[]", "0.00000000");
+    // The Check of the file's opening, the reading and the Balance read.
+    sc.reply(Method::GetBlockchainInfo, chain(opened));
+    holds(&sc, opened, Vec::new());
+    reads_at(&sc, 2, opened);
     let w = kits_page_on(name, fay_answered(), &sc);
     settle(&w.app);
     open_person(&w, "fay");
     wait(&w, "the page's button", |w| row(w, "page").enabled);
+    // The saves that the opening made due: its reading found the birth.
+    run_timers(&w);
     sc.clear();
     // Months later, at the press.
-    balance_reply(&sc, &usable, 1_250_000, at_the_press, trusted_at_the_press);
+    holds(&sc, 1_250_000, coins);
+    reads_at(&sc, 1, 1_250_000);
     press_make_page(&w);
     wait(&w, "the save dialog", dialog);
-    let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
-    let html = html.replace("\r", "");
-    (w, html, sc, usable)
+    (w, sc)
 }
 
-/// The four replies of one Balance read.
-fn balance_reply(
-    sc: &ScriptedCore,
-    usable: &serde_json::Value,
-    blocks: u64,
-    unspent: &str,
-    trusted: &str,
-) {
-    sc.reply(Method::GetBlockchainInfo, chain(blocks));
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply_text(Method::ListUnspent, unspent);
-    sc.reply_text(
-        Method::GetBalances,
-        &format!(
-            "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}"
-        ),
+/// SPEC_no_trace 4.7: the app saves what it read while a page that was made waits in the save
+/// dialog. The page stays, and is saved as it was made.
+#[test]
+fn nt_kit_page_stays() {
+    let coin = paid(
+        7,
+        "0.00100000",
+        &first_descriptor(324_700),
+        0,
+        Some(324_600),
     );
+    let (.., made, _) = watched_page_from(324_700, "own-save-none", vec![coin.clone()]);
+    let (w, sc) = watched_dialog(324_700, "own-save", vec![coin]);
+    let (path, rows) = (dialog_path(&w), page(&w));
+    let held = || {
+        // A copy: the window holds the file.
+        let copy = w.dir.join("copy.dat");
+        std::fs::copy(w.dir.join("w.dat"), &copy).unwrap();
+        let services = support::services(w.ops.clone());
+        let password = refugium_view::saveload::format::Password::new("pw");
+        let mut file =
+            refugium_view::saveload::file::OpenFile::open(&services, &copy, password).unwrap();
+        let records = file.body().items[0].records.clone();
+        file.close();
+        let kind = refugium_view::saveload::format::KIND_CHAIN_READ;
+        let read = records.iter().find(|r| r.kind == kind);
+        read.map(|r| String::from_utf8(r.data.clone()).unwrap())
+    };
+    let calls = sc.calls().len();
+    // The page's job is not Create's: the next change of the window arms the timer of the saves.
+    run_timers(&w);
+    let read = held().expect("the own save ran");
+    assert!(read.contains("\"top\":[1250000,"), "{read}");
+    assert_eq!(sc.calls().len(), calls, "the page was read again");
+    assert!(dialog(&w), "the page is gone");
+    assert_eq!((dialog_path(&w), page(&w)), (path, rows));
+    let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
+    assert!(html.replace("\r", "") == made, "not the page that was made");
+}
+
+/// The family's first exported descriptor at `blocks`.
+fn first_descriptor(blocks: u32) -> String {
+    family_descriptors(blocks).swap_remove(0).descriptor
+}
+
+/// The reward of block `height`, `amount` to `descriptor`: too new to spend for 100 blocks.
+fn mined(n: u32, amount: &str, descriptor: &str, height: u64) -> FakeEvent {
+    let mut reward = paid(n, amount, descriptor, 0, Some(height));
+    if let FakeEvent::Receive { coinbase, .. } = &mut reward {
+        *coinbase = true;
+    }
+    reward
+}
+
+/// The chain up to block `blocks`, with `coins`.
+fn holds(sc: &ScriptedCore, blocks: u64, coins: Vec<FakeEvent>) {
+    sc.chain(common::chain_at(blocks, median(), coins));
+}
+
+/// The `getblockchaininfo` replies of `jobs` jobs that read the setup at block `blocks`.
+fn reads_at(sc: &ScriptedCore, jobs: usize, blocks: u64) {
+    for _ in 0..3 * jobs {
+        sc.reply(Method::GetBlockchainInfo, chain(blocks));
+    }
 }
 
 /// Spec 11: no field of packing and giving takes a seed or a private key, and what is typed in
@@ -4942,7 +4978,7 @@ fn kits_moved_waits_for_a_read() {
 
 #[test]
 fn kits_moved_lost_node_at_first_press() {
-    let (w, sc, _, _) = watched_on("lost-first", "[]", "0.00000000", "0.00000000");
+    let (w, sc) = watched_on("lost-first", Vec::new());
     let before = file_bytes(&w);
     sc.clear();
     press_row(&w, "empty-yes");
@@ -4955,7 +4991,7 @@ fn kits_moved_lost_node_at_first_press() {
 /// that the payment arrived: KP-85 asks for that.
 #[test]
 fn kits_moved_asks_for_a_confirmed_payment() {
-    let w = watched_empty("moved-unconfirmed", "[]", "0.00000000");
+    let w = watched_empty("moved-unconfirmed", Vec::new());
     assert!(
         warns(
             &w,
@@ -4966,71 +5002,18 @@ fn kits_moved_asks_for_a_confirmed_payment() {
     );
 }
 
-/// The person page of a lost kit on a watched setup: every read of the coins answers
-/// `unspent` and `trusted`. KP-85 is asked.
-fn watched_empty(name: &str, unspent: &str, trusted: &str) -> Win {
-    watched(name, unspent, trusted, "0.00000000")
+/// The person page of a lost kit on a watched setup whose chain holds `coins`. KP-85 is asked.
+fn watched_empty(name: &str, coins: Vec<FakeEvent>) -> Win {
+    watched_on(name, coins).0
 }
 
-/// [`watched_empty`] with Core's `immature` too.
-fn watched(name: &str, unspent: &str, trusted: &str, immature: &str) -> Win {
-    watched_on(name, unspent, trusted, immature).0
-}
-
-/// The script of one read of the coins after [Yes]: a Balance read, then Core's list of what was
-/// sent since the tip. `since` is the reply of the list.
-fn script_yes(
-    sc: &ScriptedCore,
-    usable: &serde_json::Value,
-    unspent: &str,
-    balances: &str,
-    since: Result<serde_json::Value, Failure>,
-) {
-    sc.reply(Method::GetBlockchainInfo, chain(324_700));
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply_text(Method::ListUnspent, unspent);
-    sc.reply_text(Method::GetBalances, balances);
-    match since {
-        Ok(list) => sc.reply(Method::ListSinceBlock, list),
-        Err(failure) => sc.fail(Method::ListSinceBlock, failure),
-    };
-}
-
-/// The watched person page with KP-85 asked; the script then holds the read a [Yes] makes, with
-/// nothing sent out. A row may `clear` it and script another.
-fn watched_on(
-    name: &str,
-    unspent: &str,
-    trusted: &str,
-    immature: &str,
-) -> (Win, ScriptedCore, serde_json::Value, String) {
-    let set = support::model_of(&support::family_setup())
-        .record()
-        .set
-        .clone();
-    let wallet = format!("watch-{}", &set[..8]);
-    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
-        "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
+/// The watched person page with KP-85 asked; the script then holds the read a [Yes] makes. A row
+/// may `clear` it and script another.
+fn watched_on(name: &str, coins: Vec<FakeEvent>) -> (Win, ScriptedCore) {
     let sc = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, chain(324_700));
     sc.reply(Method::GetBlockchainInfo, chain(324_700));
-    sc.reply(Method::ListWallets, json!([wallet]));
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(324_700, u32::try_from(median()).unwrap()) }),
-    );
-    let balances = format!(
-        "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": {immature}}}}}"
-    );
-    for _ in 0..4 {
-        sc.reply(Method::GetBlockchainInfo, chain(324_700));
-        sc.reply(Method::GetWalletInfo, usable.clone());
-        sc.reply_text(Method::ListUnspent, unspent);
-        sc.reply_text(Method::GetBalances, &balances);
-    }
+    holds(&sc, 324_700, coins);
+    reads_at(&sc, 5, 324_700);
     let records = records_after(hal_given(), |m| {
         let person = support::who(m, "hal");
         support::do_move(
@@ -5048,124 +5031,49 @@ fn watched_on(
     press_row(&w, "moved");
     pause();
     sc.clear();
-    script_yes(
-        &sc,
-        &usable,
-        unspent,
-        &balances,
-        Ok(json!({ "transactions": [] })),
-    );
-    (w, sc, usable, balances)
+    reads_at(&sc, 1, 324_700);
+    (w, sc)
 }
 
-/// Core leaves out a coin that a payment with 0 confirmations spends, so [Yes] asks Core for what
-/// was sent since the tip too, and nothing is stored while one is not confirmed. An abandoned or
-/// conflicted payment is none; a list that fails or cannot be read stores nothing.
+/// A read of the coins leaves out a coin that a payment with 0 confirmations spends, so [Yes]
+/// looks for such a payment too, and nothing is stored while one is not confirmed.
 #[test]
 fn kits_moved_waits_for_a_payment_out() {
-    let send = |confirmations: i64, abandoned: bool| json!({ "category": "send", "confirmations": confirmations, "abandoned": abandoned });
-    let receive = json!({ "category": "receive", "confirmations": 0 });
-    let list = |t: Vec<serde_json::Value>| Ok(json!({ "transactions": t }));
-    let waits = care::KP_85_UNCONFIRMED;
-    let failed = "The page could not be made. Nothing was saved. Close the Refugium, open it again and try once more.";
-    for (name, since, said) in [
-        ("out-unconfirmed", list(vec![send(0, false)]), Some(waits)),
-        // The payment of a second wallet of the set stands further down the one list.
-        (
-            "out-second",
-            list(vec![send(2, false), receive, send(0, false)]),
-            Some(waits),
-        ),
-        ("out-confirmed", list(vec![send(1, false)]), None),
-        ("out-abandoned", list(vec![send(0, true)]), None),
-        ("out-conflicted", list(vec![send(-1, false)]), None),
-        (
-            "out-fails",
-            Err(Failure::Rpc {
-                code: -5,
-                message: "Block not found".to_owned(),
-            }),
-            Some(failed),
-        ),
-        ("out-no-list", Ok(json!({})), Some(failed)),
-        (
-            "out-no-confirmations",
-            list(vec![json!({ "category": "send" })]),
-            Some(failed),
-        ),
-        (
-            "out-no-category",
-            list(vec![json!({ "confirmations": 0 })]),
-            Some(failed),
-        ),
-        (
-            "out-odd-abandoned",
-            list(vec![
-                json!({ "category": "send", "confirmations": 0, "abandoned": "no" }),
-            ]),
-            Some(failed),
-        ),
+    let all = family_descriptors(324_700);
+    let coin = |n: u32, d: usize| {
+        let descriptor = &all[d].descriptor;
+        paid(n, "0.00100000", descriptor, 0, Some(324_690))
+    };
+    // The payment out of a second wallet of the set stands beside the one out of the first.
+    for (name, payments, waits) in [
+        ("out-unconfirmed", vec![(0, None)], true),
+        ("out-second", vec![(0, Some(324_699)), (2, None)], true),
+        ("out-confirmed", vec![(0, Some(324_700))], false),
     ] {
-        let (w, sc, usable, balances) = watched_on(name, "[]", "0.00000000", "0.00000000");
-        sc.clear();
-        script_yes(&sc, &usable, "[]", &balances, since);
+        let mut events = Vec::new();
+        for (n, (d, height)) in (1..).zip(payments) {
+            let coin = coin(n, d);
+            events.push(spent(u64::from(n) + 20, &coin, height));
+            events.insert(0, coin);
+        }
+        let (w, _sc) = watched_on(name, events);
         let before = file_bytes(&w);
-        let asked = sc.events().len();
         press_row(&w, "empty-yes");
         settle(&w.app);
-        let calls: Vec<_> = sc.events().split_off(asked);
-        // Change outputs are asked too: without them Core lists nothing for a payment to this
-        // wallet's own change, and one that is not in the mempool is in no `listunspent` either.
-        let since_tip = [
-            json!(format!("{:064x}", 324_700)),
-            json!(1),
-            json!(true),
-            json!(true),
-            json!(true),
-        ];
-        let at = |m: Method| {
-            calls
-                .iter()
-                .position(|e| matches!(e, Event::Call { method, .. } if *method == m))
-        };
-        assert!(
-            at(Method::ListUnspent) < at(Method::ListSinceBlock),
-            "{name}: {calls:?}"
-        );
-        assert!(
-            calls.iter().any(
-                |e| matches!(e, Event::Call { wallet: Some(_), method, params }
-                if *method == Method::ListSinceBlock && *params == since_tip)
-            ),
-            "{name}: {calls:?}"
-        );
-        match said {
-            Some(said) => {
-                assert!(warns(&w, said), "{name}: {}", page(&w));
-                assert_eq!(file_bytes(&w), before, "{name}");
-            }
-            None => assert!(moved_on_disk(&on_disk(&w)), "{name}: {}", page(&w)),
+        if waits {
+            assert!(warns(&w, care::KP_85_UNCONFIRMED), "{name}: {}", page(&w));
+            assert_eq!(file_bytes(&w), before, "{name}");
+        } else {
+            assert!(moved_on_disk(&on_disk(&w)), "{name}: {}", page(&w));
         }
     }
-}
-
-/// P-B166: a watched read that Core's total does not agree with shows no empty wallet: nothing
-/// is stored, and Balance's line about the difference is said.
-#[test]
-fn kits_moved_needs_a_complete_read() {
-    let w = watched_empty("moved-difference", "[]", "0.00050000");
-    let before = file_bytes(&w);
-    press_row(&w, "empty-yes");
-    settle(&w.app);
-    let said = refugium_view::balance::core_line("0.00050000");
-    assert!(warns(&w, &said), "{}", page(&w));
-    assert_eq!(file_bytes(&w), before);
 }
 
 /// P-B170: newly mined coins that `listunspent` leaves out: `moved` is not stored.
 #[test]
 fn kits_moved_sees_mined_coins() {
-    let w = watched("moved-mined", "[]", "0.00000000", "50.00000000");
+    let reward = mined(8, "50.00000000", &first_descriptor(324_700), 324_690);
+    let w = watched_empty("moved-mined", vec![reward]);
     let before = file_bytes(&w);
     press_row(&w, "empty-yes");
     settle(&w.app);
@@ -5184,13 +5092,9 @@ fn kits_moved_sees_mined_coins() {
 /// stored, and the danger lines say what is at risk.
 #[test]
 fn kits_moved_sees_a_coin() {
-    let watched = family_descriptors(324_700, u32::try_from(median()).unwrap());
-    let parent = watched[0]["desc"].as_str().unwrap();
-    let unspent = format!(
-        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
-        7
-    );
-    let w = watched_empty("moved-coin", &unspent, "0.00100000");
+    let first = first_descriptor(324_700);
+    let coin = paid(7, "0.00100000", &first, 0, Some(324_698));
+    let w = watched_empty("moved-coin", vec![coin]);
     let before = file_bytes(&w);
     press_row(&w, "empty-yes");
     settle(&w.app);
@@ -5327,40 +5231,35 @@ fn kits_switch_is_on() {
 /// block.
 #[test]
 fn kits_gone_page_drops_old_amounts() {
-    let listed = family_descriptors(324_700, u32::try_from(median()).unwrap());
-    let parent = listed[0]["desc"].as_str().unwrap();
-    let unspent = format!(
-        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
-        7
-    );
-    let (w, sc, usable, balances) = watched_on("amount-old", &unspent, "0.00100000", "0.00000000");
+    let first = first_descriptor(324_700);
+    let coin = paid(7, "0.00100000", &first, 0, Some(324_698));
+    let (w, sc) = watched_on("amount-old", vec![coin.clone()]);
     press_row(&w, "empty-no");
     settle(&w.app);
     let known = "At risk now: 0.00000000 sBTC";
     let unknown = "At risk now: not known";
     assert!(warns(&w, known), "{}", page(&w));
-    // The page read again, with a total that Core does not agree with.
-    let again = |balances: &str| {
+    // The page read again: a new block's reward that cannot be spent yet, and 100 blocks later.
+    let reward = mined(8, "0.00050000", &first, 324_701);
+    let again = |blocks: u64| {
         sc.clear();
-        sc.reply(Method::GetBlockchainInfo, chain(324_700));
-        sc.reply(Method::GetWalletInfo, usable.clone());
-        sc.reply_text(Method::ListUnspent, &unspent);
-        sc.reply_text(Method::GetBalances, balances);
+        holds(&sc, blocks, vec![coin.clone(), reward.clone()]);
+        reads_at(&sc, 1, blocks);
         press_row(&w, "list");
         pause();
         open_person(&w, "hal");
         settle(&w.app);
     };
-    again(&balances.replace("0.00100000", "0.00150000"));
+    again(324_701);
     assert!(warns(&w, unknown), "{}", page(&w));
     assert!(!warns(&w, known), "{}", page(&w));
-    again(&balances);
+    again(324_801);
     assert!(warns(&w, known), "{}", page(&w));
     // One block more: the amounts were read at another tip.
     sc.clear();
     let _ = sc
         .clone()
-        .synced_but(now(), Method::GetBlockchainInfo, chain(324_701));
+        .synced_but(now(), Method::GetBlockchainInfo, chain(324_802));
     w.app.global::<NodeBridge>().invoke_connect();
     settle(&w.app);
     // The page hears of a node change one turn of the event loop after the node does.
@@ -5374,17 +5273,14 @@ fn kits_gone_page_drops_old_amounts() {
 /// and only a complete one.
 #[test]
 fn kits_gone_page_says_the_amount() {
-    let listed = family_descriptors(324_700, u32::try_from(median()).unwrap());
-    let parent = listed[0]["desc"].as_str().unwrap();
-    let unspent = format!(
-        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
-        7
-    );
-    for (name, total, known) in [
-        ("amount-complete", "0.00100000", true),
-        ("amount-incomplete", "0.00150000", false),
+    let first = first_descriptor(324_700);
+    let coin = paid(7, "0.00100000", &first, 0, Some(324_698));
+    let reward = mined(8, "0.00050000", &first, 324_698);
+    for (name, coins, known) in [
+        ("amount-complete", vec![coin.clone()], true),
+        ("amount-incomplete", vec![coin, reward], false),
     ] {
-        let w = watched_empty(name, &unspent, total);
+        let w = watched_empty(name, coins);
         press_row(&w, "empty-no");
         settle(&w.app);
         assert_eq!(

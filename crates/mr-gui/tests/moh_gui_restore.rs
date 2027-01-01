@@ -45,8 +45,17 @@ fn app_with(sc: &ScriptedCore) -> AppWindow {
 }
 
 fn settle(app: &AppWindow) {
+    settle_within(app, 60);
+}
+
+/// [`settle`] while a run reads a million empty blocks of the made-up chain, on a busy computer.
+fn settle_read(app: &AppWindow) {
+    settle_within(app, 240);
+}
+
+fn settle_within(app: &AppWindow, seconds: u64) {
     let weak = app.as_weak();
-    let deadline = Instant::now() + Duration::from_secs(60);
+    let deadline = Instant::now() + Duration::from_secs(seconds);
     let t = Timer::default();
     let mut quit = false;
     t.start(TimerMode::Repeated, Duration::from_millis(5), move || {
@@ -99,29 +108,20 @@ const PLATE1: &str = "mk1ppr2dfpqpcq42f5mz3wn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv
 const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
 const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 const CHECKED: &str = "mr checked the Refugium plate, the key plates and every seat.";
-const N: &str = "watch-52f7710e";
 const TIP_TIME: u64 = 1_790_985_704;
 
 fn now() -> u64 {
     SystemClock.now()
 }
 
-/// A usable watch-only wallet with `txcount` transactions, its `lastprocessedblock` at `height`.
-fn usable_at(txcount: u64, height: u64) -> serde_json::Value {
-    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": height } })
-}
-
-/// A Connect that gives Synced, the Check's tip read, then Watch's run on a new wallet with the
-/// scan start at the signet floor, block 300,000 (R4: no birth, no month).
+/// A Connect that gives Synced, the Check's tip read, then Watch's run over an
+/// empty chain from the signet floor, block 300,000 (R4: no birth, no month).
 fn watch_script() -> ScriptedCore {
     watch_script_at(324_700, TIP_TIME)
 }
 
 /// [`watch_script`] with the Check's tip at block `blocks`, median time `mediantime`.
 fn watch_script_at(blocks: u64, mediantime: u64) -> ScriptedCore {
-    let usable = |txcount: u64| usable_at(txcount, blocks);
     let sc = ScriptedCore::new().synced(now());
     sc.reply(
         Method::GetBlockchainInfo,
@@ -130,27 +130,8 @@ fn watch_script_at(blocks: u64, mediantime: u64) -> ScriptedCore {
             "mediantime": mediantime, "initialblockdownload": false, "pruned": false,
         }),
     );
-    sc.reply(Method::ListWallets, json!([]));
-    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": N, "descriptors": [] }),
-    );
-    sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 300_000)));
-    sc.reply(
-        Method::GetBlockHeader,
-        json!({ "height": 300_000, "mediantime": TIP_TIME - 24_700 * 600 }),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    sc.reply(
-        Method::ImportDescriptors,
-        serde_json::Value::Array((0..34).map(|_| json!({ "success": true })).collect()),
-    );
-    sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
+    sc.chain(common::chain_at(blocks, mediantime, Vec::new()));
+    common::jobs_at(&sc, 1, blocks, mediantime);
     sc
 }
 
@@ -162,7 +143,7 @@ struct Rig {
 }
 
 fn services_in(dir: &std::path::Path) -> refugium_view::saveload::file::SaveServices {
-    use refugium_view::restore::scan_record::ConfigEnv;
+    use refugium_view::restore::config_dir::ConfigEnv;
     let cfg = dir.join("cfg").to_string_lossy().into_owned();
     let mut svc = refugium_view::saveload::file::SaveServices::production();
     svc.kdf = refugium_view::saveload::format::KdfParams::TEST;
@@ -247,10 +228,10 @@ fn button(app: &AppWindow, label: &str) -> Option<i_slint_backend_testing::Eleme
 
 /// R-12 (spec 5.1 R3, R4): once every code but code 1 is read the panel checks at once: no
 /// "Review and check" and no "Check" click. One "Watch this Refugium" click shows A5's Save, and
-/// the Save makes the wallet: no "Create the wallet" screen, no Core wallet before the Save.
+/// the Save starts the reading of the chain: nothing is read before it.
 #[test]
-fn moh_r3_scan_checks_at_once_and_watch_creates() {
-    use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+fn moh_r3_scan_checks_at_once_and_watch_reads() {
+    use refugium_view::restore::config_dir::{ConfigOs, config_dir};
     let r = rig_in("r12", watch_script());
     let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
     read_all_but_code_1(app);
@@ -262,7 +243,7 @@ fn moh_r3_scan_checks_at_once_and_watch_creates() {
     assert_eq!(b.get_step(), 5, "the check ran by itself and R4 is shown");
     assert!(shows_line(app, CHECKED), "Checked");
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    assert!(!r.sc.calls().contains(&Method::CreateWallet));
+    assert!(!r.sc.calls().contains(&Method::GetDescriptorActivity));
 
     button(app, "Watch this Refugium")
         .unwrap()
@@ -271,23 +252,19 @@ fn moh_r3_scan_checks_at_once_and_watch_creates() {
     let sl = app.global::<SaveLoadBridge>();
     assert!(sl.get_save_open(), "A5's Save opens first");
     assert!(
-        !r.sc.calls().contains(&Method::CreateWallet),
-        "no wallet before the Save"
+        !r.sc.calls().contains(&Method::GetDescriptorActivity),
+        "nothing is read before the Save"
     );
     let cfg = config_dir(ConfigOs::this(), &services_in(&r.dir).env).unwrap();
-    let file = cfg.join(format!("{N}.refugium"));
+    let file = cfg.join("refugium.refugium");
     assert_eq!(sl.get_save_to().as_str(), file.display().to_string());
     sl.invoke_save_press();
     pump_saved(app);
     settle(app);
     assert!(file.exists(), "the file is written");
     assert!(
-        r.sc.calls().contains(&Method::CreateWallet),
-        "the Save made the wallet"
-    );
-    assert!(
-        button(app, "Create the wallet").is_none(),
-        "today's second click is gone"
+        r.sc.calls().contains(&Method::GetDescriptorActivity),
+        "the Save started the reading"
     );
     assert!(common::has_label(app, "Watching"));
 }
@@ -419,7 +396,7 @@ fn moh_p_r4_lines_and_chain_refusal() {
     assert_eq!(b.get_step(), 5);
     assert!(shows_line(
         app,
-        "Press Watch this Refugium to make its watch-only wallet in Bitcoin Core."
+        "Press Watch this Refugium. Refugium Wallet then reads its payments from Bitcoin Core and makes no wallet there."
     ));
     assert!(!shows_line(
         app,
@@ -604,6 +581,77 @@ fn moh_r5_setup_button_primary_until_a_seat_counted() {
     assert!(r.restore.with_model(|m| m.device_counted('B')));
 }
 
+/// NT 4.8: W3's button opens the save dialog, and only its Save writes the registration file.
+#[test]
+fn nt_registration_asks() {
+    use mr_gui::ui::PolicyBridge;
+    let r = watched("nt-registration");
+    let (app, p) = (&r.app, r.app.global::<PolicyBridge>());
+    let dir = scratch_dir("nt-registration-device");
+    const SAVE: &str = "Save the registration file…";
+    press_button(app, SETUP);
+    press_button(app, "A device that already holds my seed");
+    type_fp(app, FP0);
+    press_button(app, "Check");
+    let home = std::env::home_dir().unwrap_or_default();
+    let ask = || {
+        press_button(app, SAVE);
+        assert!(p.get_save_open(), "the dialog");
+        let path = std::path::PathBuf::from(p.get_save_path().as_str());
+        assert_eq!(path.parent(), Some(home.as_path()));
+        let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        assert!(name.ends_with(".json") && !path.exists(), "{name}");
+        name
+    };
+    // Go back: nothing is written, nothing is said.
+    let name = ask();
+    p.invoke_cancel_save();
+    assert!(!p.get_save_open());
+    assert!(!home.join(&name).exists());
+    // A wallet's page was shown before: the card that drew there does not close the dialog.
+    let shell = app.global::<ShellBridge>();
+    shell.invoke_open_wallet(0, 0, "Savings".into());
+    settle(app);
+    assert!(shell.get_route() == Route::Wallet);
+    shell.invoke_navigate(Route::Restore);
+    settle(app);
+    ask();
+    // The open save file is refused in its own words.
+    let own = app.global::<SaveLoadBridge>().get_save_to();
+    p.set_save_path(own.clone());
+    p.invoke_save();
+    assert!(p.get_save_open());
+    assert_ne!(p.get_save_message().as_str(), "");
+    let held = std::fs::read(own.as_str()).unwrap();
+    // An existing file asks; "Go back" keeps it, "Replace" replaces it.
+    let to = dir.join(&name);
+    std::fs::write(&to, b"another file").unwrap();
+    p.set_save_path(to.display().to_string().into());
+    p.invoke_save();
+    assert!(p.get_save_open() && p.get_save_ask_replace());
+    assert_eq!(std::fs::read(&to).unwrap(), b"another file");
+    p.invoke_cancel_save();
+    assert!(p.get_save_open() && !p.get_save_ask_replace());
+    p.invoke_save();
+    p.invoke_replace();
+    assert!(!p.get_save_open(), "{}", p.get_save_message());
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(&to).unwrap()).unwrap();
+    assert!(file["desc_template"].is_string(), "{file}");
+    assert_eq!(std::fs::read(own.as_str()).unwrap(), held);
+    let line = refugium_view::restore::texts::registration_saved(to.display());
+    assert!(shows_line(app, &line), "the panel says where it is");
+    // The folder is gone: the error shows in the dialog.
+    ask();
+    p.set_save_path(dir.join("gone").join(&name).display().to_string().into());
+    p.invoke_save();
+    assert!(p.get_save_open());
+    let said = p.get_save_message();
+    assert!(
+        said.starts_with("The registration file was not saved: "),
+        "{said}"
+    );
+}
+
 /// R-56 (RW-11): W1r's question and three answers with the card's letters; W1s's line and
 /// button; Back from W1s returns to W1r.
 #[test]
@@ -689,8 +737,8 @@ fn moh_device_holds_seed_label() {
     }
 }
 
-/// R-60 (RW-21): Watch shows A5 prefilled with `watch-<id8>.refugium` (no code 1); Cancel makes
-/// no Core wallet; after Save, W2r, W3 and W4 the seat's three dates are set in the file's state.
+/// R-60 (RW-21): Watch shows A5 prefilled with `refugium.refugium` (no code 1); Cancel reads
+/// nothing; after Save, W2r, W3 and W4 the seat's three dates are set in the file's state.
 #[test]
 fn moh_restore_watch_saves_file_first() {
     let r = rig_in("r60", watch_script());
@@ -700,14 +748,12 @@ fn moh_restore_watch_saves_file_first() {
     press_button(app, "Watch this Refugium");
     settle(app);
     assert!(sl.get_save_open());
-    assert!(
-        sl.get_save_to()
-            .as_str()
-            .ends_with("watch-52f7710e.refugium")
-    );
+    let to = PathBuf::from(sl.get_save_to().as_str());
+    assert_eq!(to.file_name().unwrap(), "refugium.refugium");
+    assert!(!sl.get_save_to().contains("watch-"));
     sl.invoke_save_cancel();
     settle(app);
-    assert!(!r.sc.calls().contains(&Method::CreateWallet));
+    assert!(!r.sc.calls().contains(&Method::GetDescriptorActivity));
     press_button(app, "Watch this Refugium");
     settle(app);
     sl.invoke_save_press();
@@ -1008,7 +1054,7 @@ fn moh_r5_binds_the_deposit_epoch() {
     settle(app);
     app.global::<SaveLoadBridge>().invoke_save_press();
     pump_saved(app);
-    settle(app);
+    settle_read(app);
     assert!(common::has_label(app, "Watching"));
     assert!(shows_line(app, NO_SIGNER));
     press_button(app, SETUP);
