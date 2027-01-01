@@ -38,7 +38,7 @@ pub fn free_port() -> u16 {
 
 /// These rows are already ignored by default. An explicitly selected row
 /// must fail if it cannot start Core, even outside scripts/regtest.sh.
-fn core_bin() -> PathBuf {
+pub(super) fn core_bin() -> PathBuf {
     let dir = PathBuf::from(
         std::env::var_os("RW_BITCOIN_BIN").expect("set RW_BITCOIN_BIN to Core's bin folder"),
     );

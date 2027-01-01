@@ -106,6 +106,10 @@ name = "regtest_restore"
 required-features = ["test-regtest"]
 
 [[test]]
+name = "mainnet_core"
+required-features = ["test-regtest"]
+
+[[test]]
 name = "regtest_balance"
 required-features = ["test-regtest"]
 
