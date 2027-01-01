@@ -76,6 +76,8 @@ screens = [
     "dialog/sitting-guide",
     "dialog/save-dialog",
     "dialog/open-dialog",
+    "dialog/kits-save-dialog",
+    "dialog/policy-save-dialog",
     "create-setup",
     "create-setup/step-1",
     "create-setup/step-2",

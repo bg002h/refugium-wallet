@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # spec-gate-studio-p0.sh: machine checks of the Studio factory P0 spec (the mr-gui split and the
 # three edit zones). The spec's path is an argument, so this script names no docs file
-# (ci/code-docs-check.sh). It reads this repository with `git show` at the pinned commits, so the
-# working tree's state does not matter: the wallet at bc15dcf5 and the Studio branch at 3cae2d6f
+# (ci/code-docs-check.sh). It reads this repository with `git show` at the pinned commits, using the wallet at bc15dcf5 and the Studio branch at 3cae2d6f
 # (both in this repository's object store; 3cae2d6f is on a local branch, not on origin).
 #
+# The current route count and manifest totals also use the working tree.
 # usage: scripts/spec-gate-studio-p0.sh STAGE SPEC [SCREENS]
 #   STAGE   cites | tests | counts | screens | stops | cases | all
 #   SPEC    the spec file
@@ -12,8 +12,8 @@
 #           screen ids the Studio engine prints for bc15dcf5 (one per line; a header line holding a
 #           space is skipped); with it the spec's 37 + 29 lists must equal the engine's ids.
 #        scripts/spec-gate-studio-p0.sh --self-test SPEC
-#           checks SPEC passes `all`, then plants eight faults in copies of SPEC (two cites, a test
-#           name, a count, a STOP gap, an ST gap, the TRACE ST count, a screen twice); each must fail its stage.
+#           checks SPEC passes `all`, then plants ten faults in copies of SPEC (two cites, a test
+#           name, three counts, a STOP gap, an ST gap, the TRACE ST count, a screen twice); each must fail its stage.
 # exit:  0 every check passed; 1 a check failed; 2 bad usage or an unknown stage;
 #        3 cannot run (git, python3 or a pinned commit missing).
 #
@@ -60,13 +60,18 @@ esac
 command -v python3 >/dev/null || { echo "python3 missing" >&2; exit 3; }
 command -v git >/dev/null || { echo "git missing" >&2; exit 3; }
 for c in bc15dcf5 3cae2d6f; do
+  case "$stage" in
+    cites|tests|all|--self-test) ;;  # Both historical sources are needed.
+    counts) [[ $c == bc15dcf5 ]] || continue ;;
+    *) continue ;;
+  esac
   git -C "$root" cat-file -e "$c^{commit}" 2>/dev/null || { echo "commit $c not in $root" >&2; exit 3; }
 done
 
 run() {
   # run STAGE SPEC [SCREENS]: the checks, in python, with the repository at $root.
   ROOT="$root" python3 -I - "$@" <<'PY'
-import os, re, subprocess, sys
+import os, re, subprocess, sys, tomllib
 
 ROOT = os.environ["ROOT"]
 stage, spec_path = sys.argv[1], sys.argv[2]
@@ -131,7 +136,9 @@ def counts():
     src = {p: strip_comments(show(W, p)) for p in slint}
     texts = [p for p in ls(W, "crates/refugium-view/src") if p.endswith("/texts.rs")]
     gui_src = [p for p in ls(W, "crates/mr-gui/src") if p.endswith(".rs")]
-    route = show(W, "crates/refugium-view/src/route.rs")
+    # `Route::ALL` is measured as it is now: the split moved it, and Kits added a route.
+    route = open(os.path.join(ROOT, "crates/refugium-bridge/src/route.rs"), encoding="utf-8").read()
+    base = tomllib.load(open(os.path.join(ROOT, "studio-base.toml"), "rb"))["funds"]
     allmods = show(W, "crates/mr-gui/tests/all.rs")
     measured = {
         "ui files": (len(ui), r"all (\d+) files: the"),
@@ -149,6 +156,8 @@ def counts():
                           r"([\d,]+) `<Name>Bridge\.<member>` tokens"),
         "route tokens": (sum(len(re.findall(r"\bRoute\.[a-z0-9-]+", s)) for s in src.values()),
                          r"([\d,]+) `Route\.<name>` tokens"),
+        "funds screens now": (len(base["screens"]), r"\((\d+) funds screens\)"),
+        "funds files now": (len(base["files"]), r"\((\d+) funds files\)"),
         "goldens": (len(ls(W, "crates/mr-gui/tests/goldens")), r"; (\d+) files in"),
         "gui_tests mods": (len(re.findall(r"^\s*mod\s+\w+\s*;", allmods, flags=re.M)), r"(\d+) modules\)"),
     }
@@ -258,6 +267,8 @@ plant broken-path cites "s.replace('rw:flake.nix:48@bc15dcf5', 'rw:flake.nixx:48
 plant past-end cites "s.replace('rw:flake.nix:48@bc15dcf5', 'rw:flake.nix:99999@bc15dcf5', 1)"
 plant broken-test tests "s.replace('::route_all_is_the_ui_route_enum@', '::route_all_is_the_ui_route_enumx@', 1)"
 plant wrong-count counts "s.replace('99 \`struct\` declarations', '98 \`struct\` declarations', 1)"
+plant old-route counts "s.replace('ALL.len() == 28', 'ALL.len() == 27')"
+plant old-funds counts "s.replace('(40 funds screens)', '(39 funds screens)', 1)"
 plant stop-gap stops "s.replace('- **STOP-2 ', '- **STOP-7 ', 1)"
 plant st-gap cases "s.replace('| ST-2 |', '| ST-20 |', 1)"
 plant trace-st cases "s.replace('\`ok ST-21\`', '\`ok ST-20\`', 1)"

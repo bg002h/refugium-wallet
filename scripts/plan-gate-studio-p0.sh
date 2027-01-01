@@ -29,7 +29,8 @@
 #  phases    each step's `needs` are earlier steps, no W step needs an S step or has a path under
 #            `studio/`, the first S step needs W5, and W1..W6 are in the stated order;
 #  vectors   the `after` hashes of the Vectors table equal sha256 of their compact JSON;
-#  lists     `studio-base.toml` [funds] lists equal SP-5's 37, 29 and 17 (PENDING until built);
+#  lists     `studio-base.toml` [funds] lists equal SP-5's lists with what the spec says the
+#            manifest has gained since: 40, 29 and 19 (PENDING until built);
 #  readme    the Studio README names every verb of SP-4.5 and the exit codes (PENDING until built);
 #  filters   every nextest filterset of the rows and tests-that-change tables matches the stated
 #            count (before the build; after it with P0_BUILT=1), evaluated on the JSON list, and
@@ -279,18 +280,29 @@ def sp5_lists():
         files += [f"{part[0]}/{x.strip()}.slint" for x in part[1].split(",")]
     files += ["wallet.slint"] if "wallet.slint" in m.group(1) else []
     files += re.findall(r"[a-z_]+/[a-z_]+\.slint", norm(spec[m.start(2):]).split("(", 1)[0])
-    return funds, notf, sorted(set(files))
+    # The original engine snapshot and the current manifest have separate totals.
+    def additions(kind, original):
+        m = re.search(rf"^- Additional funds {kind} \((\d+) funds {kind}\) — (.*)$", spec, re.M)
+        if not m:
+            fail(f"lists: missing additional funds {kind}")
+            return original
+        names = re.findall(r"`([a-z0-9_./-]+)`", m[2])
+        result = original + names
+        if len(set(result)) != len(result) or int(m[1]) != len(result):
+            fail(f"lists: duplicate or wrong total in funds {kind}")
+        return result
+    return additions("screens", funds), notf, additions("files", sorted(set(files)))
 
 def do_lists():
     funds, notf, files = sp5_lists()
-    if (len(funds), len(notf), len(files)) != (37, 29, 17):
-        fail(f"lists: the spec lists give {len(funds)}, {len(notf)}, {len(files)} (want 37, 29, 17)")
+    if (len(funds), len(notf), len(files)) != (40, 29, 19):
+        fail(f"lists: the spec lists give {len(funds)}, {len(notf)}, {len(files)} (want 40, 29, 19)")
     p = os.path.join(os.environ["WALLET_WT"], "studio-base.toml")
     if not os.path.exists(p):
         if os.environ["P0_BUILT"] == "1":
             fail("lists: studio-base.toml missing")
         else:
-            print("lists: PENDING (studio-base.toml is built in step W5); spec lists parse as 37, 29, 17")
+            print("lists: PENDING (studio-base.toml is built in step W5); spec lists parse as 40, 29, 19")
         return
     d = tomllib.load(open(p, "rb"))["funds"]
     for key, want in (("screens", funds), ("not_screens", notf), ("files", files)):

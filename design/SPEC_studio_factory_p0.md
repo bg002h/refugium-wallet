@@ -342,13 +342,21 @@ When the newest source does not go in for another reason, the message is
 `The project stays on the source it was made from; newer source did not go in.` and, when the project has edits not saved as a version, also
 `Save a version, then open the project again to try once more.`
 
+When a file of the holder's own, which git does not track, stands where the newest source puts one, nothing is merged,
+and the message is `The project stays on the source it was made from; newer source did not go in. It has a file <path>,
+and you have one of your own there. Move yours to another place, then open the project again.` (`one of your own there
+that git ignores` for an ignored file; when the file of the holder's is under `<path>`, `a file of your own there, <mine>,`
+with ` that git ignores` after it for an ignored one). For a folder the source has renamed, `<path>` is the path the merge
+would make. An ignored file with the very bytes the source brings is not in the way; when git gives the merge up, such a
+file is put back.
+
 ### SP-3.6 What Warned covers (Brian asked for more than words and skin)
 
 Exactly these, each overridable with a reason: the Route list (Rust and Slint); the router (screen conditions in Slint,
 `to_ui`/`from_ui` and the other Warned code in `crates/mr-gui/src`, SP-2.4, the code that handles a password or a
 passphrase under its own kind `secret`); the bridge declarations and every use of a bridge member
 in Slint (adding, removing or re-pointing wallet data or a wallet call on a part); the app's export list; words on
-funds screens (the 9 Warned words files, the 17 funds `.slint` files, and shared parts shown on a funds screen); hiding
+funds screens (the 9 Warned words files, the 19 funds `.slint` files, and shared parts shown on a funds screen); hiding
 a warning, changing its words or its look, or putting a picture over it on an Original screen (SP-3.3); promoting a screen of yours into the real flow (SP-6); a change made outside Studio to a Free
 file of any type (kind `hand`, SP-3.2). Nothing in Core can be
 overridden.
@@ -377,15 +385,26 @@ apply to `confirm`, which is the way out, and an edit with a Core path is refuse
 and exit 3 (`<path>` the first such path in code-point order). The window's status line is
 `Not made: <path> already has a change with no reason given. Open Review, choose Keep it or Put it back for that file, then make this edit again.`
 
-**In the window.** A dialog: title `Are you sure?`; text `“<label>” changes <phrase>. If you go on, Studio makes it
+**In the window.** A dialog: title `Are you sure?`; text `<will> It changes <phrase>. If you go on, Studio makes it
 and flags it for review: under Review, in the build report and in every work order.` (one line per further kind,
-`It also changes <phrase>.`); a box headed `Why?`; buttons `Make it anyway` (grey until the box holds a reason, with
-the hint `Say why first.`) and `Cancel`. The window sends back the findings the dialog showed; when the edit's findings are not the same any more, nothing is written and the
+`It also changes <phrase>.`). `<will>` says what the edit will do, never what was done: for new words
+`This changes “<old>” to “<new>”.` (both in full, with the place or places after them when the label names them), for a
+button `This makes the button “<name>” open <screen>.`, otherwise the label turned into `This <does> <rest>.` (`Hid “Send”`
+reads `This hides “Send”.`). The text scrolls inside the dialog when it is long, and the two buttons stay on the window. Then a box headed `Why?`; buttons `Make it anyway` (grey until the box holds a reason, with
+the hint `Say why first.`) and `Cancel`. The window sends back the findings the dialog showed; when the edit's findings, or the dialog's sentence, are not the same any more, nothing is written and the
 dialog opens again with the new text and an empty `Why?`. A reason over 500 characters: the button is grey with the hint
 `A reason is at most 500 characters.` and the text stays. `<label>` is the edit's own label (the text today's `Change::new` gets, e.g.
 `Made Continue open Backup check`); the new verbs' labels are `Kept the changes to <path>` (`confirm`), `Put <path>
 back as it was` (`revert-path`) and `Put the screen “<name>” in the app's own screens` (`promote-screen`, `<name>` the
-screen's title). Phrases by kind:
+screen's title). Two labels read otherwise. A label that does not start with one of those verbs keeps the form
+`“<label>” changes <phrase>.` (or `<label> changes <phrase>.` when it holds a quotation mark `“`). The core refusal of SP-4.4 does not quote a label that holds one:
+`Not made: <label>. This would change the wallet's core (<path>). Studio never changes the core.`. The dialog of `Keep it`
+(label `Kept the changes to <path>`) asks about what is in the file already: `<path> has a change to <phrase>. If you go
+on, Studio keeps it and flags it for review: under Review, in the build report and in every work order.`, one line
+`It also has a change to <phrase>.` per further kind; for kind `hand` both are `<path> has a change made outside Studio,
+which Studio cannot check part by part.` and `It also has a change made outside Studio, which Studio cannot check part
+by part.`
+Phrases by kind:
 
 | kind | `<phrase>` |
 |---|---|
@@ -414,6 +433,14 @@ and exit 3; for an edit with several kinds, one line `It also changes <phrase>.`
 to the outcome. Order: kinds (the `Not made:` line, the `It also changes` lines, the dialog's lines) once each, in the
 order of the phrase table; findings (the `OVERRIDE:` lines, the records and their ids, the `--json` list) by path in
 code-point order, then kind in the table's order.
+
+`confirm` without a reason keeps nothing; the change is in the file already, so it says, with exit 3:
+
+    Not made: <path> has a change to <phrase>.
+    Keeping it needs a reason. Run it again with --override "WHY" (the reason is kept and shown for review).
+
+with one line `It also has a change to <phrase>.` per further kind after the first line (for kind `hand` both read as in the dialog of
+`Keep it`, above).
 
 **The reason.** Trimmed, every whitespace run folded to one space. Before that, control characters other than whitespace and
 characters nobody sees (Unicode's Default_Ignorable_Code_Point) are taken out. With no letter and no digit left it is empty. A reason that starts with `--` (the next option,
@@ -448,6 +475,11 @@ missing file is empty.
   it stops a build; `Overrides` and `Core work orders` stand after the flags in that order. An empty group says `Nothing needs a decision.`,
   `There are no overrides.`, `There are no core work orders.` When the zone check could not run (SP-8), `Needs a decision` has the one row
   `The zone check could not run (<reason>), so Studio cannot say what needs a decision.`, never `Nothing needs a decision.`
+  A file of which only the permissions changed cannot be kept; its line, in place of any other, is
+  `Only the permissions of <path> changed, and that cannot be kept. To put them back, run: mr-studio revert-path <path>`
+  and it has `Put it back` only. A link or a repository of its own, in any zone, has neither button; its line, one in
+  place of any other, is the one a refused build writes (SP-9): `<path> is a link or a repository of its own, and Studio
+  cannot keep it. Take it away, and put a plain file there if you need one.`
 - **Build report** (`report.md`, written by rw:studio/engine/src/build.rs:124@3cae2d6f): after the Flags section,
   `## Overrides: Warned edits made anyway, with the reason given`, one line per record
   `- <edit> — <phrase> (<path>): <reason> [<via>, <at>]`, or `None.`; then `## Zone check` with the zone check's last
@@ -460,6 +492,7 @@ missing file is empty.
 
 An edit with any Core path is not made (none of it, also where its other places are Free), except `revert-path`:
 it only puts a file back as it is at the base commit, so it may touch a Core path, and there it cannot be undone.
+A new file in the core that it removes keeps the message `Put <path> back as it was.`, because Undo does not bring back a revert in the core.
 Undo and Redo refuse a step that would write a Core path (zones at the project's base now), with
 `<path> is in the wallet's core, so “<label>” can't be undone. Nothing was changed.` (`redone` for Redo) and exit 1;
 the history is unchanged, so Undo stops at that step.
@@ -473,6 +506,17 @@ the newest wallet source changed the same lines of <path>, so it cannot be loade
 and exit 1 (`<path>` the first conflict in code-point order). `load` puts `.studio/made.json` and `.studio/overrides.json` back as the version holds
 them; then, only for a file whose merged bytes differ from the version's own, it sets the `made.json` entry as a source merge does (SP-3.2). It is
 one undoable edit, as today.
+A version that differs from the project only in Core files (or in a link or a repository of its own) loads: the output is
+`Loaded version “<NAME>”.` with the `Note:` lines, and there is nothing to undo. For each link or repository of its own
+in the version the output also has `  Note: version “<NAME>” has a link or a repository of its own at <path>, which Studio
+does not load; what you have there was left as it was.` A file git does not track that a load writes over or removes is
+named: an ignored one by `  Note: <path> is a file of yours that git ignores; the load wrote over it. Undo brings it back.`
+(or `removed it`), any other by `This also took away the hand change in <path>. Undo brings it back.`
+
+A write through a link is refused with `Nothing was changed: <at> is a link to another place, and Studio does not write
+through it. Put the folder itself there, then try again.` (`<at>` the first link on the way), or `Put a plain file there`
+in place of `Put the folder itself there` when `<at>` is the file itself.
+
 Stdout, and the window's status line:
 
     Not made: “<label>” would change the wallet's core (<path>). Studio never changes the core.
@@ -534,6 +578,10 @@ a Core finding; `3` a Warned edit not made (no or bad reason) or a build refused
   `<path> is as it was.` and exit 1 when unchanged; with `Studio's own records cannot be put back this way.` for
   `.studio/**`, exit 1; with `<path> is not a file of this project.` and exit 1 for a folder, a path outside the
   project, or a path that is neither in the project's files nor in the base commit.
+  For a file that is not in the base commit and not in the core the message is
+  `The original has no <path>, so it was removed. Undo brings it back.` Where only the file's mode differs, the mode is
+  put back: `Put the file mode of <path> back as it was.`, and `confirm` of such a file is refused with
+  `Only the file mode of <path> changed, and that cannot be kept. To put it back, run: mr-studio revert-path <path>`.
 - `promote-screen SCREEN --override "WHY"`: SP-6. Refused before the Warned question, with exit 1 also without
   `--override`: `There is no screen “<SCREEN>”.` when no screen has that id (today's text,
   rw:studio/engine/src/yours.rs:130@3cae2d6f), and `“<name>” is in the app's own screens already.` for an Original
@@ -619,6 +667,12 @@ screens (measured: dashboard/{edge-bar, epoch-register, grid, lock-symbol, prese
 wallet-entry}, round/{action, balance, node, receive_picker, send}, wallet.slint) plus round/create.slint,
 round/restore.slint and round/save_dialog.slint (they hold CreateScreen, RestoreScreen and the save and open dialogs;
 their other uses come through the shared page element above).
+
+The lists above describe bc15dcf5. The current manifest also treats the Kits page and both save dialogs as funds
+screens. Their files belong to the funds files for the same reason as the other save dialogs.
+
+- Additional funds screens (40 funds screens) — `rail-kits`, `dialog/kits-save-dialog`, `dialog/policy-save-dialog`
+- Additional funds files (19 funds files) — `round/kits.slint`, `round/policy.slint`
 
 ## SP-6 Your screens: the skin-side registry
 
@@ -714,10 +768,10 @@ line.
                  build = ["cargo", "build", "--release", "--locked", "-p", "mr-gui", "--bin", "mr-gui"];
                  binary = "mr-gui"
     [funds]      bridges = ["ActionBridge", "BalanceBridge", "CreateBridge", "DashboardBridge", "GridBridge",
-                   "NodeBridge", "RestoreBridge", "RoundBridge", "SaveLoadBridge", "SendBridge"];
+                   "KitsBridge", "NodeBridge", "RestoreBridge", "RoundBridge", "SaveLoadBridge", "SendBridge"];
                  guard_callbacks = ["guard", "guard-public", "guard-secret"];
-                 screens = [the 37 ids of SP-5]; not_screens = [the 29 ids of SP-5];
-                 files = [the 17 files of SP-5, relative to ui.dir]
+                 screens = [the 40 funds ids of SP-5 including both new save dialogs]; not_screens = [the 29 ids of SP-5];
+                 files = [the 19 funds files of SP-5 including Kits and Policy, relative to ui.dir]
     [check]      zone_script = "scripts/studio-zone-check.sh"
     [crates]     "crates/mr-gui-ui" = "free"; "crates/refugium-words" = "free"; "crates/refugium-bridge" = "warned";
                  "crates/mr-gui" = "warned"; "crates/refugium-view" = "core"; "crates/refugium-node" = "core"
@@ -878,7 +932,16 @@ line of each path is followed by `  To keep it, run: mr-studio confirm <path> --
 the last problem line is followed by one line: `This version is not the project as it is now. To keep these changes,
 save what you have now as a version if you want it, run mr-studio load "<NAME>", then mr-studio confirm <path>
 --override "WHY" for each path above, then save it again and build it.` A `CORE` line does not change this advice: `load` leaves the core file as the
-project has it (SP-4.4), and the paths to confirm are those with a `WARNED` line. Exit 2 when a `CORE` line is among the
+project has it (SP-4.4), and the paths to confirm are those with a `WARNED` line. Under a `WARNED` path that `confirm` refuses, the line in place of
+`To keep it` is `  <path> is a link or a repository of its own, and Studio cannot keep it. Take it away, and put a plain file
+there if you need one.` or `  Only its file mode changed, and that cannot be kept. To put it back, run: mr-studio
+revert-path <path>`. For a version that is not the project as it is now, such a path gets
+`  <path> is a link or a repository of its own, or only its permissions changed; load leaves it as you have it now.`;
+the last line then says `for each other path above`, and where no path is left to confirm it starts `To build it` and
+names no `confirm`. When every problem is a `REASON` line, each is followed by
+`  Write its reason in .studio/overrides.json, in record <id>.` (the current version, which then ends with the
+`Then save the version again` line) or, for another version, by one last line `  Version “<NAME>” is not the project as
+it is now. To see what to do, load it first, then build it again: mr-studio load "<NAME>"`. Exit 2 when a `CORE` line is among the
 problems, else 3. A version saved before the newest source came in (`git merge-base --is-ancestor <base> <version commit>` fails) is refused before the check: stdout `Not built: version “<NAME>”
 was saved before the newest wallet source came into the project. To build it, save what you have now as a version if you want it, run mr-studio load
 "<NAME>", then save it again and build it.`, exit 1. The engine decides by the problem lines, never by the script's own exit status, and only when the check ran: when its last stdout line is `zone check: PASS (...)`, no problem line stands
@@ -889,7 +952,10 @@ base`, or, with nothing on stderr, `the zone check stopped without an answer`, a
 `zone check: could not run` as its header line. (2) Every export (`todo`, `work-order`) runs it and writes its last line into the export's header. It stands directly after the export's build line; a FAIL does not stop the export.
 An export, E-1 and E-8 check **the project's files as they are now**: a commit made for the check only, with `GIT_INDEX_FILE` set to a new
 file, from the project's root: `git read-tree HEAD`, `git add -u -- .` (a changed tracked file anywhere, `Cargo.toml` too), `git add -A -- crates` (and `.studio` when it exists), `git write-tree`, `git commit-tree <tree> -p HEAD` (the
-author settings of today's `snapshot`). No ref moves, no version is saved and the project's own index is not touched. (3) The
+author settings of today's `snapshot`). No ref moves, no version is saved and the project's own index is not touched. A new file counts in every folder. In the folders the
+source is built from, that includes the files git ignores and the source can read (by their endings: `rs`, `slint`, `toml`,
+`svg`, `png`, `jpg`, `jpeg`, `ttf`, `txt`, `json`), though never one under an ignored `target` folder or one whose name
+starts with a point. (3) The
 wallet CI `policy` job runs `scripts/studio-zone-check.sh manifest` and `scripts/studio-zone-check.sh --self-test` on
 every push (a `.github/` edit inside the P0 PR, said in its description).
 
@@ -1033,7 +1099,7 @@ literal edited in a scratch copy) and pass on the base.
 | `undo_takes_the_override_record_away` | Studio engine | SP-4.2 | after Undo `overrides.json` is as before |
 | `core_edit_writes_a_core_work_order` | Studio engine | SP-4.4 | exit 2, the two lines, `core-order.md` with the text of SP-4.4 |
 | `overrides_show_in_report_and_exports` | Studio engine | SP-4.3 | the three sections with the record's line |
-| `funds_screens_come_from_the_manifest` | Studio engine | SP-5 | `screens --json`: `funds` true for the 37, false for the 29; the 14 and the 7 as listed |
+| `funds_screens_come_from_the_manifest` | Studio engine | SP-5 | `screens --json`: `funds` true for the 40 (SP-5), false for the 29; the 14 and the 7 as listed |
 | `unclassified_screen_refuses_the_project` | Studio engine | SP-5 | exit 1 with the text of SP-5 |
 | `your_screen_registers_skin_side` | Studio engine | SP-6 | only `ui/yours/**` changes; route.rs, shell.rs, bridge.slint byte-equal |
 | `promote_screen_is_warned_and_registers_route` | Studio engine | SP-6 | without reason exit 3; with a reason one record per (path, kind) finding (5; 7 on the first promote, which also writes `ui/yours/back.slint`) and today's edits |
