@@ -323,7 +323,8 @@ pub const SIGN_TOGETHER: &str = " Each of you keeps your own plate and signs on 
 pub const LW_60: &str = "For <w>, first choose \"<label>\" under \"Who will sign?\". ";
 
 /// T-LW-64.
-pub const LW_64: &str = "Never send only a part: others whose time has come can take what you leave behind.";
+pub const LW_64: &str =
+    "Never send only a part: others whose time has come can take what you leave behind.";
 
 /// T-LW-66.
 pub const LW_66: &str = "Money that came in later can have a later date. Refugium Wallet shows it.";

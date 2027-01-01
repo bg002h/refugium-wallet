@@ -548,6 +548,8 @@ fn two_seeds(app: &AppWindow, m: &mut CreateModel) {
     m.picker_choose(PathKind::SecondaryHeir);
     click(app, "Add this path", 0);
     m.picker_add().unwrap();
+    b.invoke_set_locked_tick(i32::try_from(v.0).unwrap(), true);
+    m.set_locked_tick(v, true);
     assert!(b.invoke_open_step(4));
     assert!(m.open_step(4));
 }
@@ -1412,6 +1414,7 @@ fn stop_8_bmo_editor_field_during_mint() {
     type_two(&app, LABEL);
     assert_eq!(bridge_part_text(&app, 4), "12");
     // Step 4 filled, step 5 open, Mint pressed and held.
+    b.invoke_set_locked_tick(1, true);
     assert!(b.invoke_open_step(4));
     settle(&app);
     common::records_everywhere(&app);
@@ -1645,6 +1648,7 @@ fn stop_8_bmo_sweep() {
     type_two(&app, LABEL);
     assert_eq!(bridge_part_text(&app, 4), "12");
     // Step 4 filled, step 5 open, Mint pressed and held.
+    b.invoke_set_locked_tick(1, true);
     assert!(b.invoke_open_step(4));
     settle(&app);
     common::records_everywhere(&app);
@@ -1666,9 +1670,19 @@ fn stop_8_bmo_sweep() {
 
     let live_now = |app: &AppWindow| {
         let mut live = Vec::new();
+        let mut notices = Vec::new();
         for ty in ["TickBox", "Pill", "IceButton", "QuietButton", "TextInput"] {
             for e in ElementHandle::find_by_element_type_name(app, ty) {
                 let l = e.accessible_label().unwrap_or_default().to_string();
+                // Selectable notices have a read-only TextInput for copying.
+                // Check every such exception separately, including its full text.
+                if ty == "TextInput"
+                    && e.accessible_role() == Some(AccessibleRole::Text)
+                    && e.accessible_enabled() == Some(true)
+                {
+                    notices.push(l);
+                    continue;
+                }
                 if e.accessible_enabled() == Some(true)
                     && ![
                         "Save",
@@ -1682,13 +1696,20 @@ fn stop_8_bmo_sweep() {
                 }
             }
         }
-        live
+        (live, notices)
     };
-    let step3 = live_now(&app);
+    let (step3, notices3) = live_now(&app);
     assert!(b.invoke_open_step(2));
-    let step2 = live_now(&app);
+    let (step2, notices2) = live_now(&app);
     go.send(()).unwrap();
     settle(&app);
+    assert_eq!(
+        notices3,
+        [
+            "Nobody can spend from this refuge at first, not even you. The first who can: Creator alone, 12 blocks (1 to 3 hours) after each deposit. Until then the coins stay where they are, and nobody can make that sooner. To be able to spend at any time, add a spending path with no wait and no Not before."
+        ]
+    );
+    assert!(notices2.is_empty(), "{notices2:?}");
     assert!(
         step3.is_empty() && step2.is_empty(),
         "enabled during the Mint: step 3 {step3:?}, step 2 {step2:?}"

@@ -473,3 +473,42 @@ fn lw_grid_variant() {
         .unwrap();
     assert!(format!("{text:?}").contains(w::LW_59));
 }
+
+#[test]
+fn lw_only_unconfirmed() {
+    use refugium_view::wallet::{ActionsInput, actions, read_label};
+    let all = watch();
+    let d = wallet_descriptor(&all, 0, 0).unwrap();
+    let tip = (400000, TIP.1);
+    assert_eq!(page(d, 0, tip).note.unwrap().body, open("block 400,000"));
+    let g = Grid::build(&grid(d, Some(0), tip));
+    assert_eq!(
+        texts::tag_word(g.cell(0, 0).unwrap().tag.unwrap()),
+        "Funded"
+    );
+    let r = read_label(&d.label);
+    let a = actions(&ActionsInput {
+        locked_send: Some(Ok(())),
+        never_opens: false,
+        refuge: "Savings",
+        e: 0,
+        no_read: None,
+        reading: r.as_ref(),
+        descriptor: &d.descriptor,
+        confirmed_coins: false,
+        d: &FirstEpoch::Epoch(0),
+        independent_path_open: false,
+        kind: Some(Kind::TakesDeposits),
+        target_listed: true,
+        target_pending: false,
+        no_any_time_text: "legacy",
+        suggested: Some(0),
+        receive_listed: true,
+        receive_kind: Some(Kind::TakesDeposits),
+        receive_ack: false,
+        needs_tick_read: false,
+    });
+
+    assert!(!a.controls[1].enabled);
+    assert_eq!(a.controls[1].line, w::NO_CONFIRMED_COINS);
+}

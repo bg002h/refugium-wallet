@@ -131,7 +131,7 @@ fn run_case(row: usize, id: &str, h: u64, w: u64, offset: u64, units: u64, chang
     f.signer_for(&sign, "holder", 2);
     let hex = f
         .signed_by("holder", &psbt)
-        .expect("holder signs the saved payment");
+        .unwrap_or_else(|| panic!("{id}: holder did not sign the saved payment"));
     let tx: bitcoin::Transaction = bitcoin::consensus::encode::deserialize_hex(&hex).unwrap();
     assert_eq!(u64::from(tx.lock_time.to_consensus_u32()), lock);
     if seq > 0 {

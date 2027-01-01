@@ -314,6 +314,7 @@ fn a_change_of_people_keys_or_paths_takes_the_tick_back() {
             .starts_with("Read the warning of Spare and tick ")
     );
     m.set_needs_tick(other, true);
+    m.set_locked_tick(other, true);
     assert!(m.step_open(4));
     // So does a copy of a refuge.
     let copy = m

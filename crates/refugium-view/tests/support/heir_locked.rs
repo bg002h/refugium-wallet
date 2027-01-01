@@ -1,6 +1,6 @@
 //! Start with exported v9 descriptors and drive the same payment screen and PSBT checks as C19.
 use super::*;
-#[path = "../support/locked.rs"]
+#[path = "locked.rs"]
 mod fixture;
 fn wallet(k: usize, h: u64, n: u64) -> (Rig, Vec<String>) {
     let all = fixture::watch();
@@ -372,5 +372,30 @@ fn lw_unreadable_label_or_descriptor() {
         );
         assert!(!r.s.choose_from(&r.b, &r.m, &r.node, 0));
         assert!(v.signers.is_none());
+    }
+}
+
+#[test]
+fn lw_kits_quotes_the_screens() {
+    let alice = include_str!("../goldens/kits/cover_v9_alice.txt");
+    let bob = include_str!("../goldens/kits/cover_v9_bob.txt");
+    let fay = include_str!("../goldens/kits/cover_v9_fay.txt");
+    for (k, people) in [
+        (0, vec![(alice, 0), (fay, 0)]),
+        (1, vec![(alice, 0)]),
+        (2, vec![(alice, 0), (fay, 1)]),
+        (3, vec![(alice, 0)]),
+        (4, vec![(alice, 0), (bob, 0)]),
+        (5, vec![(alice, 0), (fay, 1)]),
+        (6, vec![(fay, 0), (alice, 1)]),
+    ] {
+        let (mut r, list) = wallet(k, 1260000, 52560);
+        read_at(&mut r, &list, 2000073601);
+        r.from(k);
+        let answers = r.choices();
+        for (page, i) in people {
+            let label = &answers[i].label;
+            assert!(page.contains(&format!("\"{label}\"")), "{k}: {label}");
+        }
     }
 }

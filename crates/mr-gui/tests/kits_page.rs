@@ -468,6 +468,22 @@ fn kits_field_refuses_seed() {
 // The texts of spec 9 (`words/kits_care.rs`): every constant has a row here.
 const CARE_TEXTS: &[(&str, &str)] = &[
     (
+        care::LW_61,
+        "Nobody, you included, can move this money before {when}. Make new wallets without this seed now, so that the money can go there as soon as somebody can sign.",
+    ),
+    (
+        care::LW_62,
+        " Nobody, you included, can move the money in <w> before {when}.",
+    ),
+    (
+        care::LW_63,
+        "Make new wallets without this seed now. Then open <w> with a node connected: it says whether the coins can be moved yet. Move them as soon as they can.",
+    ),
+    (
+        care::LW_65,
+        " Only those whose way to spend is open now can sign. Open <w> with a node connected: its list says when each way opens. The \"Spend from\" lines on each person's page in Kits say whose way it is. Use the signing devices of those people.",
+    ),
+    (
         care::KP_57,
         "Plate <k> has not been checked. Everything in a kit must be right before you close it.",
     ),

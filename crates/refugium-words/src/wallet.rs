@@ -574,7 +574,8 @@ pub fn not_named_for_deposits(e: impl std::fmt::Display) -> String {
 }
 
 /// T-LW-01.
-pub const LW_01: &str = "Nobody can spend these coins yet, not even you. The earliest that anybody can is {when}.";
+pub const LW_01: &str =
+    "Nobody can spend these coins yet, not even you. The earliest that anybody can is {when}.";
 
 /// T-LW-02.
 pub const LW_02: &str = "Nobody can ever spend these coins: no way to spend from this wallet opens before the year 10000.";
@@ -607,7 +608,8 @@ pub const LW_10: &str = "Nobody can spend what you send here at first, not even 
 pub const LW_11: &str = "Nobody could ever spend money sent here: no way to spend from this wallet opens before the year 10000.";
 
 /// T-LW-12.
-pub const LW_12: &str = "Nobody can spend a deposit at first. The earliest that anybody can is {when}.";
+pub const LW_12: &str =
+    "Nobody can spend a deposit at first. The earliest that anybody can is {when}.";
 
 /// T-LW-14.
 pub const LW_14: &str = "one of these has come";

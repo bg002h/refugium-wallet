@@ -461,7 +461,8 @@ pub const LW_47: &str = "by those whose lock has come: {locks}";
 pub const LW_48: &str = "by one key alone whose money must rest {wait}";
 
 /// T-LW-49.
-pub const LW_49: &str = "by one key alone whose money must rest {wait} and whose date, {locks}, has come";
+pub const LW_49: &str =
+    "by one key alone whose money must rest {wait} and whose date, {locks}, has come";
 
 /// T-LW-50.
 pub const LW_50: &str = "The change, {change}, starts to rest again when this payment confirms: nobody can spend it that way before it has rested {wait} again.";

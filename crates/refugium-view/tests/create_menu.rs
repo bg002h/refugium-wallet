@@ -6151,6 +6151,7 @@ fn hot_cold_tick_covers_the_seeds_its_box_named() {
     // The same seeds after another change: no second question.
     set_wait(&mut m, quorum, "26280");
     m.set_needs_tick(middle, true);
+    m.set_locked_tick(middle, true);
     assert!(m.minted().is_none(), "a change clears the card");
     hc_keys_in(&mut m, &words);
     press_at_g4(&mut m, &mut node);
@@ -6219,6 +6220,7 @@ fn hot_cold_kept_card_of_other_words_is_made_again() {
     }
     hc_letters(&mut m, a, Some(d), Some(b));
     hc_keys_in(&mut m, &hc_words(a, Some(d), Some(b)));
+    m.set_locked_tick(vault, true);
     // Forty days before the date.
     let later = Tip {
         blocks: 371_500,
