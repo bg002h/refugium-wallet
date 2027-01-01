@@ -1,6 +1,3 @@
-//! SPEC_no_trace 6.1: the reading, the answers, the transaction and the record, without a node.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 

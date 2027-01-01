@@ -1,7 +1,6 @@
 //! Tests of the window: a Bitcoin Core for a whole Build. The chain itself is
 //! `refugium_node::fake::FakeChain`; here are payments made by real transactions, and the calls
 //! about a transaction that a Build makes.
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -33,8 +32,19 @@ fn known() -> MutexGuard<'static, HashMap<String, Transaction>> {
 /// `amount` to `text` at `index`, by output 0 of a real transaction, in block `height` or in the
 /// mempool. Another `n` makes it another transaction.
 pub fn paid(n: u32, amount: &str, text: &str, index: u32, height: Option<u64>) -> FakeEvent {
-    let script = super::script_of_index(text, index).unwrap();
-    let from: Txid = format!("{:064x}", 7).parse().unwrap();
+    use miniscript::bitcoin::hashes::Hash;
+    let Some(script) = super::script_of_index(text, index) else {
+        panic!("test payment has no script at index {index}");
+    };
+    let Ok(script_pubkey) = ScriptBuf::from_hex(&script) else {
+        panic!("test payment script is not hex");
+    };
+    let Some(value) = sats(amount) else {
+        panic!("invalid test payment amount");
+    };
+    let mut id = [0; 32];
+    id[0] = 7; // Txids display in reverse byte order: 000…007.
+    let from = Txid::from_byte_array(id);
     let tx = Transaction {
         version: Version::TWO,
         lock_time: LockTime::from_consensus(n),
@@ -43,8 +53,8 @@ pub fn paid(n: u32, amount: &str, text: &str, index: u32, height: Option<u64>) -
             ..TxIn::default()
         }],
         output: vec![TxOut {
-            value: Amount::from_sat(sats(amount).unwrap()),
-            script_pubkey: ScriptBuf::from_hex(&script).unwrap(),
+            value: Amount::from_sat(value),
+            script_pubkey,
         }],
     };
     let txid = tx.compute_txid().to_string();
@@ -87,7 +97,10 @@ pub type PsbtParts = (Vec<(String, u64)>, Vec<(String, u32, u32)>);
 
 /// What is in the PSBT `bytes`.
 pub fn psbt_parts(bytes: &[u8]) -> PsbtParts {
-    let tx = Psbt::deserialize(bytes).unwrap().unsigned_tx;
+    let Ok(psbt) = Psbt::deserialize(bytes) else {
+        panic!("Build did not return a readable PSBT");
+    };
+    let tx = psbt.unsigned_tx;
     let outputs = tx
         .output
         .iter()
@@ -100,19 +113,21 @@ pub fn psbt_parts(bytes: &[u8]) -> PsbtParts {
 }
 
 fn signet(script: &ScriptBuf) -> String {
-    Address::from_script(script, Network::Signet)
-        .unwrap()
-        .to_string()
+    let Ok(address) = Address::from_script(script, Network::Signet) else {
+        panic!("test output has no signet address");
+    };
+    address.to_string()
 }
 
-fn psbt_of(params: &[Value]) -> Psbt {
-    let text = params[0].as_str().unwrap();
-    Psbt::deserialize(&STANDARD.decode(text).unwrap()).unwrap()
+fn psbt_of(params: &[Value]) -> Result<Psbt, Failure> {
+    let invalid = || refused(-22, "Invalid test PSBT");
+    let text = params.first().and_then(Value::as_str).ok_or_else(invalid)?;
+    let bytes = STANDARD.decode(text).map_err(|_| invalid())?;
+    Psbt::deserialize(&bytes).map_err(|_| invalid())
 }
 
 /// `utxoupdatepsbt`: each input's output, from [`paid`]'s transactions.
-fn update(params: &[Value]) -> String {
-    let mut psbt = psbt_of(params);
+fn update(mut psbt: Psbt) -> String {
     let known = known();
     for (i, input) in psbt.unsigned_tx.input.iter().enumerate() {
         let at = input.previous_output;
@@ -123,8 +138,7 @@ fn update(params: &[Value]) -> String {
 }
 
 /// `decodepsbt`: what a Build reads of it.
-fn decode(params: &[Value]) -> String {
-    let psbt = psbt_of(params);
+fn decode(psbt: Psbt) -> String {
     let tx = &psbt.unsigned_tx;
     let vin: Vec<Value> = (tx.input.iter().map(|i| i.previous_output))
         .map(|at| json!({ "txid": at.txid.to_string(), "vout": at.vout }))
@@ -139,7 +153,10 @@ fn decode(params: &[Value]) -> String {
         })
         .collect();
     let amounts: Vec<u64> = (psbt.inputs.iter())
-        .map(|i| i.witness_utxo.as_ref().unwrap().value.to_sat())
+        .map(|i| match &i.witness_utxo {
+            Some(out) => out.value.to_sat(),
+            None => panic!("test PSBT input lacks its witness UTXO"),
+        })
         .collect();
     let paid: u64 = tx.output.iter().map(|o| o.value.to_sat()).sum();
     let inputs: Vec<String> = (amounts.iter())
@@ -168,12 +185,15 @@ impl Core for FakeNode {
         match method {
             Method::GetRawTransaction => {
                 let known = known();
-                let tx = known.get(params[0].as_str().unwrap());
+                let tx = params
+                    .first()
+                    .and_then(Value::as_str)
+                    .and_then(|id| known.get(id));
                 let tx = tx.ok_or_else(|| refused(-5, "No such transaction found in the block"))?;
                 answer(json!(serialize_hex(tx)).to_string())
             }
-            Method::UtxoUpdatePsbt => answer(update(&params)),
-            Method::DecodePsbt => answer(decode(&params)),
+            Method::UtxoUpdatePsbt => answer(update(psbt_of(&params)?)),
+            Method::DecodePsbt => answer(decode(psbt_of(&params)?)),
             Method::ValidateAddress => {
                 answer(json!({ "isvalid": true, "address": params[0] }).to_string())
             }
