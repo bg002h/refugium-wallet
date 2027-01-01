@@ -295,3 +295,75 @@ fn rc_choice_text_no_date() {
     );
     assert_eq!(sentence(0, Kind::Later, "@0 any time"), "");
 }
+
+use refugium_view::wallet::{Actions, ActionsInput, actions};
+fn card(e: u64, d: FirstEpoch, o: u64, limit: u64, ack: Option<Kind>) -> Actions {
+    let kind = receive_kind(e, &d, &FirstEpoch::Epoch(o));
+    let listed: Vec<_> = (0..=limit).collect();
+    actions(&ActionsInput {
+        refuge: "Savings",
+        e,
+        no_read: None,
+        reading: None,
+        descriptor: "wsh()",
+        confirmed_coins: false,
+        d: &d,
+        independent_path_open: false,
+        kind,
+        target_listed: false,
+        target_pending: false,
+        no_any_time_text: "",
+        suggested: suggested(&listed, &d),
+        receive_listed: listed.contains(&e),
+        receive_kind: kind,
+        receive_ack: ack.is_some() && ack == kind,
+        needs_tick_read: false,
+    })
+}
+#[test]
+fn rc_actions_suggested() {
+    let r = &card(1, FirstEpoch::Epoch(1), 1, 3, None).controls[0];
+    assert!(r.enabled && r.open_epoch.is_none() && r.note.is_none());
+}
+#[test]
+fn rc_actions_later() {
+    let r = &card(2, FirstEpoch::Epoch(1), 1, 3, None).controls[0];
+    assert!(r.enabled);
+    assert_eq!(r.open_epoch, Some(("Open Epoch I".into(), 1)));
+    assert_eq!(
+        r.note.as_deref(),
+        Some("Epoch II is a later epoch than Epoch I, the wallet suggested for deposits now.")
+    );
+}
+#[test]
+fn rc_actions_suggested_not_listed() {
+    let r = &card(0, FirstEpoch::Epoch(4), 1, 3, Some(Kind::Open)).controls[0];
+    assert!(r.enabled && r.open_epoch.is_none() && r.note.is_none());
+}
+#[test]
+fn rc_actions_open() {
+    for ack in [None, Some(Kind::Open), Some(Kind::InsideLead)] {
+        let r = &card(0, FirstEpoch::Epoch(1), 1, 3, ack).controls[0];
+        assert_eq!(r.open_epoch, Some(("Open Epoch I".into(), 1)));
+        assert_eq!(r.enabled, ack == Some(Kind::Open));
+        if !r.enabled {
+            assert_eq!(
+                r.line,
+                "Receive turns on when the box under Receive here is ticked."
+            );
+        }
+    }
+}
+#[test]
+fn rc_actions_beyond() {
+    let r = &card(3, FirstEpoch::Epoch(1), 1, 2, None).controls[0];
+    assert!(!r.enabled && r.line.starts_with("Epoch III is too far ahead"));
+}
+#[test]
+fn rc_actions_none_suggested() {
+    let a = card(0, FirstEpoch::None, 3, 3, Some(Kind::Open));
+    assert!(a.controls[0].enabled);
+    assert!(a.controls.iter().any(|r| r.label == "Move forward"
+        && !r.enabled
+        && r.line.ends_with("so mr names none of them for deposits.")));
+}

@@ -1688,6 +1688,14 @@ impl<'a> Act<'a> {
             confirmed_coins: self.confirmed,
             independent_path_open: self.kind == Some(Kind::Open),
             d: &self.d,
+            suggested: match self.d {
+                FirstEpoch::Epoch(d) => Some(d),
+                _ => None,
+            },
+            receive_kind: self.kind,
+            receive_listed: true,
+            receive_ack: false,
+            needs_tick_read: false,
             kind: self.kind,
             target_listed: self.target_listed,
             target_pending: false,
@@ -1770,26 +1778,27 @@ fn scpp_actions_table() {
         (r.enabled, r.line.as_str()),
         (
             false,
-            "Family vault takes deposits in Epoch II now, not here."
-        ),
-        "T-WS-16"
+            "Receive turns on when the box under Receive here is ticked."
+        )
     );
     assert_eq!(
         r.open_epoch,
         Some(("Open Epoch II".to_owned(), 2)),
         "T-WS-17"
     );
-    assert_eq!(
-        r.note.as_deref(),
-        Some("Refugium hands out each refuge's addresses in one epoch at a time."),
-        "T-WS-18"
-    );
-    // d none: Receive and Move forward off with T-SD-10; Refresh stays on.
+    assert_eq!(r.note, None);
+    // With no deposit epoch, consent is needed and Move forward stays off.
     let mut a = Act::on(WAIT_ONLY);
     a.d = FirstEpoch::None;
     a.kind = Some(Kind::InsideLead);
     let v = on(&a);
-    assert_eq!((v[0].1, v[0].2.as_str()), (false, T_SD_10));
+    assert_eq!(
+        (v[0].1, v[0].2.as_str()),
+        (
+            false,
+            "Receive turns on when the box under Receive here is ticked."
+        )
+    );
     assert_eq!((v[3].1, v[3].2.as_str()), (false, T_SD_10));
     assert!(v[1].1 && v[2].1, "Send and Refresh stay on");
     // d refused: Receive, Refresh and Move forward off with T-WS-19; mr's panel shows once.

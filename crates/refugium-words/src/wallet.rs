@@ -253,10 +253,6 @@ pub fn open_deposit_epoch(d: &str) -> String {
     format!("Open {d}")
 }
 
-/// T-WS-18.
-pub const ONE_EPOCH_AT_A_TIME: &str =
-    "Refugium hands out each refuge's addresses in one epoch at a time.";
-
 /// "Who can spend, and from when", the owner's row (board D4; the plain line's "Owner").
 pub const WHO_YOU: &str = "You, with your keys";
 

@@ -29,6 +29,16 @@ pub struct ActionsInput<'a> {
     pub independent_path_open: bool,
     /// The epoch's kind; `None` when d(k) is refused.
     pub kind: Option<Kind>,
+    /// Watched deposit epoch within the recovery horizon.
+    pub suggested: Option<u64>,
+    /// Whether this wallet is a receive choice.
+    pub receive_listed: bool,
+    /// Classification specifically for Receive.
+    pub receive_kind: Option<Kind>,
+    /// Explicit consent for this wallet and its current kind.
+    pub receive_ack: bool,
+    /// The last read found a deadline requiring fresh consent.
+    pub needs_tick_read: bool,
     /// Whether the kept export lists wallet (k, t), t Move forward's target (SP-11).
     pub target_listed: bool,
     /// Whether t lies within what mr hands out but the kept export does not list it yet (W-A2-3).
@@ -109,21 +119,33 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off("Receive", t.clone())
     } else if refused {
         off("Receive", unknown.clone())
-    } else if d_epoch.is_none() {
-        off("Receive", none_text.clone())
-    } else if d_epoch != Some(input.e) {
-        let d = d_epoch.unwrap_or(0);
-        let mut c = off(
+    } else if !input.receive_listed {
+        off("Receive", refugium_words::wallet::too_far_ahead(&e))
+    } else if input.receive_kind.is_none() {
+        off("Receive", unknown.clone())
+    } else if input
+        .receive_kind
+        .is_some_and(crate::balance::choice::needs_tick)
+        && !input.receive_ack
+    {
+        off(
             "Receive",
-            texts::not_deposit_epoch(input.refuge, &epoch_title(d)),
-        );
-        c.open_epoch = Some((texts::open_deposit_epoch(&epoch_title(d)), d));
-        c.note = Some(texts::ONE_EPOCH_AT_A_TIME.to_owned());
-        c
+            if input.needs_tick_read {
+                refugium_words::wallet::receive_kind_changed(&e)
+            } else {
+                refugium_words::wallet::RECEIVE_NEEDS_TICK.into()
+            },
+        )
     } else {
         on("Receive", String::new())
     };
-    receive.label = "Receive".to_owned();
+    if let Some(d) = input.suggested.filter(|d| *d != input.e) {
+        let title = epoch_title(d);
+        receive.open_epoch = Some((texts::open_deposit_epoch(&title), d));
+        if input.receive_kind == Some(Kind::Later) {
+            receive.note = Some(refugium_words::wallet::later_than_suggested(&e, title));
+        }
+    }
 
     // Send.
     let send = match (&panel_text, &send_off) {

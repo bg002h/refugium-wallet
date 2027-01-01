@@ -313,6 +313,7 @@ pub struct BalanceModel {
     /// the count it started at).
     reads: u64,
     recv: Option<RecvAt>,
+    receive_ack: Option<(usize, u64, crate::epoch::Kind)>,
     /// The wallet a Recheck balance press runs its Receive read for after the Balance read
     /// (SP-7); set while the two jobs are one press.
     chain: Option<(usize, u64)>,
@@ -530,6 +531,12 @@ impl BalanceModel {
             (read::Outcome::Unreadable(m), None) => Read::Failed(read::unreadable_text(m)),
             (read::Outcome::Ended, None) => return,
         };
+        if self.read.as_ref().is_none_or(|old| old.stamp != stamp) {
+            self.forget_receive();
+        }
+        if let Read::Counted(_, c) = &read {
+            Self::retain_ack(&mut self.receive_ack, &c.epochs);
+        }
         self.reads += 1;
         self.read = Some(ReadAt { stamp, read });
     }
@@ -714,6 +721,7 @@ impl BalanceModel {
             if let Some(x) = c.epochs.o.get_mut(k) {
                 *x = o;
             }
+            Self::retain_ack(&mut self.receive_ack, &c.epochs);
         }
     }
 
@@ -842,6 +850,11 @@ impl BalanceModel {
                 confirmed_coins: false,
                 independent_path_open: false,
                 d: &none,
+                suggested: None,
+                receive_listed: false,
+                receive_kind: None,
+                receive_ack: false,
+                needs_tick_read: false,
                 kind: None,
                 target_listed: false,
                 target_pending: false,
@@ -869,7 +882,14 @@ impl BalanceModel {
         let target_listed = move_target_listed(&kept.descriptors, k, e, d, limit);
         let target_pending = move_target_pending(&kept.descriptors, k, e, d, limit);
         let reading = crate::wallet::read_label(&desc.label);
+        let listed = choice::choosable(&kept.descriptors, v, k);
+        let receive_kind = v.o.get(k).and_then(|o| choice::receive_kind(e, d, o));
         crate::wallet::actions(&crate::wallet::ActionsInput {
+            suggested: choice::suggested(&listed, d),
+            receive_listed: listed.contains(&e),
+            receive_kind,
+            receive_ack: receive_kind.is_some_and(|kind| self.receive_ack == Some((k, e, kind))),
+            needs_tick_read: false,
             refuge,
             e,
             no_read: None,
@@ -1083,8 +1103,34 @@ impl BalanceModel {
         Ok(())
     }
 
+    fn retain_ack(
+        ack: &mut Option<(usize, u64, crate::epoch::Kind)>,
+        v: &crate::epoch::EpochValues,
+    ) {
+        if let Some((k, e, kind)) = *ack
+            && v.d
+                .get(k)
+                .zip(v.o.get(k))
+                .and_then(|(d, o)| choice::receive_kind(e, d, o))
+                != Some(kind)
+        {
+            *ack = None;
+        }
+    }
+
+    /// Record or withdraw consent without discarding an address already checked.
+    pub fn set_receive_ack(&mut self, at: Option<(usize, u64, crate::epoch::Kind)>) {
+        self.receive_ack = at.filter(|(_, _, kind)| choice::needs_tick(*kind));
+    }
+
+    /// Consent is scoped to the current visit and classification.
+    pub fn receive_ack(&self) -> Option<(usize, u64, crate::epoch::Kind)> {
+        self.receive_ack
+    }
+
     /// The holder left the screen the address shows on: it goes (SP-9).
     pub fn forget_receive(&mut self) {
+        self.receive_ack = None;
         self.recv = None;
         self.chain = None;
     }
@@ -1092,6 +1138,12 @@ impl BalanceModel {
     /// The wallet screen shown now (`None` on any other screen): a Receive result of another
     /// wallet, or of no wallet screen, goes (SP-9: until the holder leaves the screen).
     pub fn keep_receive_for(&mut self, shown: Option<(usize, u64)>) {
+        if self
+            .receive_ack
+            .is_some_and(|(k, e, _)| Some((k, e)) != shown)
+        {
+            self.receive_ack = None;
+        }
         if self.recv.as_ref().is_some_and(|r| Some(r.wallet) != shown) {
             self.recv = None;
         }
