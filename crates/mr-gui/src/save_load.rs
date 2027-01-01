@@ -17,7 +17,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use refugium_view::restore::RestoreModel;
 use refugium_view::restore::session_network;
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
-use refugium_view::saveload::format::KIND_CHAIN_READ;
+use refugium_view::saveload::format::{KIND_CHAIN_READ, KIND_GRID_SETTINGS};
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
     Closing, ContinueDone, NewWork, OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, Then,
@@ -136,6 +136,8 @@ pub(crate) struct SaveState {
     ///
     /// [`LocalWallet::revision`]: refugium_view::local::LocalWallet::revision
     own_seen: Option<u64>,
+    /// How often the grid's settings had changed then ([`crate::grid_round::changes`]).
+    own_grid: u64,
     /// Whether a run was in progress then.
     own_reading: bool,
 }
@@ -233,6 +235,7 @@ impl SaveState {
             own_tried: Vec::new(),
             own_closed: Vec::new(),
             own_seen: None,
+            own_grid: 0,
             own_reading: false,
         }
     }
@@ -819,7 +822,8 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     }
 }
 
-/// Whether a record of the app's own is due, asked once for each change of what was read.
+/// Whether a record of the app's own is due, asked once for each change of what was read or of the
+/// grid's settings.
 fn own_waits(ctl: &mut Ctl) -> bool {
     let (revision, reading) = with_restore(&ctl.save.restore, |r| {
         (r.local_wallet().revision(), r.run_in_progress())
@@ -830,7 +834,12 @@ fn own_waits(ctl: &mut Ctl) -> bool {
         save.own_seen = None;
         save.own_tried.clear();
     }
-    if save.own_seen.replace(revision) == Some(revision) {
+    let changes = crate::grid_round::changes();
+    let grid = std::mem::replace(&mut save.own_grid, changes) != changes;
+    if grid {
+        save.own_tried.clear();
+    }
+    if save.own_seen.replace(revision) == Some(revision) && !grid {
         return false;
     }
     own_due(ctl, false).is_some()
@@ -844,19 +853,35 @@ fn own_due(ctl: &Ctl, closing: bool) -> Option<(u16, Vec<u8>)> {
     if save.job_runs() || save.saving || save.session.save_failed() || save.session.is_read_only() {
         return None;
     }
-    with_restore(&save.restore, |r| {
-        if save.session.new_file_needed(&ctl.model, r).is_some() {
-            return None;
-        }
-        let kind = KIND_CHAIN_READ;
-        if save.own_tried.contains(&kind) || closing && save.own_closed.contains(&kind) {
-            return None;
-        }
-        let held = save.session.held_record(kind);
+    let chain_read = |r: &RestoreModel| {
+        let held = save.session.held_record(KIND_CHAIN_READ);
         let reading = !closing && r.run_in_progress();
-        let data = (r.local_wallet()).due_for(&item, held.as_deref(), reading)?;
-        Some((kind, data))
-    })
+        (r.local_wallet()).due_for(&item, held.as_deref(), reading)
+    };
+    let (new_file, read) = with_restore(&save.restore, |r| {
+        let new_file = save.session.new_file_needed(&ctl.model, r).is_some();
+        (new_file, chain_read(r))
+    });
+    if new_file {
+        return None;
+    }
+    let tried = |kind| save.own_tried.contains(&kind) || closing && save.own_closed.contains(&kind);
+    if let Some(data) = read.filter(|_| !tried(KIND_CHAIN_READ)) {
+        return Some((KIND_CHAIN_READ, data));
+    }
+    if tried(KIND_GRID_SETTINGS) {
+        return None;
+    }
+    // The grid's settings are the item's own only when the Refugium shown is Restore's or the
+    // minted card's.
+    let shown = crate::grid_round::set_id()?;
+    let restored = save.restore.as_ref().and_then(|r| r.set_id());
+    let minted = ctl.model.minted().map(|m| &m.set_id);
+    if restored.as_ref() != Some(&shown) && minted != Some(&shown) {
+        return None;
+    }
+    let held = save.session.held_record(KIND_GRID_SETTINGS);
+    crate::grid_round::due(held.as_deref()).map(|data| (KIND_GRID_SETTINGS, data))
 }
 
 /// Start the save of the app's own record that is due. `None`: none is; `Some(false)`: the thread
@@ -1077,6 +1102,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 
 /// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
+    crate::grid_round::item_opened(c.borrow().save.session.held_record(KIND_GRID_SETTINGS));
     c.borrow_mut().save.save_not_started = false;
     c.borrow_mut().save.own_begins();
     crate::kits_round::item_changed(app, c);

@@ -67,16 +67,19 @@ thread_local! {
     static EARLIER: StdCell<bool> = const { StdCell::new(false) };
     /// The active order and Your order of the Refugium shown (GR-9).
     static ORDER: RefCell<OrderState> = RefCell::new(OrderState::default());
-    /// The settings file of the Refugium shown: its set id and the store (GR-9.8).
-    static STORE: RefCell<Option<(String, Store)>> = const { RefCell::new(None) };
-    /// A settings folder a test gives (`Some(None)` keeps nothing); `None` is the app-data folder.
+    /// The settings of the Refugium shown (GR-9.8); empty before one is shown.
+    static STORE: RefCell<Store> = RefCell::new(Store::default());
+    /// The open save file's record 0x0016, until the first grid is shown.
+    static HELD: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+    /// The app-data folder a test gives (`Some(None)` keeps nothing); `None` is the real one.
     static DIR: RefCell<Option<Option<std::path::PathBuf>>> = const { RefCell::new(None) };
 }
 
-/// Tests give the settings folder (`None`: keep nothing on disk); the real one is never read by a test.
+/// Tests give the app-data folder (`None`: keep nothing on disk); the real one is never read by a
+/// test. The grid keeps nothing there: its settings start anew, as in a new run of the app.
 pub fn set_settings_dir(dir: Option<std::path::PathBuf>) {
     DIR.with(|d| *d.borrow_mut() = Some(dir));
-    STORE.with(|s| *s.borrow_mut() = None);
+    item_opened(None);
     crate::app_settings::reset();
 }
 
@@ -88,36 +91,58 @@ pub(crate) fn settings_dir() -> Option<std::path::PathBuf> {
     config_dir(ConfigOs::this(), &ConfigEnv::from_process())
 }
 
+/// A save file's item was opened, with its record 0x0016 when it holds one: that counts, and not
+/// what a grid looked at before had. That grid is not drawn again: it would use the record up.
+pub(crate) fn item_opened(held: Option<Vec<u8>>) {
+    STATE.with(|s| *s.borrow_mut() = None);
+    STORE.with(|s| *s.borrow_mut() = Store::default());
+    HELD.with(|h| *h.borrow_mut() = held);
+}
+
+/// The record 0x0016 the open save file needs, when one is due.
+pub(crate) fn due(held: Option<&[u8]>) -> Option<Vec<u8>> {
+    STORE.with(|s| s.borrow().due(held))
+}
+
+/// How often the settings of the Refugium shown changed.
+pub(crate) fn changes() -> u64 {
+    STORE.with(|s| s.borrow().changes())
+}
+
+/// The Refugium the settings are of.
+pub(crate) fn set_id() -> Option<String> {
+    STORE.with(|s| s.borrow().set_id().map(str::to_owned))
+}
+
 /// Load Your order and the active order of the Refugium `set_id` when it is a new one.
 fn load_settings(set_id: &str) {
-    let loaded = STORE.with(|s| s.borrow().as_ref().is_some_and(|(id, _)| id == set_id));
-    if loaded {
+    if self::set_id().as_deref() == Some(set_id) {
         return;
     }
-    let store = Store::open(settings_dir().as_deref());
-    let rec = store.record(set_id);
+    // The file's record serves the first grid after the opening only.
+    let held = HELD.with(|h| h.borrow_mut().take());
+    let store = Store::open(set_id, held.as_deref());
+    let rec = store.record().clone();
     ORDER.with(|o| {
         *o.borrow_mut() = OrderState {
             order: rec.order,
             yours: rec.yours,
         };
     });
-    STORE.with(|s| *s.borrow_mut() = Some((set_id.to_owned(), store)));
+    STORE.with(|s| *s.borrow_mut() = store);
 }
 
 /// Keep the order choice (the other fields of the record stay).
 fn save_settings() {
     let state = ORDER.with(|o| o.borrow().clone());
     STORE.with(|s| {
-        if let Some((id, store)) = s.borrow_mut().as_mut() {
-            if id.is_empty() {
-                return;
-            }
-            let mut rec: Record = store.record(id);
-            rec.order = state.order;
-            rec.yours = state.yours;
-            store.set(id, rec);
-        }
+        let mut store = s.borrow_mut();
+        let rec = Record {
+            order: state.order,
+            yours: state.yours,
+            ..store.record().clone()
+        };
+        store.set(rec);
     });
 }
 
@@ -294,36 +319,27 @@ fn dismiss_banner(app: &AppWindow, variant: bool) {
     let Some(read) = STATE.with(|s| s.borrow().clone()) else {
         return;
     };
-    let old = dismissed_of(&read.set_id);
+    let old = dismissed();
     let shown = banners(&read, &old);
     let banner = if variant { shown.variant } else { shown.main };
     let Some(banner) = banner else { return };
     let set = dismiss(&read, &old, &banner);
-    save_dismissed(&read.set_id, set);
+    save_dismissed(set);
     render(app);
 }
 
-fn dismissed_of(set_id: &str) -> Vec<String> {
-    STORE.with(|s| {
-        s.borrow()
-            .as_ref()
-            .map(|(_, st)| st.record(set_id).dismissed)
-            .unwrap_or_default()
-    })
+fn dismissed() -> Vec<String> {
+    STORE.with(|s| s.borrow().record().dismissed.clone())
 }
 
-fn save_dismissed(set_id: &str, set: Vec<String>) {
+fn save_dismissed(set: Vec<String>) {
     STORE.with(|s| {
-        if let Some((id, store)) = s.borrow_mut().as_mut() {
-            if id.is_empty() {
-                return;
-            }
-            let mut rec = store.record(id);
-            if rec.dismissed != set {
-                rec.dismissed = set;
-                store.set(set_id, rec);
-            }
-        }
+        let mut store = s.borrow_mut();
+        let rec = Record {
+            dismissed: set,
+            ..store.record().clone()
+        };
+        store.set(rec);
     });
 }
 
@@ -708,10 +724,10 @@ pub(crate) fn render(app: &AppWindow) {
     };
     load_settings(&read.set_id);
     // A spent coin leaves the dismissed set at the next read that does not list it (GR-12.3).
-    let dismissed = dismissed_of(&read.set_id);
+    let dismissed = dismissed();
     let pruned = prune(read, &dismissed);
     if pruned != dismissed {
-        save_dismissed(&read.set_id, pruned.clone());
+        save_dismissed(pruned.clone());
     }
     let shown_banners = banners(read, &pruned);
     let grid = Grid::build(read);

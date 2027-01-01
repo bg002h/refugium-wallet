@@ -2084,7 +2084,7 @@ fn three(app: &AppWindow) {
     pump_until(app, "the grid", |_| true);
 }
 
-fn row_names(app: &AppWindow) -> Vec<String> {
+pub(crate) fn row_names(app: &AppWindow) -> Vec<String> {
     let g = app.global::<GridBridge>();
     let mut rows: Vec<_> = g.get_rows().iter().collect();
     rows.sort_by(|a, b| a.y.total_cmp(&b.y));
@@ -2673,7 +2673,7 @@ fn grp_drag_ghost_and_drop_line() {
 // ---- phases 4 and 5: banners, footer, key -----------------------------------------------------
 
 /// A read with a confirmed coin in wallet (0, 0) of epoch 0 (open) and a confirmed coin at slot 1 of the same cell.
-fn banner_read(main: bool, variant: bool) -> refugium_view::dashboard::grid::GridRead {
+pub(crate) fn banner_read(main: bool, variant: bool) -> refugium_view::dashboard::grid::GridRead {
     use refugium_view::dashboard::grid::GridCoin;
     let mut read = multi_read(&["Alpha", "Beta"], &[]);
     let coin = |n: usize, sats: u64| GridCoin {
@@ -2765,12 +2765,6 @@ fn grp_banner_on_screen() {
     pump_until(&app, "dismissed", |_| true);
     assert!(g.get_main_shown() && !g.get_var_shown(), "that banner only");
     assert_eq!(buttons_named(&app, "Dismiss").len(), 1);
-    let dir = settings_dir();
-    let text = std::fs::read_to_string(dir.join("grid-settings")).expect("persisted");
-    assert!(
-        text.contains("dismissed") && !text.contains("52f7710efc8c50c5"),
-        "hashed: {text}"
-    );
     // The same coins at the next read: still hidden.
     mr_gui::grid_round::show(&app, Some(&banner_read(true, true)));
     pump_until(&app, "the read", |_| true);
@@ -3376,24 +3370,6 @@ fn grid_tag_inside_wait_cell() {
         }
         assert!(seen > 0, "{width}: the wait cell shows a tag");
     }
-}
-
-/// A test process that reuses the pid of an earlier one (Windows does, fast) must not read the earlier one's saved
-/// order: the folder of the pid holds a stale "Your order" record, and the grid still starts in creation order.
-#[test]
-fn grid_stale_settings_do_not_leak() {
-    let stale = std::env::temp_dir().join(format!("grid-gui-settings-{}", std::process::id()));
-    std::fs::create_dir_all(&stale).unwrap();
-    std::fs::write(
-        stale.join("grid-settings"),
-        "{\"refugia\":{\"a9385c498f3fdba652055541b73c79e88210951e1ad782507f0a013a61112b29\":\
-         {\"dismissed\":[],\"order\":\"yours\",\"yours\":[1,0,2]}},\"v\":1}",
-    )
-    .unwrap();
-    let app = dashboard_at(1440.0);
-    three(&app);
-    assert_eq!(row_names(&app), vec!["Alpha", "Beta", "Gamma"]);
-    let _ = std::fs::remove_dir_all(&stale);
 }
 
 // ---- canvas-cmp-1122 fixes, PR A (grid): S-4, S-6 and the grid rides ---------------------------------------

@@ -21,8 +21,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, CreateBridge, NodeBridge, OverviewBridge, RestoreBridge, RoundBridge, Route,
-    SaveLoadBridge, ShellBridge, Theme,
+    AppWindow, CreateBridge, GridBridge, NodeBridge, OverviewBridge, RestoreBridge, RoundBridge,
+    Route, SaveLoadBridge, ShellBridge, Theme,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::{FakeEvent, ScriptedCore};
@@ -36,8 +36,8 @@ use refugium_view::saveload::file::{
 };
 use refugium_view::saveload::format::{
     self, BODY0_OFFSET, Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CHAIN_READ,
-    KIND_CREATE_DRAFT, KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KdfParams, PART_BODY, PART_WRAP,
-    Password, Record, SALT_LEN, SLOT0_OFFSET, WRAP_LEN,
+    KIND_CREATE_DRAFT, KIND_GRID_SETTINGS, KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KdfParams,
+    PART_BODY, PART_WRAP, Password, Record, SALT_LEN, SLOT0_OFFSET, WRAP_LEN,
 };
 use refugium_view::saveload::texts;
 use serde_json::json;
@@ -5550,4 +5550,132 @@ fn nt_run_outlives_item() {
     }
     let rb = r.app.global::<RestoreBridge>();
     assert_eq!(rb.get_s6_kind(), 0, "step 6 shows the closed item's run");
+}
+
+// ---- SPEC_no_trace 4.7 and 4.8: the grid's settings live in the save file ----------------------
+
+/// The set id of [`RCARD`].
+const SET_ID: &str = "52f7710efc8c50c5";
+
+/// The Refugium's grid with two banners, as the dashboard shows it.
+fn show_grid(app: &AppWindow) {
+    let read = crate::grid_behaviour::banner_read(true, true);
+    assert_eq!(read.set_id, SET_ID);
+    mr_gui::grid_round::show(app, Some(&read));
+}
+
+/// The rows' order, and whether the lower banner shows.
+fn grid_state(app: &AppWindow) -> (Vec<String>, bool) {
+    show_grid(app);
+    let variant = app.global::<GridBridge>().get_var_shown();
+    (crate::grid_behaviour::row_names(app), variant)
+}
+
+fn grid_settings(w: &Watched) -> Option<Vec<u8>> {
+    let records = w.item().records;
+    let of = |r: &&Record| r.kind == KIND_GRID_SETTINGS;
+    records.iter().find(of).map(|r| r.data.clone())
+}
+
+/// Close the item, put `record` in place of the file's 0x0016, and open the file again.
+fn reopened(w: &Watched, record: Option<&str>) {
+    let record = record.map(|text| (KIND_GRID_SETTINGS, text));
+    reopened_with(w, record, Vec::new());
+}
+
+/// The order, Your order and a dismissed notice are in the save file and come back from it; in a
+/// new run without a file they are gone; what a grid showed before the opening does not count.
+#[test]
+fn nt_grid_settings_saved() {
+    let w = watched("nt_grid_settings");
+    let first = (vec!["Alpha".to_owned(), "Beta".to_owned()], true);
+    let kept = (vec!["Beta".to_owned(), "Alpha".to_owned()], false);
+    assert_eq!(grid_state(&w.app), first);
+    let g = w.app.global::<GridBridge>();
+    g.invoke_move_row(1, false);
+    g.invoke_dismiss_banner(true);
+    assert_eq!(grid_state(&w.app), kept);
+    reopened(&w, None);
+    let saved = grid_settings(&w).expect("the Close saved the grid's settings");
+    assert!(w.chain_read().is_some(), "and what was read");
+    let text = String::from_utf8(saved).unwrap();
+    assert!(text.contains("\"order\":\"yours\"") && text.contains("\"yours\":[1,0]"));
+    assert_eq!(grid_state(&w.app), kept, "back from the file");
+
+    // Records that are not this Refugium's, or not of this form, read as absent.
+    for bad in [
+        text.replace("\"v\":1", "\"v\":2"),
+        "{ not json".to_owned(),
+        text.replace("watch-52f7710e", "watch-00000000"),
+    ] {
+        reopened(&w, Some(&bad));
+        assert_eq!(grid_state(&w.app), first, "{bad}");
+    }
+
+    // A grid looked at and changed before the file is opened: the file's record counts.
+    reopened(&w, Some(&text));
+    assert_eq!(grid_state(&w.app), kept);
+    close_item(&w);
+    w.app.global::<GridBridge>().invoke_choose_order(0);
+    assert_ne!(grid_state(&w.app), kept);
+    common::empty_chain(&w.sc);
+    common::jobs(&w.sc, 2);
+    open_saved_work(&w.app, &w.path);
+    assert_eq!(grid_state(&w.app), kept, "the earlier grid won");
+
+    // A new run without a file.
+    common::quiet_settings_at(w.dir.join("cfg"));
+    assert_eq!(grid_state(&w.app), first, "kept outside the file");
+}
+
+/// A whole run leaves the app's config folder with nothing about the Refugium.
+#[test]
+fn nt_config_folder() {
+    let w = watched("nt_config_folder");
+    let svc = services(&w.dir, &w.knobs, true);
+    let own = config_dir(ConfigOs::this(), &svc.env).unwrap();
+    common::quiet_settings_at(own.clone());
+    mr_gui::app_settings::set_definitions(false);
+    show_grid(&w.app);
+    let g = w.app.global::<GridBridge>();
+    g.invoke_move_row(1, false);
+    g.invoke_dismiss_banner(true);
+    w.timer();
+    reopened(&w, None);
+    show_grid(&w.app);
+    close_item(&w);
+
+    let mut files = Vec::new();
+    let mut folders = vec![w.dir.join("cfg")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    let name = |p: &PathBuf| p.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(files.iter().any(|p| name(p) == "app-settings"), "{files:?}");
+    // The hashes earlier versions wrote, and the plain one.
+    let hashes = ["refugium-explained\n", "refugium-grid\n", ""].map(|salt| {
+        let digest = <sha2::Sha256 as sha2::Digest>::digest(format!("{salt}{SET_ID}"));
+        digest
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    });
+    for path in &files {
+        assert!(
+            ["app-settings", "app-settings.lock", "cookie-paths"].contains(&name(path).as_str()),
+            "{path:?}"
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let clear = [SET_ID, "watch-", "wsh(", "work.dat"];
+        for secret in clear.into_iter().chain(hashes.iter().map(String::as_str)) {
+            assert!(!text.contains(secret), "{secret} in {path:?}: {text}");
+        }
+    }
 }

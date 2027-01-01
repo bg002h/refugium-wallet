@@ -1678,8 +1678,9 @@ fn sl1_reserved_name_refused() {
         app.join("Cookie-Paths"),
         app.join("LAST-SAVE-PATH"),
         app.join("Scan-Records.old"),
-        // The two settings files: each is written again over whatever has its name.
-        app.join(refugium_view::dashboard::grid::settings::FILE),
+        // An older version's settings file of the grid.
+        app.join("grid-settings"),
+        // The settings file: it is written again over whatever has its name.
         app.join("App-Settings"),
         // `..` into the app-data folder, through a folder that does not exist.
         app.join("nowhere").join("..").join("LAST-SAVE-PATH"),

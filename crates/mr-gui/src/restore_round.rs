@@ -125,6 +125,12 @@ impl RestoreHandle {
         f(&mut self.ctl.borrow_mut().model)
     }
 
+    /// The set id step 5 shows, once a check gave one.
+    pub(crate) fn set_id(&self) -> Option<String> {
+        let ctl = self.ctl.borrow();
+        ctl.node.with_ref(|n| ctl.model.step5(n).set_id)
+    }
+
     /// Check's set id when step 6 shows Watching now (SL-10's finishing).
     pub(crate) fn watching_set_id(&self) -> Option<String> {
         let ctl = self.ctl.borrow();
