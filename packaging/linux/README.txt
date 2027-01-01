@@ -22,6 +22,8 @@ run, install fontconfig (on Debian and Ubuntu: libfontconfig1).
 It looks for updates nowhere and tells you of none. The download page, with
 the steps that check a download, is
 https://github.com/bg002h/refugium-wallet/releases
+If you have a printed page with the part TO GET REFUGIUM WALLET, use the steps
+on it and not those.
 
 The seeds are made by mr-sitting, a program for the terminal. The .tar.gz and
 the .deb hold it beside mr-gui; the .AppImage does not. This alpha is for

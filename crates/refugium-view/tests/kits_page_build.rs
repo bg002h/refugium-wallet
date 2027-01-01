@@ -12,8 +12,9 @@ use refugium_node::node::Tip;
 use refugium_view::kits::page::{
     Call, NoPage, Page, Press, address_refusal, check_kit, does_not_open, kit_of, page_of,
 };
-use refugium_view::kits::{DOWNLOAD_ADDRESS, KitsModel, NodeView};
+use refugium_view::kits::{DOWNLOAD_ADDRESS, KitsModel, NodeView, RELEASE_KEY};
 use refugium_view::saveload::format::Record;
+use refugium_words::kits_page::TO_GET_TYPED;
 use support::kits::*;
 use support::mint;
 
@@ -189,8 +190,17 @@ fn kits_no_address_no_page() {
             Err(e) => panic!("{name}: {e:?}"),
         }
     }
+    // Every person's page tells how to get the program, so none is made.
     assert_eq!(refused.len(), model.people().len());
+    assert_eq!(refused.len(), 8, "{refused:?}");
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+}
+
+/// The key on the page is the one that signs the releases.
+#[test]
+fn kits_release_key_is_the_signing_key() {
+    let file = include_str!("../../../packaging/refugium-release.pub");
+    assert_eq!(file.lines().nth(1), Some(RELEASE_KEY));
 }
 
 /// The page of `name` as a release build of this program makes it.
@@ -226,7 +236,9 @@ fn kits_program_address_on_heir_pages() {
         let said = page.cover.join("\n");
         assert!(said.contains(head), "{name}: {said}");
         assert!(
-            said.contains(&format!("Get Refugium Wallet only from {ADDRESS}, and ask")),
+            said.contains(&format!(
+                "Get it only from {ADDRESS}, under Releases, and ask"
+            )),
             "{name}: {said}"
         );
         // Printed as text to type, on one line of the paper.
@@ -245,10 +257,25 @@ fn kits_program_address_on_heir_pages() {
             assert!(
                 page.cover
                     .iter()
-                    .any(|line| line.starts_with("TO LOOK.") && line.contains(ADDRESS))
+                    .any(|line| line.starts_with("TO GET REFUGIUM WALLET.")
+                        && line.contains(ADDRESS))
             );
             assert!(!page.html.contains("<address>"), "{name}");
             assert!(!page.html.contains("&lt;address&gt;"), "{name}");
+            assert!(!page.html.contains("&lt;key&gt;"), "{name}");
+            // The steps, once, before anything that needs the program; the key whole on one line.
+            let said = page.cover.join("\n");
+            let get = said.find("TO GET REFUGIUM WALLET. ").expect("the steps");
+            assert!(get < said.find("TO LOOK. ").expect("TO LOOK"), "{name}");
+            let typed = TO_GET_TYPED.map(|t| (t, ""));
+            for (whole, face) in typed
+                .into_iter()
+                .chain([(RELEASE_KEY, ";font-family:monospace,monospace")])
+            {
+                assert_eq!(said.matches(whole).count(), 1, "{name}: {whole}");
+                let kept = format!("<span style=\"white-space:nowrap{face}\">{whole}</span>");
+                assert!(page.html.contains(&kept), "{name}: {}", page.html);
+            }
         }
     }
 }

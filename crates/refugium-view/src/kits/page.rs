@@ -1110,12 +1110,17 @@ pub fn page_of(
     let squares = squares(kit);
     let mut html = String::from(HEAD);
     paragraphs(&mut html, &parts.cover);
-    // The address is typed off the paper, so it is never broken across two lines. So far the
-    // page holds the cover only.
-    if let Some(address) = press.address {
-        let address = escape(address);
-        let whole = format!("<span style=\"white-space:nowrap\">{address}</span>");
-        html = html.replace(&address, &whole);
+    // What is typed off the paper is never broken across two lines. In the key a capital I and a
+    // small L must look different (the family is named twice, because browsers draw the bare
+    // `monospace` smaller). So far the page holds the cover only.
+    let typed = press.address.into_iter().chain(pages::TO_GET_TYPED);
+    let typed = typed
+        .map(|t| (t, ""))
+        .chain([(super::RELEASE_KEY, ";font-family:monospace,monospace")]);
+    for (whole, face) in typed {
+        let whole = escape(whole);
+        let kept = format!("<span style=\"white-space:nowrap{face}\">{whole}</span>");
+        html = html.replace(&whole, &kept);
     }
     html.push_str("<table>\n");
     for row in &parts.table {

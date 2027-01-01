@@ -73,9 +73,9 @@ not the wallet.
 
 If any step says something else, do not open the file. Step 4 alone proves nothing: if you cannot do step 3, do not open the file.
 
-**Compare the release key with paper.** If you have a page for a person of your kit that was printed earlier, take the key
-from the paper, not from here. If the two differ, stop: do not open the file. If this is your first download, these steps
-show that the file is the one we signed only as long as nobody has changed this page. Ask a second person, on another
+**Compare the release key with paper.** If you have a page for a person of your kit that was printed earlier, check by the
+steps and the key on that page, not by these. If its key is not the one above, stop: do not open the file. If this is
+your first download, these steps show that the file is the one we signed only as long as nobody has changed this page. Ask a second person, on another
 computer, to read you the key from this page before you print a page for anybody.
 
 ### Start it

@@ -925,8 +925,11 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
 
     let cards = words::THE_CARDS.to_owned();
     let open = refugium_words::shell::OPEN_FROM_PLATES;
+    let get = words::TO_GET.map(|p| {
+        p.replace("<address>", &holder.address)
+            .replace("<key>", super::RELEASE_KEY)
+    });
     let look = words::TO_LOOK
-        .replace("<address>", &holder.address)
         .replace("<open>", open)
         .replace("<plate>", plate);
     let to_spend = if holder.notes.is_none() {
@@ -1146,7 +1149,9 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         out.push(head.replace("<lines>", &said.others.join(" ")));
     }
     out.extend(secret);
-    out.extend([cards, look, spend, words::PLATE_DAMAGED.to_owned()]);
+    out.push(cards);
+    out.extend(get);
+    out.extend([look, spend, words::PLATE_DAMAGED.to_owned()]);
     if !blocks.shared.is_empty() {
         let mut para = if blocks.uncovered {
             words::SIGN_IN.replace("<w>", &wallet_names(facts, &blocks.shared))
@@ -1492,7 +1497,7 @@ mod tests {
                 } else {
                     String::new()
                 };
-                assert!(page.contains(&format!("without them the money is gone when the device breaks. {insert}2. Get Refugium Wallet as TO LOOK says above.")),"{page}");
+                assert!(page.contains(&format!("without them the money is gone when the device breaks. {insert}2. Get and check Refugium Wallet as this page says under TO GET REFUGIUM WALLET.")),"{page}");
                 assert_eq!(
                     page.matches("the device must be able to sign a taproot script")
                         .count(),
