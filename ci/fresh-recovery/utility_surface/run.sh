@@ -16,7 +16,15 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/utility-operator.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 mkdir "$scratch/src"
 git -C "$src" archive "$gui_rev" | tar -x -C "$scratch/src"
-cat "$scratch/src/tests/gui_tutorial_snapshots.rs" "$here/operator.inc.rs" > "$scratch/src/tests/fresh_operator.rs"
+# The GUI's integration tests are modules of one program (tests/all). This one is built as a
+# program of its own, beside the helper module that the tutorial file uses.
+cat "$scratch/src/tests/all/gui_tutorial_snapshots.rs" "$here/operator.inc.rs" > "$scratch/src/tests/all/fresh_operator.rs"
+cat > "$scratch/src/tests/fresh_operator.rs" <<'RS'
+#[path = "all/fresh_operator.rs"]
+mod journey;
+#[path = "tutorial/mod.rs"]
+mod tutorial;
+RS
 export CARGO_TARGET_DIR=${UTILITY_GUI_TARGET:-"${FRESH_BUILD_ROOT:-$workspace/.build}/utility-operator-target"}
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4} RUSTC_WRAPPER=
 (cd "$scratch/src" && cargo test --locked --test fresh_operator --no-run --message-format=json) > "$scratch/build.jsonl"

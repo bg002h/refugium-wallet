@@ -230,6 +230,19 @@ class Walk:
         assert button.do_action(0)
         time.sleep(0.35)
 
+    def press_until(self, label, reached, which=-1):
+        # The page makes its buttons anew while the chain is read: a press on a button that was
+        # just replaced does nothing. Press again only while the next page is not there.
+        for _ in range(5):
+            button = self.d.wait(lambda: self.buttons(label), label)[which]
+            button.do_action(0)
+            end = time.monotonic() + 4
+            while time.monotonic() < end:
+                if reached():
+                    return
+                time.sleep(0.18)
+        raise RuntimeError(f"{label}: pressed five times, the next page did not open")
+
     def field(self, name, value):
         self.d.write(self.d.wait(lambda: self.d.find(name, ("entry",)), name)[0], value)
 
@@ -386,6 +399,11 @@ class Walk:
 
         return self.d.wait(shown, "first Receive address")
 
+    def blocks_read(self):
+        start = time.monotonic()
+        self.d.wait(lambda: self.buttons("Recheck balance"), "new blocks read", timeout=1800)
+        print(f"Blocks read after {time.monotonic() - start:.0f} s", flush=True)
+
     def payment(self, core, address, case_dir):
         self.stage = "fund-received-address"
         core.mine(1, f"addr({address})")
@@ -400,13 +418,14 @@ class Walk:
             "raw(6a)",
         )
         self.stage = "build-gui-payment"
+        # Receive scrolled the page down to the address. Recheck balance is at the top, and a
+        # button out of view is not in the accessibility tree.
+        self.d.scroll("4", 60)
         self.press("Recheck balance")
         if self.mature:
             # The button is off while Refugium Wallet reads the new blocks: 1.26 million of them.
             time.sleep(2)
-            self.d.wait(
-                lambda: self.buttons("Recheck balance"), "new blocks read", timeout=1800
-            )
+            self.blocks_read()
         self.press("Send")
         desc = core.rpc("getdescriptorinfo", kit_spend.PAYEE)["descriptor"]
         (dest,) = core.rpc("deriveaddresses", desc)
@@ -561,12 +580,6 @@ def creation(walk, core, expected, skip=False):
         walk.stage = "kit-skip-e18"
         d.wait(lambda: d.find(E18_LINE), "E18's line on A9")
 
-    def first(label):
-        # Both seed rows offer "Load and register": the first row is Seed B.
-        buttons = d.wait(lambda: walk.buttons(label), label)
-        assert buttons[0].do_action(0)
-        time.sleep(0.35)
-
     def shown(pattern):
         return [o.get_name() for o in d.nodes() if o.get_name() and re.search(pattern, o.get_name())]
 
@@ -579,20 +592,16 @@ def creation(walk, core, expected, skip=False):
     options = [o.get_name() for o in d.find("Continue to", ("button",))]
     assert len(options) == 1, options
     walk.press(options[0])
-    for _ in range(4):
-        if walk.buttons("Load and register"):
-            break
-        for label in ("Open your Refugium", "Return to your work"):
-            if walk.buttons(label):
-                walk.press(label)
-                break
-        else:
-            break
+    # Exactly this one button: the walk's page also holds "Open your Refugium", which is on as soon
+    # as the chain has been read and leaves the walk.
+    walk.press_until("Return to your work", lambda: walk.buttons("Load and register"))
     walk.stage = "open-walk-seed-b"
-    first("Load and register")
-    walk.press("My device now holds my seed")  # T23 (R-58): was "Done"
-    walk.press("It matches")
-    walk.press("Done")
+    # Both seed rows offer "Load and register": the first row is Seed B.
+    held = "My device now holds my seed"  # T23 (R-58): was "Done"
+    walk.press_until("Load and register", lambda: walk.buttons(held), which=0)
+    walk.press_until(held, lambda: walk.buttons("It matches"))
+    walk.press_until("It matches", lambda: walk.buttons("The device refused it"))
+    walk.press_until("Done", lambda: not walk.buttons("The device refused it"))
     walk.stage = "open-walk-address"
     # The address comes from what was read of the chain: Check.
     named = []
@@ -606,7 +615,7 @@ def creation(walk, core, expected, skip=False):
     d.wait(lambda: named, "OP-ADDR address")
     address = walk.address.search(named[0])[0]
     assert address == expected, "OP-ADDR address is not the oracle's first address"
-    walk.press("Yes, it matches")
+    walk.press_until("Yes, it matches", lambda: not walk.buttons("Yes, it matches"))
     walk.stage = "open-walk-counted"
     d.wait(
         lambda: shown(r"can now spend from .*: Receive shows new addresses\."),

@@ -66,7 +66,7 @@ def child(argv, data="", label="child", *, isolate=False, gui_request=None):
     if result.returncode:
         # kittest diagnostics can include a complete accessibility tree. Never
         # echo this output on CI; report only an allowlisted source line.
-        frame = re.search(r"at tests/fresh_operator.rs:(\d+)", result.stderr)
+        frame = re.search(r"at tests/all/fresh_operator.rs:(\d+)", result.stderr)
         where = f" at test line {frame[1]}" if frame else ""
         raise RuntimeError(f"{label} failed with status {result.returncode}{where}")
     if gui_request is not None:
@@ -117,7 +117,7 @@ def operator_reply(stdout, stderr, request):
 
 def gui(request):
     return child(
-        ["/tools/gui", "--exact", "fresh_operator::operate_gui", "--nocapture"],
+        ["/tools/gui", "--exact", "journey::fresh_operator::operate_gui", "--nocapture"],
         json.dumps(request),
         f"GUI {request['phase']}",
         isolate=True,
