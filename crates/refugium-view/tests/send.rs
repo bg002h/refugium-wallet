@@ -324,7 +324,14 @@ fn send_from_list() {
     let from: Vec<(String, u64, bool, Option<&str>)> = v
         .from
         .iter()
-        .map(|f| (f.label.clone(), f.confirmed, f.selectable, f.reason))
+        .map(|f| {
+            (
+                f.label.clone(),
+                f.confirmed,
+                f.selectable,
+                f.reason.as_deref(),
+            )
+        })
         .collect();
     assert_eq!(
         from,
@@ -404,7 +411,11 @@ fn assert_greyed(desc01: &str, paths: &str, text: &str, case: &str) {
     assert_eq!(v.from[0].label, member(1, paths), "{case}");
     assert_eq!(v.from[0].confirmed, 100_000, "{case}");
     assert!(!v.from[0].selectable, "{case}: not selectable");
-    assert_eq!(v.from[0].reason, Some(text), "{case}: greyed with");
+    assert_eq!(
+        v.from[0].reason.as_deref(),
+        Some(text),
+        "{case}: greyed with"
+    );
     assert!(!s.choose_from(&b, &m, &node, 0), "{case}: cannot be chosen");
     assert_eq!(view(&s, &b, &m, &node).chosen, None, "{case}");
 }

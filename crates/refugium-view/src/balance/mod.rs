@@ -903,24 +903,8 @@ impl BalanceModel {
         let listed = choice::choosable(&kept.descriptors, v, k);
         let receive_kind = v.o.get(k).and_then(|o| choice::receive_kind(e, d, o));
         crate::wallet::actions(&crate::wallet::ActionsInput {
-            locked_send: crate::wallet::locked::Locked::read(&desc.descriptor, &desc.label).map(
-                |l| {
-                    let tip = crate::dashboard::format::Tip {
-                        height: v.blocks as i64,
-                        time: v.mediantime as i64,
-                    };
-                    let at = coins
-                        .iter()
-                        .max_by_key(|c| c.confirmations)
-                        .map(|c| crate::wallet::locked::CoinAt::at(tip, c.confirmations, c.before))
-                        .unwrap_or(crate::wallet::locked::CoinAt::New);
-                    if l.opens(at, tip) == crate::wallet::locked::Opens::Now {
-                        Ok(())
-                    } else {
-                        Err(l.note(at, tip).body)
-                    }
-                },
-            ),
+            locked_send: crate::wallet::locked::Locked::read(&desc.descriptor, &desc.label)
+                .map(|w| crate::send::locked::status(&w, coins, c)),
             never_opens: crate::wallet::locked::never_opens(desc, v.blocks, v.mediantime),
             suggested: choice::suggested(&listed, d),
             receive_listed: listed.contains(&e),

@@ -43,6 +43,8 @@ pub struct Locked {
 #[derive(Debug, Clone)]
 struct Path {
     who: String,
+    raw_time: Option<u32>,
+    together: bool,
     block: Option<i64>,
     time: Option<u64>,
     wait: Option<u32>,
@@ -53,6 +55,8 @@ impl Path {
     fn read(part: &Part, dates: &[u32]) -> Option<Self> {
         let mut p = Self {
             who: display::who(part.keys()),
+            raw_time: None,
+            together: crate::balance::plain::keys_of(part.keys())?.0 > 1,
             block: None,
             time: None,
             wait: None,
@@ -75,6 +79,7 @@ impl Path {
                                     .is_some_and(|dt| dt.date_naive().to_string() == *day)
                         })
                         .max()?;
+                    p.raw_time = p.raw_time.max(Some(latest));
                     p.time = p.time.max(Some(timing::midnight(u64::from(latest))));
                 }
                 Lock::Wait { n, seconds } => {
@@ -288,3 +293,22 @@ pub(crate) fn never_opens(desc: &mr_codec::api::WatchDescriptor, blocks: u64, me
 
 #[cfg(test)]
 mod tests;
+
+impl Locked {
+    /// Sequence, absolute lock (the actual consensus value), and key requirement.
+    pub(crate) fn requirements(&self, tip: Tip) -> Vec<(u32, u32, bool)> {
+        self.paths
+            .iter()
+            .filter(|p| !p.never(tip))
+            .map(|p| {
+                (
+                    p.wait.unwrap_or(0),
+                    p.raw_time
+                        .or_else(|| p.block.and_then(|h| h.try_into().ok()))
+                        .unwrap_or(0),
+                    p.together,
+                )
+            })
+            .collect()
+    }
+}

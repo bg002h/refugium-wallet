@@ -35,3 +35,29 @@ pub fn records() -> (Vec<String>, Vec<String>, Vec<String>) {
     assert_eq!((card.len(), plates.len(), checks.len()), (6, 3, 3));
     (card, plates, checks)
 }
+
+use mr_codec::api::{self, ExportRequest, KeyRequest, ScriptedIo, WatchDescriptor};
+#[allow(dead_code)]
+pub fn watch() -> Vec<WatchDescriptor> {
+    let (card, plates, checks) = records();
+    let keys = plates;
+    let req = ExportRequest {
+        seat_checks: api::SeatCheckRequest {
+            seat_check: checks
+                .iter()
+                .map(|x| mr_codec::seatcheck::parse(x).unwrap())
+                .collect(),
+        },
+        card,
+        keys: KeyRequest {
+            keys,
+            ..Default::default()
+        },
+        height: Some(331300),
+        time: Some(1797724800),
+        ..Default::default()
+    };
+    let out = api::export(req, api::Network::Signet, &mut ScriptedIo::new(""));
+    assert_eq!(out.code(), 0, "{}", out.stderr().as_str());
+    out.result.ok().unwrap().1
+}

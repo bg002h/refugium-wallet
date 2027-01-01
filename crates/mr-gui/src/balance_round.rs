@@ -1224,7 +1224,7 @@ fn froms(v: &SendView) -> ModelRc<SdFrom> {
             plain: f.plain.clone().unwrap_or_default().into(),
             sum: f.confirmed_text().into(),
             selectable: f.selectable,
-            reason: f.reason.unwrap_or_default().into(),
+            reason: f.reason.as_deref().unwrap_or_default().into(),
             chosen: v.chosen == Some(i),
         })
         .collect();

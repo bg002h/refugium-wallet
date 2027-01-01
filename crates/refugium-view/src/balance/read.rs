@@ -414,15 +414,22 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
             continue;
         }
         let ds = crate::send::from_descriptors(&call.descriptors, &member.label);
-        if !ds.iter().any(|s| s.contains("older("))
-            || !ds.iter().any(|d| {
-                crate::wallet::locked::Locked::read(d, &member.label)
-                    .is_some_and(|l| l.timed_wait())
-            }) && !crate::send::schedule::of(&ds)
-                .answers
-                .iter()
-                .any(|(c, _)| c.sequence & crate::send::timing::TIME_FLAG != 0)
-        {
+        if !ds.iter().any(|s| s.contains("older(")) {
+            continue;
+        }
+        let timed = ds
+            .first()
+            .and_then(|d| crate::wallet::locked::Locked::read(d, &member.label))
+            .map_or_else(
+                || {
+                    crate::send::schedule::of(&ds)
+                        .answers
+                        .iter()
+                        .any(|(c, _)| c.sequence & crate::send::timing::TIME_FLAG != 0)
+                },
+                |locked| locked.timed_wait(),
+            );
+        if !timed {
             continue;
         }
         for coin in cs.iter_mut().filter(|c| c.confirmations > 0) {

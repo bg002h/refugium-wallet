@@ -1,6 +1,6 @@
 //! The seven locked signet wallets, read from the card and public records only.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-use mr_codec::api::{self, ExportRequest, KeyRequest, ScriptedIo, WatchDescriptor};
+use mr_codec::api::WatchDescriptor;
 use refugium_view::{
     epoch::Kind,
     wallet::{ChoiceInput, choice_text, picker_row, wallet_descriptor},
@@ -10,29 +10,7 @@ mod locked;
 const TIP: (u64, u64) = (331300, 1797724800);
 const B1: &str = "block 1,260,000, estimated between 2043-09-28 and 2045-07-04";
 const REST: &str = "26,280 blocks (164 to 201 days) after it confirms";
-fn watch() -> Vec<WatchDescriptor> {
-    let (card, plates, checks) = locked::records();
-    let keys = plates;
-    let req = ExportRequest {
-        seat_checks: api::SeatCheckRequest {
-            seat_check: checks
-                .iter()
-                .map(|x| mr_codec::seatcheck::parse(x).unwrap())
-                .collect(),
-        },
-        card,
-        keys: KeyRequest {
-            keys,
-            ..Default::default()
-        },
-        height: Some(331300),
-        time: Some(1797724800),
-        ..Default::default()
-    };
-    let out = api::export(req, api::Network::Signet, &mut ScriptedIo::new(""));
-    assert_eq!(out.code(), 0, "{}", out.stderr().as_str());
-    out.result.ok().unwrap().1
-}
+use locked::watch;
 fn choice(
     descs: &[WatchDescriptor],
     k: usize,

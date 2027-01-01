@@ -29,6 +29,7 @@ impl Choice {
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Schedule {
+    pub locked: Option<super::locked::Plan>,
     pub today: Vec<u32>,
     pub answers: Vec<(Choice, Vec<u32>)>,
     pub hidden: bool,
@@ -212,6 +213,16 @@ pub(crate) fn of(descs: &[String]) -> Schedule {
     {
         return first;
     }
+    // Never supply a partial set of answers for a locked wallet. Those
+    // choices are made with the label and the tip in locked::plan.
+    if descs.iter().filter(|s| s.starts_with("wsh(")).any(|s| {
+        s.parse::<Descriptor<DescriptorPublicKey>>()
+            .ok()
+            .and_then(|d| d.lift().ok())
+            .is_some_and(|p| !available(&p, None, 0, 0))
+    }) {
+        return Schedule::default();
+    }
     // Preserve the existing answer set for Taproot and for descriptors
     // outside the supported WSH shapes.
     let mut schedule = Schedule::default();
@@ -268,6 +279,10 @@ pub(crate) fn reached(dates: &[u32], height: u64, time: u64) -> &[u32] {
 
 pub(crate) fn date_off(dates: &[u32], seq: u32, height: u64, median: u64) -> Option<String> {
     let first = *dates.first()?;
+    if seq == 0 {
+        return (!timing::reached(first, height, median))
+            .then(|| super::texts::LW_45.replace("{lock}", &timing::when(first, height, median)));
+    }
     (!timing::reached(first, height, median)).then(|| {
         super::texts::PW_05
             .replace("{lock}", &timing::when(first, height, median))
