@@ -21,10 +21,27 @@ pub const NOT_USED: &str = "Not used until you press Connect.";
 /// §12.3 Fee rate's form; `design/agent-reports/gui-d23-2-stops-decided.md`).
 pub const PORT_REFUSAL: &str = "Port: from 1 to 65535.";
 
+/// Whether this program offers Bitcoin's main network (Cargo feature `mainnet`).
+pub const MAINNET: bool = cfg!(feature = "mainnet");
+
+/// Which Bitcoin network. Every site that treats networks differently matches on this, without a
+/// `_` arm, so that a new one cannot fall through to another one's rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// Bitcoin's main network.
+    Main,
+    /// The default signet.
+    Signet,
+    /// Testnet4.
+    Testnet4,
+    /// Regtest: only the regtest rows construct it.
+    Regtest,
+}
+
 /// The exact Bitcoin Core chain a wallet session uses for every job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Network {
-    chain: &'static str,
+    kind: Kind,
     default_port: u16,
     genesis: &'static str,
 }
@@ -49,28 +66,28 @@ impl Network {
         *SESSION_NETWORK.get_or_init(|| self) == self
     }
 
-    /// Testnet4's RPC defaults and BIP94 genesis block.
-    pub const fn testnet4() -> Self {
+    /// Bitcoin's main network: its RPC port and genesis block.
+    pub const fn mainnet() -> Self {
         Self {
-            chain: "testnet4",
-            default_port: 48332,
-            genesis: "00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043",
+            kind: Kind::Main,
+            default_port: 8332,
+            genesis: "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
         }
     }
 
-    /// Network name used in window titles and profile selection.
-    pub fn label(self) -> &'static str {
-        match self.chain {
-            "testnet4" => "Testnet4",
-            "regtest" => "Regtest",
-            _ => "Signet",
+    /// Testnet4's RPC defaults and BIP94 genesis block.
+    pub const fn testnet4() -> Self {
+        Self {
+            kind: Kind::Testnet4,
+            default_port: 48332,
+            genesis: "00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043",
         }
     }
 
     /// Signet.
     pub const fn signet() -> Self {
         Network {
-            chain: "signet",
+            kind: Kind::Signet,
             default_port: DEFAULT_PORT,
             genesis: "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
         }
@@ -80,15 +97,74 @@ impl Network {
     #[cfg(feature = "test-regtest")]
     pub const fn regtest() -> Self {
         Network {
-            chain: "regtest",
+            kind: Kind::Regtest,
             default_port: 18443,
             genesis: "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
         }
     }
 
-    /// Check 5's chain.
-    pub fn chain(self) -> &'static str {
-        self.chain
+    /// The networks a window can be opened for, in the order Start lists them.
+    pub fn offered(mainnet: bool) -> Vec<Network> {
+        let mut v = vec![Self::signet(), Self::testnet4()];
+        if mainnet {
+            v.insert(0, Self::mainnet());
+        }
+        v
+    }
+
+    /// The network without `--network`: main where it is offered, else signet.
+    pub fn startup(mainnet: bool) -> Network {
+        if mainnet {
+            Self::mainnet()
+        } else {
+            Self::signet()
+        }
+    }
+
+    /// The offered network of this Core chain name.
+    pub fn named(chain: &str, mainnet: bool) -> Option<Network> {
+        #[cfg(feature = "test-regtest")]
+        if chain == "regtest" {
+            return Some(Self::regtest());
+        }
+        Self::offered(mainnet)
+            .into_iter()
+            .find(|n| n.chain() == chain)
+    }
+
+    /// Which network.
+    pub const fn kind(self) -> Kind {
+        self.kind
+    }
+
+    /// Network name used in window titles and buttons.
+    pub const fn label(self) -> &'static str {
+        match self.kind {
+            Kind::Main => "Mainnet",
+            Kind::Signet => "Signet",
+            Kind::Testnet4 => "Testnet4",
+            Kind::Regtest => "Regtest",
+        }
+    }
+
+    /// Network name inside a sentence.
+    pub const fn text_name(self) -> &'static str {
+        match self.kind {
+            Kind::Main => "mainnet",
+            Kind::Signet => "signet",
+            Kind::Testnet4 => "testnet4",
+            Kind::Regtest => "regtest",
+        }
+    }
+
+    /// Bitcoin Core's chain name (check 5), also the name in saved data.
+    pub const fn chain(self) -> &'static str {
+        match self.kind {
+            Kind::Main => "main",
+            Kind::Signet => "signet",
+            Kind::Testnet4 => "testnet4",
+            Kind::Regtest => "regtest",
+        }
     }
 
     /// The Port field's default.
@@ -106,14 +182,20 @@ impl Network {
     /// A block that only this network has: its height and hash. Every signet has the same genesis
     /// block (BIP 325), so signet is told apart by the public signet's block 1.
     pub(crate) fn known_block(self) -> (u64, &'static str) {
-        match self.chain {
-            "signet" => (
+        match self.kind() {
+            Kind::Signet => (
                 1,
                 "00000086d6b2636cb2a392d45edc4ec544a10024d30141c9adf4bfd9de533b53",
             ),
-            _ => (0, self.genesis),
+            Kind::Main | Kind::Testnet4 | Kind::Regtest => (0, self.genesis),
         }
     }
+}
+
+/// A chain name, or an mr network name, as a sentence shows it: `main` is `mainnet`, every other
+/// name is itself.
+pub fn chain_text(chain: &str) -> &str {
+    if chain == "main" { "mainnet" } else { chain }
 }
 
 /// This computer's wall clock, in seconds since 1970 (check 7, row R14).
@@ -306,6 +388,8 @@ impl Ticket {
 
 /// The first-run line (UI §4.2.1 "The first-run line", PROVISIONAL P-5).
 pub const FIRST_RUN_LINE: &str = "Refugium Wallet needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.";
+/// The first-run line on Bitcoin's main network.
+pub const FIRST_RUN_MAIN_LINE: &str = "Refugium Wallet needs your Bitcoin Core node, running on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.";
 
 /// What the shell does after a Connect ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -430,7 +514,11 @@ impl Node {
     /// start and the start-up try gave Node not reachable with reason U1;
     /// it goes when the next Connect starts.
     pub fn first_run_line(&self) -> Option<&'static str> {
-        self.first_run.then_some(if self.network == Network::testnet4() { "Start Bitcoin Core on Testnet4 on this computer, then enter its RPC port and cookie file." } else { FIRST_RUN_LINE })
+        self.first_run.then_some(match self.network.kind() {
+            Kind::Main => FIRST_RUN_MAIN_LINE,
+            Kind::Testnet4 => "Start Bitcoin Core on Testnet4 on this computer, then enter its RPC port and cookie file.",
+            Kind::Signet | Kind::Regtest => FIRST_RUN_LINE,
+        })
     }
 
     /// Moves each time the node's side clears Restore's steps 5 and 6
@@ -530,7 +618,7 @@ impl Node {
             "Connected to Bitcoin Core {}.{} on {}, synced to block {}.",
             version / 10_000,
             (version / 100) % 100,
-            self.network.chain(),
+            self.network.text_name(),
             group_thousands(blocks)
         ))
     }

@@ -23,6 +23,7 @@ pub const CARD_DIGEST: u16 = 0x0005;
 pub const PLATE: u16 = 0x0006;
 pub const SEAT_CHECK: u16 = 0x0007;
 pub const KIT_NOTES: u16 = 0x0009;
+pub const NETWORK: u16 = 0x000E;
 pub const KITS: u16 = 0x0013;
 /// A finished setup's item kind.
 pub const SETUP: u8 = 3;
@@ -54,6 +55,7 @@ pub fn setup() -> Vec<Record> {
     ];
     v.extend(plates().into_iter().map(|p| record(PLATE, p)));
     v.extend(LINES[13..21].iter().map(|c| record(SEAT_CHECK, *c)));
+    v.push(record(NETWORK, "signet"));
     v
 }
 

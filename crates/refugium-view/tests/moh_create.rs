@@ -339,7 +339,9 @@ fn moh_a5_default_path_and_free_name() {
 mod a6 {
     use mr_codec::Network;
     use refugium_node::node::Tip;
-    use refugium_view::create::approve::{A6Line, A6Verdict, C1, H1, H2, H3, a6_check};
+    use refugium_view::create::approve::{
+        A6Line, A6Verdict, C1, H1, H2, H3, a6_check, checkpoint, human_date,
+    };
 
     fn noon(y: i32, m: u32, d: u32) -> u64 {
         chrono::NaiveDate::from_ymd_opt(y, m, d)
@@ -350,6 +352,19 @@ mod a6 {
             .timestamp()
             .try_into()
             .unwrap()
+    }
+
+    /// A height and a date a number of blocks and days after the release's mainnet checkpoint, so
+    /// that a new checkpoint does not change these rows.
+    fn after(blocks: i64, days: i64) -> (String, String) {
+        let c = checkpoint(Network::Main).unwrap();
+        let height = i64::try_from(c.height).unwrap() + blocks;
+        let time = i64::try_from(c.time).unwrap() + days * 86_400;
+        (height.to_string(), human_date(u64::try_from(time).unwrap()))
+    }
+
+    fn check_main((height, date): (String, String), node: Option<Tip>, sure: bool) -> A6Verdict {
+        a6_check(Network::Main, &height, &date, node, sure)
     }
 
     fn check(n: Network, h: &str, d: &str) -> A6Verdict {
@@ -384,19 +399,19 @@ mod a6 {
                 mediantime: noon(2026, 12, 14)
             })
         );
-        // A height that fits its date passes (mainnet block 977,520 is about a day after the
+        // A height that fits its date passes (110 blocks and a day after mainnet's
         // checkpoint).
-        let v = check(Network::Main, "977 520", "2026-11-25");
+        let v = check_main(after(110, 1), None, false);
         assert!(v.line.is_none() && v.approvable, "{v:?}");
         // A right height with a date two years before the checkpoint's day shows C1 naming the
         // date; the date typed today clears it.
-        let v = check(Network::Main, "977,520", "2024-11-25");
+        let v = check_main(after(110, 1 - 731), None, false);
         assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
-        assert!(v.text.contains("25 November 2024"), "{}", v.text);
-        let v = check(Network::Main, "977,520", "25 November 2026");
+        assert!(v.text.contains(&after(0, 1 - 731).1), "{}", v.text);
+        let v = check_main(after(110, 1), None, false);
         assert!(v.line.is_none() && v.approvable, "{v:?}");
         // The date before the checkpoint's day (a wrong clock) with a height that fits it.
-        let v = check(Network::Main, "977,520", "2000-01-01");
+        let v = check_main((after(110, 0).0, "2000-01-01".to_owned()), None, false);
         assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
         // Signet's own checkpoint pair (block 324,700, median time 2026-10-02 21:37:40 UTC,
         // review s1 M-1) fits itself, and the day before is a misfit.
@@ -445,26 +460,27 @@ mod a6 {
             assert!(v.line.is_none(), "{h:?} {d:?}: {:?}", v.line);
         }
         // C1's misfit with the doubt question: C1's line shows, and one press clears both.
+        let c = checkpoint(Network::Main).unwrap();
         let node = Tip {
-            blocks: 977_600,
-            mediantime: noon(2026, 11, 24),
+            blocks: c.height + 190,
+            mediantime: c.time,
         };
-        let v = a6_check(Network::Main, "977,000", "2026-11-24", Some(node), false);
+        let v = check_main(after(-410, 0), Some(node), false);
         assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
         assert!(!v.approvable);
-        let v = a6_check(Network::Main, "977,000", "2026-11-24", Some(node), true);
+        let v = check_main(after(-410, 0), Some(node), true);
         assert!(v.line.is_none() && v.approvable, "{v:?}");
         // The doubt question alone (a height that fits the checkpoint but not the node's tip).
         let near = Tip {
-            blocks: 979_300,
-            mediantime: noon(2026, 12, 3),
+            blocks: c.height + 1_890,
+            mediantime: c.time + 9 * 86_400,
         };
-        let v = a6_check(Network::Main, "977,520", "2026-11-25", Some(near), false);
+        let v = check_main(after(110, 1), Some(near), false);
         assert_eq!(line(&v), Some(A6Line::Doubt), "{v:?}");
         assert!(v.text.contains("typing mistake"), "{}", v.text);
         // The page with the two fields is shown only while the node is NOT synced.
         assert!(!v.text.contains("which is synced"), "{}", v.text);
-        let v = a6_check(Network::Main, "977,520", "2026-11-25", Some(near), true);
+        let v = check_main(after(110, 1), Some(near), true);
         assert!(v.line.is_none() && v.approvable, "{v:?}");
     }
 }

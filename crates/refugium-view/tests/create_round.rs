@@ -4171,8 +4171,8 @@ fn create_consent_tick_is_a_mint() {
     for (case, reply, text) in [
         (
             "check 5",
-            chain_info("main", 324_700, 324_700, NOW, TIP_TIME as u64),
-            "This node is on main, not signet. Start it with -signet, then press Mint.",
+            chain_info("regtest", 324_700, 324_700, NOW, TIP_TIME as u64),
+            "This node is on regtest, not signet. Start it with -signet, then press Mint.",
         ),
         (
             "check 6",

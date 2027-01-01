@@ -13,10 +13,11 @@ pub const UNIT: &str = "sBTC";
 
 /// Currency suffix for amounts shown in this wallet window.
 pub fn unit() -> &'static str {
-    if refugium_node::node::Network::session() == refugium_node::node::Network::testnet4() {
-        "tBTC"
-    } else {
-        UNIT
+    use refugium_node::node::Kind;
+    match refugium_node::node::Network::session().kind() {
+        Kind::Main => "BTC",
+        Kind::Testnet4 => "tBTC",
+        Kind::Signet | Kind::Regtest => UNIT,
     }
 }
 

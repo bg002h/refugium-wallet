@@ -4994,10 +4994,11 @@ fn slp4_restore_kinds_tiers() {
     let tiers: Vec<u8> = d.iter().map(|r| r.tier).collect();
     assert_eq!(
         kinds,
-        [4, 5, 6, 6, 7, 7, 8],
-        "card, digest, plates, seat checks, step"
+        [4, 5, 6, 6, 7, 7, 8, 14],
+        "card, digest, plates, seat checks, step, network"
     );
-    assert_eq!(tiers, [2, 2, 1, 1, 1, 1, 1]);
+    assert_eq!(tiers, [2, 2, 1, 1, 1, 1, 1, 1]);
+    assert_eq!(d[7].data, b"signet");
     assert_eq!(d[0].data, m.card_field().text().as_bytes());
     assert_eq!(d[1].data, b"c0ffee0123456789");
     assert_eq!(
@@ -5349,7 +5350,7 @@ fn slp4_restore_draft_public_only() {
     // 0x12 is the wallet's state (MOH): birth, scan start; no secret.
     assert!(
         ran.iter()
-            .all(|r| (4..=8).contains(&r.kind) || r.kind == 0x12)
+            .all(|r| (4..=8).contains(&r.kind) || r.kind == 0x0E || r.kind == 0x12)
     );
 }
 
@@ -10240,6 +10241,7 @@ fn foreign_restore_draft_is_explained_after_decryption() {
     let svc = std_p1b(&dir);
     let path = dir.join("practice.refugium");
     let mut records = r_model().to_draft();
+    records.retain(|r| r.kind != refugium_view::saveload::format::KIND_NETWORK);
     records.push(Record {
         kind: refugium_view::saveload::format::KIND_NETWORK,
         tier: 1,

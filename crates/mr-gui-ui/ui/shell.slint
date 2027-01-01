@@ -370,7 +370,7 @@ component StartFlowHeader inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: NodeBridge.other-network == "" ? SaveLoadBridge.window-title : SaveLoadBridge.window-title + " · " + NodeBridge.band;
+    title: NodeBridge.other-networks.length == 0 || NodeBridge.band == "" ? SaveLoadBridge.window-title : SaveLoadBridge.window-title + " · " + NodeBridge.band;
     // rewalk 1 (Brian 2026-12-15, W-FIT-1): it opens at a size a 1280x720 monitor holds.
     preferred-width: 1240px;
     preferred-height: 640px;

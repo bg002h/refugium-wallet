@@ -234,7 +234,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
                 let approval_id = sha2::Sha256::digest(v.to_string().as_bytes());
                 let summary = format!(
                     "Approval SHA-256: {approval_id:x}\n{} · wallet clock {}\n{}\n{}\nPeople {}\n{}\nKits {}\nExternal public key fields {}\nApproved exceptions (same seed, reordered slots, locked slots, no spending window, hot/cold seed): {}",
-                    v["network"], v["clock"], CreateModel::describe_chain_reference(&v),
+                    refugium_node::node::chain_text(v["network"].as_str().unwrap_or_default()), v["clock"], CreateModel::describe_chain_reference(&v),
                     v["policy"].as_str().unwrap_or(""), v["names"], v["plan"].as_str().unwrap_or(""),
                     v["kits"], v["configuration"]["keys"], v["consents"]
                 );

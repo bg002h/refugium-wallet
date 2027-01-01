@@ -56,18 +56,7 @@ fn start_screen_lists_every_profile() {
         .filter(|n| n.role == i_slint_backend_testing::AccessibleRole::Button)
         .map(|n| n.label.as_str())
         .collect();
-    assert_eq!(
-        buttons,
-        [
-            "Create a Refugium",
-            "Open a Refugium from its plates",
-            "Open saved work",
-            "Connect to your node",
-            "How Refugium works",
-            "Settings",
-            "Open Testnet4 window"
-        ]
-    );
+    assert_eq!(buttons, common::start_buttons());
 }
 
 #[test]

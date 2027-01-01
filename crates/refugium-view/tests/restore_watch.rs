@@ -330,8 +330,8 @@ fn setup_records(
     draft: Option<Vec<u8>>,
 ) -> Vec<refugium_view::saveload::format::Record> {
     use refugium_view::saveload::format::{
-        KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_PLATE,
-        KIND_SEAT_CHECK, Record,
+        KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_NETWORK,
+        KIND_PLATE, KIND_SEAT_CHECK, Record,
     };
     let rec = |kind: u16, tier: u8, text: &str| Record {
         kind,
@@ -343,6 +343,7 @@ fn setup_records(
     v.push(rec(KIND_PLATE, 1, &format!("@1={PLATE1}")));
     v.push(rec(KIND_SEAT_CHECK, 1, SC0));
     v.push(rec(KIND_SEAT_CHECK, 1, SC1));
+    v.push(rec(KIND_NETWORK, 2, "signet"));
     if let Some(n) = kit_notes {
         v.push(rec(KIND_KIT_NOTES, 2, n));
     }
@@ -426,4 +427,29 @@ fn setup_names_reach_kept() {
     assert!(!m.edit_card(CARD));
     let (_, refuges) = kept_refuges(m);
     assert_eq!(refuges, ["Owner and heir or emergency key"]);
+}
+
+#[test]
+fn signet_setup_requires_one_explicit_network() {
+    use refugium_view::saveload::format::{KIND_NETWORK, Record};
+    assert!(refugium_node::node::Network::signet().bind_session());
+    let mut records = setup_records(None, None);
+    assert!(RestoreModel::new().from_setup(&records));
+    records.retain(|r| r.kind != KIND_NETWORK);
+    for markers in [
+        vec![],
+        vec!["unknown"],
+        vec!["main"],
+        vec!["testnet4"],
+        vec!["signet", "signet"],
+        vec!["signet", "main"],
+    ] {
+        let mut case = records.clone();
+        case.extend(markers.iter().map(|chain| Record {
+            kind: KIND_NETWORK,
+            tier: 2,
+            data: chain.as_bytes().to_vec(),
+        }));
+        assert!(!RestoreModel::new().from_setup(&case), "{markers:?}");
+    }
 }

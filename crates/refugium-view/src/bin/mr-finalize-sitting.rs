@@ -16,13 +16,10 @@ fn run() -> Result<(), String> {
     let request: Value = serde_json::from_slice(&input)
         .map_err(|_| refugium_words::variants::INVALID_PUBLIC_REQUEST)?;
     let a = &request["approval"];
-    let network = match a["network"].as_str() {
-        Some("signet") => Network::signet(),
-        Some("testnet4") => Network::testnet4(),
-        #[cfg(feature = "test-regtest")]
-        Some("regtest") => Network::regtest(),
-        _ => return Err(refugium_words::variants::UNSUPPORTED_OFFLINE_WALLET_NETWORK.into()),
-    };
+    let network = a["network"]
+        .as_str()
+        .and_then(|chain| Network::named(chain, refugium_node::node::MAINNET))
+        .ok_or(refugium_words::variants::UNSUPPORTED_OFFLINE_WALLET_NETWORK)?;
     if !network.bind_session() {
         return Err(refugium_words::variants::WALLET_NETWORK_MISMATCH.into());
     }

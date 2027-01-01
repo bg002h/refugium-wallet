@@ -48,6 +48,13 @@ pub const SIGNER_TRAILER: &str =
 pub const NO_SIGNER_TEXT: &str =
     "This version cannot show it on a signer. On signet you may use it without that check.";
 
+/// The same on Bitcoin's main network, for the address at index `i`.
+pub fn no_signer_main_text(i: impl std::fmt::Display) -> String {
+    format!(
+        "This version cannot show it on a signer. This is real money: before anyone sends to it, open this wallet on a signer it is registered on and check that its receive address at index {i} is this one."
+    )
+}
+
 /// T-RB-06: under a shown address.
 pub const SHOWN_UNTIL_TEXT: &str = "Shown until a payment to it arrives. Before you give it to \
 a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck \

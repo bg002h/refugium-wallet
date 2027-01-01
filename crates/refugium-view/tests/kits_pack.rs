@@ -707,6 +707,7 @@ fn records(h: &Held, notes: Option<String>) -> Vec<Record> {
     let mut v = vec![
         record(CARD_TEXT, h.card.join("\n")),
         record(CARD_DIGEST, digest),
+        record(NETWORK, "signet"),
     ];
     v.extend(h.plates.iter().map(|p| record(PLATE, p.clone())));
     v.extend(h.checks.iter().map(|c| record(SEAT_CHECK, c.clone())));

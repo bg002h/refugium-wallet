@@ -67,7 +67,7 @@ impl RestoreModel {
         }
         match discovery {
             Discovery::None => {
-                self.r2.none_for = Some(network.chain().to_owned());
+                self.r2.none_for = Some(network.text_name().to_owned());
             }
             Discovery::One(found) => {
                 if adopt(node, &found) && self.current == 1 {

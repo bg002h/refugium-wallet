@@ -25,4 +25,5 @@ done
 cd "$(dirname "$0")/.."
 export SLINT_LIVE_PREVIEW=1
 export CARGO_TARGET_DIR=target/live-preview
-exec cargo run --locked -p mr-gui --features slint/live-preview "$@"
+# Arguments go to mr-gui after --network signet.
+exec cargo run --locked -p mr-gui --features slint/live-preview -- --network signet "$@"

@@ -906,6 +906,9 @@ impl CreateModel {
         let e = m.sitting.exported.clone().ok_or(INVALID)?;
         let p = plan::parse(&e.bytes).map_err(|_| INVALID)?;
         let h = handback::parse(hb.as_bytes()).map_err(|e| e.to_string())?;
+        if super::practice_refused(h.practice, refugium_node::node::Network::session()) {
+            return Err(refugium_words::create::W2_HB_08.into());
+        }
         if h.plan_id != p.plan_id
             || h.network != p.network
             || h.plan_sha256 != format!("{:x}", Sha256::digest(&e.bytes))
@@ -1369,6 +1372,22 @@ impl CreateModel {
         self.import_offline(file, false)
     }
 
+    /// The import banner, after W-MN-08 when the hand-back of a mainnet wallet says that the
+    /// sitting ran on a computer with a network: the read mints and leaves step 5, so the notice
+    /// there is not seen. The test networks keep the notice of step 5 alone.
+    pub fn networked_banner(
+        banner: String,
+        handback: &str,
+        network: refugium_node::node::Network,
+    ) -> String {
+        let networked = handback::parse(handback.as_bytes()).is_ok_and(|h| h.networked);
+        if networked && network.kind() == refugium_node::node::Kind::Main {
+            format!("{} {banner}", super::networked_text(network))
+        } else {
+            banner
+        }
+    }
+
     /// OP-OK or OP-SKIP for an accepted receipt, and whether it is the skip (spec 3.3.1).
     fn banner_of(receipt: &Value) -> (String, bool) {
         if receipt["test_network_skip"] == json!(true) {
@@ -1610,6 +1629,11 @@ impl CreateModel {
             .network;
         check_sitting_receipt(packet, &file["receipt"], &network)?;
         let (banner, skipped) = Self::banner_of(&file["receipt"]);
+        let banner = Self::networked_banner(
+            banner,
+            packet["handback"].as_str().unwrap_or_default(),
+            refugium_node::node::Network::session(),
+        );
         // Rewalk 1 (W-A8-1): the owner-heir route always shows the result check, also for a result
         // delivered on this computer; the same-machine skip stays for the other presets.
         let here = !self.moh_route()

@@ -280,14 +280,14 @@ impl DeviceSetup {
     /// W3's refusal line (today's text, the fingerprint having matched).
     fn refused_text(name: &str) -> String {
         refugium_words::restore::this_devices_fingerprint_matched_so_its_2(
-            crate::create::texts::REGISTER_REFUSED,
+            crate::create::texts::register_refused(refugium_node::node::Network::session()),
             name,
         )
     }
 
     /// W4's mismatch line (today's text).
     fn differs_text(&self, name: &str) -> String {
-        let net = &self.network;
+        let net = refugium_node::node::chain_text(&self.network);
         refugium_words::restore::this_devices_address_for_differs_so_2(name, net)
     }
 

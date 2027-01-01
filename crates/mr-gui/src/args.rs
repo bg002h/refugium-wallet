@@ -77,8 +77,14 @@ pub enum Mode {
 
 /// Parse the arguments (without the program name) and the environment switch.
 pub fn parse(args: &[String], software_env: bool) -> Mode {
+    parse_for(args, software_env, refugium_node::node::MAINNET)
+}
+
+/// [`parse`] for a program that offers Bitcoin's main network or not.
+pub fn parse_for(args: &[String], software_env: bool, mainnet: bool) -> Mode {
+    use refugium_node::node::{Kind, Network};
     let mut opts = LaunchOptions {
-        network: Default::default(),
+        network: Network::startup(mainnet),
         software_only: software_env,
         diagnostic: false,
     };
@@ -87,12 +93,22 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
     while let Some(a) = args.get(i) {
         match a.as_str() {
             "--network" => {
-                opts.network = match args.get(i + 1).map(String::as_str) {
-                    Some("testnet4") => refugium_node::node::Network::testnet4(),
-                    Some("signet") => refugium_node::node::Network::signet(),
-                    #[cfg(all(feature = "test-regtest", debug_assertions))]
-                    Some("regtest") => refugium_node::node::Network::regtest(),
-                    _ => return Mode::Usage("--network expects signet or testnet4".into()),
+                let name = match args.get(i + 1).map(String::as_str) {
+                    Some("mainnet") => "main",
+                    Some(name) => name,
+                    None => "",
+                };
+                opts.network = match Network::named(name, mainnet) {
+                    // The regtest rows' network is never a release build's.
+                    Some(n) if n.kind() != Kind::Regtest || cfg!(debug_assertions) => n,
+                    _ if name == "main" => {
+                        return Mode::Usage(
+                            "--network main: this version runs on signet and testnet4 only".into(),
+                        );
+                    }
+                    _ => {
+                        return Mode::Usage(format!("--network expects {}", names(mainnet, ", ")));
+                    }
                 };
                 i += 1;
             }
@@ -143,11 +159,21 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
     }
 }
 
+/// The names `--network` takes, `sep` between them.
+fn names(mainnet: bool, sep: &str) -> String {
+    refugium_node::node::Network::offered(mainnet)
+        .into_iter()
+        .map(refugium_node::node::Network::chain)
+        .collect::<Vec<_>>()
+        .join(sep)
+}
+
 /// The usage line, printed by `--help` and after a bad command line.
 fn usage() -> String {
     format!(
-        "usage: mr-gui [--network signet|testnet4] [--software-render] [--diagnostic] | --check-libs | \
-         --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version | --help\n"
+        "usage: mr-gui [--network {}] [--software-render] [--diagnostic] | --check-libs | \
+         --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version | --help\n",
+        names(refugium_node::node::MAINNET, "|")
     )
 }
 
@@ -245,9 +271,12 @@ mod tests {
 
     #[test]
     fn launcher_flags() {
-        assert_eq!(parse(&[], false), Mode::Launch(LaunchOptions::default()));
         assert_eq!(
-            parse(&s(&["--software-render", "--diagnostic"]), false),
+            parse_for(&[], false, false),
+            Mode::Launch(LaunchOptions::default())
+        );
+        assert_eq!(
+            parse_for(&s(&["--software-render", "--diagnostic"]), false, false),
             Mode::Launch(LaunchOptions {
                 network: Default::default(),
                 software_only: true,
@@ -255,7 +284,7 @@ mod tests {
             })
         );
         assert_eq!(
-            parse(&[], true),
+            parse_for(&[], true, false),
             Mode::Launch(LaunchOptions {
                 network: Default::default(),
                 software_only: true,
@@ -282,16 +311,80 @@ mod tests {
         assert!(matches!(drill, Mode::Usage(_)));
         for name in ["main", "testnet", "test", ""] {
             assert!(matches!(
-                parse(&s(&["--network", name]), false),
+                parse_for(&s(&["--network", name]), false, false),
                 Mode::Usage(_)
             ));
         }
     }
 
+    /// The program itself, not `parse_for`: mainnet is offered exactly in a build with the Cargo
+    /// feature.
+    #[test]
+    fn mainnet_follows_the_cargo_feature() {
+        use refugium_node::node::Network;
+        let on = cfg!(feature = "mainnet");
+        assert!(matches!(parse(&[], false),
+            Mode::Launch(o) if o.network == Network::startup(on)));
+        assert_eq!(
+            matches!(parse(&s(&["--network", "main"]), false), Mode::Launch(_)),
+            on
+        );
+    }
+
+    #[test]
+    fn mainnet_is_the_start_network_only_where_offered() {
+        use refugium_node::node::Network;
+        let network = |args: &[&str], mainnet| match parse_for(&s(args), false, mainnet) {
+            Mode::Launch(o) => Ok(o.network),
+            Mode::UiChild { network, .. } => Ok(network),
+            Mode::Usage(text) => Err(text),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(network(&[], false), Ok(Network::signet()));
+        assert_eq!(network(&[], true), Ok(Network::mainnet()));
+        assert_eq!(
+            network(&[UI_CHILD, "software"], true),
+            Ok(Network::mainnet())
+        );
+        for name in ["main", "mainnet"] {
+            assert_eq!(network(&["--network", name], true), Ok(Network::mainnet()));
+            assert_eq!(
+                network(&["--network", name], false),
+                Err("--network main: this version runs on signet and testnet4 only".into())
+            );
+        }
+        for mainnet in [false, true] {
+            assert_eq!(
+                network(&["--network", "signet"], mainnet),
+                Ok(Network::signet())
+            );
+            assert_eq!(
+                network(&["--network", "testnet4"], mainnet),
+                Ok(Network::testnet4())
+            );
+        }
+        for args in [
+            &["--network"][..],
+            &["--network", ""],
+            &["--network", "test"],
+        ] {
+            assert_eq!(
+                network(args, false),
+                Err("--network expects signet, testnet4".into())
+            );
+            assert_eq!(
+                network(args, true),
+                Err("--network expects main, signet, testnet4".into())
+            );
+        }
+        assert_eq!(names(false, "|"), "signet|testnet4");
+        assert_eq!(names(true, "|"), "main|signet|testnet4");
+    }
+
     #[test]
     fn children() {
         assert_eq!(
-            parse(&s(&[UI_CHILD, "software", "--diagnostic"]), false),
+            parse_for(&s(&[UI_CHILD, "software", "--diagnostic"]), false, false),
             Mode::UiChild {
                 network: Default::default(),
                 renderer: Renderer::Software,

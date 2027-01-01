@@ -529,6 +529,34 @@ fn send_payto_invalid() {
     assert_eq!(view(&s, &b, &m, &node).pay_to.refusal, None);
 }
 
+/// rw-bughunt-1125-payto-local-network: a node that accepts another network's address does not
+/// decide alone. `MAINNET` is `PAY`'s script written for the main network.
+#[test]
+fn send_payto_other_network() {
+    let (mut s, b, m, mut node, sc) = amounts_send();
+    fill(&mut s, &b, &m, &node, MAINNET);
+    let n = sc.events().len();
+    script_tip(&sc);
+    script_validate(&sc, MAINNET, true);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    assert_eq!(
+        calls_after(&sc, n),
+        vec![Method::GetBlockchainInfo, Method::ValidateAddress],
+        "Build ends at validateaddress"
+    );
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(
+        v.pay_to.refusal.as_deref(),
+        Some(
+            "This is not a signet address. Ask the person who gave it to you for a signet address."
+        )
+    );
+    assert!(v.result.is_empty() && v.review.is_none());
+    assert!(v.build.enabled);
+    assert!(!s.edit_pay_to(PAY));
+    assert_eq!(view(&s, &b, &m, &node).pay_to.refusal, None);
+}
+
 /// rw-mainnet-unknown-address-type: an address Core accepts whose type this version does
 /// not know (witness version 2 and up, or a version 1 program that is not taproot's 32
 /// bytes) is refused before any money call.
@@ -3830,10 +3858,11 @@ fn send_heir_psbt_locktime_must_match() {
 #[test]
 fn send_payto_wrong_chain_stops_even_if_the_node_accepts_it() {
     let (mut s, b, m, mut node, sc) = amounts_send();
-    fill(&mut s, &b, &m, &node, MAINNET);
+    let upper = MAINNET.to_ascii_uppercase();
+    fill(&mut s, &b, &m, &node, &upper);
     let n = sc.events().len();
     script_tip(&sc);
-    script_validate(&sc, MAINNET, true);
+    script_validate(&sc, &upper, true);
     build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
     assert_eq!(
         calls_after(&sc, n),
@@ -3841,7 +3870,9 @@ fn send_payto_wrong_chain_stops_even_if_the_node_accepts_it() {
     );
     assert_eq!(
         view(&s, &b, &m, &node).pay_to.refusal.as_deref(),
-        Some(PAY_TO_REFUSED)
+        Some(
+            "This is not a signet address. Ask the person who gave it to you for a signet address."
+        )
     );
 }
 

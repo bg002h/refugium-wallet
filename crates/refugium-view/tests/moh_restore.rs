@@ -737,7 +737,7 @@ fn moh_r4_month_year_and_floors() {
     assert_eq!(known.month_prompt(), None);
 
     // The floors, and a floor above the tip counts as 0.
-    assert_eq!(floor_for("main", 1_100_000), 1_000_000);
+    assert_eq!(floor_for("main", 1_100_000), 980_000);
     assert_eq!(floor_for("main", 900_000), 0);
     assert_eq!(floor_for("signet", TIP), 300_000);
     assert_eq!(floor_for("testnet4", TIP), 120_000);

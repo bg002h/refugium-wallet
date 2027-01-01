@@ -254,13 +254,13 @@ fn check_5_wrong_network() {
         "check-5",
         vec![
             Answer::result(networkinfo(310_100)),
-            Answer::result(bci_with(json!({"chain": "main"}))),
+            Answer::result(bci_with(json!({"chain": "regtest"}))),
         ],
     );
     assert_eq!(n.state().name(), "Wrong network");
     assert_eq!(
         n.state().text().unwrap(),
-        "This node is on main, not signet. Start it with -signet, then press Retry."
+        "This node is on regtest, not signet. Start it with -signet, then press Retry."
     );
 }
 
@@ -317,7 +317,7 @@ fn testnet4_node_in_signet_window_offers_its_own_window() {
     assert!(matches!(node.state(), NodeState::WrongNetwork { chain, .. } if chain == "testnet4"));
     let guidance = node.state().text().unwrap();
     assert!(guidance.contains("This window uses signet"));
-    assert!(guidance.contains("open the other network from Start"));
+    assert!(guidance.contains("open a Testnet4 window from Start"));
 }
 
 #[test]

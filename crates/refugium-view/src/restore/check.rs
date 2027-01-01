@@ -27,14 +27,13 @@ pub fn session_network() -> Network {
 
 /// Map the selected Core chain to the codec network used to derive keys and addresses.
 pub fn mr_network(n: refugium_node::node::Network) -> Network {
-    if n == refugium_node::node::Network::testnet4() {
-        return Network::Testnet;
+    use refugium_node::node::Kind;
+    match n.kind() {
+        Kind::Main => Network::Main,
+        Kind::Signet => Network::Signet,
+        Kind::Testnet4 => Network::Testnet,
+        Kind::Regtest => Network::Regtest,
     }
-    #[cfg(feature = "test-regtest")]
-    if n == refugium_node::node::Network::regtest() {
-        return Network::Regtest;
-    }
-    Network::Signet
 }
 
 /// `api::verify` and `api::export`, as Restore calls them: the real calls in

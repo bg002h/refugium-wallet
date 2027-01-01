@@ -53,6 +53,11 @@ pub const NO_ANYTIME_TEXT: &str = "No spending path of these coins spends at any
 /// Pay to's refusal text.
 pub const PAY_TO_REFUSED_TEXT: &str = "Bitcoin Core does not accept this as a signet address.";
 
+/// Pay to's refusal text for an address of another network, `name` this window's.
+pub fn not_an_address_of(name: impl std::fmt::Display) -> String {
+    format!("This is not a {name} address. Ask the person who gave it to you for a {name} address.")
+}
+
 /// Fee rate's refusal text.
 pub const FEE_REFUSED_TEXT: &str =
     "Fee rate: from 1 to 1000 sat/vB, digits with \".\" as the decimal point, at most 3 decimals.";

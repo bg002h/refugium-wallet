@@ -1312,8 +1312,7 @@ impl BalanceModel {
                     v.shown = Some(shown.clone());
                     v.amber_block = vec![
                         SIGNER_TRAILER.to_owned(),
-                        NO_SIGNER_TEXT
-                            .replace("signet", refugium_node::node::Network::session().chain()),
+                        no_signer_text(refugium_node::node::Network::session(), *index),
                     ];
                     if let Some((_, lines)) = restore.kept_inputs(node) {
                         v.amber_block.extend_from_slice(lines);

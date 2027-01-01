@@ -16,7 +16,7 @@ use refugium_node::cookie::{self, CookieEnv, Os};
 use refugium_node::core::Core;
 use refugium_node::discover::{self, Candidate, Discovery, Host};
 use refugium_node::job::JobKind;
-use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock, Ticket};
+use refugium_node::node::{Kind, Network, Node, NodeState, NodeValues, SystemClock, Ticket};
 use refugium_node::remembered::PathStore;
 
 use refugium_view::route::Route;
@@ -237,28 +237,48 @@ impl Core for Gone {
     }
 }
 
-fn other_network(network: Network) -> Network {
-    if network == Network::testnet4() {
-        Network::signet()
-    } else {
-        Network::testnet4()
+/// The networks Start offers a window for: every one this program offers but its own.
+pub(crate) fn other_networks(network: Network, mainnet: bool) -> Vec<Network> {
+    Network::offered(mainnet)
+        .into_iter()
+        .filter(|n| *n != network)
+        .collect()
+}
+
+/// The network's name where the window carries it: none on Bitcoin's main network.
+pub(crate) fn band(network: Network) -> &'static str {
+    match network.kind() {
+        Kind::Main => "",
+        Kind::Signet | Kind::Testnet4 | Kind::Regtest => network.label(),
     }
 }
 
 /// A new window should start with the renderer that worked for this one.
 pub(crate) fn install_network_launcher(app: &AppWindow, renderer: crate::launcher::Renderer) {
-    let other = other_network(Network::session());
+    let others = other_networks(Network::session(), refugium_node::node::MAINNET);
     let bridge = app.global::<NodeBridge>();
     let weak = app.as_weak();
-    bridge.on_open_other_network(move || {
-        if let Some(app) = weak.upgrade() {
-            let error = crate::launcher::open_network_window(other, renderer)
+    bridge.on_open_other_network(move |i| {
+        let other = usize::try_from(i).ok().and_then(|i| others.get(i));
+        if let (Some(app), Some(other)) = (weak.upgrade(), other) {
+            let error = crate::launcher::open_network_window(*other, renderer)
                 .err()
                 .map(|e| format!("Could not open a {} window: {e}", other.label()))
                 .unwrap_or_default();
             app.global::<NodeBridge>().set_launch_error(error.into());
         }
     });
+}
+
+/// The texts of the window that name its network.
+pub(crate) fn set_network_texts(bridge: &NodeBridge<'_>, network: Network, mainnet: bool) {
+    bridge.set_network_name(network.label().into());
+    bridge.set_band(band(network).into());
+    let others: Vec<slint::SharedString> = other_networks(network, mainnet)
+        .into_iter()
+        .map(|n| n.label().into())
+        .collect();
+    bridge.set_other_networks(slint::ModelRc::new(slint::VecModel::from(others)));
 }
 
 /// Install the Node screen's controller on the window. Makes no call.
@@ -281,9 +301,7 @@ pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> Node
         discovery_rx,
     }));
     let bridge = app.global::<NodeBridge>();
-    let network = Network::session();
-    bridge.set_band(network.label().into());
-    bridge.set_other_network(other_network(network).label().into());
+    set_network_texts(&bridge, Network::session(), refugium_node::node::MAINNET);
 
     let (c, w) = (ctl.clone(), app.as_weak());
     bridge.on_connect(move || {
@@ -540,4 +558,31 @@ fn refresh(app: &AppWindow, ctl: &NodeCtl) {
         .map(|p| p.display().to_string().into())
         .collect();
     b.set_remembered(ModelRc::new(VecModel::from(rows)));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn start_offers_a_window_for_every_other_network() {
+        let labels = |network, mainnet| -> Vec<&str> {
+            other_networks(network, mainnet)
+                .into_iter()
+                .map(Network::label)
+                .collect()
+        };
+        assert_eq!(labels(Network::signet(), false), ["Testnet4"]);
+        assert_eq!(labels(Network::testnet4(), false), ["Signet"]);
+        assert_eq!(labels(Network::mainnet(), true), ["Signet", "Testnet4"]);
+        assert_eq!(labels(Network::signet(), true), ["Mainnet", "Testnet4"]);
+        assert_eq!(labels(Network::testnet4(), true), ["Mainnet", "Signet"]);
+    }
+
+    #[test]
+    fn a_mainnet_window_has_no_band() {
+        assert_eq!(band(Network::mainnet()), "");
+        assert_eq!(band(Network::signet()), "Signet");
+        assert_eq!(band(Network::testnet4()), "Testnet4");
+    }
 }

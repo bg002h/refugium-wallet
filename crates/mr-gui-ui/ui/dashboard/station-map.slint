@@ -150,5 +150,5 @@ export component StationMap inherits VerticalLayout {
         }
     }
     if SaveLoadBridge.file-line != "": Note { text: SaveLoadBridge.file-line; }
-    Note { text: NodeBridge.band; }
+    if NodeBridge.band != "": Note { text: NodeBridge.band; }
 }

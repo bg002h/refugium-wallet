@@ -299,6 +299,12 @@ pub fn render_all_with(
             no_node(),
             std::rc::Rc::new(crate::clock::InstantClock::new()),
         );
+        // The pictures are the same whether this program offers mainnet or not.
+        crate::node_screen::set_network_texts(
+            &app.global::<crate::ui::NodeBridge>(),
+            refugium_node::node::Network::signet(),
+            false,
+        );
         (shot.set)(&view, &app);
         app.show()?;
         frames.push((shot.name.to_owned(), capture(&window, shot.size, scale)));

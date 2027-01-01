@@ -1046,7 +1046,7 @@ impl Walk {
             return Some(self.counted_text(letter, refuge));
         }
         let name = &self.input.refuges[refuge].name;
-        let net = &self.input.network;
+        let net = refugium_node::node::chain_text(&self.input.network);
         let mut t = refugium_words::create::this_devices_address_for_differs_so(name, net);
         if self.seed(letter).is_some_and(|s| s.brought) {
             t.push_str(refugium_words::create::IF_THIS_DEVICE_HELD_THIS_SEED);
@@ -1410,7 +1410,8 @@ impl Walk {
     /// T-CE-23 and the fingerprint sentence, after "The device refused it" for a seed whose
     /// fingerprint matched.
     pub fn reg_refused_text(&self, letter: char, refuge: usize) -> String {
-        let mut t = super::texts::REGISTER_REFUSED.to_owned();
+        let mut t =
+            super::texts::register_refused(refugium_node::node::Network::session()).to_owned();
         if self.device(letter).is_some_and(|d| d.fp_matched) {
             let name = &self.input.refuges[refuge].name;
             t.push_str(&refugium_words::create::this_devices_fingerprint_matched_so_its(name));
