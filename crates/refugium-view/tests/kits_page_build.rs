@@ -275,7 +275,17 @@ fn skp_print(records: &[Record], m: &KitsModel) -> Page {
     let page = page_of(records, m, 0, &kit, &press(&synced(331_300)), &square).unwrap();
     let rows: Vec<_> = page.table.iter().take(2).map(|r| r[1].as_str()).collect();
     assert_eq!(rows, ["SEED B: DEVICE", "SEED C: DEVICE"]);
-    assert!(page.html.contains("</table>\n<p>Keep seed plates B and C in different places, so that nobody who finds one finds them all.</p>"));
+    assert!(page.html.contains(
+        "</table>\n<p>This kit holds SEED B and SEED C. Whoever finds it whole finds both.</p>"
+    ));
+    let first = "Keep seed plates B and C in different places, so that nobody who finds one finds them all.";
+    let has_notes = records.iter().any(|r| r.kind == KIT_NOTES);
+    assert_eq!(page.html.contains(first), has_notes);
+    assert_eq!(
+        page.html
+            .contains("The following notes describe the original backups."),
+        has_notes
+    );
     page
 }
 

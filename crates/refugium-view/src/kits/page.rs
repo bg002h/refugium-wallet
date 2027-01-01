@@ -736,22 +736,21 @@ fn kit_block(records: &[Record], name: &str, set: &str) -> Option<String> {
     None
 }
 
-/// A restored card fixes the plate order, but says nothing about which
-/// key was an emergency key. Only original kit notes can name roles or roots.
-fn plate_lines(person: &Person, notes: Option<&str>) -> Vec<String> {
+/// Copies travel with the kit. Only the original backups get separation advice.
+struct PlateLines {
+    kit: Option<String>,
+    originals: Vec<String>,
+}
+
+fn plate_lines(person: &Person, notes: Option<&str>, brought: &BTreeSet<u8>) -> PlateLines {
     use crate::create::menu::separation_line;
-    let letters = cover::seeds_by_seat(person)
-        .iter()
-        .map(|s| s.letter)
-        .collect::<Vec<_>>();
-    let Some(notes) = notes else {
-        return separation_line(&letters, false).into_iter().collect();
-    };
+    let ordered = cover::seeds_by_seat(person);
+    let mut has_root = false;
     // kit_block has already selected this person and set. Keep roles separate
     // even when two roles share the same printed name.
     let mut groups = Vec::<(&str, BTreeSet<char>, bool)>::new();
     let mut role = None;
-    for line in notes.lines() {
+    for line in notes.unwrap_or_default().lines() {
         if line.starts_with("kit ") {
             role = line
                 .strip_suffix("):")
@@ -776,25 +775,50 @@ fn plate_lines(person: &Person, notes: Option<&str>) -> Vec<String> {
                 }
             }
         } else if let Some(list) = line.trim_start().strip_prefix("root plates: ") {
-            *root |= list
-                .split(" (")
-                .next()
-                .unwrap_or_default()
-                .split(", ")
-                .any(|p| p == "root 1");
+            let labels = list.split_once(" (").map_or(list, |(names, _)| names);
+            for label in labels.split(", ") {
+                if let Some(n) = label
+                    .strip_prefix("root ")
+                    .and_then(|n| n.parse::<u32>().ok())
+                {
+                    has_root = true;
+                    // The separation sentence specifically names root 1.
+                    *root |= n == 1;
+                }
+            }
         }
     }
-    groups
+    let mut originals: Vec<_> = groups
         .into_iter()
         .filter_map(|(_, seeds, root)| {
-            let marked = letters
+            let marked = ordered
                 .iter()
-                .copied()
+                .map(|s| s.letter)
                 .filter(|l| seeds.contains(l))
                 .collect::<Vec<_>>();
             separation_line(&marked, root)
         })
-        .collect()
+        .collect();
+
+    // A card alone tells us which seeds the kit needs, never how the originals were kept.
+    let kit = if notes.is_none() || !originals.is_empty() {
+        let copies: Vec<_> = ordered
+            .iter()
+            .filter(|s| !brought.contains(&s.seat()))
+            .map(|s| (s.letter, s.seat()))
+            .collect();
+        match copies.len() {
+            0 | 1 => None,
+            2 => Some(pages::KIT_BOTH.replace("<seeds>", &cover::seeds_said(&copies))),
+            _ => Some(pages::KIT_ALL.replace("<seeds>", &cover::seeds_said(&copies))),
+        }
+    } else {
+        None
+    };
+    if has_root || !originals.is_empty() {
+        originals.insert(0, pages::ORIGINAL_BACKUPS.to_owned());
+    }
+    PlateLines { kit, originals }
 }
 
 /// Keep each square with its caption when extra instructions lengthen the page.
@@ -974,6 +998,7 @@ struct Parts {
     cover: Vec<String>,
     table: Vec<[String; 4]>,
     notes: Option<String>,
+    guidance: PlateLines,
     spend: Vec<(String, String)>,
 }
 
@@ -1029,10 +1054,12 @@ fn parts(
         Ok(s) => s,
         Err((k, line)) => return refused(k, &line),
     };
+    let notes = kit_block(records, &person.name, &seen.read.set);
     Some(Ok(Parts {
         cover: cover::cover(&facts, &holder),
         table: table(&facts, person, kit),
-        notes: kit_block(records, &person.name, &seen.read.set),
+        guidance: plate_lines(person, notes.as_deref(), &holder.brought),
+        notes,
         spend,
     }))
 }
@@ -1099,7 +1126,7 @@ pub fn page_of(
         html.push_str("</tr>\n");
     }
     html.push_str("</table>\n");
-    let figure = plate_guidance(&mut html, &plate_lines(person, parts.notes.as_deref()));
+    let figure = plate_guidance(&mut html, parts.guidance.kit.as_slice());
     for (n, text) in squares.iter().enumerate() {
         html.push_str(figure);
         // No square is left out without a word: the page is not made.
@@ -1117,6 +1144,7 @@ pub fn page_of(
         html.push_str("</figure>\n");
     }
     if let Some(notes) = &parts.notes {
+        paragraphs(&mut html, &parts.guidance.originals);
         html.push_str(&format!(
             "<p>{}</p>\n<pre>{}</pre>\n",
             escape(pages::MR_NOTES),
@@ -1338,49 +1366,68 @@ mod several_keys {
     #[test]
     fn skp_kit_page_lines() {
         let p = brian("BC");
-        let expected = "Keep seed plates B and C in different places, so that nobody who finds one finds them all.";
-        assert_eq!(plate_lines(&p, None), [expected]);
+        let guidance = |notes| plate_lines(&p, Some(notes), &BTreeSet::new());
+        let first = pages::ORIGINAL_BACKUPS;
+        let here = "This kit holds SEED B and SEED C. Whoever finds it whole finds both.";
+        let bare = plate_lines(&p, None, &BTreeSet::new());
+        assert_eq!(bare.kit.as_deref(), Some(here));
+        assert!(bare.originals.is_empty());
+        let drawn = guidance("kit Brian (creator):\n  ms1 plates: seed B, seed C\n");
+        assert_eq!(drawn.kit.as_deref(), Some(here));
         assert_eq!(
-            plate_lines(
-                &p,
-                Some("kit Brian (creator):\n  ms1 plates: seed B, seed C\n")
-            ),
-            [expected]
-        );
-        assert!(plate_lines(&p,Some("kit Brian (co-signer):\n  ms1 plates: seed B\nkit Brian (heir):\n  ms1 plates: seed C\n")).is_empty());
-        assert_eq!(
-            plate_lines(
-                &p,
-                Some(
-                    "kit Brian (creator):\n  ms1 plates: seed C\n  root plates: root 1 (kept apart from the card and from these notes)\n"
-                )
-            ),
+            drawn.originals,
             [
+                first,
+                "Keep seed plates B and C in different places, so that nobody who finds one finds them all."
+            ]
+        );
+        let roles = guidance(
+            "kit Brian (co-signer):\n  ms1 plates: seed B\nkit Brian (heir):\n  ms1 plates: seed C\n",
+        );
+        assert!(roles.kit.is_none());
+        assert!(roles.originals.is_empty());
+        let mixed = guidance(
+            "kit Brian (creator):\n  ms1 plates: seed C\n  root plates: root 1 (kept apart from the card and from these notes)\n",
+        );
+        assert_eq!(mixed.kit.as_deref(), Some(here));
+        assert_eq!(
+            mixed.originals,
+            [
+                first,
                 "Keep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all."
             ]
         );
-        assert!(
-            plate_lines(
-                &p,
-                Some("kit Brian (creator):\n  ms1 plates: none\n  root plates: root 1\n")
-            )
-            .is_empty()
-        );
-        assert!(plate_lines(&brian("B"), None).is_empty());
+        let grown = guidance("kit Brian (creator):\n  ms1 plates: none\n  root plates: root 1\n");
+        assert!(grown.kit.is_none());
+        assert_eq!(grown.originals, [first]);
+        let one = plate_lines(&brian("B"), None, &BTreeSet::new());
+        assert!(one.kit.is_none() && one.originals.is_empty());
+    }
+
+    #[test]
+    fn skp_kit_paper_each_role_and_only_its_copies() {
         let p = brian("ABCDEFGHIJKLMNOP");
         let lines = plate_lines(
             &p,
             Some(
                 "kit Brian (co-signer):\n  ms1 plates: seed A, seed B, seed C, seed D, seed E, seed F, seed G, seed H\nkit Brian (heir):\n  ms1 plates: seed I, seed J, seed K, seed L, seed M, seed N, seed O, seed P\n",
             ),
+            &(1..14).collect(),
         );
-        assert_eq!(lines.len(), 2);
+        assert_eq!(lines.originals.len(), 3);
+        assert_eq!(lines.originals[0], pages::ORIGINAL_BACKUPS);
+        assert!(lines.originals[1].starts_with("Keep seed plates A, B"));
+        assert!(lines.originals[2].starts_with("Keep seed plates I, J"));
+        assert_eq!(
+            lines.kit.as_deref(),
+            Some(
+                "This kit holds SEED A, SEED O and SEED P. Whoever finds it whole finds all of them."
+            )
+        );
         let mut html = HEAD.to_owned();
-        let figure = plate_guidance(&mut html, &lines);
-        for line in &lines {
-            assert!(html.contains(&format!("<p>{line}</p>")));
-        }
+        let figure = plate_guidance(&mut html, lines.kit.as_slice());
         assert!(figure.contains("break-inside:avoid"));
+        assert!(!html.contains("Keep seed plates"));
     }
 
     #[test]

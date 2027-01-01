@@ -202,6 +202,13 @@ pub const NO_SQUARE: &str =
 /// No page, and the node is not the reason.
 pub const FAILED: &str = "The page could not be made. Nothing was saved. Close the Refugium, open it again and try once more.";
 
+/// Under the table, for copies that go into the same kit.
+pub const KIT_BOTH: &str = "This kit holds <seeds>. Whoever finds it whole finds both.";
+/// Three or more copies in the kit.
+pub const KIT_ALL: &str = "This kit holds <seeds>. Whoever finds it whole finds all of them.";
+/// Introduce the original backups before giving their storage advice.
+pub const ORIGINAL_BACKUPS: &str = "The following notes describe the original backups. The table above lists the seed plates for this kit.";
+
 /// Over `mr`'s notes.
 pub const MR_NOTES: &str = "These notes are from the program mr. You can recover with them alone, without Refugium Wallet.";
 

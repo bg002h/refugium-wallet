@@ -8251,3 +8251,106 @@ fn skp_longest_name() {
             .any(|line| line.contains(&format!("{name}'s seed")))
     );
 }
+
+mod support {
+    #[allow(dead_code)]
+    pub mod family;
+    pub mod kits;
+}
+
+mod kit_paper {
+    use super::support::kits::*;
+    use super::{TempDir, Tip, skp_accepted_kit};
+    use mr_codec::sitting::kit_files as kf;
+    use refugium_view::kits::{KitsModel, NodeView, moves::Move, page, people::Names};
+    use refugium_view::saveload::format::Record;
+
+    // One creator, two seats of Savings. The original kit notes come from the mint.
+    fn creator(grown: usize) -> (Vec<Record>, KitsModel, NodeView) {
+        let ex = skp_accepted_kit(grown, false);
+        let src = ex.m.finish_source().unwrap();
+        let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+        let mut records = vec![
+            record(CARD_TEXT, held.card.join("\n")),
+            record(CARD_DIGEST, held.digest),
+            record(KIT_NOTES, ex.m.save_text().unwrap()),
+        ];
+        records.extend(held.plates.into_iter().map(|s| record(PLATE, s)));
+        records.extend(held.seat_checks.into_iter().map(|s| record(SEAT_CHECK, s)));
+        let names = Names {
+            by_seat: [(0, "creator".into()), (1, "creator".into())].into(),
+            owner: 0,
+            one_person: ["creator".to_owned()].into(),
+        };
+        let mut model = KitsModel::open(&records, seams(), Some(&names), false).unwrap();
+        for seat in [0, 1] {
+            do_move(&mut model, Move::InBox { person: 0, seat });
+        }
+        let node = NodeView {
+            state: "Synced".to_owned(),
+            tip: Some(Tip {
+                blocks: 331_300,
+                mediantime: 1_797_805_524,
+            }),
+            coins: None,
+        };
+        (records, model, node)
+    }
+
+    fn paper(records: &[Record], model: &KitsModel, node: &NodeView) -> page::Page {
+        let press = page::Press {
+            node,
+            address: None,
+            release: false,
+        };
+        page::make_page(records, model, 0, &press, &|_| Some("<svg/>".to_owned())).unwrap()
+    }
+
+    const FIRST: &str = "The following notes describe the original backups. The table above lists the seed plates for this kit.";
+    const HERE: &str = "This kit holds SEED B and SEED C. Whoever finds it whole finds both.";
+
+    #[test]
+    fn skp_kit_paper_before_and_after_checks() {
+        let (records, mut model, node) = creator(1);
+        let early = paper(&records, &model, &node);
+        do_move(&mut model, Move::PageMade { person: 0 });
+        let dir = TempDir::new();
+        let request = save_request(&mut model, &dir.path());
+        tick_all(&mut model, 0);
+        for (l, seat, source) in [('B', 0, kf::From::Root), ('C', 1, kf::From::Plate)] {
+            assert!(model.start_pack(0).is_err());
+            let mut file = check_file(&model, &request, l, seat);
+            file.from = source;
+            let bytes = file.to_text();
+            let found = model.read_check(bytes.as_bytes()).unwrap();
+            let mv = model
+                .code_typed(&found, &kf::check_code(bytes.as_bytes()))
+                .unwrap();
+            do_move(&mut model, mv);
+        }
+        assert!(model.start_pack(0).is_ok());
+        let checked = paper(&records, &model, &node);
+        assert!(early.html == checked.html);
+        assert_eq!(&checked.table[0][..2], ["Plate 1", "SEED B: DEVICE"]);
+        assert_eq!(&checked.table[1][..2], ["Plate 1b", "SEED C: DEVICE"]);
+        let html = &checked.html;
+        assert!(html.contains(&format!("</table>\n<p>{HERE}</p>\n<figure")));
+        let keep = "Keep root 1's plate and seed plate C in different places, so that nobody who finds one finds them all.";
+        assert_eq!(html.matches(keep).count(), 1);
+        assert!(html.contains(&format!(
+            "</figure>\n<p>{FIRST}</p>\n<p>{keep}</p>\n<p>These notes are from the program mr."
+        )));
+        assert!(html.contains("ms1 plates: seed C\n  root plates: root 1"));
+    }
+
+    #[test]
+    fn skp_kit_paper_root_alone() {
+        let (records, model, node) = creator(2);
+        let html = paper(&records, &model, &node).html;
+        assert!(html.contains("ms1 plates: none\n  root plates: root 1"));
+        assert!(!html.contains("This kit holds SEED"));
+        assert!(html.contains(&format!(
+            "</figure>\n<p>{FIRST}</p>\n<p>These notes are from the program mr."
+        )));
+    }
+}
