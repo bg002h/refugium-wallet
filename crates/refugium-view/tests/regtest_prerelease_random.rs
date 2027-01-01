@@ -554,6 +554,7 @@ fn one(r: &Regtest, seed: u64, wrong: &mut Vec<String>) -> Option<usize> {
             .map(|v| {
                 let confirmations = rng.below(90_000).min(t.0 - 200_000);
                 GridCoin {
+                    before: None,
                     sats: 10_000 + v,
                     confirmations,
                     txid: format!("{:064x}", rng.next()),
@@ -563,6 +564,7 @@ fn one(r: &Regtest, seed: u64, wrong: &mut Vec<String>) -> Option<usize> {
             })
             .collect();
         wallets.push(GridWallet {
+            descriptor: String::new(),
             k,
             e,
             s,
@@ -669,6 +671,7 @@ fn one(r: &Regtest, seed: u64, wrong: &mut Vec<String>) -> Option<usize> {
             .coins
             .iter()
             .map(|c| Coin {
+                before: None,
                 sats: c.sats,
                 confirmations: c.confirmations,
                 block_time: c.time,
@@ -677,6 +680,7 @@ fn one(r: &Regtest, seed: u64, wrong: &mut Vec<String>) -> Option<usize> {
             })
             .collect();
         let page = wallet_screen(&WalletInput {
+            descriptor: "",
             refuge: "Refuge",
             e: w.e,
             label: &w.label,

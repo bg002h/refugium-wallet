@@ -126,7 +126,7 @@ pub fn i_know_my_heir_can_spend_3(
 }
 pub fn to_keep_these_coins_closed_to(d_title: impl std::fmt::Display) -> String {
     format!(
-        "To keep these coins closed to your heirs for a full wait, move them forward to {d_title}, the epoch that takes deposits now."
+        "To keep these coins closed to your heirs for a full wait, move them forward to {d_title}, the epoch that suits a deposit today."
     )
 }
 pub fn move_forward_to_instead(d_title: impl std::fmt::Display) -> String {

@@ -432,3 +432,58 @@ pub fn about_days(n: impl std::fmt::Display) -> String {
         format!("about {n} days")
     }
 }
+
+/// T-LW-40.
+pub const LW_40: &str = "Those whose block has come";
+
+/// T-LW-41.
+pub const LW_41: &str = "Those whose date has come";
+
+/// T-LW-42.
+pub const LW_42: &str = "One key alone, once the money has rested {wait}";
+
+/// T-LW-43.
+pub const LW_43: &str = "One key alone, once the money has rested {wait} and its date has come";
+
+/// T-LW-44.
+pub const LW_44: &str = "All blocks have come: {locks}.";
+
+/// T-LW-45.
+pub const LW_45: &str = "Nothing can be paid this way before {lock}.";
+
+/// T-LW-46.
+pub const LW_46: &str = "Not signed. This PSBT can be signed only {list}. Refugium Wallet cannot sign or broadcast in this version.";
+
+/// T-LW-47.
+pub const LW_47: &str = "by those whose lock has come: {locks}";
+
+/// T-LW-48.
+pub const LW_48: &str = "by one key alone whose money must rest {wait}";
+
+/// T-LW-49.
+pub const LW_49: &str =
+    "by one key alone whose money must rest {wait} and whose date, {locks}, has come";
+
+/// T-LW-50.
+pub const LW_50: &str = "The change, {change}, starts to rest again when this payment confirms: nobody can spend it that way before it has rested {wait} again.";
+
+/// T-LW-51.
+pub const LW_51: &str = "These coins can be spent now, but this version cannot build the payment.";
+
+/// T-LW-52.
+pub const LW_52: &str = "The change, {change}, goes back into this wallet. It is not locked again: those whose lock has come and who need no rest ({locks}) can spend it as soon as this payment confirms.";
+
+/// T-LW-53.
+pub const LW_53: &str = " On a way to spend that asks for a rest, it starts to rest again.";
+
+/// T-LW-54.
+pub const LW_54: &str = " What has come stays open ({locks}): only the rest starts again.";
+
+/// T-LW-55.
+pub const LW_55: &str = " Those whose lock has come and who need no rest ({locks}) can spend it as soon as this payment confirms.";
+
+/// T-LW-56.
+pub const LW_56: &str = " To keep it within reach, do not save this PSBT: put an address of a new wallet in Pay to, tick \"Send everything that has rested\" and build again.";
+
+/// T-LW-69.
+pub const LW_69: &str = "All dates have come: {locks}.";

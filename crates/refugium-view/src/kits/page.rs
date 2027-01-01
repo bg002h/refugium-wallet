@@ -573,6 +573,7 @@ pub(super) fn see(
             .map(|(i, spend)| way(spend, i, &at, node.tip))
             .collect();
         wallets.push(WalletFacts {
+            tip: node.tip,
             name: titles.get(k).cloned().unwrap_or_default(),
             ways,
             taproot: wallet.taproot,

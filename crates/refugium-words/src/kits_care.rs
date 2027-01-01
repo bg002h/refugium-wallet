@@ -189,3 +189,15 @@ pub fn or_whichever_comes_first_2(p1: impl std::fmt::Display) -> String {
 pub fn act_today(line: impl std::fmt::Display) -> String {
     format!("**Act today.** {line}")
 }
+
+/// T-LW-61.
+pub const LW_61: &str = "Nobody, you included, can move this money before {when}. Make new wallets without this seed now, so that the money can go there as soon as somebody can sign.";
+
+/// T-LW-62.
+pub const LW_62: &str = " Nobody, you included, can move the money in <w> before {when}.";
+
+/// T-LW-63.
+pub const LW_63: &str = "Make new wallets without this seed now. Then open <w> with a node connected: it says whether the coins can be moved yet. Move them as soon as they can.";
+
+/// T-LW-65.
+pub const LW_65: &str = " Only those whose way to spend is open now can sign. Open <w> with a node connected: its list says when each way opens. The \"Spend from\" lines on each person's page in Kits say whose way it is. Use the signing devices of those people.";

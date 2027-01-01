@@ -65,6 +65,7 @@ impl Way {
 /// One wallet of the card.
 #[derive(Clone, Debug)]
 pub(super) struct WalletFacts {
+    pub(super) tip: Option<refugium_node::node::Tip>,
     pub(super) name: String,
     pub(super) ways: Vec<Way>,
     /// [`super::Wallet`]'s `taproot`.
@@ -72,6 +73,12 @@ pub(super) struct WalletFacts {
 }
 
 impl WalletFacts {
+    pub(super) fn locked(&self) -> bool {
+        !self.taproot
+            && !self.ways.is_empty()
+            && self.ways.iter().all(|w| !w.spend.locks.is_empty())
+    }
+
     fn spends(&self) -> Vec<Spend> {
         self.ways.iter().map(|w| w.spend.clone()).collect()
     }
@@ -147,7 +154,7 @@ impl Facts<'_> {
     pub(super) fn kinds(&self, own: &BTreeSet<u8>) -> Vec<Vec<(usize, Kind)>> {
         self.wallets
             .iter()
-            .map(|w| paths::for_wallet(&w.spends(), own, w.taproot))
+            .map(|w| paths::for_wallet(&w.spends(), own, w.taproot, w.tip))
             .collect()
     }
 
@@ -692,6 +699,8 @@ struct Blocks {
     date: Vec<usize>,
     rest: Vec<usize>,
     waits: Vec<Choice>,
+    labels: Vec<(Choice, bool)>,
+    absolute: [BTreeSet<usize>; 2],
     dates: Instructions,
     rests: Instructions,
     shared: Vec<usize>,
@@ -702,6 +711,7 @@ fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
     let rest = facts.with_kind(own, Kind::Rest);
     let mut dates = Instructions::default();
     let mut rests = Instructions::default();
+    let mut absolute = [BTreeSet::new(), BTreeSet::new()];
     let mut choices = BTreeSet::new();
     let mut shared = Vec::new();
     let mut uncovered = false;
@@ -714,7 +724,7 @@ fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
             }
             let kind = kinds.iter().find(|(j, _)| *j == i).map(|(_, kind)| *kind);
             if !way.spend.alone(own) {
-                if wallet.taproot || !open || kind.is_none() || kind == Some(Kind::Unwritten) {
+                if wallet.taproot || kind.is_none() || kind == Some(Kind::Unwritten) {
                     uncovered = true;
                 } else {
                     joint = true;
@@ -730,6 +740,9 @@ fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
                 info.together.insert(k);
             }
             if let Some((l, _)) = way.until {
+                if !open && kind.base() == Kind::Date {
+                    absolute[usize::from(l == LockKind::Time)].insert(k);
+                }
                 info.dated.insert(k);
                 info.clock |= l == LockKind::Time;
             }
@@ -740,23 +753,32 @@ fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
                     } else {
                         0
                     };
-                choices.insert(Choice {
-                    sequence,
-                    together: kind.together(),
-                    dated: way.until.is_some(),
-                });
+                choices.insert((
+                    Choice {
+                        sequence,
+                        together: kind.together(),
+                        dated: way.until.is_some(),
+                    },
+                    !open && !kind.together(),
+                ));
             }
         }
         if joint {
             shared.push(k);
         }
     }
-    let mut waits: Vec<_> = choices.into_iter().collect();
-    waits.sort_by_key(|c| c.order());
+    let mut labels: Vec<_> = choices.into_iter().collect();
+    labels.sort_by_key(|(c, locked)| {
+        let (n, t, g, d) = c.order();
+        (n, t, g, d, *locked)
+    });
+    let waits = labels.iter().map(|(c, _)| *c).collect();
     Blocks {
         date,
         rest,
         waits,
+        labels,
+        absolute,
         dates,
         rests,
         shared,
@@ -764,8 +786,20 @@ fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
     }
 }
 
-fn rest_choices(waits: &[Choice]) -> String {
-    let quoted: Vec<_> = waits.iter().map(|c| format!("\"{}\"", c.label())).collect();
+fn rest_choices(waits: &[(Choice, bool)]) -> String {
+    let quoted: Vec<_> = waits
+        .iter()
+        .map(|(c, l)| {
+            format!(
+                "\"{}\"",
+                if *l {
+                    crate::send::locked::label(*c)
+                } else {
+                    c.label()
+                }
+            )
+        })
+        .collect();
     let mut out = quoted.join(" or ");
     if quoted.len() > 1 {
         out.push_str(words::AS_YOUR_LINE_SAYS);
@@ -933,12 +967,29 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         } else {
             words::STEP_EIGHT_ALL.to_owned()
         };
+        let mut text = steps(facts, &blocks.date, words::DATE_STEPS)
+            .replace("<open>", open)
+            .replace("<everything>", crate::send::EVERYTHING_LABEL)
+            .replace("<plate>", plate);
+        if blocks.date.iter().all(|&k| facts.wallets[k].locked()) {
+            text=text.replace("Never send only a part: what you leave behind can be locked again, often for about a year.",words::LW_64);
+        }
+        for (names, label) in blocks
+            .absolute
+            .iter()
+            .zip([refugium_words::send::LW_40, refugium_words::send::LW_41])
+        {
+            if !names.is_empty() {
+                text += &words::LW_60
+                    .replace(
+                        "<w>",
+                        &wallet_names(facts, &names.iter().copied().collect::<Vec<_>>()),
+                    )
+                    .replace("<label>", label);
+            }
+        }
         money.push(format!(
-            "{head}{}{sign}{eight}{}",
-            steps(facts, &blocks.date, words::DATE_STEPS)
-                .replace("<open>", open)
-                .replace("<everything>", crate::send::EVERYTHING_LABEL)
-                .replace("<plate>", plate),
+            "{head}{text}{sign}{eight}{}",
             words::STEP_EIGHT_END
         ));
     }
@@ -953,7 +1004,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         let five = words::REST_STEP_FIVE
             .replace("<who>", crate::send::WHO_WILL_SIGN)
             .replace("<everything>", crate::send::EVERYTHING_RESTED_LABEL)
-            .replace("<choice>", &rest_choices(&blocks.waits));
+            .replace("<choice>", &rest_choices(&blocks.labels));
         money.push(format!(
             "{head}{}{five}{sign}{}",
             steps(facts, &blocks.rest, words::REST_STEPS)
@@ -1047,7 +1098,14 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     let has_date = !blocks.date.is_empty() || !blocks.rests.dated.is_empty();
     let mut when = mine.join(" ");
     if has_date {
-        let moved = if owners_page {
+        let moved = if blocks
+            .date
+            .iter()
+            .chain(&blocks.rests.dated)
+            .all(|&k| facts.wallets[k].locked())
+        {
+            words::LW_66
+        } else if owners_page {
             words::OWNER_MOVED_LATER
         } else {
             words::MOVED_LATER
@@ -1414,6 +1472,7 @@ mod tests {
                 newer: None,
             };
             let wallet = |name: &str, taproot| WalletFacts {
+                tip: None,
                 name: name.into(),
                 taproot,
                 ways: vec![way(0), way(1)],
@@ -1470,6 +1529,7 @@ mod tests {
             .collect();
         let facts = Facts {
             wallets: vec![WalletFacts {
+                tip: None,
                 name: "W".to_owned(),
                 ways: Vec::new(),
                 taproot: false,
@@ -1547,9 +1607,9 @@ mod seeds_said_tests {
             let wait = crate::dashboard::format::wait_text(w);
             format!("\"An heir whose money must rest {wait}, alone\"")
         };
-        assert_eq!(super::rest_choices(&[choice(65_535)]), of(65_535));
+        assert_eq!(super::rest_choices(&[(choice(65_535), false)]), of(65_535));
         assert_eq!(
-            super::rest_choices(&[choice(9), choice(20)]),
+            super::rest_choices(&[(choice(9), false), (choice(20), false)]),
             format!(
                 "{} or {}, as your line for that wallet above says",
                 of(9),

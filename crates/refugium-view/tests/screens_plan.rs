@@ -865,8 +865,7 @@ fn scpp_epoch_values_until_next_recheck() {
         .unwrap();
     let before = b.epoch_values(&m, &node).unwrap().clone();
     assert_eq!(before.d, vec![FirstEpoch::Epoch(2)]);
-    // A Receive read whose d did not move (2 again, at its own tip) replaces neither, and asks
-    // no o (Brian 2026-11-28, superseding `screens-plan-r2-n2` for Receive).
+    // Below d, a change in o alone replaces the held values.
     sc.clear();
     script_receive(
         &sc,
@@ -876,11 +875,13 @@ fn scpp_epoch_values_until_next_recheck() {
     );
     let same = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 9 }));
     receive_read(&mut b, &m, &mut node, &sc, &same).unwrap();
-    assert_eq!(b.epoch_values(&m, &node), Some(&before));
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(held.d, before.d);
+    assert_eq!(held.o, [FirstEpoch::Epoch(9)]);
+    assert_eq!(held.blocks, u64::from(support::TIP_HEIGHT) + 3);
     assert_eq!(
         same.requests().iter().map(|r| r.1).collect::<Vec<_>>(),
-        [180],
-        "d only"
+        [180, 0]
     );
     // One whose d moved replaces refuge 0's d, o and tip with its own, o asked at that tip.
     sc.clear();
@@ -1018,6 +1019,7 @@ impl<'a> Wal<'a> {
             .coins
             .iter()
             .map(|&(sats, confirmations)| Coin {
+                before: None,
                 sats,
                 confirmations,
                 block_time: None,
@@ -1026,6 +1028,7 @@ impl<'a> Wal<'a> {
             })
             .collect();
         wallet_screen(&WalletInput {
+            descriptor: "",
             refuge: "Family vault",
             e: self.e,
             label: &label,
@@ -1124,6 +1127,7 @@ fn scpp_wallet_header_subtitle() {
     );
     // The rule reads none: the label shows itself, unfolded.
     let s = wallet_screen(&WalletInput {
+        descriptor: "",
         refuge: "Family vault",
         e: 0,
         label: "member (0, 0) [card 0011aabb]: chain 0, change chain 1; row: x; shape 0 (id 01020304)",
@@ -1680,6 +1684,8 @@ impl<'a> Act<'a> {
         let label = label(self.paths);
         let r = read_label(&label);
         actions(&ActionsInput {
+            locked_send: None,
+            never_opens: false,
             refuge: "Family vault",
             e: self.e,
             no_read: (!self.read).then_some(NO_READ),
@@ -1688,6 +1694,14 @@ impl<'a> Act<'a> {
             confirmed_coins: self.confirmed,
             independent_path_open: self.kind == Some(Kind::Open),
             d: &self.d,
+            suggested: match self.d {
+                FirstEpoch::Epoch(d) => Some(d),
+                _ => None,
+            },
+            receive_kind: self.kind,
+            receive_listed: true,
+            receive_ack: false,
+            needs_tick_read: false,
             kind: self.kind,
             target_listed: self.target_listed,
             target_pending: false,
@@ -1716,14 +1730,14 @@ fn lines(a: &Actions) -> Vec<(String, bool, String)> {
 const T_AC_03: &str =
     "Your coins stay in Origin, and each coin's wait starts again when the refresh confirms.";
 const T_WS_19: &str = "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.";
-const T_SD_10: &str = "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.";
+const T_SD_10: &str = "Every epoch of Family vault has opened to your heirs or opens within 180 days, so mr names none of them for deposits.";
 const T_WS_20: &str = "This wallet has no confirmed coins yet.";
 
 /// SP-8's table: every precondition met (on, its line) and each violated alone (off, its reason).
 #[test]
 fn scpp_actions_table() {
     let t_ac_07 = "Your coins go to Epoch I (epoch 1 in mr), the next epoch, with a later date.";
-    let t_ac_06 = "Your coins go to Epoch II (epoch 2 in mr), the wallet that takes deposits now, with a later date.";
+    let t_ac_06 = "Your coins go to Epoch II (epoch 2 in mr), the wallet that suits a deposit today, with a later date.";
     let on = |a: &Act<'_>| lines(&a.card());
     let l = |s: &str, on: bool, line: &str| (s.to_owned(), on, line.to_owned());
     // Every precondition met, e = d = 0: Move forward's target is e + 1 (T-AC-07).
@@ -1759,7 +1773,7 @@ fn scpp_actions_table() {
         "{:?}",
         on(&a)
     );
-    // e is not d(k): Receive off with T-WS-16, T-WS-17 and T-WS-18.
+    // Inside the lead, Receive needs a tick and offers the watched suggestion.
     let mut a = Act::on(WAIT_ONLY);
     a.e = 1;
     a.d = FirstEpoch::Epoch(2);
@@ -1770,26 +1784,27 @@ fn scpp_actions_table() {
         (r.enabled, r.line.as_str()),
         (
             false,
-            "Family vault takes deposits in Epoch II now, not here."
-        ),
-        "T-WS-16"
+            "Receive turns on when the box under Receive here is ticked."
+        )
     );
     assert_eq!(
         r.open_epoch,
         Some(("Open Epoch II".to_owned(), 2)),
         "T-WS-17"
     );
-    assert_eq!(
-        r.note.as_deref(),
-        Some("Refugium hands out each refuge's addresses in one epoch at a time."),
-        "T-WS-18"
-    );
-    // d none: Receive and Move forward off with T-SD-10; Refresh stays on.
+    assert_eq!(r.note, None);
+    // With no deposit epoch, consent is needed and Move forward stays off.
     let mut a = Act::on(WAIT_ONLY);
     a.d = FirstEpoch::None;
     a.kind = Some(Kind::InsideLead);
     let v = on(&a);
-    assert_eq!((v[0].1, v[0].2.as_str()), (false, T_SD_10));
+    assert_eq!(
+        (v[0].1, v[0].2.as_str()),
+        (
+            false,
+            "Receive turns on when the box under Receive here is ticked."
+        )
+    );
     assert_eq!((v[3].1, v[3].2.as_str()), (false, T_SD_10));
     assert!(v[1].1 && v[2].1, "Send and Refresh stay on");
     // d refused: Receive, Refresh and Move forward off with T-WS-19; mr's panel shows once.
@@ -1890,16 +1905,23 @@ fn scp_refresh_off_date_wallet() {
 
 // ---- C1: the Receive picker ------------------------------------------------------------
 
-use refugium_view::wallet::{PickerRow, PickerRowInput, picker_row};
+use refugium_view::wallet::{ChoiceInput, PickerRow, picker_row};
 
 /// One picker row for wallet (0, d) of "Family vault" with the label `paths` at `blocks`.
 fn pick(paths: &str, d: FirstEpoch, blocks: u64) -> PickerRow {
     let label = label(paths);
-    picker_row(&PickerRowInput {
+    picker_row(&ChoiceInput {
+        descriptor: "",
         k: 0,
         refuge: "Family vault",
-        d: &d,
-        label: Some(&label),
+        e: match d {
+            FirstEpoch::Epoch(e) => e,
+            _ => unreachable!(),
+        },
+        kind: Kind::TakesDeposits,
+        suggested: true,
+        date_passed: false,
+        label: &label,
         roles_known: true,
         blocks,
         mediantime: u64::from(support::TIP_TIME),
@@ -1918,13 +1940,13 @@ fn when_at(blocks: u64, h: u64) -> String {
 }
 
 /// SP-9: each picker row's text by wallet kind (T-RC-03, -05 to -12), d none and refused greyed
-/// (T-SD-10, T-WS-19), T-RC-04 never. Decision (not in the spec): a refuge whose wallet (k, d)
-/// the kept export lacks reads T-RC-06; a wait wallet with an epoch date and no open height (a
+/// (T-RS-05, T-WS-19), T-RC-04 never. A refuge whose wallet (k, d)
+/// the kept export lacks reads T-RS-04; a wait wallet with an epoch date and no open height (a
 /// seconds wait) reads T-RC-05.
 #[test]
 fn scpp_picker_rows() {
     let blocks = 1_000_000;
-    let r = |s: &str| format!("Family vault: deposits go to Epoch I{s}");
+    let r = |s: &str| format!("Family vault, Epoch I, suggested: Deposits go to Epoch I{s}");
     let at = |h: u64| when_at(blocks, h);
     let row = |paths: &str| pick(paths, FirstEpoch::Epoch(1), blocks);
     let cases: Vec<(&str, &str, String)> = vec![
@@ -2007,34 +2029,40 @@ fn scpp_picker_rows() {
             "{name}: T-RC-04 is retired"
         );
     }
-    let none = pick(WAIT_ONLY, FirstEpoch::None, blocks);
-    assert_eq!(
-        (none.label.as_str(), none.enabled),
+    // With no listed descriptor the picker must not open a wallet, even for d=1.
+    for (d, expected) in [
         (
-            "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.",
-            false
+            FirstEpoch::None,
+            "No wallet is suggested: mr names no epoch of Family vault for deposits today.",
         ),
-        "T-SD-10 greyed"
-    );
-    let refused = pick(WAIT_ONLY, FirstEpoch::Refused("mr: no".to_owned()), blocks);
-    assert_eq!(
-        (refused.label.as_str(), refused.enabled),
         (
+            FirstEpoch::Refused("mr: no".into()),
             "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.",
-            false
         ),
-        "T-WS-19 greyed"
-    );
-    let lacking = picker_row(&PickerRowInput {
-        k: 0,
-        refuge: "Family vault",
-        d: &FirstEpoch::Epoch(1),
-        label: None,
-        roles_known: true,
-        blocks,
-        mediantime: u64::from(support::TIP_TIME),
-    });
-    assert_eq!(lacking.label, r("."), "no wallet in the export: T-RC-06");
+        (
+            FirstEpoch::Epoch(1),
+            "Epoch I suits a deposit today, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium.",
+        ),
+    ] {
+        let g = disabled_picker_row(d);
+        assert!(!g.enabled);
+        assert_eq!(g.label, expected);
+    }
+}
+fn disabled_picker_row(d: FirstEpoch) -> PickerRow {
+    use refugium_view::{
+        epoch::EpochValues,
+        wallet::{ReceiveEntry, picker::entry},
+    };
+    let v = EpochValues {
+        d: vec![d],
+        ..Default::default()
+    };
+    let ReceiveEntry::Pick(p) = entry(&[(0, "Family vault")], &[], &v, true, &[]) else {
+        panic!("picker expected")
+    };
+    assert_eq!(p.rows.len(), 1);
+    p.rows[0].clone()
 }
 
 /// D1 board (canvas C3b item 4, boards win; H1): a picker row is the refuge's name as its own heading, a glyph by
@@ -2052,6 +2080,7 @@ fn canvas_c3b_d1_picker_row_heading_and_sentence() {
         }),
     );
     assert_eq!(d.refuge, "Family vault");
+    assert_eq!(d.heading, "Family vault, Epoch I");
     assert_eq!(
         d.text,
         format!("Deposits go to Epoch I, which opens to your heirs at {about}.")
@@ -2070,7 +2099,7 @@ fn canvas_c3b_d1_picker_row_heading_and_sentence() {
     assert_eq!(
         d.label,
         format!(
-            "Family vault: deposits go to Epoch I, which opens to your heirs at {}.",
+            "Family vault, Epoch I, suggested: Deposits go to Epoch I, which opens to your heirs at {}.",
             when_at(blocks, 1_260_000)
         )
     );
@@ -2084,7 +2113,7 @@ fn canvas_c3b_d1_picker_row_heading_and_sentence() {
     );
     assert_eq!(w.hover, "", "no date, no hover");
     assert_eq!(w.wait, Some(true), "a wait refuge: the stopwatch");
-    let g = pick(WAIT_ONLY, FirstEpoch::None, blocks);
+    let g = disabled_picker_row(FirstEpoch::None);
     assert_eq!(
         (g.text.as_str(), g.hover.as_str(), g.wait),
         (g.label.as_str(), "", None)
@@ -2101,7 +2130,7 @@ fn scp_label_parts_split_date() {
     assert_eq!(
         row.label,
         format!(
-            "Family vault: deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
+            "Family vault, Origin, suggested: Deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
         ),
         "T-RC-08"
     );
@@ -2168,7 +2197,7 @@ fn scp_coin_opening_oldest() {
     assert_eq!(
         row.label,
         format!(
-            "Family vault: deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
+            "Family vault, Origin, suggested: Deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
             w.when(1_260_000)
         ),
         "T-RC-12 at block 1,260,000 (a deposit in the next block, 1,250,001 + 52,560, is later)"
@@ -2436,7 +2465,7 @@ fn scpp_recheck_drops_receive_when_balance_rules_it_out() {
 /// FOLLOWUP `receive-refusal-printed-command-fails`, the race through Recheck balance: an address
 /// shows for (0, 0); the press's Balance read ends with amounts and chains the Receive read, whose
 /// own tip has passed epoch 0's deadline (mr's first receivable epoch is 1 there). The chained read
-/// asks no hand-out and shows T-WS-16, not mr's refusal; the address goes and the chain is spent.
+/// requests fresh acknowledgement with T-RS-13 before handing out an address; the address goes and the chain is spent.
 #[test]
 fn scpp_recheck_receive_epoch_moved() {
     use refugium_view::balance::ReceiveStart::Recheck;
@@ -2490,28 +2519,26 @@ fn scpp_recheck_receive_epoch_moved() {
     assert_eq!(b.chain_follow_up(&m, &node), None, "the chain is spent");
     let refuge = m.kept(&node).unwrap().refuges[0].clone();
     let r = receive_view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::not_deposit_epoch(
-            &refuge, "Epoch I"
-        )]
-    );
+    assert_eq!(r.state, ReceiveState::NeedsTick);
+    assert!(r.lines.is_empty());
+
     assert_eq!((r.address, r.shown), (None, None), "the address goes");
     assert_eq!(r.wallet, Some((0, 0)));
     let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
     let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
     assert!(!rc.enabled, "the card agrees with the panel at once");
-    assert_eq!(rc.line, r.lines[0]);
-    assert_eq!(rc.open_epoch.as_ref().map(|o| o.1), Some(1), "T-WS-17");
+    assert_eq!(
+        rc.line,
+        refugium_words::wallet::receive_kind_changed("Origin")
+    );
+    assert!(rc.open_epoch.is_none());
     assert!(b.refresh_gate(&m, &node).enabled);
 }
 
 /// The tip went backwards (a reorg, or a node behind the first) since d(0) = 1: at the read's tip
-/// mr's first receivable epoch is 0, below the wallet's e = 1. The address is withheld, as the
-/// wallet screen turns Receive off for e != d (SP-9), with T-WS-16 naming epoch 0.
+/// mr's first receivable epoch is 0, below the wallet's e = 1. The later wallet still receives.
 #[test]
-fn scpp_receive_tip_back_withholds() {
+fn scpp_receive_tip_back_hands_out() {
     let (mut b, m, mut node, sc) = watching_descs(wallet_descs(0, 1));
     script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
     let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(0));
@@ -2525,21 +2552,14 @@ fn scpp_receive_tip_back_withholds() {
         refugium_view::balance::ReceiveStart::ShowNext,
     )
     .unwrap();
-    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
-    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    assert_eq!(*api.calls.lock().unwrap(), 1);
     let r = receive_view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::not_deposit_epoch(
-            &refuge, "Origin"
-        )]
-    );
-    assert_eq!((r.address, r.wallet), (None, Some((0, 1))));
+    assert_eq!(r.state, ReceiveState::AddressReady);
+    assert_eq!((r.address, r.wallet), (Some(addr(0, 0)), Some((0, 1))));
 }
 
 /// Refuge k = 1: the read asks `first_receivable_epoch` with `shape` Some(1) at `min_lead` 180 on
-/// signet; an epoch moved to 4 shows T-WS-16 with refuge 1's name.
+/// signet; an epoch moved to 4 needs fresh consent.
 #[test]
 fn scpp_receive_refuge_1_epoch_moved() {
     let mut descs = wallet_descs(0, 0);
@@ -2584,13 +2604,9 @@ fn scpp_receive_refuge_1_epoch_moved() {
     let refuge = refuges[1].clone();
     assert!(!refuge.is_empty() && refuge != refuges[0], "{refuges:?}");
     let r = receive_view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::not_deposit_epoch(
-            &refuge, "Epoch IV"
-        )]
-    );
+    assert_eq!(r.state, ReceiveState::NeedsTick);
+    assert!(r.lines.is_empty());
+
     assert_eq!((r.address, r.wallet), (None, Some((1, 3))));
 }
 
@@ -3048,7 +3064,7 @@ use refugium_view::dashboard::format::Tip as FmtTip;
 use refugium_view::send::fallback::{Ack, FallbackKind, fallback_text};
 
 const SENTENCE: &str = "I know my heir can spend this immediately";
-const FB_T_SD_10: &str = "Every epoch of Refuge has opened to your heirs or opens within 180 days, so none of them takes deposits.";
+const FB_T_SD_10: &str = "Every epoch of Refuge has opened to your heirs or opens within 180 days, so mr names none of them for deposits.";
 
 fn fb_label(paths: &str) -> String {
     format!(
@@ -4883,7 +4899,7 @@ fn scpp_continue_action_off_to_wallet() {
     assert!(!mv.enabled);
     assert_eq!(
         mv.line,
-        "Every epoch of R has opened to your heirs or opens within 180 days, so none of them takes deposits."
+        "Every epoch of R has opened to your heirs or opens within 180 days, so mr names none of them for deposits."
     );
     // Refresh, d refused at Continue: off with T-WS-19.
     let (ask, fake, mut f) = start(ActionKind::Refresh);

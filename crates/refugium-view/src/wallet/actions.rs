@@ -1,5 +1,5 @@
 //! The wallet screen's actions card (SP-8 "Action lines and states", B3b): the four buttons, each
-//! on or off with its line or reason; the extra button of Receive's T-WS-16. Display only.
+//! on or off with its line or reason; the suggested wallet shortcut. Display only.
 
 use super::label::Reading;
 use super::texts;
@@ -11,6 +11,10 @@ use crate::epoch::Kind;
 /// What the actions card is drawn from.
 #[derive(Clone, Debug)]
 pub struct ActionsInput<'a> {
+    /// For a locked wallet, whether a payment is available, or the reason it is off.
+    pub locked_send: Option<Result<(), String>>,
+    /// No deposit can ever become spendable according to this wallet's paths.
+    pub never_opens: bool,
     /// `<R>`.
     pub refuge: &'a str,
     /// Epoch e of the wallet.
@@ -29,6 +33,16 @@ pub struct ActionsInput<'a> {
     pub independent_path_open: bool,
     /// The epoch's kind; `None` when d(k) is refused.
     pub kind: Option<Kind>,
+    /// Watched deposit epoch within the recovery horizon.
+    pub suggested: Option<u64>,
+    /// Whether this wallet is a receive choice.
+    pub receive_listed: bool,
+    /// Classification specifically for Receive.
+    pub receive_kind: Option<Kind>,
+    /// Explicit consent for this wallet and its current kind.
+    pub receive_ack: bool,
+    /// The last read found a deadline requiring fresh consent.
+    pub needs_tick_read: bool,
     /// Whether the kept export lists wallet (k, t), t Move forward's target (SP-11).
     pub target_listed: bool,
     /// Whether t lies within what mr hands out but the kept export does not list it yet (W-A2-3).
@@ -46,9 +60,9 @@ pub struct Control {
     pub enabled: bool,
     /// Its line when on, its reason when off (beside it); empty for Receive and Send when on.
     pub line: String,
-    /// Receive's T-WS-16 button T-WS-17: the deposit epoch it opens.
+    /// T-WS-17 opens the suggested wallet, when watched.
     pub open_epoch: Option<(String, u64)>,
-    /// T-WS-18, under T-WS-16.
+    /// T-RS-09 for a wallet later than the suggestion.
     pub note: Option<String>,
 }
 
@@ -79,6 +93,8 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         .is_some_and(|r| r.parts.iter().any(|p| p.text.ends_with(" any time")));
     let send_off: Option<String> = if !input.confirmed_coins {
         Some(texts::NO_CONFIRMED_COINS.to_owned())
+    } else if let Some(status) = &input.locked_send {
+        status.as_ref().err().cloned()
     } else if !any_time {
         Some(input.no_any_time_text.to_owned())
     } else {
@@ -109,21 +125,35 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off("Receive", t.clone())
     } else if refused {
         off("Receive", unknown.clone())
-    } else if d_epoch.is_none() {
-        off("Receive", none_text.clone())
-    } else if d_epoch != Some(input.e) {
-        let d = d_epoch.unwrap_or(0);
-        let mut c = off(
+    } else if input.never_opens {
+        off("Receive", texts::LW_11.into())
+    } else if !input.receive_listed {
+        off("Receive", refugium_words::wallet::too_far_ahead(&e))
+    } else if input.receive_kind.is_none() {
+        off("Receive", unknown.clone())
+    } else if input
+        .receive_kind
+        .is_some_and(crate::balance::choice::needs_tick)
+        && !input.receive_ack
+    {
+        off(
             "Receive",
-            texts::not_deposit_epoch(input.refuge, &epoch_title(d)),
-        );
-        c.open_epoch = Some((texts::open_deposit_epoch(&epoch_title(d)), d));
-        c.note = Some(texts::ONE_EPOCH_AT_A_TIME.to_owned());
-        c
+            if input.needs_tick_read {
+                refugium_words::wallet::receive_kind_changed(&e)
+            } else {
+                refugium_words::wallet::RECEIVE_NEEDS_TICK.into()
+            },
+        )
     } else {
         on("Receive", String::new())
     };
-    receive.label = "Receive".to_owned();
+    if let Some(d) = input.suggested.filter(|d| *d != input.e) {
+        let title = epoch_title(d);
+        receive.open_epoch = Some((texts::open_deposit_epoch(&title), d));
+        if input.receive_kind == Some(Kind::Later) {
+            receive.note = Some(refugium_words::wallet::later_than_suggested(&e, title));
+        }
+    }
 
     // Send.
     let send = match (&panel_text, &send_off) {
@@ -137,6 +167,16 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off(refugium_words::wallet::MOVE_FORWARD_2, t.clone())
     } else if refused {
         off(refugium_words::wallet::MOVE_FORWARD_3, unknown.clone())
+    } else if input.locked_send.is_some() {
+        off(
+            refugium_words::wallet::MOVE_FORWARD_3,
+            if input.confirmed_coins {
+                texts::LW_03
+            } else {
+                texts::NO_CONFIRMED_COINS
+            }
+            .into(),
+        )
     } else if d_epoch.is_none() {
         off(refugium_words::wallet::MOVE_FORWARD_4, none_text.clone())
     } else if let Some(r) = &send_off {
@@ -194,6 +234,16 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off("Refresh the wait", t.clone())
     } else if refused {
         off("Refresh the wait", unknown.clone())
+    } else if input.locked_send.is_some() {
+        off(
+            "Refresh the wait",
+            if input.confirmed_coins {
+                texts::LW_03
+            } else {
+                texts::NO_CONFIRMED_COINS
+            }
+            .into(),
+        )
     } else if let Some(r) = &send_off {
         off("Refresh the wait", r.clone())
     } else if !wait {

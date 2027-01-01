@@ -341,8 +341,7 @@ fn signing_devices_can_be_reached_again_after_skip() {
     }
 }
 
-/// The wallet moves to its next epoch: Receive asks the walk about epoch 1. The note says what
-/// happened (it does not say that no device was ever registered).
+/// Receive asks about another wallet without moving the walk from its registered epoch.
 #[test]
 fn the_limit_names_the_move_to_the_next_epoch() {
     let mut w = two_seed_walk();
@@ -352,7 +351,15 @@ fn the_limit_names_the_move_to_the_next_epoch() {
     }
     assert!(w.limit_note(0, 0).is_none(), "lifted in its own epoch");
     let note = w.limit_note(0, 1).expect("not registered for epoch 1 yet");
-    assert_eq!(note.condition, RcvCondition::Epoch, "{}", note.text);
+    assert_eq!(note.condition, RcvCondition::OtherWallet, "{}", note.text);
+    assert!(
+        note.text.contains(&format!(
+            "Origin of {}, not with Epoch I",
+            w.input().refuges[0].name
+        )),
+        "{}",
+        note.text
+    );
     assert_eq!(w.input().refuges[0].epoch, 0, "asking moves nothing");
 }
 

@@ -602,6 +602,7 @@ impl ActionModel {
         }
         for m in h {
             coins.push(Coin {
+                before: None,
                 sats: m.sats,
                 confirmations: m.confirmations + later,
                 block_time: None,
@@ -1178,6 +1179,8 @@ impl ActionModel {
         };
         let cont = if let Some(line) = node.job_line() {
             Gate::off(line)
+        } else if crate::wallet::locked::Locked::read(&f.m_descriptor, &f.m_label).is_some() {
+            Gate::off(refugium_words::wallet::LW_57)
         } else if let Some(reason) = vm::source_refusal(&f.v_descriptor, &f.v_label) {
             Gate::off(reason)
         } else if !sentence_ok {

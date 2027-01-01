@@ -26,6 +26,7 @@ fn multi_read(
                 h_text.push(ch);
             }
             wallets.push(GridWallet {
+descriptor:String::new(),
                 k,
                 e,
                 s: 0,
@@ -36,6 +37,7 @@ fn multi_read(
                     .iter()
                     .filter(|f| f.0 == k && f.1 == e)
                     .map(|f| GridCoin {
+before:None,
                         sats: f.2,
                         confirmations: 10,
                         txid: format!("{:064x}", k * 10 + e as usize),

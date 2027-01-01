@@ -1431,6 +1431,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
     use refugium_view::epoch::EpochValues;
     let tip = 1_302_560_u64;
     let wallet = |s: usize, sats: u64| GridWallet {
+        descriptor: String::new(),
         k: 0,
         e: 0,
         s,
@@ -1438,6 +1439,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
             "member (0, {s}) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from height 1,322,560 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 01020300)"
         ),
         coins: vec![GridCoin {
+            before: None,
             sats,
             confirmations: 10,
             txid: format!("{s:064x}"),
@@ -1565,6 +1567,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
     };
     let wallets = (0..6_u64)
         .map(|e| GridWallet {
+descriptor:String::new(),
             k: 0,
             e,
             s: 0,
@@ -1574,6 +1577,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
             ),
             coins: if funded.contains(&e) {
                 vec![GridCoin {
+before:None,
                     sats: 10_000,
                     confirmations: 10,
                     txid: format!("{e:064x}"),
@@ -1631,6 +1635,7 @@ fn grid_more_marker_looks() {
     for (kind, empty, want, what) in [
         (1, true, 1, "all empty: the Empty look"),
         (5, false, 5, "one Funded: the Funded look"),
+        (6, false, 5, "Open now ranks as Funded"),
         (3, false, 3, "Move soon: the amber outline"),
         (4, false, 4, "Refresh soon: the amber outline"),
         (2, false, 2, "Open to heir: solid amber"),
@@ -2075,6 +2080,7 @@ fn multi_read(
                 h_text.push(ch);
             }
             wallets.push(GridWallet {
+descriptor:String::new(),
                 k,
                 e,
                 s: 0,
@@ -2085,6 +2091,7 @@ fn multi_read(
                     .iter()
                     .filter(|f| f.0 == k && f.1 == e)
                     .map(|f| GridCoin {
+before:None,
                         sats: f.2,
                         confirmations: 10,
                         txid: format!("{:064x}", k * 10 + e as usize),
@@ -2718,6 +2725,7 @@ fn banner_read(main: bool, variant: bool) -> refugium_view::dashboard::grid::Gri
     use refugium_view::dashboard::grid::GridCoin;
     let mut read = multi_read(&["Alpha", "Beta"], &[]);
     let coin = |n: usize, sats: u64| GridCoin {
+        before: None,
         sats,
         confirmations: 10,
         txid: format!("{:064x}", 100 + n),
@@ -2980,9 +2988,10 @@ fn grp_key_lines() {
     three(&app);
     let g = app.global::<GridBridge>();
     let key: Vec<String> = g.get_key().iter().map(|s| s.to_string()).collect();
+    assert_eq!(key[3], "somebody can spend now");
     assert_eq!(key[0], "your heirs can spend now");
-    assert_eq!(key[4], "Date refuge: each wallet opens on its own date");
-    assert!(key[14].starts_with("Ticks are 52,560 blocks apart"));
+    assert_eq!(key[5], "Date refuge: each wallet opens on its own date");
+    assert!(key[15].starts_with("Ticks are 52,560 blocks apart"));
     let tags: Vec<String> = g.get_key_tags().iter().map(|s| s.to_string()).collect();
     assert_eq!(
         tags,
@@ -2991,22 +3000,23 @@ fn grp_key_lines() {
             "Move soon",
             "Refresh soon",
             "Funded",
+            "Open now",
             "Empty"
         ]
     );
     let t = texts(&app);
-    for line in [&key[0], &key[4], &key[7], &key[10], &key[11]] {
+    for line in [&key[0], &key[5], &key[8], &key[11], &key[12]] {
         assert!(t.contains(line), "the key line {line:?}");
     }
     assert!(
-        !t.contains(&key[12]),
+        !t.contains(&key[13]),
         "the stack line only when a drawn cell carries marks"
     );
     assert!(
-        !t.contains(&key[13]),
+        !t.contains(&key[14]),
         "the scroll hint only while the track is wider than the panel"
     );
-    let ys: Vec<f32> = [&key[0], &key[4], &key[7], &key[10], &key[11], &key[14]]
+    let ys: Vec<f32> = [&key[0], &key[5], &key[8], &key[11], &key[12], &key[15]]
         .iter()
         .map(|l| {
             text_items(app.window())
@@ -3038,7 +3048,7 @@ fn grp_key_lines() {
     pump_until(&app, "one refuge", |_| true);
     let t = texts(&app);
     assert!(
-        !t.contains(&key[10]) && !t.contains(&key[11]),
+        !t.contains(&key[11]) && !t.contains(&key[12]),
         "neither with K = 1"
     );
 }
@@ -3055,7 +3065,7 @@ fn grid_tick_every_52560_blocks() {
         assert!((w[1].x - w[0].x - g.get_tau()).abs() < 0.01, "tau apart");
     }
     assert!(
-        g.get_key().row_data(14).unwrap().contains("52,560 blocks"),
+        g.get_key().row_data(15).unwrap().contains("52,560 blocks"),
         "T-GR-94"
     );
 }
@@ -3105,7 +3115,7 @@ fn grid_variant_explainer_cites_boards() {
         "the card's T-GR-98 carries the comment"
     );
     assert!(
-        near(GRID_SRC, "GridBridge.key[12]"),
+        near(GRID_SRC, "GridBridge.key[13]"),
         "the key's T-GR-86 line carries the comment"
     );
     // The sources are public: the comment names the boards, not the canvas.

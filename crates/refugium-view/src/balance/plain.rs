@@ -14,7 +14,7 @@ pub const ANY_TIME: &str = "any time";
 /// `"@3"` -> 1 key; `"@0, @1"` -> 2 of 2; `"2 of @0, @1, @2"` -> 2 of 3;
 /// `"no key"` -> 0. Any other form (a mandatory key plus a group, "one of
 /// ... or ...") -> `None`.
-fn keys_of(keys: &str) -> Option<(usize, usize)> {
+pub(crate) fn keys_of(keys: &str) -> Option<(usize, usize)> {
     let seats = |t: &str| -> Option<usize> {
         let v: Vec<&str> = t.split(", ").collect();
         v.iter()

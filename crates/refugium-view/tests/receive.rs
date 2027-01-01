@@ -1020,7 +1020,7 @@ fn receive_first_epoch_asked_at_the_reads_tip() {
 #[test]
 fn receive_epoch_moved_not_deposit_epoch() {
     // The tip moved past epoch 0's deadline since the Balance read: mr's first receivable epoch is
-    // now 1. No address search, no `api::address` call (so no hand-out refusal); T-WS-16 instead.
+    // now 1. No address search, no `api::address` call (so no hand-out refusal); T-RS-13 instead.
     let (mut b, m, mut node, sc) = amounts_a();
     let n = sc.events().len();
     script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
@@ -1035,20 +1035,16 @@ fn receive_epoch_moved_not_deposit_epoch() {
     );
     let refuge = refuge0(&m, &node);
     let r = view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::not_deposit_epoch(
-            &refuge, "Epoch I"
-        )]
-    );
+    assert_eq!(r.state, ReceiveState::NeedsTick);
+    assert!(r.lines.is_empty());
+
     assert_eq!((r.address, r.shown, r.index), (None, None, None));
     assert!(r.amber_block.is_empty());
     assert_eq!(r.wallet, Some((0, 0)));
     assert_eq!(node.running(), None, "the job ended");
 
     // A following Balance read (the same answer) brings the wallet screen to d(0) = 1: Receive off
-    // on wallet (0, 0) with the same text, opening epoch 1.
+    // on wallet (0, 0) until the holder ticks, with no unwatched shortcut.
     sc.clear();
     script_read_a(&sc);
     let mut core = sc.clone();
@@ -1056,8 +1052,8 @@ fn receive_epoch_moved_not_deposit_epoch() {
     let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
     let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
     assert!(!rc.enabled);
-    assert_eq!(rc.line, r.lines[0]);
-    assert_eq!(rc.open_epoch.as_ref().map(|o| o.1), Some(1));
+    assert_eq!(rc.line, refugium_words::wallet::RECEIVE_NEEDS_TICK);
+    assert!(rc.open_epoch.is_none());
 }
 
 #[test]
@@ -1069,13 +1065,9 @@ fn receive_epoch_moved_none_receivable() {
     receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
     assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
     assert_eq!(methods_from(&sc, n), [Method::GetBlockchainInfo]);
-    let refuge = refuge0(&m, &node);
     let r = view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
-    assert_eq!(
-        r.lines,
-        [refugium_view::wallet::texts::none_receivable(&refuge)]
-    );
+    assert_eq!(r.state, ReceiveState::NeedsTick);
+    assert!(r.lines.is_empty());
     assert_eq!((r.address, r.shown), (None, None));
 }
 
@@ -1091,7 +1083,7 @@ fn receive_first_epoch_refused_shows_mr_line() {
     assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
     let refuge = refuge0(&m, &node);
     let r = view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(r.state, ReceiveState::DepositRefused);
     assert_eq!(
         r.lines,
         [refugium_view::wallet::texts::d_unknown(&refuge), line]
@@ -1160,20 +1152,17 @@ fn receive_epoch_moved_card_follows_at_once() {
         "the held d, o and tip are the Receive read's"
     );
     let r = view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(r.state, ReceiveState::NeedsTick);
     // No Recheck balance read: the card already agrees with the panel.
     let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
     let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
     assert!(!rc.enabled, "Receive off for the old epoch");
-    assert_eq!(rc.line, r.lines[0]);
     assert_eq!(
-        rc.open_epoch,
-        Some((
-            refugium_view::wallet::texts::open_deposit_epoch("Epoch I"),
-            1
-        )),
-        "T-WS-17 Open Epoch I"
+        rc.line,
+        refugium_words::wallet::receive_kind_changed("Origin")
     );
+    assert!(rc.open_epoch.is_none());
+    assert!(r.lines.is_empty());
 }
 
 #[test]
@@ -1243,23 +1232,27 @@ fn receive_epoch_moved_refusals_hold_one_tip() {
             "{case}"
         );
         let r = view(&b, &m, &node);
-        assert_eq!(r.state, ReceiveState::NotDepositEpoch, "{case}");
-        let texts = refugium_view::wallet::texts::not_deposit_epoch(&refuge, "Epoch I");
-        let want = match &d {
-            FirstEpoch::Epoch(_) => vec![texts],
-            FirstEpoch::None => vec![refugium_view::wallet::texts::none_receivable(&refuge)],
-            FirstEpoch::Refused(l) => {
-                vec![refugium_view::wallet::texts::d_unknown(&refuge), l.clone()]
-            }
-        };
-        assert_eq!(r.lines, want, "{case}: the panel's texts as before");
+        if let FirstEpoch::Refused(l) = &d {
+            assert_eq!(r.state, ReceiveState::DepositRefused);
+            assert_eq!(
+                r.lines,
+                [refugium_view::wallet::texts::d_unknown(&refuge), l.clone()]
+            );
+        } else {
+            assert_eq!(r.state, ReceiveState::NeedsTick);
+            assert!(r.lines.is_empty());
+        }
         let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
         let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
         assert!(!rc.enabled, "{case}: Receive off");
-        assert_eq!(
-            rc.line, r.lines[0],
-            "{case}: the card's line is the panel's"
-        );
+        if matches!(d, FirstEpoch::Refused(_)) {
+            assert_eq!(rc.line, r.lines[0]);
+        } else {
+            assert_eq!(
+                rc.line,
+                refugium_words::wallet::receive_kind_changed("Origin")
+            );
+        }
         if let FirstEpoch::Refused(l) = &d {
             assert_eq!(b.wallet_refusal(&m, &node, 0).as_ref(), Some(l), "{case}");
         }
@@ -1502,7 +1495,7 @@ fn receive_limit_checks_the_wallet_epoch() {
         "lifted at its own epoch"
     );
     let n = receive_limit(&body, &card, 0, 1).expect("another epoch is registered on its own");
-    assert_eq!(n.condition, RcvCondition::Epoch);
+    assert_eq!(n.condition, RcvCondition::OtherWallet);
 }
 
 /// Review (b): an item that holds walk records but whose card or draft record is missing or
@@ -1553,4 +1546,119 @@ fn receive_limit_legacy_note_kept() {
         .is_none(),
         "an item with no walk at all is one made before the walk existed"
     );
+}
+
+fn count_device(w: &mut refugium_view::create::walk::Walk, letter: char) {
+    assert!(w.answer_fp(letter, true).is_none());
+    assert!(w.answer_addr(letter, 0, true).is_some());
+}
+fn lifted_at(epoch: u64) -> refugium_view::create::walk::Walk {
+    let mut w = two_seed_walk();
+    w.set_epoch(0, epoch);
+    w.set_first_address(0, "tb1qexample");
+    count_device(&mut w, 'A');
+    count_device(&mut w, 'B');
+    w
+}
+#[test]
+fn rc_limit_not_lifted() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut w = two_seed_walk();
+    let n = w.limit_note(0, 1).unwrap();
+    assert_eq!(n.condition, RcvCondition::None);
+    assert!(n.text.contains("Savings"));
+    count_device(&mut w, 'A');
+    let n = w.limit_note(0, 1).unwrap();
+    assert_eq!(n.condition, RcvCondition::Part);
+    assert!(n.text.contains('B'), "{}", n.text);
+}
+#[test]
+fn rc_limit_other_wallet() {
+    use refugium_view::create::walk::RcvCondition;
+    let w = lifted_at(0);
+    let n = w.limit_note(0, 1).unwrap();
+    assert_eq!(n.condition, RcvCondition::OtherWallet);
+    assert!(
+        n.text.contains("Origin of Savings, not with Epoch I"),
+        "{}",
+        n.text
+    );
+    assert!(n.skip_note.is_none() && n.unchecked_note.is_none());
+    assert!(w.limit_note(0, 0).is_none());
+}
+#[test]
+fn rc_limit_old_counts_survive_a_move() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut w = lifted_at(0);
+    w.set_epoch(0, 1);
+    assert!(w.limit_note(0, 0).is_none());
+    assert_eq!(w.limit_note(0, 1).unwrap().condition, RcvCondition::Epoch);
+    assert_eq!(w.limit_note(0, 2).unwrap().condition, RcvCondition::None);
+    assert!(
+        w.limit_note(0, 2)
+            .unwrap()
+            .text
+            .contains("checked with an earlier wallet of Savings")
+    );
+}
+#[test]
+fn rc_limit_two_epochs_counted() {
+    use refugium_view::create::walk::{RcvCondition, Walk};
+    // A device stores its last comparison per refuge. Separate signing paths
+    // let the walk retain real comparisons for both epochs at the same time.
+    let mut input = two_seed_walk().input().clone();
+    input.refuges[0].paths[0].quorum =
+        mr_codec::paths::Quorum::Sets(vec![[0u8].into(), [1u8].into()]);
+    let mut w = Walk::new(input);
+    count_device(&mut w, 'A');
+    w.set_epoch(0, 1);
+    w.set_first_address(0, "tb1qsecond");
+    count_device(&mut w, 'B');
+    assert!(w.limit_note(0, 0).is_none());
+    assert!(w.limit_note(0, 1).is_none());
+    assert_eq!(
+        w.limit_note(0, 2).unwrap().condition,
+        RcvCondition::OtherWallet
+    );
+}
+fn pair_limit(
+    second: &refugium_view::create::walk::Walk,
+    reverse: bool,
+) -> Option<refugium_view::create::walk::ReceiveNote> {
+    use refugium_view::saveload::format::{KIND_WALK_INPUT, KIND_WALK_RECORD};
+    let card = vec!["mr1qcard".to_owned()];
+    let item = |w: &refugium_view::create::walk::Walk| {
+        saved_item(
+            &card,
+            &[
+                (KIND_WALK_INPUT, w.input().to_bytes()),
+                (KIND_WALK_RECORD, w.record().to_bytes()),
+            ],
+        )
+    };
+    let mut body = item(&lifted_at(0));
+    body.items.extend(item(second).items);
+    body.items[1].id = [8; 16];
+    if reverse {
+        body.items.reverse();
+    }
+    refugium_view::balance::receive_limit(&body, &card, 0, 1)
+}
+#[test]
+fn rc_limit_two_items() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut w = two_seed_walk();
+    count_device(&mut w, 'A');
+    for reverse in [false, true] {
+        assert_eq!(
+            pair_limit(&w, reverse).unwrap().condition,
+            RcvCondition::Part
+        );
+    }
+}
+#[test]
+fn rc_limit_two_items_same_epoch() {
+    for reverse in [false, true] {
+        assert!(pair_limit(&lifted_at(1), reverse).is_none());
+    }
 }

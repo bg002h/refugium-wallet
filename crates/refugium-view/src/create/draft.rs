@@ -437,6 +437,7 @@ impl CreateModel {
             dates_answered,
             // Written by its refuges' ids: what each was set for is the draft's own Shape.
             needs_ticked: _,
+            locked_ticks: _,
         } = self;
         let mut v = json!({
             "schema": SCHEMA,

@@ -23,7 +23,22 @@ use crate::saveload::format::Record;
 /// The counted coins of the last read: one entry for each wallet of the card, each coin
 /// (satoshis, confirmations). `None`: that wallet was not read. An empty list is a wallet that was
 /// read and holds no coin; a list of another length says nothing about any wallet.
-pub type Held = Vec<Option<Vec<(u64, u64)>>>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Held {
+    /// Amounts and confirmations by refuge.
+    pub amounts: Vec<Option<Vec<(u64, u64)>>>,
+    members: Vec<crate::dashboard::grid::GridWallet>,
+}
+impl From<Vec<Option<Vec<(u64, u64)>>>> for Held {
+    fn from(amounts: Vec<Option<Vec<(u64, u64)>>>) -> Self {
+        Self {
+            amounts,
+            members: vec![],
+        }
+    }
+}
+use crate::wallet::locked::{CoinAt, Locked, Opens};
+mod locked;
 
 /// What the last look at the node gave [The coins are in new wallets].
 #[derive(Clone, Copy, Debug)]
@@ -400,13 +415,13 @@ fn blocks(
     tip: Option<Tip>,
 ) -> Vec<String> {
     let synced = tip.is_some();
-    let coins = coins.filter(|c| synced && c.len() == seen.wallets.len());
+    let coins = coins.filter(|c| synced && c.amounts.len() == seen.wallets.len());
     let mut lines: Vec<(Rank, String, Vec<String>)> = Vec::new();
     for (k, wallet) in seen.wallets.iter().enumerate() {
         if wallet.ways.iter().all(|w| w.spend.seats.is_disjoint(held)) {
             continue;
         }
-        let own_coins = coins.and_then(|c| c.get(k)?.as_deref());
+        let own_coins = coins.and_then(|c| c.amounts.get(k)?.as_deref());
         let alone: Vec<&Way> = wallet.ways.iter().filter(|w| w.spend.alone(held)).collect();
         let (rank, line) = match alone.iter().min_by_key(|w| urgency(w)) {
             Some(first) => match urgency(first) {
@@ -434,6 +449,11 @@ fn blocks(
                 Ok(line) => ((Urgency::Never, 0, 0), line),
                 Err(()) => ((Urgency::Unknown, 0, 0), words::DANGER_UNKNOWN.to_owned()),
             },
+        };
+        let line = if wallet.locked() && rank.0 != Urgency::Unknown {
+            locked::message(line, own_coins, locked::opening(coins, k, tip))
+        } else {
+            line
         };
         // A line that names an amount is that wallet's own, whatever the amount.
         let own = line.contains(crate::balance::amount::unit());
@@ -478,8 +498,9 @@ pub fn held_of(model: &KitsModel, read: &GridRead) -> Option<Held> {
     if read.set_id != model.record().set {
         return None;
     }
-    Some(
-        (0..model.read.wallets.len())
+    Some(Held {
+        members: read.wallets.clone(),
+        amounts: (0..model.read.wallets.len())
             .map(|k| {
                 let mut members = read.wallets.iter().filter(|w| w.k == k).peekable();
                 members.peek()?;
@@ -490,7 +511,7 @@ pub fn held_of(model: &KitsModel, read: &GridRead) -> Option<Held> {
                 )
             })
             .collect(),
-    )
+    })
 }
 
 /// The coins the danger lines' amounts come from: [`held_of`] a complete read. Any other read
@@ -585,7 +606,13 @@ pub fn page_lines(
     let brought = all_brought(model, &me, &at);
     match gone {
         Some(GoneHow::Destroyed) => match &brought {
-            Some(kp_73) => out.push(kp_73.clone()),
+            Some(kp_73) => out.push(locked::append(
+                kp_73.clone(),
+                model,
+                &me.seats(),
+                coins,
+                node.tip,
+            )),
             None if copied => out.push(words::KP_74.to_owned()),
             None => return vec![words::KP_71.to_owned()],
         },
@@ -609,6 +636,17 @@ pub fn somebody_else(
     i: usize,
     other: usize,
     node: &NodeView,
+) -> Option<Vec<String>> {
+    somebody_else_at(records, model, i, other, node, None)
+}
+/// KP-77 uses only the read already in hand when the question was answered.
+pub fn somebody_else_at(
+    records: &[Record],
+    model: &KitsModel,
+    i: usize,
+    other: usize,
+    node: &NodeView,
+    coins: Option<&Held>,
 ) -> Option<Vec<String>> {
     let (me, _) = page::one_name(model.people(), i)?;
     let (them, _) = page::one_name(model.people(), other)?;
@@ -653,14 +691,27 @@ pub fn somebody_else(
             &can,
         );
     let line = if now { words::act_today(line) } else { line };
-    Some(vec![line, kp_75(model)])
+    Some(vec![
+        locked::append(line, model, &held, coins, node.tip),
+        kp_75(model),
+    ])
 }
 
 /// The text of a refused [Make a new kit]: KP-73 or KP-74.
 pub fn refused_new_kit(model: &KitsModel, i: usize, seed_only_with_them: bool) -> Option<String> {
+    refused_new_kit_at(model, i, seed_only_with_them, None, None)
+}
+/// A replacement kit cannot be made. Include the opening of each affected refuge, if known.
+pub fn refused_new_kit_at(
+    model: &KitsModel,
+    i: usize,
+    seed_only_with_them: bool,
+    coins: Option<&Held>,
+    tip: Option<Tip>,
+) -> Option<String> {
     let (me, at) = page::one_name(model.people(), i)?;
     if seed_only_with_them {
-        all_brought(model, &me, &at)
+        all_brought(model, &me, &at).map(|s| locked::append(s, model, &me.seats(), coins, tip))
     } else {
         Some(words::KP_74.to_owned())
     }
@@ -699,11 +750,11 @@ pub fn still_held(
     else {
         return failed();
     };
-    if node.tip.is_none() || coins.len() != titles.len() {
+    if node.tip.is_none() || coins.amounts.len() != titles.len() {
         return failed();
     }
     let mut lines = Vec::new();
-    for (title, wallet) in titles.iter().zip(coins) {
+    for (title, wallet) in titles.iter().zip(&coins.amounts) {
         let Some(wallet) = wallet else {
             // An incomplete read is refused below in any case; the wallets with coins are said.
             if rest.is_some() {

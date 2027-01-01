@@ -202,6 +202,8 @@ pub enum RcvCondition {
     Epoch,
     /// OP-RCV-NONE: no seed is counted for the refuge at its epoch.
     None,
+    /// A different wallet was checked on the signing devices.
+    OtherWallet,
     /// OP-RCV-PART: some seeds are counted, not enough to spend.
     Part,
 }
@@ -226,6 +228,21 @@ fn none_text(name: &str) -> String {
 }
 
 impl ReceiveNote {
+    /// Keep index zero until the holder compares the chosen wallet's address.
+    pub fn other_wallet(name: &str, walk_epoch: u64, epoch: u64) -> Self {
+        use crate::dashboard::format::epoch_title;
+        Self {
+            condition: RcvCondition::OtherWallet,
+            text: refugium_words::create::only_the_first_address_other_wallet(
+                name,
+                epoch_title(walk_epoch),
+                epoch_title(epoch),
+            ),
+            skip_note: None,
+            unchecked_note: None,
+        }
+    }
+
     /// What Receive shows when the walk that limits it cannot be read (fail closed): index 0
     /// only and OP-RCV-NONE, with "this refuge" in place of a name the walk would have given.
     #[must_use]
@@ -1209,14 +1226,24 @@ impl Walk {
     /// closed), `None` once the limit lifts.
     #[must_use]
     pub fn limit_note(&self, refuge: usize, epoch: u64) -> Option<ReceiveNote> {
-        if refuge >= self.input.refuges.len() {
+        let Some(r) = self.input.refuges.get(refuge) else {
             return Some(ReceiveNote::closed());
+        };
+        if r.epoch == epoch {
+            return self.receive_note(refuge);
         }
-        // Another epoch is judged as that epoch's own: the devices registered in it count, those
-        // of this one do not. Asking moves nothing.
+        // A stored quorum for this exact wallet is still proof after the walk moves.
         let mut at = self.clone();
         at.set_epoch(refuge, epoch);
-        at.receive_note(refuge)
+        if at.limit_lifted(refuge) {
+            return None;
+        }
+        // Otherwise preserve every unmet requirement of the walk. Only the
+        // message about moving to its current epoch is specific to that wallet.
+        Some(
+            self.receive_note_for(refuge, false)
+                .unwrap_or_else(|| ReceiveNote::other_wallet(&r.name, r.epoch, epoch)),
+        )
     }
 
     /// The first epoch that still hands out an address is a later one than the walk's: the refuge
@@ -1258,6 +1285,9 @@ impl Walk {
     /// When more than one condition holds, the first of OP-RCV-HOT, OP-RCV-EPOCH, OP-RCV-NONE
     /// and OP-RCV-PART is shown.
     pub fn receive_note(&self, refuge: usize) -> Option<ReceiveNote> {
+        self.receive_note_for(refuge, true)
+    }
+    fn receive_note_for(&self, refuge: usize, current: bool) -> Option<ReceiveNote> {
         let r = self.input.refuges.get(refuge)?;
         if self.limit_lifted(refuge) {
             return None;
@@ -1278,13 +1308,18 @@ impl Walk {
         });
         let (condition, text) = if let Some(t) = self.receive_hot_text(refuge) {
             (RcvCondition::Hot, t)
-        } else if earlier {
+        } else if current && earlier {
             (
                 RcvCondition::Epoch,
                 refugium_words::create::moved_to_new_addresses_a_new(name),
             )
         } else if counted.is_empty() {
-            (RcvCondition::None, none_text(name))
+            let text = if earlier {
+                refugium_words::create::only_the_first_address_earlier_wallet(name)
+            } else {
+                none_text(name)
+            };
+            (RcvCondition::None, text)
         } else {
             let needed = self.needed(refuge, false);
             (
@@ -1368,7 +1403,9 @@ impl Walk {
     /// The Test receive and spend screen.
     pub fn test_screen(&self) -> TestScreen {
         let title = refugium_words::create::TEST_RECEIVE_AND_SPEND.to_owned();
-        let lifted = (0..self.input.refuges.len()).find(|k| self.limit_lifted(*k));
+        let lifted = (0..self.input.refuges.len())
+            .filter(|k| self.limit_lifted(*k))
+            .min_by_key(|&k| self.input.refuges[k].paths.iter().all(|p| p.locked));
         let Some(k) = lifted else {
             return TestScreen {
                 title,
@@ -1383,8 +1420,13 @@ impl Walk {
                 buttons: strings(&["Connect your node", "Skip"]),
             };
         }
-        let mut text =
-            refugium_words::create::send_a_small_amount_to_s(&self.input.refuges[k].name);
+        let refuge = &self.input.refuges[k];
+        let locked = refuge.paths.iter().all(|p| p.locked);
+        let mut text = if locked {
+            refugium_words::create::LW_24.replace("{refuge}", &refuge.name)
+        } else {
+            refugium_words::create::send_a_small_amount_to_s(&refuge.name)
+        };
         if self.input.network != "main" {
             text.push_str(&refugium_words::create::on_get_test_coins_from_a(
                 &self.input.network,
@@ -1393,7 +1435,11 @@ impl Walk {
         TestScreen {
             title,
             text,
-            buttons: strings(&["Open Receive", "Open Send", "Done", "Skip"]),
+            buttons: if locked {
+                strings(&["Open Receive", "Done", "Skip"])
+            } else {
+                strings(&["Open Receive", "Open Send", "Done", "Skip"])
+            },
         }
     }
 

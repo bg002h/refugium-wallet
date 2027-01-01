@@ -100,7 +100,7 @@ pub const FW_ITEMS: [&str; 13] = [
     "Settings. This computer's settings: Help while you learn, and rows for the Recovery manual and the glossary.",
     "Any cell opens its wallet. Click a cell to open that wallet: its balance, its wait or its date, and what you can do with it. Empty cells open too.",
     "Recheck balance. Reads this Refugium from your node again. The time of the last read is beside it.",
-    "Receive. Pick a refuge, and Refugium opens the wallet that takes deposits now, with its next address.",
+    "Receive. Pick a wallet, and Refugium opens it. If one is marked Suggested, it suits a deposit today.",
     "How Refugium works. The short tour of Refugium. The Recovery manual and the glossary open from it too.",
     "The path: where you are. All refuges, then the refuge, then the epoch. Click All refuges to go back to the dashboard, or the refuge's name to go back with its row picked out.",
     "Esc goes up one level. From an action to its wallet, from a wallet to the dashboard.",

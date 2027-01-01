@@ -2519,11 +2519,8 @@ pub fn path_date_nearer(phrase: impl std::fmt::Display) -> String {
         "You can choose a nearer one: {phrase}. Then open the wallet once a year and choose Move forward: it moves the coins and sets this date about a year later, with the same keys and backups. Each move costs a network fee. If you stop, the path opens for each coin at that coin's own date. Coins received later can have an earlier date than coins you moved: Receive shows it."
     )
 }
-pub fn nobody_can_move_its_coins(phrase: impl std::fmt::Display) -> String {
-    format!(
-        "Nobody can move the coins of this refuge for years: every spending path has a Not before, and the first opens {phrase}. That holds even if Bitcoin by then needs a new kind of address. To avoid it, add a spending path without Not before, or choose a nearer one."
-    )
-}
+/// Long-date reminder after Warning G.
+pub const LOCKED_FAR: &str = " That holds even if Bitcoin by then needs a new kind of address.";
 /// Warning F: the refuge's two people are both needed, always.
 pub fn every_way_to_spend_needs_both(
     a: impl std::fmt::Display,
@@ -2577,3 +2574,49 @@ pub fn use_blocks(n: impl std::fmt::Display) -> String {
 pub fn keep_blocks(n: impl std::fmt::Display) -> String {
     format!("Keep {n} blocks")
 }
+
+/// OP-RCV-NONE for another wallet than the walk's, with a device counted for an earlier one.
+pub fn only_the_first_address_earlier_wallet(name: impl std::fmt::Display) -> String {
+    format!(
+        "Only the first address is shown: the signing devices registered so far were checked with an earlier wallet of {name}, not with the one it uses now. Register them again under Signing devices."
+    )
+}
+
+/// T-RS-14.
+pub fn only_the_first_address_other_wallet(
+    name: impl std::fmt::Display,
+    w: impl std::fmt::Display,
+    e: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Only the first address is shown: your signing devices were checked with {w} of {name}, not with {e}. Save the policy on this screen, load it on the devices that can spend from this wallet, and compare this address with the one they show."
+    )
+}
+
+/// T-RS-15.
+pub const COMPARED_ON_THE_DEVICES: &str =
+    "I compared this address on those devices, and it is the same.";
+
+/// T-LW-20.
+pub const LW_20: &str = "Nobody can spend from this refuge at first, not even you. The first who can: {firsts}. Until then the coins stay where they are, and nobody can make that sooner. To be able to spend at any time, add a spending path with no wait and no Not before.";
+
+/// T-LW-21.
+pub const LW_21: &str = "I understand: at first nobody can spend from this refuge, not even I.";
+
+/// T-LW-22.
+pub const LW_22: &str = "Tick on {refuge}'s card that at first nobody can spend from it.";
+
+/// T-LW-23.
+pub const LW_23: &str = "{name} can spend from {refuge} alone once their spending path opens, even while you live. You can keep that from happening only if a path of yours opens first: then send the money to a new wallet before {name}'s path opens.";
+
+/// T-LW-24.
+pub const LW_24: &str = "Send a small amount to {refuge}'s first address from another wallet and look whether it arrives. Spending cannot be tested yet: at first nobody can spend from {refuge}, and the small amount stays locked too.";
+
+/// T-LW-25.
+pub const LW_25: &str = "You can choose a nearer one: {phrase}.";
+
+/// T-LW-26.
+pub const LW_26: &str = "To be able to spend at any time, press Edit on spending path {n} and set \"Wait after each deposit (blocks)\" to 0.";
+
+/// T-LW-68.
+pub const LW_68: &str = "A nearer date is {when}.";

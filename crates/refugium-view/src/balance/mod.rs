@@ -8,6 +8,7 @@
 //! elapsed-time display's clock value are given to it.
 
 pub mod amount;
+pub mod choice;
 pub mod plain;
 pub(crate) mod read;
 pub(crate) mod receive;
@@ -239,10 +240,10 @@ pub enum ReceiveState {
     NoMember00,
     /// The read ended by row R10 or R14: that row's text.
     ReadFailed,
-    /// Asked first at the read's own tip, mr's first receivable epoch of the refuge is not the
-    /// wallet's (FOLLOWUP `receive-refusal-printed-command-fails`): T-WS-16 (another epoch), the
-    /// none-receivable text, or T-WS-19 and mr's failure line; no `api::address` call was made.
-    NotDepositEpoch,
+    /// mr refused to identify the deposit epoch.
+    DepositRefused,
+    /// Receive requires fresh consent before any address lookup.
+    NeedsTick,
 }
 
 /// What Receive shows.
@@ -312,6 +313,7 @@ pub struct BalanceModel {
     /// the count it started at).
     reads: u64,
     recv: Option<RecvAt>,
+    receive_ack: Option<(usize, u64, crate::epoch::Kind)>,
     /// The wallet a Recheck balance press runs its Receive read for after the Balance read
     /// (SP-7); set while the two jobs are one press.
     chain: Option<(usize, u64)>,
@@ -529,6 +531,13 @@ impl BalanceModel {
             (read::Outcome::Unreadable(m), None) => Read::Failed(read::unreadable_text(m)),
             (read::Outcome::Ended, None) => return,
         };
+        if self.read.as_ref().is_none_or(|old| old.stamp != stamp) {
+            self.forget_receive();
+        }
+        if let Read::Counted(_, c) = &read {
+            Self::retain_ack(&mut self.receive_ack, &c.epochs);
+            self.drop_tick_result();
+        }
         self.reads += 1;
         self.read = Some(ReadAt { stamp, read });
     }
@@ -635,6 +644,12 @@ impl BalanceModel {
                 .map(Vec::as_slice)
                 .unwrap_or_default();
             wallets.push(GridWallet {
+                descriptor: kept
+                    .descriptors
+                    .iter()
+                    .find(|w| !w.change && w.label == *label)
+                    .map(|w| w.descriptor.clone())
+                    .unwrap_or_default(),
                 k,
                 e,
                 s,
@@ -645,6 +660,7 @@ impl BalanceModel {
                     .map(|(j, coin)| {
                         let (txid, vout) = outs.get(j).cloned().flatten().unwrap_or_default();
                         GridCoin {
+                            before: coin.before,
                             sats: coin.sats,
                             confirmations: coin.confirmations,
                             txid,
@@ -713,6 +729,7 @@ impl BalanceModel {
             if let Some(x) = c.epochs.o.get_mut(k) {
                 *x = o;
             }
+            Self::retain_ack(&mut self.receive_ack, &c.epochs);
         }
     }
 
@@ -743,6 +760,7 @@ impl BalanceModel {
             v.limit.get(k).copied().flatten(),
         );
         let mut screen = crate::wallet::wallet_screen(&crate::wallet::WalletInput {
+            descriptor: &desc.descriptor,
             refuge,
             e,
             label: &desc.label,
@@ -755,6 +773,12 @@ impl BalanceModel {
             move_target,
             date_passed: v.date_passed(k, e),
         });
+        if !screen.deposits.is_empty()
+            && crate::wallet::locked::Locked::read(&desc.descriptor, &desc.label).is_some()
+            && !choice::choosable(&kept.descriptors, v, k).contains(&e)
+        {
+            screen.deposits.clear();
+        }
         // The picture's state is the grid's own cell for the wallet (ring, tag, blocks left).
         let cell = self
             .grid_read(restore, node)
@@ -794,7 +818,8 @@ impl BalanceModel {
                 arc,
                 amber: tag.is_some_and(crate::dashboard::grid::Tag::warns),
                 tag,
-                plenty: tag == Some(Tag::Funded)
+                plenty: c.locked_hover.is_none()
+                    && tag == Some(Tag::Funded)
                     && !c.reading.as_ref().is_some_and(|r| r.others_open_now())
                     && match c.first {
                         Some(f) => f.l >= lead_blocks(),
@@ -833,6 +858,8 @@ impl BalanceModel {
         let Some(c) = self.latest_counted(restore, node) else {
             let panel = self.shown(restore, node, Duration::ZERO).lines.join("\n");
             return crate::wallet::actions(&crate::wallet::ActionsInput {
+                locked_send: None,
+                never_opens: false,
                 refuge,
                 e,
                 no_read: Some(&panel),
@@ -841,6 +868,11 @@ impl BalanceModel {
                 confirmed_coins: false,
                 independent_path_open: false,
                 d: &none,
+                suggested: None,
+                receive_listed: false,
+                receive_kind: None,
+                receive_ack: false,
+                needs_tick_read: false,
                 kind: None,
                 target_listed: false,
                 target_pending: false,
@@ -868,7 +900,21 @@ impl BalanceModel {
         let target_listed = move_target_listed(&kept.descriptors, k, e, d, limit);
         let target_pending = move_target_pending(&kept.descriptors, k, e, d, limit);
         let reading = crate::wallet::read_label(&desc.label);
+        let listed = choice::choosable(&kept.descriptors, v, k);
+        let receive_kind = v.o.get(k).and_then(|o| choice::receive_kind(e, d, o));
         crate::wallet::actions(&crate::wallet::ActionsInput {
+            locked_send: crate::wallet::locked::Locked::read(&desc.descriptor, &desc.label)
+                .map(|w| crate::send::locked::status(&w, coins, c)),
+            never_opens: crate::wallet::locked::never_opens(desc, v.blocks, v.mediantime),
+            suggested: choice::suggested(&listed, d),
+            receive_listed: listed.contains(&e),
+            receive_kind,
+            receive_ack: receive_kind.is_some_and(|kind| self.receive_ack == Some((k, e, kind))),
+            needs_tick_read: self.recv.as_ref().is_some_and(|r| {
+                r.wallet == (k, e)
+                    && Some(r.stamp) == restore.watch_stamp(node)
+                    && matches!(&r.recv, Recv::Outcome(receive::Outcome::NeedsTick { .. }))
+            }),
             refuge,
             e,
             no_read: None,
@@ -897,17 +943,14 @@ impl BalanceModel {
 
     /// What the dashboard header's Receive does (SP-9).
     ///
-    /// Off with the panel's text (SP-6) while no read with amounts exists; otherwise one picker row
-    /// per refuge in the grid's row order (the order of the stub grid's cells: funded rows, then
-    /// empty ones, a refuge at its first row). A Refugium with one refuge whose d(0) is an epoch
-    /// skips the picker (wallet (0, d(0)) with Receive pressed); a refuge whose d is none or
-    /// refused shows its row greyed.
+    /// Keep the first occurrence of each refuge, funded rows before empty rows.
     pub fn receive_entry(
         &self,
         restore: &RestoreModel,
         node: &Node,
+        expanded: &[usize],
     ) -> crate::wallet::ReceiveEntry {
-        use crate::wallet::{Picker, ReceiveEntry, picker, picker_row};
+        use crate::wallet::{ReceiveEntry, picker};
         let shown = self.shown(restore, node, Duration::ZERO);
         let (Some(c), Some(sums), Some(kept)) = (
             self.latest_counted(restore, node),
@@ -916,44 +959,23 @@ impl BalanceModel {
         ) else {
             return ReceiveEntry::Off(shown.lines.join("\n"));
         };
-        let v = &c.epochs;
-        let mut seen: Vec<usize> = Vec::new();
-        let mut rows = Vec::new();
-        for r in sums.rows.iter().chain(&sums.empty_rows) {
-            let Some((k, _)) = r.key else { continue };
-            if seen.contains(&k) {
-                continue;
-            }
-            seen.push(k);
-            let Some(d) = v.d.get(k) else { continue };
-            let label = match d {
-                FirstEpoch::Epoch(e) => crate::wallet::wallet_descriptor(&kept.descriptors, k, *e)
-                    .map(|w| w.label.as_str()),
-                _ => None,
-            };
-            rows.push(picker_row(&crate::wallet::PickerRowInput {
-                k,
-                refuge: &r.refuge,
-                d,
-                label,
-                roles_known: kept.roles_known,
-                blocks: v.blocks,
-                mediantime: v.mediantime,
-            }));
-        }
-        match rows.as_slice() {
-            [only] if only.enabled => ReceiveEntry::Open {
-                k: only.k,
-                e: only.e,
-                refuge: only.refuge.clone(),
-            },
-            _ => ReceiveEntry::Pick(Picker {
-                title: picker::TITLE.to_owned(),
-                lead: picker::LEAD.to_owned(),
-                rows,
-                cancel: picker::CANCEL.to_owned(),
-            }),
-        }
+        let mut seen = std::collections::BTreeSet::new();
+        let names: Vec<_> = sums
+            .rows
+            .iter()
+            .chain(&sums.empty_rows)
+            .filter_map(|r| {
+                let (k, _) = r.key?;
+                seen.insert(k).then_some((k, r.refuge.as_str()))
+            })
+            .collect();
+        picker::entry(
+            &names,
+            &kept.descriptors,
+            &c.epochs,
+            kept.roles_known,
+            expanded,
+        )
     }
 
     /// Open Balance: a read when Refresh is enabled; otherwise no call.
@@ -1024,9 +1046,12 @@ impl BalanceModel {
             ReceiveStart::Recheck => RECHECK_LABEL,
             ReceiveStart::ShowNext => SHOW_NEXT_LABEL,
         };
-        let held = self
-            .epoch_values(restore, node)
-            .and_then(|v| v.d.get(k).cloned());
+        let epochs = self.epoch_values(restore, node);
+        let held = epochs.and_then(|v| v.d.get(k).cloned());
+        let held_o = epochs.and_then(|v| v.o.get(k).cloned());
+        let ack = self
+            .receive_ack
+            .and_then(|(a, b, kind)| ((a, b) == (k, e) && epochs.is_some()).then_some(kind));
         let ticket = node
             .begin_job_as(JobKind::ReceiveRead, button)
             .map_err(|_| self.receive_gate(restore, node))?;
@@ -1040,6 +1065,8 @@ impl BalanceModel {
             name,
             refuge,
             held,
+            held_o,
+            ack,
             pinned: false,
         })
     }
@@ -1078,6 +1105,15 @@ impl BalanceModel {
             (receive::Outcome::Ended, None) => return,
             (o, None) => Recv::Outcome(o),
         };
+        if let Recv::Outcome(receive::Outcome::NeedsTick {
+            name: for_wallet,
+            kind,
+        }) = &recv
+        {
+            debug_assert_eq!(for_wallet, &name);
+            debug_assert!(choice::needs_tick(*kind));
+            self.receive_ack = None;
+        }
         self.recv = Some(RecvAt {
             stamp,
             recv,
@@ -1106,8 +1142,45 @@ impl BalanceModel {
         Ok(())
     }
 
+    fn drop_tick_result(&mut self) {
+        if self
+            .recv
+            .as_ref()
+            .is_some_and(|r| matches!(r.recv, Recv::Outcome(receive::Outcome::NeedsTick { .. })))
+        {
+            self.recv = None;
+        }
+    }
+
+    fn retain_ack(
+        ack: &mut Option<(usize, u64, crate::epoch::Kind)>,
+        v: &crate::epoch::EpochValues,
+    ) {
+        if let Some((k, e, kind)) = *ack
+            && v.d
+                .get(k)
+                .zip(v.o.get(k))
+                .and_then(|(d, o)| choice::receive_kind(e, d, o))
+                != Some(kind)
+        {
+            *ack = None;
+        }
+    }
+
+    /// Record or withdraw consent without discarding an address already checked.
+    pub fn set_receive_ack(&mut self, at: Option<(usize, u64, crate::epoch::Kind)>) {
+        self.drop_tick_result();
+        self.receive_ack = at.filter(|(_, _, kind)| choice::needs_tick(*kind));
+    }
+
+    /// Consent is scoped to the current visit and classification.
+    pub fn receive_ack(&self) -> Option<(usize, u64, crate::epoch::Kind)> {
+        self.receive_ack
+    }
+
     /// The holder left the screen the address shows on: it goes (SP-9).
     pub fn forget_receive(&mut self) {
+        self.receive_ack = None;
         self.recv = None;
         self.chain = None;
     }
@@ -1115,6 +1188,12 @@ impl BalanceModel {
     /// The wallet screen shown now (`None` on any other screen): a Receive result of another
     /// wallet, or of no wallet screen, goes (SP-9: until the holder leaves the screen).
     pub fn keep_receive_for(&mut self, shown: Option<(usize, u64)>) {
+        if self
+            .receive_ack
+            .is_some_and(|(k, e, _)| Some((k, e)) != shown)
+        {
+            self.receive_ack = None;
+        }
         if self.recv.as_ref().is_some_and(|r| Some(r.wallet) != shown) {
             self.recv = None;
         }
@@ -1215,6 +1294,10 @@ impl BalanceModel {
                 v.lines = vec![t.clone()];
             }
             Recv::Outcome(o) => match o {
+                receive::Outcome::NeverOpens => {
+                    v.state = ReceiveState::DepositRefused;
+                    v.lines = vec![crate::wallet::texts::LW_11.into()];
+                }
                 receive::Outcome::NoMember => {
                     v.state = ReceiveState::NoMember00;
                     v.lines = vec![no_member_for(&at.name)];
@@ -1252,22 +1335,13 @@ impl BalanceModel {
                     v.state = ReceiveState::Refused(shown.state());
                     v.shown = Some(shown.clone());
                 }
-                receive::Outcome::NotDepositEpoch { refuge, d } => {
-                    v.state = ReceiveState::NotDepositEpoch;
-                    v.lines = match d {
-                        FirstEpoch::Epoch(d) => vec![crate::wallet::texts::not_deposit_epoch(
-                            refuge,
-                            &crate::dashboard::format::epoch_title(*d),
-                        )],
-                        FirstEpoch::None => vec![crate::wallet::texts::none_receivable(refuge)],
-                        FirstEpoch::Refused(line) => {
-                            let mut l = vec![crate::wallet::texts::d_unknown(refuge)];
-                            if !line.is_empty() {
-                                l.push(line.clone());
-                            }
-                            l
-                        }
-                    };
+                receive::Outcome::NeedsTick { .. } => v.state = ReceiveState::NeedsTick,
+                receive::Outcome::DepositRefused { refuge, line } => {
+                    v.state = ReceiveState::DepositRefused;
+                    v.lines = vec![crate::wallet::texts::d_unknown(refuge)];
+                    if !line.is_empty() {
+                        v.lines.push(line.clone());
+                    }
                 }
                 receive::Outcome::Ended | receive::Outcome::Unreadable(_) => {}
             },

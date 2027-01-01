@@ -314,6 +314,7 @@ fn a_change_of_people_keys_or_paths_takes_the_tick_back() {
             .starts_with("Read the warning of Spare and tick ")
     );
     m.set_needs_tick(other, true);
+    m.set_locked_tick(other, true);
     assert!(m.step_open(4));
     // So does a copy of a refuge.
     let copy = m
@@ -495,4 +496,43 @@ fn random_wallets_agree_with_a_second_calculation() {
     ] {
         assert!(count >= 10, "{what}: {count} of 500");
     }
+}
+
+#[test]
+fn lw_create_tick_gates() {
+    let (mut m, people, r) = people(2);
+    let p = add(&mut m, r, &people, PathKind::Multisig);
+    m.set_nb_on(p, true);
+    m.set_field(p, Field::NotBefore, "5000");
+    let gates = |m: &CreateModel| {
+        m.refuges_gate_items()
+            .into_iter()
+            .map(|i| i.n)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(gates(&m), [16, 17]);
+    let warnings = m.refuge_warnings(r);
+    assert_eq!(warnings[0], BOTH);
+    assert!(warnings[1].starts_with("Nobody can spend from this refuge at first"));
+    m.set_locked_tick(r, true);
+    assert_eq!(gates(&m), [16]);
+    m.set_needs_tick(r, true);
+    assert!(m.step_open(4));
+    m.set_locked_tick(r, false);
+    assert_eq!(gates(&m), [17]);
+    assert_eq!(
+        m.refuges_gate().reason.as_deref(),
+        Some("Tick on Savings's card that at first nobody can spend from it.")
+    );
+    let draft = m.to_draft();
+    m.set_locked_tick(r, true);
+    assert_eq!(m.to_draft(), draft);
+    let mut n = CreateModel::new();
+    n.set_now(NOW);
+    assert!(n.from_draft(&m.to_draft()));
+    assert_eq!(gates(&n), [17]);
+    m.set_field(p, Field::NotBefore, "5500");
+    assert!(!m.locked_ticked(r));
+    m.set_field(p, Field::NotBefore, "5000");
+    assert!(!m.locked_ticked(r));
 }

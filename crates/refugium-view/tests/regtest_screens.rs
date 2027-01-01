@@ -21,7 +21,7 @@ use refugium_node::node::SystemClock;
 use refugium_view::balance::{BalanceModel, ClockTime, RealAddressApi};
 use refugium_view::restore::Step5State;
 use refugium_view::send::fallback::{FallbackKind, fallback_text};
-use refugium_view::wallet::{PickerRowInput, WalletScreen, picker_row, wallet_descriptor};
+use refugium_view::wallet::{ChoiceInput, WalletScreen, picker_row, wallet_descriptor};
 use regtest_support::cards::{self, Delta, Minted};
 use regtest_support::*;
 use serde_json::Value;
@@ -185,11 +185,15 @@ impl Fx {
             .unwrap()
             .label
             .clone();
-        picker_row(&PickerRowInput {
+        picker_row(&ChoiceInput {
+            descriptor: "",
             k: 0,
             refuge: REFUGE,
-            d: &v.d[0],
-            label: Some(&label),
+            e: 0,
+            kind: refugium_view::epoch::Kind::TakesDeposits,
+            suggested: true,
+            date_passed: false,
+            label: &label,
             roles_known: true,
             blocks: v.blocks,
             mediantime: v.mediantime,
@@ -807,4 +811,125 @@ fn scpp_regtest_unordered() {
     unordered_b1();
     unordered_b2();
     unordered_s4();
+}
+
+/// One payment per wallet. Compare Core's descriptor address and the actual
+/// outpoint's place in the grid, not merely the total over all four payments.
+#[test]
+#[ignore]
+fn regtest_rc_every_kind() {
+    use refugium_view::balance::{ReceiveStart, choice, run_receive};
+    use refugium_view::epoch::Kind;
+    let template = "wsh(or_d(pk(@0),and_v(v:pkh(@1),after(120))))";
+    let Some(r) = Regtest::start("receive-choice") else {
+        return;
+    };
+    r.cli(&["createwallet", "funder"]);
+    let funder = r.cli(&["-rpcwallet=funder", "getnewaddress"]);
+    r.cli(&["generatetoaddress", "101", &funder]);
+    let card = cards::mint(
+        template,
+        2,
+        101,
+        u32::try_from(unix()).unwrap(),
+        Delta::Blocks(18_000),
+    );
+    // Unlike the timelock-only screens, Receive needs each seat tied.
+    // Make the checks from the test seeds, independently of the plates.
+    let mut set = [0u8; 8];
+    for (i, b) in set.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&card.set_id[2 * i..2 * i + 2], 16).unwrap();
+    }
+    let keys: Vec<_> = (0..2)
+        .map(|j| {
+            let path = format!("m/270028'/1'/{j}'").parse().unwrap();
+            Some(cards::seed(j).xpub_at(&path, MrNetwork::Signet).unwrap())
+        })
+        .collect();
+    let checks: Vec<_> = mr_codec::render::seat_checks_of(&set, &keys)
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, v)| format!("{}:@{i}={v}", card.set_id))
+        .collect();
+    let m = watch_support::model(
+        &card.card,
+        &card.plates.iter().map(String::as_str).collect::<Vec<_>>(),
+        &checks.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
+    let s = first_session_of(Session::with_model(&r, m), Step5State::Checked);
+    let mut fx = Fx {
+        r,
+        s,
+        b: BalanceModel::new(),
+        funder,
+        card,
+    };
+    fx.mine_to(121);
+    fx.read();
+    for (e, kind) in (0u64..).zip([
+        Kind::Open,
+        Kind::InsideLead,
+        Kind::TakesDeposits,
+        Kind::Later,
+    ]) {
+        let s = &mut fx.s;
+        let grid = fx.b.grid_read(&s.m, &s.node).unwrap();
+        let v = &grid.epochs;
+        assert_eq!(choice::receive_kind(e, &v.d[0], &v.o[0]), Some(kind));
+        let kept = s.m.kept(&s.node).unwrap();
+        let wallet = kept.wallet.clone();
+        let desc = &wallet_descriptor(&kept.descriptors, 0, e)
+            .unwrap()
+            .descriptor;
+        let expected = json(&fx.r.cli(&["deriveaddresses", desc, "[0,0]"]));
+        fx.b.keep_receive_for(Some((0, e)));
+        if choice::needs_tick(kind) {
+            fx.b.set_receive_ack(Some((0, e, kind)));
+        }
+        let call =
+            fx.b.begin_receive_wallet(&s.m, &mut s.node, 0, e, ReceiveStart::ShowNext)
+                .unwrap();
+        let mut core = s.core(call.values());
+        let done = std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(mr_codec::par::STACK_BYTES)
+                .spawn_scoped(scope, move || {
+                    run_receive(call, core.as_mut(), &SystemClock, &RealAddressApi)
+                })
+                .unwrap()
+                .join()
+                .unwrap()
+        });
+        fx.b.finish_receive(&s.m, &mut s.node, done);
+        let shown = fx.b.receive(&s.m, &s.node, Duration::ZERO);
+        assert_eq!(shown.wallet, Some((0, e)));
+        let address = shown
+            .address
+            .unwrap_or_else(|| panic!("epoch {e}: {:?} {:?}", shown.state, shown.shown));
+        assert_eq!(expected[0], address);
+        let info = json(
+            &fx.r
+                .cli(&[&format!("-rpcwallet={wallet}"), "getaddressinfo", &address]),
+        );
+        assert_eq!(info["ismine"], true);
+        let txid =
+            fx.r.cli(&["-rpcwallet=funder", "sendtoaddress", &address, AMOUNT]);
+        fx.r.mine(1);
+        wait_coin(&fx.r, &wallet, &txid);
+        fx.read();
+        let grid = fx.b.grid_read(&fx.s.m, &fx.s.node).unwrap();
+        assert!(grid.complete);
+        let found: Vec<_> = grid
+            .wallets
+            .iter()
+            .flat_map(|w| {
+                w.coins
+                    .iter()
+                    .filter(|c| c.txid == txid)
+                    .map(move |c| (w.k, w.e, w.s, c.sats))
+            })
+            .collect();
+        assert_eq!(found, [(0, e, 0, 100_000)]);
+    }
 }

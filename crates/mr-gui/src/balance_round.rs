@@ -25,15 +25,21 @@ use refugium_node::node::{Node, SystemClock};
 use refugium_view::action::{
     self as action_model, ActionDone, ActionKind, ActionModel, ActionView, Back,
 };
+use refugium_view::balance::choice::{choosable, needs_tick, receive_kind};
 use refugium_view::balance::{
     self, AddressApi, BalanceModel, ClockTime, ReadCall, ReadDone, RealAddressApi, ReceiveCall,
     ReceiveDone, ReceiveStart,
 };
+use refugium_view::create::walk::RcvCondition;
 use refugium_view::create::{self, SaveResult};
+use refugium_view::dashboard::format::{Dating, Tip, epoch_title, when};
+use refugium_view::epoch::Kind;
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::saveload::file::{self, StdOps};
 use refugium_view::send::{self as send_model, BuildCall, BuildDone, SendModel, SendView};
-use refugium_view::wallet::ReceiveEntry;
+use refugium_view::wallet::{
+    ChoiceInput, PickerRow, PickerRowKind, ReceiveEntry, choice_text, wallet_descriptor,
+};
 use slint::{ComponentHandle, Model as _, ModelRc, SharedString, VecModel};
 
 use crate::clock::MonotonicClock;
@@ -94,6 +100,11 @@ struct Ctl {
     recv_note: Option<refugium_view::create::walk::ReceiveNote>,
     /// The wallet whose opening with Receive pressed already started its hand-out (SP-9).
     auto_done: Option<(usize, u64)>,
+    recv_expanded: Vec<usize>,
+    picker_rows: Rc<VecModel<crate::ui::PickerItem>>,
+    recv_compared: std::collections::BTreeSet<(usize, u64)>,
+    recv_stamp: Option<refugium_view::restore::WatchStamp>,
+    tick_for: Option<(usize, u64, Kind)>,
     /// The wallet page's policy card.
     policy: policy::PolicyCtl,
 }
@@ -216,9 +227,58 @@ pub fn install(
         gate,
         recv_note: None,
         auto_done: None,
+        recv_expanded: Vec::new(),
+        picker_rows: Rc::new(VecModel::default()),
+        recv_compared: Default::default(),
+        recv_stamp: None,
+        tick_for: None,
         policy: policy::PolicyCtl::new(),
     }));
     let b = app.global::<BalanceBridge>();
+    b.set_picker_rows(ModelRc::from(ctl.borrow().picker_rows.clone()));
+    b.set_recv_compared_label(refugium_view::create::texts::COMPARED_ON_THE_DEVICES.into());
+    b.set_recv_remake(refugium_view::wallet::texts::REMAKE_PAGES_AFTER_MONEY.into());
+    let c = ctl.clone();
+    b.on_wallet_left(move || {
+        let mut ctl = c.borrow_mut();
+        ctl.model.keep_receive_for(None);
+        ctl.auto_done = None;
+        ctl.tick_for = None;
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_recv_tick_toggled(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            let Some(at) = ctl.tick_for else { return };
+            if shown_wallet(&app) != Some((at.0, at.1)) {
+                return;
+            }
+            let tick = ctl.model.receive_ack() != Some(at);
+            ctl.model.set_receive_ack(tick.then_some(at));
+        }
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_recv_compared_toggled(move || {
+        let Some(app) = w.upgrade() else { return };
+        let Some(at) = shown_wallet(&app) else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            if !app.global::<BalanceBridge>().get_recv_compared_shown()
+                || !ctl
+                    .recv_note
+                    .as_ref()
+                    .is_some_and(|n| n.condition == RcvCondition::OtherWallet)
+            {
+                return;
+            }
+            if !ctl.recv_compared.remove(&at) {
+                ctl.recv_compared.insert(at);
+            }
+        }
+        refresh(&app, &c);
+    });
     b.set_balance_title(balance::DASHBOARD_TITLE.into());
     b.set_header_receive_needs(balance::RECEIVE_NEEDS_TEXT.into());
     b.set_receive_label(balance::RECEIVE_LABEL.into());
@@ -314,9 +374,15 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_receive(move || {
         let Some(app) = w.upgrade() else { return };
+        c.borrow_mut().recv_expanded.clear();
+        refresh(&app, &c);
         match receive_entry(&c) {
             ReceiveEntry::Open { k, e, refuge } => open_with_receive(&app, k, e, &refuge),
-            ReceiveEntry::Pick(_) => app.global::<BalanceBridge>().set_picker_open(true),
+            ReceiveEntry::Pick(_) => {
+                let b = app.global::<BalanceBridge>();
+                b.set_picker_focus(b.get_picker_first());
+                b.set_picker_open(true);
+            }
             ReceiveEntry::Off(_) => {}
         }
     });
@@ -326,25 +392,44 @@ pub fn install(
         let ReceiveEntry::Pick(p) = receive_entry(&c) else {
             return;
         };
-        let Some(row) = usize::try_from(i).ok().and_then(|i| p.rows.get(i)) else {
+        let Ok(index) = usize::try_from(i) else {
             return;
         };
-        if row.enabled {
+        let Some(row) = p.rows.get(index) else {
+            return;
+        };
+        // A queued press must still match the row the holder saw.
+        let bridge = app.global::<BalanceBridge>();
+        if !bridge.get_picker_open()
+            || bridge.get_picker_rows().row_data(index)
+                != Some(picker_item(row, &c.borrow().recv_expanded))
+        {
+            return;
+        }
+        if row.kind == PickerRowKind::Toggle {
+            {
+                let mut ctl = c.borrow_mut();
+                if ctl.recv_expanded.contains(&row.k) {
+                    ctl.recv_expanded.retain(|k| *k != row.k);
+                } else {
+                    ctl.recv_expanded.push(row.k);
+                }
+            }
+            refresh(&app, &c);
+            app.global::<BalanceBridge>().set_picker_focus(i);
+        } else if row.enabled {
             app.global::<BalanceBridge>().set_picker_open(false);
             open_with_receive(&app, row.k, row.e, &row.refuge);
         }
     });
-    let (c, w) = (ctl.clone(), app.as_weak());
+    let w = app.as_weak();
     b.on_copy(move || {
         let Some(app) = w.upgrade() else { return };
-        let address = {
-            let ctl = c.borrow();
-            let now = ctl.clock.since_start();
-            ctl.restore
-                .with_model(|r| ctl.node.with_ref(|n| ctl.model.receive(r, n, now).address))
-        };
-        if let Some(a) = address {
-            app.global::<RoundBridge>().invoke_copy_excluded(a.into());
+        // The model retains an address across untick/retick. Only the
+        // currently visible value can be copied.
+        let address = app.global::<BalanceBridge>().get_address();
+        if shown_wallet(&app).is_some() && !address.is_empty() {
+            app.global::<RoundBridge>().invoke_copy_excluded(address);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -377,18 +462,18 @@ fn receive_entry(c: &Shared) -> ReceiveEntry {
         if let Some(KitGate::Blocked { line, .. }) = (ctl.gate)(&r.card_values()) {
             return ReceiveEntry::Off(line);
         }
-        ctl.node.with_ref(|n| ctl.model.receive_entry(r, n))
+        ctl.node
+            .with_ref(|n| ctl.model.receive_entry(r, n, &ctl.recv_expanded))
     })
 }
 
 /// Open wallet (k, e) of `refuge` with Receive pressed (the shell's entry).
 fn open_with_receive(app: &AppWindow, k: usize, e: u64, refuge: &str) {
+    let (Ok(k), Ok(e)) = (i32::try_from(k), i32::try_from(e)) else {
+        return;
+    };
     app.global::<crate::ui::ShellBridge>()
-        .invoke_open_wallet_receive(
-            i32::try_from(k).unwrap_or(-1),
-            i32::try_from(e).unwrap_or(0),
-            refuge.into(),
-        );
+        .invoke_open_wallet_receive(k, e, refuge.into());
 }
 
 /// Refresh the wait and Move forward, step 1 (SP-11): the texts, and what its buttons and
@@ -1139,7 +1224,7 @@ fn froms(v: &SendView) -> ModelRc<SdFrom> {
             plain: f.plain.clone().unwrap_or_default().into(),
             sum: f.confirmed_text().into(),
             selectable: f.selectable,
-            reason: f.reason.unwrap_or_default().into(),
+            reason: f.reason.as_deref().unwrap_or_default().into(),
             chosen: v.chosen == Some(i),
         })
         .collect();
@@ -1360,6 +1445,16 @@ fn shown_wallet(app: &AppWindow) -> Option<(usize, u64)> {
     ))
 }
 
+fn sync_comparisons(ctl: &mut Ctl) {
+    let stamp = ctl
+        .restore
+        .with_model(|r| ctl.node.with_ref(|n| r.watch_stamp(n)));
+    if stamp.is_some() && stamp != ctl.recv_stamp {
+        ctl.recv_compared.clear();
+        ctl.recv_stamp = stamp;
+    }
+}
+
 /// A Receive read for wallet (k, e), started by `start`: when its gate is on.
 fn start_receive_wallet(app: &AppWindow, c: &Shared, k: usize, e: u64, start: ReceiveStart) {
     let begun = {
@@ -1383,7 +1478,10 @@ fn start_receive_wallet(app: &AppWindow, c: &Shared, k: usize, e: u64, start: Re
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let card = ctl.restore.with_model(|r| r.card_values());
-        ctl.recv_note = (ctl.limits)(&card, k, e);
+        sync_comparisons(ctl);
+        ctl.recv_note = (ctl.limits)(&card, k, e).filter(|note| {
+            note.condition != RcvCondition::OtherWallet || !ctl.recv_compared.contains(&(k, e))
+        });
         if ctl.recv_note.is_some() {
             call.pin_first();
         }
@@ -1497,12 +1595,68 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v))
 }
 
+fn deadline_choice(
+    model: &BalanceModel,
+    r: &refugium_view::restore::RestoreModel,
+    n: &Node,
+    k: usize,
+    e: u64,
+    refuge: &str,
+) -> Option<(Kind, String)> {
+    let v = model.epoch_values(r, n)?;
+    let kind = receive_kind(e, v.d.get(k)?, v.o.get(k)?)?;
+
+    let kept = r.kept(n)?;
+    if !choosable(&kept.descriptors, v, k).contains(&e) {
+        return None;
+    }
+    let desc = wallet_descriptor(&kept.descriptors, k, e)?;
+    let label = &desc.label;
+    let locked = refugium_view::wallet::locked::Locked::read(&desc.descriptor, label);
+    if !needs_tick(kind) && locked.is_none() {
+        return None;
+    }
+    let tip = Tip {
+        height: i64::try_from(v.blocks).ok()?,
+        time: i64::try_from(v.mediantime).ok()?,
+    };
+    if locked.is_some_and(|l| {
+        l.opens(refugium_view::wallet::locked::CoinAt::New, tip)
+            == refugium_view::wallet::locked::Opens::Never
+    }) {
+        return None;
+    }
+    let text = choice_text(
+        &ChoiceInput {
+            k,
+            e,
+            kind,
+            refuge,
+            suggested: false,
+            label,
+            descriptor: &desc.descriptor,
+            roles_known: kept.roles_known,
+            blocks: v.blocks,
+            mediantime: v.mediantime,
+            date_passed: v.date_passed(k, e),
+        },
+        &|h| when(h, Dating::Live(tip)),
+    );
+    Some((kind, text))
+}
+
 /// Push the model's state into `BalanceBridge`.
 fn refresh(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
     // A Receive result stays until the holder leaves the wallet screen it was handed out on.
     ctl.model.keep_receive_for(shown_wallet(app));
+    sync_comparisons(ctl);
+    let mut tick_for = None;
+    let mut skip_auto = false;
+    let expanded = &ctl.recv_expanded;
+    let rows = &ctl.picker_rows;
+    let compared = &ctl.recv_compared;
     let now = ctl.clock.since_start();
     // A wallet opened with Receive pressed starts its hand-out once its card is drawn with
     // Receive on and no address shows (SP-9).
@@ -1593,18 +1747,36 @@ fn refresh(app: &AppWindow, c: &Shared) {
             if let Some(line) = &e18 {
                 gate_wallet_receive(app, line);
             }
-            if let Some((k, e)) = shown {
+            let mut allowed = false;
+            b.set_recv_choice_text(Default::default());
+            if let Some((k, e)) = shown
+                && e18.is_none()
+            {
                 let sb = app.global::<crate::ui::ShellBridge>();
-                let on = sb.get_receive_pressed()
-                    && e18.is_none()
+                let actions = model.wallet_actions(r, n, k, e, sb.get_wallet_title().as_str());
+                allowed = actions.controls.first().is_some_and(|c| c.enabled);
+                if let Some((kind, text)) =
+                    deadline_choice(model, r, n, k, e, sb.get_wallet_title().as_str())
+                {
+                    b.set_recv_choice_text(text.into());
+                    if needs_tick(kind) {
+                        let at = (k, e, kind);
+                        tick_for = Some(at);
+                        b.set_recv_tick_label(
+                            refugium_view::wallet::texts::receive_anyway(epoch_title(e)).into(),
+                        );
+                        b.set_recv_ticked(model.receive_ack() == Some(at));
+                        skip_auto = sb.get_receive_pressed() && !allowed;
+                    }
+                }
+                press = sb.get_receive_pressed()
                     && ctl_auto_done != Some((k, e))
                     && model.receive_gate(r, n).enabled
-                    && model
-                        .wallet_actions(r, n, k, e, sb.get_wallet_title().as_str())
-                        .controls
-                        .first()
-                        .is_some_and(|c| c.enabled);
-                press = on;
+                    && allowed;
+            }
+            b.set_recv_tick_shown(tick_for.is_some());
+            if tick_for.is_none() {
+                b.set_recv_ticked(false);
             }
             let gated = (gate)(&card);
             let (reminder, needs, offers) = match &gated {
@@ -1619,9 +1791,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_header_receive_needs(needs.into());
             header_receive(
                 &b,
+                rows,
+                expanded,
                 match gated {
                     Some(KitGate::Blocked { line, .. }) => ReceiveEntry::Off(line),
-                    _ => model.receive_entry(r, n),
+                    _ => model.receive_entry(r, n, expanded),
                 },
             );
             if let Some(s) = &v.sums {
@@ -1636,7 +1810,18 @@ fn refresh(app: &AppWindow, c: &Shared) {
             let device = receive
                 .wallet
                 .and_then(|at| refugium_view::restore::policy::script_notice(r, n, at));
-            let r = receive;
+            let mut r = receive;
+            if (!allowed || r.wallet != shown) && r.address.take().is_some() {
+                r.shown = None;
+                r.until = None;
+                r.amber_block.clear();
+            }
+            let other = note
+                .as_ref()
+                .filter(|t| t.condition == RcvCondition::OtherWallet && r.address.is_some());
+            b.set_recv_compared_shown(other.is_some());
+            b.set_recv_compared(shown.is_some_and(|at| compared.contains(&at)));
+            b.set_recv_other_note(other.map_or("", |t| t.text.as_str()).into());
             b.set_recv_refresh_enabled(r.refresh.enabled);
             let refresh_reason = r.refresh.reason;
             b.set_recv_refresh_reason_shown(refresh_reason.as_deref() != Some(&r.lines.join("\n")));
@@ -1650,6 +1835,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             let held = if r.address.is_some() {
                 let mut v: Vec<String> = note
                     .iter()
+                    .filter(|n| n.condition != RcvCondition::OtherWallet)
                     .flat_map(|n| {
                         std::iter::once(n.text.clone())
                             .chain(n.skip_note.clone())
@@ -1685,6 +1871,10 @@ fn refresh(app: &AppWindow, c: &Shared) {
             refresh_action(app, av.as_ref(), act_drawn);
         })
     });
+    ctl.tick_for = tick_for;
+    if skip_auto {
+        ctl.auto_done = shown;
+    }
     if shown.is_none() || !app.global::<crate::ui::ShellBridge>().get_receive_pressed() {
         ctl.auto_done = None;
     }
@@ -1692,16 +1882,42 @@ fn refresh(app: &AppWindow, c: &Shared) {
         ctl.auto_done = shown;
         let w = app.as_weak();
         let _ = slint::invoke_from_event_loop(move || {
-            if let Some(app) = w.upgrade() {
+            if let Some(app) = w.upgrade()
+                && shown_wallet(&app) == shown
+                && app.global::<crate::ui::ShellBridge>().get_receive_pressed()
+            {
                 app.global::<BalanceBridge>().invoke_show_address();
             }
         });
     }
 }
 
+fn picker_item(r: &PickerRow, expanded: &[usize]) -> crate::ui::PickerItem {
+    crate::ui::PickerItem {
+        text: r.text.as_str().into(),
+        label: r.label.as_str().into(),
+        hover: r.hover.as_str().into(),
+        refuge: r.heading.as_str().into(),
+        tag: r.tag.as_str().into(),
+        toggle: r.kind == PickerRowKind::Toggle,
+        expanded: r.kind == PickerRowKind::Toggle && expanded.contains(&r.k),
+        kind: match r.wait {
+            Some(true) => 1,
+            Some(false) => 2,
+            None => 0,
+        },
+        enabled: r.enabled,
+    }
+}
+
 /// The header's Receive (off with the panel's text, or on) and the picker's rows (SP-9); the
 /// picker closes when it is no longer what Receive opens.
-fn header_receive(b: &BalanceBridge, entry: ReceiveEntry) {
+fn header_receive(
+    b: &BalanceBridge,
+    model: &VecModel<crate::ui::PickerItem>,
+    expanded: &[usize],
+    entry: ReceiveEntry,
+) {
     let (enabled, reason, picker) = match entry {
         ReceiveEntry::Off(text) => (false, text, None),
         ReceiveEntry::Open { .. } => (true, String::new(), None),
@@ -1716,28 +1932,33 @@ fn header_receive(b: &BalanceBridge, entry: ReceiveEntry) {
     b.set_picker_title(p.title.as_str().into());
     b.set_picker_lead(p.lead.as_str().into());
     b.set_picker_cancel(p.cancel.as_str().into());
-    let rows: Vec<crate::ui::PickerItem> = p
-        .rows
-        .iter()
-        .map(|r| crate::ui::PickerItem {
-            text: r.text.as_str().into(),
-            label: r.label.as_str().into(),
-            hover: r.hover.as_str().into(),
-            // A greyed row draws its whole text, with no heading.
-            refuge: if r.enabled {
-                r.refuge.as_str().into()
-            } else {
-                Default::default()
-            },
-            kind: match r.wait {
-                Some(true) => 1,
-                Some(false) => 2,
-                None => 0,
-            },
-            enabled: r.enabled,
-        })
-        .collect();
-    b.set_picker_rows(ModelRc::new(VecModel::from(rows)));
+    let rows: Vec<crate::ui::PickerItem> =
+        p.rows.iter().map(|r| picker_item(r, expanded)).collect();
+    b.set_picker_first(
+        rows.iter()
+            .position(|r| r.enabled)
+            .and_then(|i| i32::try_from(i).ok())
+            .unwrap_or(-1),
+    );
+    // Preserve the controls before and after an expanded group (including keyboard focus).
+    let old = model.row_count();
+    let common = old.min(rows.len());
+    let start = (0..common)
+        .take_while(|&i| model.row_data(i).as_ref() == Some(&rows[i]))
+        .count();
+    let end = (0..common - start)
+        .take_while(|&i| model.row_data(old - 1 - i).as_ref() == Some(&rows[rows.len() - 1 - i]))
+        .count();
+    for i in (rows.len()..old).rev() {
+        model.remove(i - end);
+    }
+    for (i, row) in rows.iter().enumerate().take(rows.len() - end).skip(start) {
+        if i >= old - end {
+            model.insert(i, row.clone());
+        } else if model.row_data(i).as_ref() != Some(row) {
+            model.set_row_data(i, row.clone());
+        }
+    }
 }
 
 /// The wallet screen's body (SP-8): drawn only while the wallet screen is shown and a read

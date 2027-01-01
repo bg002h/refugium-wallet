@@ -133,11 +133,13 @@ pub fn said(heirs: &[Heir], at: At) -> Said {
     let read = GridRead {
         refuges: vec!["Savings".into()],
         wallets: vec![GridWallet {
+            descriptor: String::new(),
             k: 0,
             e: 0,
             s: 0,
             label: label.clone(),
             coins: vec![GridCoin {
+                before: None,
                 sats: 100_000,
                 confirmations: at.confirmations,
                 txid: "ab".repeat(32),
@@ -158,11 +160,13 @@ pub fn said(heirs: &[Heir], at: At) -> Said {
     let text = grid.cell_text(0, 0, Dating::Live(tip)).unwrap();
     let cell = grid.cell(0, 0).unwrap();
     let page = wallet_screen(&WalletInput {
+        descriptor: "",
         refuge: "Savings",
         e: 0,
         label: &label,
         roles_known: true,
         coins: &[Coin {
+            before: None,
             sats: 100_000,
             confirmations: at.confirmations,
             block_time: time,

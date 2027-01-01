@@ -188,7 +188,7 @@ fn heir_height(wallet: &[Spend]) -> Option<i64> {
 /// line for by kind is left out; with an open path the person opens alone, so is every locked one,
 /// and redundant waits on the same key are left out.
 pub fn kinds(wallet: &[Spend], own: &BTreeSet<u8>) -> Vec<(usize, Kind)> {
-    for_wallet(wallet, own, false)
+    for_wallet(wallet, own, false, None)
 }
 
 impl Kind {
@@ -247,11 +247,25 @@ pub(super) fn for_wallet(
     wallet: &[Spend],
     own: &BTreeSet<u8>,
     taproot: bool,
+    tip: Option<refugium_node::node::Tip>,
 ) -> Vec<(usize, Kind)> {
     use crate::send::timing::{TIME_FLAG, days};
     if taproot {
         return legacy(wallet, own);
     }
+    // A page made offline still has to reject heights beyond the calendar
+    // even from the earliest possible reference point.
+    let at = mr_codec::eval::Tip {
+        height: tip.map_or(0, |t| t.blocks as i64),
+        time: tip.map_or(0, |t| t.mediantime as i64),
+    };
+    let never = |p: &Spend| {
+        p.locks.iter().any(|&(k, v)| {
+            k == LockKind::Height
+                && mr_codec::tip::height_when(v, at, false) == "estimated after the year 9999"
+        })
+    };
+    let single = |p: &Spend| p.sets.iter().any(|set| set.len() == 1);
     let mine = |p: &Spend| !p.seats.is_disjoint(own);
     let open = wallet.iter().any(|p| p.locks.is_empty());
     let in_open = wallet.iter().any(|p| p.locks.is_empty() && mine(p));
@@ -274,6 +288,10 @@ pub(super) fn for_wallet(
             result.push((i, Kind::Open));
             continue;
         }
+        if never(p) {
+            result.push((i, Kind::Unwritten));
+            continue;
+        }
         if alone {
             continue;
         }
@@ -292,11 +310,22 @@ pub(super) fn for_wallet(
             continue;
         }
         let writable = locks.filter(|&(d, w)| {
-            open && one_required(p, own)
+            let both_kinds = w > 0
+                && d > 0
+                && wallet.iter().any(|q| {
+                    limits(q).is_some_and(|(qd, qw)| {
+                        qw == w
+                            && qd > 0
+                            && (qd < 500_000_000) != (d < 500_000_000)
+                            && single(q) == single(p)
+                            && !never(q)
+                    })
+                });
+            one_required(p, own)
                 // Two keys of the person that open it without anyone else: no steps are written for
                 // that, and those for several people would name others that her line does not.
                 && (key.is_some() || !p.alone(own))
-                && (!mixed || d == 0)
+                && (!mixed || d == 0 || (!open && !both_kinds))
                 && (w & TIME_FLAG == 0
                     || times
                         .iter()

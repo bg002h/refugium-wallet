@@ -38,9 +38,10 @@ mod keys;
 pub(crate) use keys::SLIP132;
 pub mod kits;
 pub mod late;
+pub mod locked;
 pub mod menu;
 pub mod minted;
-pub mod needs;
+mod needs;
 mod overview;
 pub mod phone;
 mod preset_set;
@@ -743,6 +744,7 @@ pub struct CreateModel {
     dates_answered: Vec<menu::path::PathId>,
     /// The ticks set under Warning F.
     needs_ticked: Vec<needs::Ticked>,
+    locked_ticks: Vec<(menu::RefugeId, String)>,
     cleared: Option<ClearedNotice>,
     /// Test seam, never saved: the key fields take typed records, as the sitting's hand-back
     /// fills them (steps 6 to 10 of this interim build; RW-2 removes both).
@@ -882,6 +884,7 @@ impl CreateModel {
             heir_date: heir_date::DateAnswer::default(),
             dates_answered: Vec::new(),
             needs_ticked: Vec::new(),
+            locked_ticks: Vec::new(),
             cleared: None,
             key_ids: Vec::new(),
             keys_by_hand: false,
@@ -926,6 +929,7 @@ impl CreateModel {
                 }
             }
             self.drop_old_needs_ticks();
+            self.drop_old_locked_ticks();
             self.sync_seeds();
             self.sync_menu_seats();
             // A change at steps 1 to 3 also clears a refused Mint's result;
@@ -1435,6 +1439,7 @@ impl CreateModel {
     /// read today's UTC date from it, never from the tip.
     pub fn set_now(&mut self, now: u64) {
         self.now = now;
+        self.drop_old_locked_ticks();
     }
 
     fn plane_changed(&mut self) {
@@ -2120,13 +2125,17 @@ impl CreateModel {
         v
     }
 
-    /// A refuge's warnings (S4-6 A, B, D, E and F), in amber on its card.
+    /// A refuge's warnings (S4-6 A, B, D, F and G), in amber on its card.
     pub fn refuge_warnings(&self, id: menu::RefugeId) -> Vec<String> {
         self.plane
             .ordered()
             .into_iter()
             .find(|r| r.id == id)
-            .map(|r| menu::checks::warnings(r, &self.people, self.now))
+            .map(|r| {
+                let mut warnings = menu::checks::warnings(r, &self.people, self.now);
+                warnings.extend(self.locked_warning(id));
+                warnings
+            })
             .unwrap_or_default()
     }
 
@@ -2142,6 +2151,7 @@ impl CreateModel {
             self.now,
         );
         items.extend(self.needs_items());
+        items.extend(self.locked_items());
         if self.minted.is_none()
             && let Some((id, why)) = self
                 .plane
@@ -3847,6 +3857,11 @@ impl CreateModel {
                         .gate()
                         .reason
                         .or_else(|| self.preset_in_shape_refusal().map(str::to_owned))
+                        .or_else(|| {
+                            self.passes_step_3()
+                                .then(|| self.refuges_gate().reason)
+                                .flatten()
+                        })
                 } else {
                     self.step2_gate().reason
                 };
@@ -4305,11 +4320,13 @@ impl CreateModel {
             }
             for id in self.people.ids() {
                 if named.contains(&id) {
-                    out.push(menu::mint::w84(
-                        &self.people.title(id),
-                        &r.name,
-                        b.epoch.is_some(),
-                    ));
+                    out.push(if locked::locked(r, self.now) {
+                        texts::LW_23
+                            .replace("{name}", &self.people.title(id))
+                            .replace("{refuge}", &r.name)
+                    } else {
+                        menu::mint::w84(&self.people.title(id), &r.name, b.epoch.is_some())
+                    });
                 }
             }
         }

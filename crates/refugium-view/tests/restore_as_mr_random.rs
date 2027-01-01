@@ -11,6 +11,7 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stderr)]
 
+mod balance_support;
 mod tie_support;
 mod watch_support;
 
@@ -762,4 +763,153 @@ fn random_refugiums_restore_as_mr() {
         of(&seen.change),
         of(&seen.refused),
     );
+}
+
+/// The picker, the actual Receive read, an independently parsed exported
+/// descriptor and the released command must agree for the SAME choice.
+/// Public signet fixtures only. The scripted Core reply is also checked
+/// against the actual deriveaddresses argument so a crossed request fails.
+#[test]
+fn rc_random_selected_wallet() {
+    use balance_support::{AT, REAL, balances, calls_with, receive_read_wallet};
+    use refugium_view::{
+        balance::{BalanceModel, ReceiveStart, choice::needs_tick},
+        wallet::{PickerRowKind, ReceiveEntry},
+    };
+    use watch_support::{CLOCK, tip_reply};
+    const SEED: u64 = 20270101;
+    const CASES: usize = 48;
+    let mut rng = Rng(SEED);
+    let mut chosen = BTreeSet::new();
+    let mut results = 0;
+    for case in 0..CASES {
+        let (x, card) = (0..100)
+            .find_map(|_| {
+                let draw = draw(1 + rng.below(3), &mut rng);
+                stack(|| make(&draw)).ok().map(|card| (draw, card))
+            })
+            .expect("no usable public fixture");
+        let mut page = Page::check(&card, &card.plates, &card.checks);
+        let watched = page.watched();
+        let Page { sc, m, mut node } = page;
+        let mut b = BalanceModel::new();
+        let height = TIP_HEIGHT + 8 * 52560;
+        let time = TIP_TIME + 8 * 31536000;
+        sc.clear();
+        sc.reply(Method::GetBlockchainInfo, tip_reply(height, time));
+        sc.reply(Method::GetWalletInfo, walletinfo(0));
+        sc.reply_text(Method::ListUnspent, "[]");
+        sc.reply_text(Method::GetBalances, &balances("0.00000000", "0.00000000"));
+        stack(|| b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &REAL)).unwrap();
+        let names = m.kept(&node).unwrap().refuges;
+        let all: Vec<_> = (0..names.len()).collect();
+        let options = match b.receive_entry(&m, &node, &all) {
+            ReceiveEntry::Off(line) => panic!("seed {SEED} case {case}: {line}"),
+            ReceiveEntry::Open { k, e, refuge } => vec![(k, e, refuge)],
+            ReceiveEntry::Pick(p) => p
+                .rows
+                .into_iter()
+                .filter(|r| matches!(r.kind, PickerRowKind::Suggested | PickerRowKind::Other))
+                .map(|r| {
+                    assert!(r.enabled);
+                    let title = refugium_view::dashboard::format::epoch_title(r.e);
+                    assert_eq!(
+                        r.heading,
+                        if names[r.k].is_empty() {
+                            title
+                        } else {
+                            format!("{}, {title}", names[r.k])
+                        }
+                    );
+                    (r.k, r.e, r.refuge)
+                })
+                .collect(),
+        };
+        assert!(!options.is_empty(), "seed {SEED} case {case}");
+        let (k, e, name) = &options[rng.below(options.len() as u64) as usize];
+        let (k, e) = (*k, *e);
+        assert_eq!(name, &names[k]);
+        let desc = watched
+            .iter()
+            .find(|w| {
+                if w.change || w.discovery {
+                    return false;
+                }
+                let (shape, epoch, slot) = member_of(&w.label, x.templates.len());
+                shape.as_deref().unwrap_or("0") == k.to_string()
+                    && epoch == e.to_string()
+                    && slot == "0"
+            })
+            .expect("selected member absent from export");
+        let expected = address_of(&desc.descriptor, 0);
+        let mut args = tip(height, time);
+        args.extend([
+            "--epoch".into(),
+            e.to_string(),
+            "--slot".into(),
+            "0".into(),
+            "--index".into(),
+            "0".into(),
+            "--min-lead".into(),
+            "180".into(),
+            "--accept-tip".into(),
+        ]);
+        if k != 0 {
+            args.extend(["--shape".into(), k.to_string()]);
+        }
+        let v = b.epoch_values(&m, &node).unwrap();
+        let kind = refugium_view::balance::choice::receive_kind(e, &v.d[k], &v.o[k]).unwrap();
+        if needs_tick(kind) {
+            b.set_receive_ack(Some((k, e, kind)));
+            args.push("--accept-deadline".into());
+        }
+        let said = mr(&mr_args(
+            "address",
+            &args,
+            &card,
+            &card.plates,
+            &card.checks,
+        ));
+        assert_eq!(
+            said.code,
+            Some(0),
+            "seed {SEED} case {case}, ({k},{e}): {}",
+            said.err
+        );
+        assert!(said.out.split_whitespace().any(|a| a == expected));
+        let before = sc.events().len();
+        sc.reply(Method::GetBlockchainInfo, tip_reply(height, time));
+        sc.reply(Method::DeriveAddresses, json!([expected]));
+        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+        receive_read_wallet(
+            &mut b,
+            &m,
+            &mut node,
+            &sc,
+            &REAL,
+            (k, e),
+            ReceiveStart::ShowNext,
+        )
+        .unwrap();
+        let shown = b.receive(&m, &node, Duration::ZERO);
+        assert_eq!(shown.wallet, Some((k, e)));
+        assert_eq!(
+            shown.address.as_ref(),
+            Some(&expected),
+            "seed {SEED} case {case} ({k},{e}): {:?}",
+            shown.lines
+        );
+        let calls = calls_with(&sc, before);
+        let derive = calls
+            .iter()
+            .find(|(_, method, _)| *method == Method::DeriveAddresses)
+            .unwrap();
+        assert_eq!(derive.2[0], desc.descriptor);
+        assert_eq!(derive.2[1], json!([0, 0]));
+        chosen.insert((k, e));
+        results += 1;
+    }
+    eprintln!("rc_random_selected_wallet seed={SEED} cases={results} choices={chosen:?}");
+    assert!(chosen.iter().any(|(k, _)| *k > 0));
+    assert!(chosen.iter().any(|(_, e)| *e > 0));
 }

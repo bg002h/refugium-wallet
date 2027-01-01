@@ -1767,6 +1767,8 @@ fn bmo_at_step5(sc: &ScriptedCore, clock: &std::sync::Arc<MovedClock>) -> AppWin
     b.invoke_set_nb_on(p, true);
     b.invoke_set_nb_mode(p, 1);
     b.invoke_set_path_field(p, 2, path::date_text(tomorrow).into());
+    assert!(!b.invoke_open_step(4));
+    b.invoke_set_locked_tick(i32::try_from(r.0).unwrap(), true);
     assert!(b.invoke_open_step(4));
     settle(&app);
     common::records_everywhere(&app);

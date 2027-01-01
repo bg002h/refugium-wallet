@@ -239,23 +239,14 @@ pub fn d_unknown(refuge: &str) -> String {
 /// T-SD-10.
 pub fn none_receivable(refuge: &str) -> String {
     format!(
-        "Every epoch of {refuge} has opened to your heirs or opens within 180 days, so none of them takes deposits."
+        "Every epoch of {refuge} has opened to your heirs or opens within 180 days, so mr names none of them for deposits."
     )
-}
-
-/// T-WS-16.
-pub fn not_deposit_epoch(refuge: &str, d: &str) -> String {
-    format!("{refuge} takes deposits in {d} now, not here.")
 }
 
 /// T-WS-17.
 pub fn open_deposit_epoch(d: &str) -> String {
     format!("Open {d}")
 }
-
-/// T-WS-18.
-pub const ONE_EPOCH_AT_A_TIME: &str =
-    "Refugium hands out each refuge's addresses in one epoch at a time.";
 
 /// "Who can spend, and from when", the owner's row (board D4; the plain line's "Owner").
 pub const WHO_YOU: &str = "You, with your keys";
@@ -332,7 +323,7 @@ pub fn has_one_epoch_only_so_there(p1: impl std::fmt::Display) -> String {
 pub const MOVE_FORWARD_9: &str = "Move forward";
 pub fn your_coins_go_to_the_wallet(p1: impl std::fmt::Display) -> String {
     format!(
-        "Your coins go to {}, the wallet that takes deposits now, with a later date.",
+        "Your coins go to {}, the wallet that suits a deposit today, with a later date.",
         p1
     )
 }
@@ -365,8 +356,6 @@ pub fn heir_spending_conditions(p1: impl std::fmt::Display) -> String {
 }
 
 // Words of refugium-view `wallet/picker.rs` (Studio P0, B-18).
-pub const RECEIVE_INTO_WHICH_REFUGE: &str = "Receive into which refuge?";
-pub const REFUGIUM_GIVES_YOU_THE_NEXT_ADDRESS: &str = "Refugium gives you the next address of the epoch that takes deposits now, on that epoch's screen.";
 pub const CANCEL_3: &str = "Cancel";
 pub fn deposits_go_to(p1: impl std::fmt::Display) -> String {
     format!("Deposits go to {}", p1)
@@ -492,3 +481,162 @@ pub fn opens_to_your_heirs_at_or_5(
     )
 }
 pub const W_1_CONFIRMATION: &str = "1 confirmation";
+
+/// T-RS-01.
+pub const RECEIVE_INTO_WHICH_WALLET: &str = "Receive into which wallet?";
+
+/// T-RS-02.
+pub const RECEIVE_CHOICE_LEAD: &str = "If a wallet is marked Suggested, it suits a deposit today. You can pick any wallet in the list that is not grey. The next address is shown on the screen of the wallet you pick.";
+
+/// T-RS-03.
+pub const SUGGESTED: &str = "Suggested";
+
+/// T-RS-04.
+pub fn suggested_not_watched(d: impl std::fmt::Display) -> String {
+    format!(
+        "{d} suits a deposit today, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium."
+    )
+}
+
+/// T-RS-05.
+pub fn none_suggested(refuge: impl std::fmt::Display) -> String {
+    format!("No wallet is suggested: mr names no epoch of {refuge} for deposits today.")
+}
+
+/// T-RS-06.
+pub fn other_wallets(refuge: impl std::fmt::Display) -> String {
+    format!("Other wallets of {refuge}")
+}
+
+/// T-RS-07.
+pub fn hide_other_wallets(refuge: impl std::fmt::Display) -> String {
+    format!("Hide the other wallets of {refuge}")
+}
+
+/// T-RS-08.
+pub fn too_far_ahead(e: impl std::fmt::Display) -> String {
+    format!(
+        "{e} is too far ahead to receive into yet: Refugium gives out its addresses only when an heir's default recovery has reached it for 180 days."
+    )
+}
+
+/// T-RS-09.
+pub fn later_than_suggested(e: impl std::fmt::Display, d: impl std::fmt::Display) -> String {
+    format!("{e} is a later epoch than {d}, the wallet suggested for deposits now.")
+}
+
+/// T-RS-10.
+pub fn receive_anyway(e: impl std::fmt::Display) -> String {
+    format!("I have read the lines above. I still want to receive into {e}.")
+}
+
+/// T-RS-11.
+pub const RECEIVE_NEEDS_TICK: &str = "Receive turns on when the box under Receive here is ticked.";
+
+/// T-RS-12.
+pub const REMAKE_PAGES_AFTER_MONEY: &str = "Once money has arrived here, make each person's page again on the Kits page: a page made before that can name a later date than this wallet's.";
+
+/// T-RS-13.
+pub fn receive_kind_changed(e: impl std::fmt::Display) -> String {
+    format!(
+        "No address was given: {e} is no longer as it was at the last check. Read the lines above, tick the box and press Receive again."
+    )
+}
+
+/// T-RS-17.
+pub fn opens_to_your_heirs_at_plain(
+    e: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs at {when}.")
+}
+
+/// T-RS-18.
+pub fn opens_to_your_heirs_on_plain(
+    e: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs on {date}.")
+}
+
+/// T-RS-19.
+pub fn opens_to_your_heirs_at_or_on_plain(
+    e: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs at {when} or on {date}, whichever comes first.")
+}
+
+/// T-RS-20.
+pub fn not_named_for_deposits(e: impl std::fmt::Display) -> String {
+    format!("mr does not name {e} for deposits today.")
+}
+
+/// T-LW-01.
+pub const LW_01: &str =
+    "Nobody can spend these coins yet, not even you. The earliest that anybody can is {when}.";
+
+/// T-LW-02.
+pub const LW_02: &str = "Nobody can ever spend these coins: no way to spend from this wallet opens before the year 10000.";
+
+/// T-LW-03.
+pub const LW_03: &str = "Not for this wallet: its coins can move only once a date or a wait has opened them. Use Send then.";
+
+/// T-LW-04.
+pub const LW_04: &str = "Coins here can be spent now. The list below says when each way to spend opens, and how many keys it needs.";
+
+/// T-LW-05.
+pub const LW_05: &str = "{amount} · nobody can spend it before {when}";
+
+/// T-LW-06.
+pub const LW_06: &str = "{amount} · can be spent now";
+
+/// T-LW-07.
+pub const LW_07: &str = "nobody can spend before this";
+
+/// T-LW-08.
+pub const LW_08: &str = "this date has come";
+
+/// T-LW-09.
+pub const LW_09: &str = "nobody can spend before the first of these";
+
+/// T-LW-10.
+pub const LW_10: &str = "Nobody can spend what you send here at first, not even you. The earliest that anybody can is {when}.";
+
+/// T-LW-11.
+pub const LW_11: &str = "Nobody could ever spend money sent here: no way to spend from this wallet opens before the year 10000.";
+
+/// T-LW-12.
+pub const LW_12: &str =
+    "Nobody can spend a deposit at first. The earliest that anybody can is {when}.";
+
+/// T-LW-14.
+pub const LW_14: &str = "one of these has come";
+
+/// T-LW-15.
+pub const LW_15: &str = "both of these have come";
+
+/// T-LW-16.
+pub const LW_16: &str = "Money sent here can be spent as soon as it confirms, by those whose lock has come and who need no rest: {locks}.";
+
+/// T-LW-57.
+pub const LW_57: &str = "This version does not move coins into a wallet that starts locked.";
+
+/// T-LW-58.
+pub const LW_58: &str = "somebody can spend now";
+
+/// T-LW-59.
+pub const LW_59: &str = "Those coins open first, so the ring, the mark and the tag follow them.";
+
+/// T-LW-67.
+pub const LW_67: &str = "This version does not move coins out of a variant that starts locked.";
+
+/// T-LW-70. When no kit names the refuge and the roles are unknown.
+pub fn locked_title(ways: &str) -> String {
+    if ways == "one" {
+        "Locked at first, one way to spend".to_owned()
+    } else {
+        format!("Locked at first, {ways} ways to spend")
+    }
+}

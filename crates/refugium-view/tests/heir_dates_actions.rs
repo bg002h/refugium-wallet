@@ -377,6 +377,7 @@ fn random_actions_name_no_opening_later_than_the_first() {
                 }
             })
             .map(|confirmations| Coin {
+                before: None,
                 sats: 1_000,
                 confirmations,
                 block_time: (confirmations > 0).then(|| now - 600 * confirmations),
@@ -385,6 +386,7 @@ fn random_actions_name_no_opening_later_than_the_first() {
             })
             .collect();
         let page = wallet_screen(&WalletInput {
+            descriptor: "",
             refuge: "Savings",
             e: 0,
             label: &ls,

@@ -22,6 +22,7 @@
 mod amounts;
 pub(crate) mod build;
 pub mod fallback;
+pub(crate) mod locked;
 pub(crate) mod rate;
 pub(crate) mod rest;
 pub(crate) mod schedule;
@@ -66,7 +67,7 @@ pub struct FromItem {
     /// Whether it may be chosen.
     pub selectable: bool,
     /// Why it is greyed.
-    pub reason: Option<&'static str>,
+    pub reason: Option<String>,
 }
 
 impl FromItem {
@@ -281,8 +282,8 @@ pub struct SendModel {
     amount: GuardedText,
     everything: bool,
     /// The answer to "Who will sign?": the selected wait, group and date choice, or today's
-    /// payment. Only the holder changes it, and another From wallet takes it back (heir spec 3.3).
-    rest: Option<schedule::Choice>,
+    /// payment. In a locked wallet a recheck may select a new answer if the old one no longer works.
+    rest: std::cell::Cell<Option<schedule::Choice>>,
     fee: GuardedText,
     /// `validateaddress` called Pay to invalid, until Pay to changes.
     pay_to_invalid: bool,
@@ -373,12 +374,13 @@ fn pay_to_trimmed(text: &str) -> &str {
 
 /// The fee rate Review shows beside `built`'s fee (`None`: the line has no rate).
 pub(crate) fn built_rate(built: &build::Built, any_time_parts: usize) -> Option<FeeRateShown> {
+    let locked = built.plan.locked.as_ref().zip(built.choice);
     rate::shown(
         built.fee,
         built.vsize,
         built.typed,
-        any_time_parts,
-        built.lock_height > 0 || built.rest.is_some(),
+        locked.map_or(any_time_parts, |(p, a)| p.count(a, built.lock_height)),
+        locked.is_none() && (built.lock_height > 0 || built.rest.is_some()),
     )
 }
 
@@ -389,7 +391,9 @@ fn review_of(built: &build::Built, any_time: &[String], everything: &str) -> Rev
         .filter(|o| !o.change)
         .fold(0u64, |s, o| s.saturating_add(o.sats));
     let fee_warning = (u128::from(built.fee) * 10 > u128::from(paid)).then_some(FEE_WARNING_TEXT);
-    let not_signed = if let Some(c) = built.choice.filter(|_| built.custom) {
+    let not_signed = if let Some((plan, a)) = built.plan.locked.as_ref().zip(built.choice) {
+        plan.signing(a, built.lock_height)
+    } else if let Some(c) = built.choice.filter(|_| built.custom) {
         built.plan.signing_line(c, built.lock_height, any_time)
     } else if let Some(w) = built.rest {
         rest::not_signed(&built.waits, &built.groups, w, any_time)
@@ -418,62 +422,77 @@ fn review_of(built: &build::Built, any_time: &[String], everything: &str) -> Rev
     if let Some(w) = fee_warning {
         lines.push(w.to_owned());
     }
-    if let Some(block) = &built.relock {
-        let change = built.outputs.iter().filter(|o| o.change).map(|o| o.sats);
-        let sum = change.sum();
-        lines.push(if built.custom {
-            PW_12
-                .replace("{change}", &crate::balance::sbtc(sum))
-                .replace("{lock}", block)
-                .replace("{everything}", everything)
-        } else {
-            heir_change_line(built.lock_height, sum, block, everything)
-        });
-    }
-    match built.rest {
-        Some(w) => {
-            let change: Vec<u64> = built
-                .outputs
-                .iter()
-                .filter(|o| o.change)
-                .map(|o| o.sats)
-                .collect();
-            if !change.is_empty() {
-                let sum = change.iter().sum();
-                if built.choice.is_some_and(|a| a.together) {
-                    lines.push(
-                        PW_11
-                            .replace("{wait}", &timing::wait_text(w))
-                            .replace("{change}", &crate::balance::sbtc(sum)),
-                    );
-                } else if built.custom {
-                    let mut waits: Vec<_> = built
-                        .plan
-                        .answers
-                        .iter()
-                        .filter(|(a, ds)| {
-                            !a.together
-                                && a.sequence <= w
-                                && (a.sequence ^ w) & timing::TIME_FLAG == 0
-                                && (!a.dated || ds.iter().any(|&n| n <= built.lock_height))
-                        })
-                        .map(|(a, _)| a.sequence)
-                        .collect();
-                    waits.dedup();
-                    lines.push(rest::change_line(&waits, w, sum));
-                } else {
-                    lines.push(rest::change_line(&built.waits, w, sum));
+    if let Some((plan, a)) = built.plan.locked.as_ref().zip(built.choice) {
+        let sum = built
+            .outputs
+            .iter()
+            .filter(|o| o.change)
+            .map(|o| o.sats)
+            .sum();
+        if sum > 0 {
+            lines.push(plan.change(a, built.lock_height, sum));
+        }
+    } else {
+        if let Some(block) = &built.relock {
+            let change = built.outputs.iter().filter(|o| o.change).map(|o| o.sats);
+            let sum = change.sum();
+            lines.push(if built.custom {
+                PW_12
+                    .replace("{change}", &crate::balance::sbtc(sum))
+                    .replace("{lock}", block)
+                    .replace("{everything}", everything)
+            } else {
+                heir_change_line(built.lock_height, sum, block, everything)
+            });
+        }
+        match built.rest {
+            Some(w) => {
+                let change: Vec<u64> = built
+                    .outputs
+                    .iter()
+                    .filter(|o| o.change)
+                    .map(|o| o.sats)
+                    .collect();
+                if !change.is_empty() {
+                    let sum = change.iter().sum();
+                    if built.choice.is_some_and(|a| a.together) {
+                        lines.push(
+                            PW_11
+                                .replace("{wait}", &timing::wait_text(w))
+                                .replace("{change}", &crate::balance::sbtc(sum)),
+                        );
+                    } else if built.custom {
+                        let mut waits: Vec<_> = built
+                            .plan
+                            .answers
+                            .iter()
+                            .filter(|(a, ds)| {
+                                !a.together
+                                    && a.sequence <= w
+                                    && (a.sequence ^ w) & timing::TIME_FLAG == 0
+                                    && (!a.dated || ds.iter().any(|&n| n <= built.lock_height))
+                            })
+                            .map(|(a, _)| a.sequence)
+                            .collect();
+                        waits.dedup();
+                        lines.push(rest::change_line(&waits, w, sum));
+                    } else {
+                        lines.push(rest::change_line(&built.waits, w, sum));
+                    }
                 }
             }
-        }
-        None if !built.plan.answers.is_empty() || built.plan.hidden || !built.groups.is_empty() => {
-            let mut message = RESTING_HEIR_CANNOT_SIGN.to_owned();
-            if built.plan.hidden {
-                message.push_str(NO_SUCH_LINE);
+            None if !built.plan.answers.is_empty()
+                || built.plan.hidden
+                || !built.groups.is_empty() =>
+            {
+                let mut message = RESTING_HEIR_CANNOT_SIGN.to_owned();
+                if built.plan.hidden {
+                    message.push_str(NO_SUCH_LINE);
+                }
+                lines.push(message);
             }
-            lines.push(message);
+            None => {}
         }
-        None => {}
     }
     lines.push(not_signed.clone());
     Review {
@@ -526,8 +545,14 @@ impl SendModel {
                 .find(|w| of.get(&w.descriptor) == Some(&i))
                 .map_or("", |w| w.descriptor.as_str());
             let any_time = !any_time_parts(&row.label).is_empty();
-            let (selectable, reason) = if !any_time {
-                (false, Some(NO_ANYTIME_TEXT))
+            let locked = crate::wallet::locked::Locked::read(receive, &row.label).filter(|_| {
+                crate::balance::title::member_of(&row.label).is_some_and(|(_, s)| s == 0)
+            });
+            let (selectable, reason) = if let Some(w) = &locked {
+                let status = locked::status(w, &counted.coins[i], counted);
+                (status.is_ok(), status.err())
+            } else if !any_time {
+                (false, Some(NO_ANYTIME_TEXT.to_owned()))
             } else {
                 // A descriptor that begins neither `wsh(` nor `tr(` fails
                 // From's first test with no text of its own (mr makes none).
@@ -541,7 +566,9 @@ impl SendModel {
                 label: row.label.clone(),
                 title,
                 spoken,
-                plain: crate::balance::plain::conditions(&row.label, counted.roles_known, true),
+                plain: locked.map(|w| w.plain(locked::tip(counted))).or_else(|| {
+                    crate::balance::plain::conditions(&row.label, counted.roles_known, true)
+                }),
                 confirmed: row.confirmed,
                 selectable,
                 reason,
@@ -570,7 +597,13 @@ impl SendModel {
     ) -> Option<(Signers, Vec<(schedule::Choice, rest::Rested)>)> {
         let (counted, kept) = (balance.latest_counted(restore, node)?, restore.kept(node)?);
         let from = from_descriptors(&kept.descriptors, &item.label);
-        let plan = schedule::of(&from);
+        let plan = from
+            .first()
+            .and_then(|d| crate::wallet::locked::Locked::read(d, &item.label))
+            .map_or_else(
+                || schedule::of(&from),
+                |w| locked::plan(&w, locked::tip(counted)),
+            );
         if plan.answers.is_empty() {
             return None;
         }
@@ -598,19 +631,20 @@ impl SendModel {
         };
         let mut choices = vec![SignerChoice {
             label: first,
-            chosen: self.rest.is_none(),
+            chosen: self.rest.get().is_none(),
             off: None,
             lines: Vec::new(),
         }];
+        let locked = plan.locked.is_some();
+        if locked {
+            choices.clear();
+        }
         let mut rests = Vec::new();
         for (w, dates) in plan.answers {
-            let mut r = if let Some(line) = schedule::date_off(&dates, w.sequence, height, median) {
-                rest::Rested::off(line)
-            } else if w.sequence & timing::TIME_FLAG != 0 {
-                rest::Rested::by_time(&coins, w.sequence, height, median, &counted.parent_times)
-            } else {
-                rest::Rested::of(&coins, w.sequence, height, median)
-            };
+            let mut r = locked::available(w, &dates, &coins, counted);
+            if w.sequence == 0 && plan.locked.as_ref().is_some_and(|p| p.waits()) {
+                r.lines.push(RESTING_HEIR_CANNOT_SIGN.into());
+            }
             let active = schedule::reached(&dates, height, median);
             if !active.is_empty()
                 && active.len() < dates.len()
@@ -624,12 +658,19 @@ impl SendModel {
                 );
             }
             choices.push(SignerChoice {
-                label: w.label(),
-                chosen: self.rest == Some(w),
+                label: if locked { locked::label(w) } else { w.label() },
+                chosen: self.rest.get() == Some(w),
                 off: r.none.clone(),
                 lines: r.lines.clone(),
             });
             rests.push((w, r));
+        }
+        if locked && !choices.iter().any(|c| c.chosen && c.off.is_none()) {
+            let next = choices.iter().position(|c| c.off.is_none());
+            for (i, c) in choices.iter_mut().enumerate() {
+                c.chosen = Some(i) == next;
+            }
+            self.rest.set(next.map(|i| rests[i].0));
         }
         let heading = WHO_WILL_SIGN;
         Some((Signers { heading, choices }, rests))
@@ -644,10 +685,11 @@ impl SendModel {
         restore: &RestoreModel,
         node: &Node,
     ) -> Option<(u64, Option<String>)> {
-        let Some(wait) = self.rest else {
+        let answers = self.signers(item, balance, restore, node);
+        let Some(wait) = self.rest.get() else {
             return Some((item.confirmed, None));
         };
-        self.signers(item, balance, restore, node)
+        answers
             .and_then(|(_, rests)| rests.into_iter().find(|(w, _)| *w == wait))
             .map(|(_, r)| (r.sum, r.none))
     }
@@ -914,7 +956,7 @@ impl SendModel {
                 value: amount_value,
             },
             everything: self.everything,
-            everything_label: if self.rest.is_some() {
+            everything_label: if self.rest.get().is_some_and(|a| a.sequence != 0) {
                 EVERYTHING_RESTED_LABEL
             } else if chosen.is_some_and(|(_, item)| {
                 !item.title.is_empty()
@@ -931,11 +973,13 @@ impl SendModel {
                 refusal: fee_refusal,
                 value: fee_value,
             },
-            ismine: self.ismine.then_some(if self.rest.is_some() {
-                ISMINE_RESTED_TEXT
-            } else {
-                ISMINE_TEXT
-            }),
+            ismine: self
+                .ismine
+                .then_some(if self.rest.get().is_some_and(|a| a.sequence != 0) {
+                    ISMINE_RESTED_TEXT
+                } else {
+                    ISMINE_TEXT
+                }),
             read_only: self.building,
             building: self.building.then_some(BUILDING_TEXT),
             build: self.build_gate(balance, restore, node),
@@ -1018,7 +1062,7 @@ impl SendModel {
         self.amount = GuardedText::default();
         self.fee = GuardedText::default();
         self.everything = false;
-        self.rest = None;
+        self.rest.set(None);
         self.pay_to_invalid = false;
         self.pay_to_unknown = false;
         self.ismine = false;
@@ -1101,9 +1145,15 @@ impl SendModel {
                     .then(|| stays_line(s, counted_sats))
             })
             .collect();
+        let locked = restore.kept(node).and_then(|set| {
+            crate::wallet::wallet_descriptor(&set.descriptors, k, e)
+                .and_then(|d| crate::wallet::locked::Locked::read(&d.descriptor, &row.label))
+        });
         Some(FromCard {
             line: from_line(&crate::balance::wallet_name(refuge, e), row.confirmed),
-            plain: crate::balance::plain::conditions(&row.label, counted.roles_known, true),
+            plain: locked.map(|w| w.plain(locked::tip(counted))).or_else(|| {
+                crate::balance::plain::conditions(&row.label, counted.roles_known, true)
+            }),
             label: row.label.clone(),
             note: FROM_NOTE,
             stays,
@@ -1131,7 +1181,7 @@ impl SendModel {
             .is_some_and(|c| c.roles_known);
         if self.from.as_deref() != Some(item.label.as_str()) {
             self.from = Some(item.label.clone());
-            self.rest = None;
+            self.rest.set(None);
             self.fallback = None;
             self.sum_short = None;
             self.changed();
@@ -1152,19 +1202,22 @@ impl SendModel {
             return false;
         }
         let items = self.listed(balance, restore, node);
-        let Some((_, rests)) = self
+        let Some((signers, rests)) = self
             .chosen(&items)
             .and_then(|(_, f)| self.signers(f, balance, restore, node))
         else {
             return false;
         };
-        let rest = match i.checked_sub(1).map(|i| rests.get(i)) {
+        let rest = match i
+            .checked_sub(signers.choices.len() - rests.len())
+            .map(|i| rests.get(i))
+        {
             None => None,
             Some(Some((w, r))) if r.none.is_none() => Some(*w),
             Some(_) => return false,
         };
-        if self.rest != rest {
-            self.rest = rest;
+        if self.rest.get() != rest {
+            self.rest.set(rest);
             self.sum_short = None;
             self.changed();
         }
@@ -1261,9 +1314,20 @@ impl SendModel {
         if from.is_empty() {
             return Err(gate);
         }
-        let plan = schedule::of(&from);
+        let counted = balance.latest_counted(restore, node).ok_or(gate.clone())?;
+        let plan = from
+            .first()
+            .and_then(|d| crate::wallet::locked::Locked::read(d, &item.label))
+            .map_or_else(
+                || schedule::of(&from),
+                |w| locked::plan(&w, locked::tip(counted)),
+            );
+        if plan.locked.is_some() && self.rest.get().is_none() {
+            return Err(Gate::off(LW_51));
+        }
         let parent_times = if self
             .rest
+            .get()
             .is_some_and(|w| w.sequence & timing::TIME_FLAG != 0)
         {
             balance
@@ -1314,10 +1378,14 @@ impl SendModel {
             pay_to,
             amount,
             fee,
-            choice: self.rest,
+            choice: self.rest.get(),
             plan,
             parent_times,
-            rest: self.rest.map(|w| w.sequence),
+            rest: self
+                .rest
+                .get()
+                .filter(|w| w.sequence != 0)
+                .map(|w| w.sequence),
             waits,
             groups,
             stamp,

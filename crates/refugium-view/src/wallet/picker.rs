@@ -1,64 +1,98 @@
-//! The Receive picker (SP-9, C1): one row per refuge naming the epoch that takes deposits.
+//! The Receive picker (SP-9, C1): watched wallets grouped by refuge.
 //! Pure over text and numbers.
 
 use super::label::{Dates, Floor, Passed, classes, read_label, wallet_open_height};
 use super::texts;
 use super::who::{Others, named, others};
-use crate::balance::FirstEpoch;
+use super::{WalletInput, wallet_descriptor, wallet_screen};
+use crate::balance::{
+    FirstEpoch,
+    choice::{choosable, needs_tick, receive_kind, suggested},
+};
 use crate::dashboard::format::{self, Dating, Tip, epoch_title};
+use crate::epoch::{EpochValues, Kind};
+use mr_codec::api::WatchDescriptor;
+use refugium_words::wallet as words;
 
-/// What one picker row is drawn from.
+/// One watched wallet and the tip used to explain its deadlines.
 #[derive(Clone, Debug)]
-pub struct PickerRowInput<'a> {
-    /// Refuge k.
+pub struct ChoiceInput<'a> {
+    /// Receive descriptor belonging to this epoch and label.
+    pub descriptor: &'a str,
+    /// Refuge index.
     pub k: usize,
-    /// `<R>`.
+    /// Display name without an epoch.
     pub refuge: &'a str,
-    /// d(k) of the latest read.
-    pub d: &'a FirstEpoch,
-    /// The receive label of wallet (k, d(k)); `None` when the kept export lacks it.
-    pub label: Option<&'a str>,
-    /// Whether the card's roles are known (the plain line's words).
+    /// Chosen epoch.
+    pub e: u64,
+    /// Receive classification at this tip.
+    pub kind: Kind,
+    /// Whether this is the watched deposit epoch.
+    pub suggested: bool,
+    /// Slot-zero receive descriptor label.
+    pub label: &'a str,
+    /// Whether the label identifies the roles.
     pub roles_known: bool,
-    /// The latest read's tip.
+    /// Tip height.
     pub blocks: u64,
-    /// The latest read's median time.
+    /// Median block time of the same read.
     pub mediantime: u64,
+    /// Whether the calendar deadline has passed.
+    pub date_passed: bool,
+}
+
+/// Toggle and explanation rows never identify an address.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PickerRowKind {
+    #[default]
+    /// The watched deposit wallet.
+    Suggested,
+    /// No watched suggestion.
+    NoneSuggested,
+    /// The deposit query was refused.
+    Unknown,
+    /// Expand or collapse one refuge.
+    Toggle,
+    /// Another eligible wallet.
+    Other,
 }
 
 /// One row of the picker.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PickerRow {
+    /// Meaning of a press.
+    pub kind: PickerRowKind,
+    /// Wallet name and epoch for a wallet row.
+    pub heading: String,
+    /// Suggested marker, otherwise empty.
+    pub tag: String,
     /// Refuge k.
     pub k: usize,
     /// `<R>`.
     pub refuge: String,
-    /// d(k) (0 on a greyed row).
+    /// Wallet epoch, meaningful for Suggested and Other only.
     pub e: u64,
-    /// The row's visible sentence, below the refuge's name (C3b, boards win): `Deposits go to <E>, ...`, its
-    /// dates in the short form of a small cell (H1: `block H, about Mon YYYY`). A greyed row's text is its
-    /// whole sentence (T-SD-10, T-WS-19) and has no heading.
+    /// Visible sentence with short dates.
     pub text: String,
-    /// The row's accessible label: the whole sentence with the refuge's name, `<R>: deposits go to <E>, ...`,
-    /// in mr's full date form.
+    /// Accessible heading and sentence with full dates.
     pub label: String,
     /// The hover text: the sentence with mr's full date form; empty when it reads as `text` does.
     pub hover: String,
     /// The refuge's kind for the glyph beside its name: `Some(true)` a wait refuge (the stopwatch),
     /// `Some(false)` a date refuge (the calendar), `None` when the label was not read.
     pub wait: Option<bool>,
-    /// Whether choosing it opens wallet (k, d(k)).
+    /// Whether this row can be pressed.
     pub enabled: bool,
 }
 
 /// The picker.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Picker {
-    /// T-RC-01.
+    /// T-RS-01.
     pub title: String,
-    /// T-RC-02.
+    /// T-RS-02.
     pub lead: String,
-    /// One row per refuge in the grid's row order.
+    /// Groups in the grid's row order.
     pub rows: Vec<PickerRow>,
     /// The Cancel button's label.
     pub cancel: String,
@@ -75,132 +109,292 @@ pub enum ReceiveEntry {
     Open {
         /// Refuge k.
         k: usize,
-        /// d(k).
+        /// The chosen epoch.
         e: u64,
         /// `<R>`.
         refuge: String,
     },
 }
 
-/// T-RC-01.
-pub const TITLE: &str = refugium_words::wallet::RECEIVE_INTO_WHICH_REFUGE;
-/// T-RC-02.
-pub const LEAD: &str = refugium_words::wallet::REFUGIUM_GIVES_YOU_THE_NEXT_ADDRESS;
+/// T-RS-01.
+pub const TITLE: &str = refugium_words::wallet::RECEIVE_INTO_WHICH_WALLET;
+/// T-RS-02.
+pub const LEAD: &str = refugium_words::wallet::RECEIVE_CHOICE_LEAD;
 /// The picker's Cancel button.
 pub const CANCEL: &str = refugium_words::wallet::CANCEL_3;
 
-/// One row of the picker for refuge `input.k` (SP-9): the row's text by the wallet's kind.
-/// Decisions the spec leaves open: a refuge whose wallet (k, d(k)) the kept export lacks reads
-/// T-RC-06; a wait wallet whose wait has no words (none read) reads T-RC-06; a wait wallet with a
-/// date but no open height (a seconds wait) reads T-RC-05.
-pub fn picker_row(input: &PickerRowInput<'_>) -> PickerRow {
-    let mut row = PickerRow {
-        k: input.k,
-        refuge: input.refuge.to_owned(),
-        ..PickerRow::default()
-    };
-    let e = match input.d {
-        FirstEpoch::None => {
-            row.text = texts::none_receivable(input.refuge);
-            row.label = row.text.clone();
-            return row;
-        }
-        FirstEpoch::Refused(_) => {
-            row.text = texts::d_unknown(input.refuge);
-            row.label = row.text.clone();
-            return row;
-        }
-        FirstEpoch::Epoch(e) => *e,
-    };
-    row.e = e;
-    row.enabled = true;
-    let tip = Tip {
-        height: i64::try_from(input.blocks).unwrap_or(i64::MAX),
-        time: i64::try_from(input.mediantime).unwrap_or(i64::MAX),
-    };
-    let full = |h: i64| format::when(h, Dating::Live(tip));
-    let about = |h: i64| format::when_about(h, Dating::Live(tip));
-    row.text = sentence(input, e, &about);
-    let whole = sentence(input, e, &full);
-    row.label = format!(
-        "{}: {}",
-        input.refuge,
-        whole.replacen("Deposits", "deposits", 1)
-    );
-    if whole != row.text {
-        row.hover = whole;
-    }
-    row.wait = input.label.and_then(read_label).map(|r| r.is_wait);
-    row
-}
-
-/// The row's sentence, `Deposits go to <E>...`, with block heights written by `when`.
-fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) -> String {
-    let head = refugium_words::wallet::deposits_go_to(epoch_title(e));
-    let Some(r) = input.label.and_then(read_label) else {
-        return format!("{head}.");
-    };
-    let c = classes(&r);
-    if !r.is_wait {
-        match &c.dates {
-            Dates::Epoch(h) => {
-                refugium_words::wallet::which_opens_to_your_heirs_at(when(*h), &head)
-            }
-            Dates::Calendar(d) => refugium_words::wallet::which_opens_to_your_heirs_on(&head, d),
-            Dates::Both(h, d) => {
-                refugium_words::wallet::which_opens_to_your_heirs_at_2(when(*h), &head, d)
-            }
-            Dates::None => format!("{head}."),
-        }
-    } else if let Some(wait) = r.wait_words.as_deref() {
-        let new_when = wallet_open_height(&r, input.blocks, None)
-            .and_then(|h| i64::try_from(h).ok())
-            .map(when);
-        let combined = match (&r.floor, &c.dates) {
-            (Floor::Calendar(d), dates) => {
-                let mut text =
-                    refugium_words::wallet::each_deposit_opens_to_your_heirs(&head, wait, d);
-                // Another heir's own height or date, with no wait, can come before the floor.
-                if let Dates::Epoch(h) | Dates::Both(h, _) = dates {
-                    text.push(' ');
-                    text.push_str(&texts::deposits_epoch_date(&when(*h)));
-                }
-                if let Dates::Calendar(d) | Dates::Both(_, d) = dates {
-                    text.push(' ');
-                    text.push_str(&texts::deposits_calendar_date(d));
-                }
-                text
-            }
-            (_, Dates::Both(h, d)) => {
-                refugium_words::wallet::each_deposit_opens_to_your_heirs_2(when(*h), &head, wait, d)
-            }
-            _ if r.ordered && new_when.is_some() => {
-                refugium_words::wallet::a_deposit_confirmed_in_the_next(
-                    new_when.unwrap_or_default(),
-                    &head,
-                )
-            }
-            (_, Dates::Calendar(d)) => {
-                refugium_words::wallet::each_deposit_opens_to_your_heirs_3(&head, wait, d)
-            }
-            _ => refugium_words::wallet::each_deposit_opens_to_your_heirs_4(&head, wait),
+/// Build rows from the same export used to resolve the selected wallet.
+pub fn entry(
+    names: &[(usize, &str)],
+    descs: &[WatchDescriptor],
+    v: &EpochValues,
+    roles_known: bool,
+    expanded: &[usize],
+) -> ReceiveEntry {
+    use PickerRowKind as Row;
+    let mut rows = Vec::new();
+    for &(k, refuge) in names {
+        let line = |kind, text: String| PickerRow {
+            k,
+            refuge: refuge.to_owned(),
+            kind,
+            enabled: kind == Row::Toggle,
+            label: text.clone(),
+            text,
+            ..Default::default()
         };
-        // Somebody else can spend now: the sentence names who has to wait.
-        match others(input.label.unwrap_or_default(), input.roles_known) {
-            Some(o) => named(&combined, &who_waits(&o, &r.floor, &c.dates, input.blocks)),
-            None => combined,
+        let Some(d) = v.d.get(k) else { continue };
+        if matches!(d, FirstEpoch::Refused(_)) {
+            rows.push(line(Row::Unknown, texts::d_unknown(refuge)));
+            continue;
         }
-    } else {
-        format!("{head}.")
+        let listed = choosable(descs, v, k);
+        let best = suggested(&listed, d);
+        let wallet = |e| {
+            let desc = wallet_descriptor(descs, k, e)?;
+            let kind = receive_kind(e, d, v.o.get(k)?)?;
+            Some(picker_row(&ChoiceInput {
+                descriptor: &desc.descriptor,
+                k,
+                refuge,
+                e,
+                kind,
+                suggested: best == Some(e),
+                label: &desc.label,
+                roles_known,
+                blocks: v.blocks,
+                mediantime: v.mediantime,
+                date_passed: v.date_passed(k, e),
+            }))
+        };
+        if let Some(row) = best.and_then(wallet) {
+            if row.enabled && names.len() == 1 && listed.len() == 1 {
+                return ReceiveEntry::Open {
+                    k,
+                    e: row.e,
+                    refuge: row.refuge,
+                };
+            }
+            rows.push(row);
+        } else {
+            rows.push(match d {
+                FirstEpoch::Epoch(e) => line(
+                    Row::NoneSuggested,
+                    words::suggested_not_watched(epoch_title(*e)),
+                ),
+                _ => line(Row::NoneSuggested, words::none_suggested(refuge)),
+            });
+        }
+        if names.len() > 1 && listed.iter().any(|e| Some(*e) != best) {
+            let show = expanded.contains(&k);
+            rows.push(line(
+                Row::Toggle,
+                if show {
+                    words::hide_other_wallets(refuge)
+                } else {
+                    words::other_wallets(refuge)
+                },
+            ));
+            if !show {
+                continue;
+            }
+        }
+        rows.extend(
+            listed
+                .into_iter()
+                .filter(|e| Some(*e) != best)
+                .filter_map(wallet),
+        );
+    }
+    ReceiveEntry::Pick(Picker {
+        title: TITLE.into(),
+        lead: LEAD.into(),
+        rows,
+        cancel: CANCEL.into(),
+    })
+}
+
+/// A visible heading never replaces the bare refuge name used for navigation.
+pub fn picker_row(i: &ChoiceInput<'_>) -> PickerRow {
+    let tip = Tip {
+        height: i64::try_from(i.blocks).unwrap_or(i64::MAX),
+        time: i64::try_from(i.mediantime).unwrap_or(i64::MAX),
+    };
+    let (text, full, enabled) =
+        if let Some(locked) = super::locked::Locked::read(i.descriptor, i.label) {
+            let t = locked.deposit(tip, true);
+            let on = locked.opens(super::locked::CoinAt::New, tip) != super::locked::Opens::Never;
+            (t.clone(), t, on)
+        } else {
+            (
+                choice_text(i, &|h| format::when_about(h, Dating::Live(tip))),
+                choice_text(i, &|h| format::when(h, Dating::Live(tip))),
+                true,
+            )
+        };
+    let suggested = i.suggested && enabled;
+    let heading = crate::balance::wallet_name(i.refuge, i.e);
+    let tag = if suggested { words::SUGGESTED } else { "" };
+    let mut label = heading.clone();
+    if suggested {
+        label.push_str(", ");
+        label.push_str(&tag.to_lowercase());
+    }
+    if !full.is_empty() {
+        label.push_str(": ");
+        label.push_str(&full);
+    }
+    PickerRow {
+        k: i.k,
+        refuge: i.refuge.to_owned(),
+        e: i.e,
+        kind: if suggested {
+            PickerRowKind::Suggested
+        } else {
+            PickerRowKind::Other
+        },
+        tag: tag.into(),
+        heading,
+        label,
+        hover: if full != text { full } else { String::new() },
+        text,
+        wait: read_label(i.label).map(|r| r.is_wait),
+        enabled,
     }
 }
 
-/// Whose wait a row's sentence is on: the floored wait's, or everyone's who has to wait when the
-/// sentence gives a date too.
-fn who_waits(o: &Others, floor: &Floor, dates: &Dates, blocks: u64) -> String {
-    match floor {
-        Floor::Calendar(_) if *dates == Dates::None => o.wait(),
-        Floor::Height(_) => o.first(blocks + 1, Passed::default()),
-        Floor::Calendar(_) | Floor::None => o.later(),
+/// Use the wallet's own deadline note, including its distinction between a passed
+/// anchor and a calendar date that has yet to come.
+pub fn choice_text(i: &ChoiceInput<'_>, when: &dyn Fn(i64) -> String) -> String {
+    if let Some(locked) = super::locked::Locked::read(i.descriptor, i.label) {
+        return locked.deposit(
+            Tip {
+                height: i.blocks as i64,
+                time: i.mediantime as i64,
+            },
+            false,
+        );
     }
+    let e = epoch_title(i.e);
+    let head = words::deposits_go_to(&e);
+    let plain = || {
+        if i.suggested {
+            format!("{head}.")
+        } else if needs_tick(i.kind) {
+            words::not_named_for_deposits(&e)
+        } else {
+            String::new()
+        }
+    };
+    let Some(r) = read_label(i.label) else {
+        return plain();
+    };
+    let dates = classes(&r).dates;
+    let mut prefix = String::new();
+    if needs_tick(i.kind) {
+        let screen = wallet_screen(&WalletInput {
+            descriptor: i.descriptor,
+            refuge: i.refuge,
+            e: i.e,
+            label: i.label,
+            roles_known: i.roles_known,
+            coins: &[],
+            blocks: i.blocks,
+            mediantime: i.mediantime,
+            kind: Some(i.kind),
+            d: &FirstEpoch::None,
+            move_target: false,
+            date_passed: i.date_passed,
+        });
+        if let Some(note) = screen.note {
+            let reached = r
+                .epoch_date
+                .is_some_and(|h| i128::from(h) <= i128::from(i.blocks));
+            // The label's own date decides, as in `wallet_screen`: the deadline that opened the epoch
+            // can be the floor of another heir's wait.
+            let passed = r
+                .passed(i.kind == Kind::Open && i.date_passed, i.mediantime)
+                .at_tip(i.blocks, i.mediantime);
+            let opened = reached || r.calendar_date.as_deref().is_some_and(|d| passed.date(d));
+            if !r.is_wait || (i.kind == Kind::Open && opened) {
+                return note.body;
+            }
+            prefix = note.body;
+        }
+    }
+    if !r.one_deposit_sentence(i.blocks) {
+        let paths = r.spending_conditions();
+        return if !prefix.is_empty() {
+            format!("{prefix} {paths}")
+        } else if i.suggested {
+            format!("{head}. {paths}")
+        } else {
+            paths
+        };
+    }
+    if !r.is_wait {
+        return match (&dates, i.suggested) {
+            (Dates::Epoch(h), true) => words::which_opens_to_your_heirs_at(when(*h), &head),
+            (Dates::Calendar(d), true) => words::which_opens_to_your_heirs_on(&head, d),
+            (Dates::Both(h, d), true) => words::which_opens_to_your_heirs_at_2(when(*h), &head, d),
+            (Dates::Epoch(h), false) => words::opens_to_your_heirs_at_plain(&e, when(*h)),
+            (Dates::Calendar(d), false) => words::opens_to_your_heirs_on_plain(&e, d),
+            (Dates::Both(h, d), false) => {
+                words::opens_to_your_heirs_at_or_on_plain(&e, when(*h), d)
+            }
+            (Dates::None, _) => plain(),
+        };
+    }
+    let Some(wait) = r.wait_words.as_deref() else {
+        return if prefix.is_empty() { plain() } else { prefix };
+    };
+    let extra =
+        matches!(r.floor, Floor::Calendar(_)) || (!r.ordered && matches!(dates, Dates::Epoch(_)));
+    let at = wallet_open_height(&r, i.blocks, None)
+        .and_then(|h| i64::try_from(h).ok())
+        .map(when);
+    let combined = match (&r.floor, &dates, at) {
+        (Floor::Calendar(d), _, _) => words::each_deposit_opens_to_your_heirs(&head, wait, d),
+        (_, Dates::Both(h, d), _) => {
+            words::each_deposit_opens_to_your_heirs_2(when(*h), &head, wait, d)
+        }
+        (_, _, Some(t)) if r.ordered => words::a_deposit_confirmed_in_the_next(t, &head),
+        (_, Dates::Calendar(d), _) => words::each_deposit_opens_to_your_heirs_3(&head, wait, d),
+        _ => words::each_deposit_opens_to_your_heirs_4(&head, wait),
+    };
+    let who = others(i.label, i.roles_known);
+    let name = |s: String, f: &dyn Fn(&Others) -> String| match &who {
+        Some(o) => named(&s, &f(o)),
+        None => s,
+    };
+    let wait_text = if i.suggested {
+        combined
+    } else {
+        combined
+            .strip_prefix(&format!("{head}. "))
+            .unwrap_or(&combined)
+            .to_owned()
+    };
+    let mut text = name(wait_text, &|o| match r.floor {
+        _ if extra => o.wait(),
+        Floor::Height(_) => o.first(i.blocks.saturating_add(1), Passed::default()),
+        _ => o.later(),
+    });
+    if !prefix.is_empty() {
+        return format!("{prefix} {text}");
+    }
+    if extra {
+        if let Dates::Epoch(h) | Dates::Both(h, _) = &dates {
+            text.push(' ');
+            text.push_str(&name(
+                texts::deposits_epoch_date(&when(*h)),
+                &Others::height,
+            ));
+        }
+        if let Dates::Calendar(d) | Dates::Both(_, d) = &dates {
+            text.push(' ');
+            text.push_str(&name(texts::deposits_calendar_date(d), &|o| o.calendar(d)));
+        }
+    }
+    text
 }
