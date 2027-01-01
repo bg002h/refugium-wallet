@@ -871,3 +871,6 @@ fn regtest_pw_every_shape() {
         );
     }
 }
+
+#[path = "regtest_support/locked.rs"]
+mod locked;

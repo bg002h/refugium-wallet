@@ -147,6 +147,7 @@ impl Fx {
                     .map(|w| w.label.clone())
                     .unwrap_or_else(|| label(k, e, 0, &self.default_paths(k, e)));
                 wallets.push(GridWallet {
+                    descriptor: String::new(),
                     k,
                     e,
                     s: 0,
@@ -222,6 +223,7 @@ impl Fx {
         let at = at.unwrap_or_else(|| {
             let paths = self.default_paths(k, e);
             self.read.wallets.push(GridWallet {
+                descriptor: String::new(),
                 k,
                 e,
                 s,
@@ -240,6 +242,7 @@ impl Fx {
         let tx = self.next_tx;
         let c = tip.saturating_sub(at) + 1;
         self.wallet(k, e, s).coins.push(GridCoin {
+            before: None,
             sats,
             confirmations: c,
             txid: format!("{tx:064x}"),
@@ -254,6 +257,7 @@ impl Fx {
         self.next_tx += 1;
         let tx = self.next_tx;
         self.wallet(k, e, s).coins.push(GridCoin {
+            before: None,
             sats,
             confirmations: 0,
             txid: format!("{tx:064x}"),

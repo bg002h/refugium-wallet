@@ -11636,6 +11636,7 @@ fn bmo_dated(not_before: &str) -> CreateModel {
             m.set_nb_on(p, true);
             m.set_nb_mode(p, NbMode::Date);
             m.set_field(p, Field::NotBefore, not_before);
+            m.set_locked_tick(r, true);
         }
     }
     support::records_everywhere(&mut m);
@@ -12619,4 +12620,25 @@ fn set_end_save_and_open_again() {
     assert!(ok, "{:?}", d.message());
     assert!(session.reopen_question().is_none(), "no Continue question");
     assert!(session.item_on_restore());
+}
+
+#[test]
+fn lw_reopened_minted_check() {
+    let mut m = bmo_mintable();
+    let r = m.refuges()[0];
+    let p = m.paths(r)[0];
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    m.set_locked_tick(r, true);
+    assert!(m.locked_ticked(r));
+    let (svc, path) = minted_file("lw-reopened-minted-check", &mut m);
+    let (mut session, create, _) = open_asked(&svc, &path);
+    let (node, _sc) = connected();
+    session.press_check(&create, &node);
+    let result = session.check_result().unwrap();
+    assert!(result.ready, "{:?}", result.items);
+    assert_eq!(
+        result.heading,
+        "All checks pass. This Refugium is minted; its cards are made."
+    );
 }

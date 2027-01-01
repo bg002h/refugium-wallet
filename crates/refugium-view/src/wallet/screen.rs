@@ -15,6 +15,8 @@ use crate::epoch::Kind;
 /// One counted output of the wallet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Coin {
+    /// Median time of the block before confirmation, if read.
+    pub before: Option<u64>,
     /// Its amount in satoshis.
     pub sats: u64,
     /// Its confirmations (0 = unconfirmed).
@@ -32,6 +34,8 @@ pub struct Coin {
 /// What the wallet screen is drawn from.
 #[derive(Clone, Debug)]
 pub struct WalletInput<'a> {
+    /// Receive descriptor of this member.
+    pub descriptor: &'a str,
     /// `<R>`: refuge k's title part, as written.
     pub refuge: &'a str,
     /// Epoch e.
@@ -828,6 +832,9 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             opens,
             opens_hover,
         });
+    }
+    if let Some(locked) = super::locked::Locked::read(input.descriptor, input.label) {
+        locked.apply(&mut s, input, tip, r.is_wait);
     }
     s
 }

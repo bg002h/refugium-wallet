@@ -79,7 +79,13 @@ impl CreateModel {
             path: None,
             text: [
                 words::heir_date_far(when(at as i64, dating)),
-                words::heir_date_nearer(when(i64::from(near), dating)),
+                if self.plane.refuges.iter().any(|r| {
+                    r.paths.iter().any(|p| p.catalog_deadline) && super::locked::locked(r, self.now)
+                }) {
+                    words::LW_68.replace("{when}", &when(i64::from(near), dating))
+                } else {
+                    words::heir_date_nearer(when(i64::from(near), dating))
+                },
             ],
             take: words::use_block(menu::path::commas(u64::from(near))),
             keep: words::keep_block(menu::path::commas(at)),
@@ -168,7 +174,11 @@ impl CreateModel {
             path: Some(p),
             text: [
                 words::path_date_far(j, phrase),
-                words::path_date_nearer(nearer),
+                if self.locked_warning(r).is_some() {
+                    words::LW_25.replace("{phrase}", &nearer)
+                } else {
+                    words::path_date_nearer(nearer)
+                },
             ],
             take,
             keep,

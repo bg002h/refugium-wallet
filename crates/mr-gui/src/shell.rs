@@ -326,8 +326,13 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .unwrap_or_default()
             .into(),
     );
-    app.global::<ShellBridge>().set_route(to_ui(view.route()));
     let sb = app.global::<ShellBridge>();
+    let leaving = sb.get_route() == crate::ui::Route::Wallet && view.route() != Route::Wallet;
+    sb.set_route(to_ui(view.route()));
+    if leaving {
+        app.global::<crate::ui::BalanceBridge>()
+            .invoke_wallet_left();
+    }
     sb.set_crumb(ModelRc::new(VecModel::from(
         view.crumb()
             .into_iter()

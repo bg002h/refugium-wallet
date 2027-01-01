@@ -6,6 +6,7 @@
 
 pub mod banner;
 pub mod layout;
+mod locked;
 pub mod order;
 pub mod settings;
 pub mod texts;
@@ -18,6 +19,8 @@ use crate::wallet::{Lock, PartKind, Passed, Reading, read_label};
 /// One counted output of a wallet of the grid.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GridCoin {
+    /// Median time of the block before confirmation, if read.
+    pub before: Option<u64>,
     /// Its amount in satoshis.
     pub sats: u64,
     /// Its confirmations (0 = unconfirmed).
@@ -33,6 +36,8 @@ pub struct GridCoin {
 /// One receive member (e, s) of shape k, with its label and counted outputs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GridWallet {
+    /// Receive descriptor of this member.
+    pub descriptor: String,
     /// The refuge's shape number.
     pub k: usize,
     /// The epoch.
@@ -80,6 +85,7 @@ pub enum Tag {
     MoveSoon,
     RefreshSoon,
     Funded,
+    OpenNow,
 }
 
 impl Tag {
@@ -129,6 +135,10 @@ pub enum Axis {
 /// One cell (k, e).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cell {
+    /// Locked wallet state, with no move or heir suggestion.
+    pub locked_hover: Option<Vec<String>>,
+    /// Locked, and every path with a wait has a block or a date too: the wait alone opens nothing.
+    pub wait_has_date: bool,
     pub k: usize,
     pub e: u64,
     /// Every counted output of every wallet of the cell, in satoshis.
@@ -906,7 +916,9 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
                 .map_or_else(String::new, |d| o.calendar(d)),
             later: o.later(),
         });
-    Cell {
+    let mut cell = Cell {
+        locked_hover: None,
+        wait_has_date: false,
         k,
         e,
         amount,
@@ -932,7 +944,16 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
         date_reached,
         who,
         soon_date,
-    }
+    };
+    locked::apply(
+        &mut cell,
+        &wallets,
+        crate::dashboard::format::Tip {
+            height: blocks as i64,
+            time: read.epochs.mediantime as i64,
+        },
+    );
+    cell
 }
 
 /// The tag of a cell (GR-5.4): the first coins' state, one at most. `epoch` is the kind with

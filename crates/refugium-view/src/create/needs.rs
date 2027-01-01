@@ -75,7 +75,7 @@ impl CreateModel {
 
     /// Set the tick of every refuge that has Warning F: for a model read from an approval, which
     /// is written only once they were set.
-    pub(super) fn tick_every_need(&mut self) {
+    pub(crate) fn tick_every_need(&mut self) {
         for id in self.plane.ids() {
             self.set_needs_tick(id, true);
         }

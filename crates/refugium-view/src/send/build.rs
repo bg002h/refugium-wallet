@@ -613,6 +613,11 @@ fn change_step(
     };
     let network = mr_network(call.ticket.network());
     let card = &call.inputs.card;
+    if call.plan.locked.is_some() {
+        let at = (k, e);
+        let name = crate::balance::wallet_name(&call.refuge, e);
+        return change_address(call, job, tip, api, at, true).map(|a| (a, name, at));
+    }
     match first_epoch(card, k, LEAD_DAYS, network, tip, api) {
         FirstEpoch::Epoch(d) => {
             *d_none = Some(false);
@@ -859,6 +864,17 @@ fn calls(
         b.change_name = change_name;
         b.choice = call.choice;
         b.plan.clone_from(&call.plan);
+        if let Some(plan) = &mut b.plan.locked
+            && let Some(w) = call
+                .from
+                .first()
+                .and_then(|d| crate::wallet::locked::Locked::read(d, &call.label))
+        {
+            plan.open = w.open_locks(crate::dashboard::format::Tip {
+                height: tip.blocks as i64,
+                time: tip.mediantime as i64,
+            });
+        }
         b.custom = if call.choice.is_some() {
             call.from.iter().all(|s| s.starts_with("wsh("))
         } else {
@@ -877,7 +893,21 @@ fn calls(
                     .filter(|d| super::is_wallet_member(&d.label, at.0, at.1))
                     .map(|d| d.descriptor.clone())
                     .collect::<Vec<_>>();
-                next_dates(&call.plan, &schedule::of(&ds), b.lock_height, b.rest, tip)
+                let target = crate::wallet::wallet_descriptor(&call.descriptors, at.0, at.1)
+                    .and_then(|d| crate::wallet::locked::Locked::read(&d.descriptor, &d.label))
+                    .map_or_else(
+                        || schedule::of(&ds),
+                        |w| {
+                            super::locked::plan(
+                                &w,
+                                crate::dashboard::format::Tip {
+                                    height: tip.blocks as i64,
+                                    time: tip.mediantime as i64,
+                                },
+                            )
+                        },
+                    );
+                next_dates(&call.plan, &target, b.lock_height, b.rest, tip)
             });
         }
         Outcome::Built(Box::new(b))
@@ -1196,6 +1226,7 @@ fn alone(
 fn heir_height(descs: &[String]) -> Option<u32> {
     use miniscript::policy::{Liftable, Semantic};
     use miniscript::{Descriptor, DescriptorPublicKey, ForEachKey};
+    let mut locked = None;
     let mut found = None;
     for desc in descs {
         let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
@@ -1211,7 +1242,15 @@ fn heir_height(descs: &[String]) -> Option<u32> {
             .clone()
             .at_age(miniscript::bitcoin::relative::LockTime::ZERO)
             .at_lock_time(miniscript::bitcoin::absolute::LockTime::ZERO);
-        if matches!(now, Semantic::Unsatisfiable) {
+        let closed = matches!(now, Semantic::Unsatisfiable);
+        if locked.replace(closed).is_some_and(|old| old != closed) {
+            return None;
+        }
+        if closed && desc.starts_with("wsh(") && !desc.contains("older(") {
+            found = Some(*h);
+            continue;
+        }
+        if closed {
             return None;
         }
         let mut heir = false;
@@ -1279,17 +1318,16 @@ mod reached_tests {
         assert_eq!(reached_height(&[path("older(1)")], 130), 0);
         assert_eq!(reached_height(&[path("after(1700000000)")], u64::MAX), 0);
         assert_eq!(reached_height(&[], 102), 0);
-        // These are readable policies with the same reached absolute height, but in neither
-        // can an heir sign alone beside an any-time path. Keep the zero locktime.
-        for other in [
-            format!("wsh(and_v(v:pk({owner}),after(101)))"),
-            path("and_v(v:after(101),older(1))"),
+        // A date alone opens a locked wallet. It cannot be pooled with another wallet.
+        for (other, expected) in [
+            (format!("wsh(and_v(v:pk({owner}),after(101)))"), 101),
+            (path("and_v(v:after(101),older(1))"), 0),
         ] {
             let policy = Descriptor::<DescriptorPublicKey>::from_str(&other)
                 .ok()
                 .and_then(|d| d.lift().ok());
             assert_eq!(policy.map(|p| p.absolute_timelocks()), Some(vec![101]));
-            assert_eq!(reached_height(std::slice::from_ref(&other), 101), 0);
+            assert_eq!(reached_height(std::slice::from_ref(&other), 101), expected);
             assert_eq!(reached_height(&[h(), other], 102), 0);
         }
     }

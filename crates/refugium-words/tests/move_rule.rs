@@ -296,7 +296,7 @@ fn words_files_follow_the_move_rule() {
 
 /// The `pub fn` names of the crate at the wallet main step W6 was cut from (35e57d39): moved by the
 /// W2 move rule, so their parameter types are not the B-18 ones.
-const FNS_BEFORE_B18: [&str; 77] = [
+const FNS_BEFORE_B18: [&str; 76] = [
     "approve_saved_note",
     "back_to",
     "caption_both",
@@ -347,7 +347,6 @@ const FNS_BEFORE_B18: [&str; 77] = [
     "no_member_for",
     "no_unused_for",
     "none_receivable",
-    "not_deposit_epoch",
     "one_setup_text",
     "open_deposit_epoch",
     "opens_both",

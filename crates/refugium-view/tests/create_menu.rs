@@ -2079,7 +2079,7 @@ fn s4_short_heir_wait_warning() {
         [
             never_opens(2, 1),
             short("Bob", 100),
-            "Alice is on no spending path of this refuge: once it is funded, Alice can never spend it or take it back.".to_owned()
+            "Alice is on no spending path of this refuge: once it is funded, Alice can never spend it or take it back.".to_owned(),refugium_words::create::LW_20.replace("{firsts}","Bob alone, 100 blocks (15 to 19 hours) after each deposit")
         ]
     );
 }
@@ -2096,7 +2096,11 @@ fn s4_creator_never_spends_warning() {
     let x = m.add_refuge(Band::Middle).unwrap();
     add_path(m, x, &[w.carol, w.dan, w.eve], PathKind::Multisig);
     let text = "Alice is on no spending path of this refuge: once it is funded, Alice can never spend it or take it back.";
-    assert_eq!(m.refuge_warnings(v), [text]);
+    let lock = refugium_words::create::LW_20.replace(
+        "{firsts}",
+        "Bob alone, 26,280 blocks (164 to 201 days) after each deposit",
+    );
+    assert_eq!(m.refuge_warnings(v), [text, &lock]);
     // The warned refuge's parts: Name, Paths, Warnings, the add button, Remove.
     assert_eq!(
         m.refuge_parts(v),
@@ -2115,6 +2119,7 @@ fn s4_creator_never_spends_warning() {
         [Part::Name, Part::Paths, Part::AddPath, Part::Remove]
     );
     // Continue stays enabled (the refuge of Carol and Dan needs both: Warning F's tick).
+    m.set_locked_tick(v, true);
     m.set_needs_tick(x, true);
     assert_eq!(
         m.refuges_gate().reason,
@@ -2125,10 +2130,16 @@ fn s4_creator_never_spends_warning() {
     assert!(m.step_open(4));
     // An Emergency key path of the Creator counts.
     add_path(m, v, &[alice], PathKind::Emergency);
-    assert!(m.refuge_warnings(v).is_empty());
+    assert_eq!(m.refuge_warnings(v), [lock]);
     assert_eq!(
         m.refuge_parts(v),
-        [Part::Name, Part::Paths, Part::AddPath, Part::Remove]
+        [
+            Part::Name,
+            Part::Paths,
+            Part::Warnings,
+            Part::AddPath,
+            Part::Remove
+        ]
     );
 }
 
@@ -2432,6 +2443,8 @@ fn gate_limit_legs() {
     );
     m.set_level(Level::Advanced);
     m.set_refuge_classic(e2, true);
+    m.set_locked_tick(e1, true);
+    m.set_locked_tick(e2, true);
     assert_eq!(m.refuges_gate().reason, None);
     // Item 12 agrees with mr over n = 2 to 12 at every k0 and k1.
     for n in 2..=12usize {
@@ -3075,6 +3088,33 @@ fn s4_minted_who_can_spend() {
     m.set_field(p, Field::NotBefore, "70000");
     assert_eq!(m.field_refusal(p, Field::NotBefore), None);
     ready(&mut m);
+    let before = m.mint_request(G4_TIP);
+    m.set_locked_tick(v, true);
+    let after = m.mint_request(G4_TIP);
+    assert_eq!(rw241_shapes_text(&before), rw241_shapes_text(&after));
+    assert!(
+        before.keys.keys == after.keys.keys
+            && before.role == after.role
+            && before.seat_map == after.seat_map
+    );
+    assert_eq!(
+        (
+            before.same_seed,
+            before.reorder_slot,
+            before.lockup_slot,
+            before.lockup_no_window,
+            before.hot_cold_seed,
+            before.accept_set_end
+        ),
+        (
+            after.same_seed,
+            after.reorder_slot,
+            after.lockup_slot,
+            after.lockup_no_window,
+            after.hot_cold_seed,
+            after.accept_set_end
+        )
+    );
     mint_now(&mut m, &RealApi);
     let w = m.minted().expect("Minted").who_can_spend.clone();
     let mr = panel_lines(&m);
@@ -3084,12 +3124,10 @@ fn s4_minted_who_can_spend() {
         .unwrap_or_else(|| panic!("no W84 sentence: {w:?}"));
     let has_epoch = w.iter().any(|l| l.starts_with("epoch move:"));
     assert_eq!(has_epoch, mr.iter().any(|l| l.starts_with("epoch move:")));
-    let tail = if has_epoch {
-        "move this refuge's coins to its next epoch in time: mr's epoch move line above says when."
-    } else {
-        "move this refuge's coins to its next epoch before that path opens."
-    };
-    assert!(sentence.ends_with(tail), "{sentence}");
+    assert_eq!(
+        sentence,
+        "Bob can spend from Vault alone once their spending path opens, even while you live. You can keep that from happening only if a path of yours opens first: then send the money to a new wallet before Bob's path opens."
+    );
     assert_eq!(w.iter().filter(|l| l.contains("can spend from")).count(), 1);
     // Plan leg (architect s4-build-choices-7 Q1): one W84 sentence per Heir per refuge, in
     // step 2's order, not one per path. Alice alone, then 1 of Alice and Carol at 70000,
@@ -3178,6 +3216,7 @@ fn s4p_mr_warnings_shown() {
     let mid = m.add_refuge(Band::Middle).unwrap();
     let p = add_path(&mut m, mid, &[b], PathKind::Multisig);
     set_wait(&mut m, p, "13140");
+    m.set_locked_tick(mid, true);
     ready(&mut m);
     mint_now(&mut m, &RealApi);
     let shown: Vec<String> = m
@@ -3247,6 +3286,7 @@ fn rv_refused_lock_dropped() {
     assert_eq!(ex.m.field_refusal(p, Field::NotBefore), None);
     ready(&mut ex.m);
     let (mut node, _sc) = connected(324_700);
+    ex.m.set_locked_tick(ex.vault, true);
     assert!(ex.m.refuges_gate().enabled);
     assert!(ex.m.mint_gate(&node).enabled);
     assert!(ex.m.path_call(&node).is_some());
@@ -4064,6 +4104,7 @@ fn s2_back_from_step_four_when_a_date_has_gone_by() {
     );
     assert_eq!(m.field_refusal(p, Field::NotBefore), None);
     assert!(m.open_step(3));
+    m.set_locked_tick(e, true);
     assert!(m.open_step(4), "{:?}", m.refuges_gate());
     let (node, _sc) = connected(100);
     let back = m.action_bar(&node).back.expect("a Back button");
@@ -5309,6 +5350,7 @@ fn s6_emergency_plate_line() {
     add_path(&mut m, v, &[a], PathKind::Emergency);
     add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
     letters(&mut m, &[(emerg(a), 'F'), (heir_seed(b), 'G')]);
+    m.set_locked_tick(v, true);
     let (m, cards) = minted_cards(m);
     assert!(has_line(&m, "ms1 plates: seed F"), "{:?}", kit_lines(&m));
     assert_eq!(cards[0].emergency_line, None);
@@ -6109,6 +6151,7 @@ fn hot_cold_tick_covers_the_seeds_its_box_named() {
     // The same seeds after another change: no second question.
     set_wait(&mut m, quorum, "26280");
     m.set_needs_tick(middle, true);
+    m.set_locked_tick(middle, true);
     assert!(m.minted().is_none(), "a change clears the card");
     hc_keys_in(&mut m, &words);
     press_at_g4(&mut m, &mut node);
@@ -6177,6 +6220,7 @@ fn hot_cold_kept_card_of_other_words_is_made_again() {
     }
     hc_letters(&mut m, a, Some(d), Some(b));
     hc_keys_in(&mut m, &hc_words(a, Some(d), Some(b)));
+    m.set_locked_tick(vault, true);
     // Forty days before the date.
     let later = Tip {
         blocks: 371_500,
@@ -8384,6 +8428,7 @@ fn walkthrough_catalog_edits_preserve_wallet_terms_and_drafts() {
             let second = saved.seat_seeds()[1];
             assert!(saved.set_seed_letter(second, 'F'));
             ready(&mut saved);
+            saved.set_locked_tick(refuge, true);
             mint_now(&mut saved, &RealApi);
             assert!(
                 saved.minted().is_some(),
@@ -9165,13 +9210,17 @@ fn pqp_w4_nobody_can_move() {
     assert_eq!(m.refuge_warnings(v).len(), 2);
     assert_eq!(
         m.refuge_warnings(v)[1],
-        "Nobody can move the coins of this refuge for years: every spending path has a Not \
-         before, and the first opens 105,120 blocks after Mint. That holds even if Bitcoin by \
-         then needs a new kind of address. To avoid it, add a spending path without Not before, \
-         or choose a nearer one."
+        "Nobody can spend from this refuge at first, not even you. The first who can: Bob alone, from 105,120 blocks after Mint, and 65,535 blocks (409 to 501 days) after each deposit. Until then the coins stay where they are, and nobody can make that sooner. To be able to spend at any time, add a spending path with no wait and no Not before. That holds even if Bitcoin by then needs a new kind of address."
     );
+    let near = m.refuge_warnings(v)[1]
+        .replace("105,120", "105,119")
+        .replace(
+            " That holds even if Bitcoin by then needs a new kind of address.",
+            "",
+        );
     m.set_field(p, Field::NotBefore, "105119");
-    assert_eq!(m.refuge_warnings(v).len(), 1);
+    assert_eq!(m.refuge_warnings(v).len(), 2);
+    assert_eq!(m.refuge_warnings(v)[1], near);
     m.set_field(p, Field::NotBefore, "300000");
     m.close_editor();
     assert_eq!(m.refuge_warnings(v).len(), 2);
@@ -9193,7 +9242,10 @@ fn pqp_w14_warning_e_dates_and_the_first_to_open() {
     m.close_editor();
     let has = |m: &CreateModel, s: &str| m.refuge_warnings(v).iter().any(|x| x.contains(s));
     assert!(
-        has(m, "the first opens 2035-01-01 (UTC)."),
+        has(
+            m,
+            "The first who can: Bob alone, from 2035-01-01 (UTC), and 65,535 blocks (409 to 501 days) after each deposit."
+        ),
         "{:?}",
         m.refuge_warnings(v)
     );
@@ -9202,7 +9254,10 @@ fn pqp_w14_warning_e_dates_and_the_first_to_open() {
     m.set_field(q, Field::NotBefore, "110000");
     m.close_editor();
     assert!(
-        has(m, "the first opens 110,000 blocks after Mint."),
+        has(
+            m,
+            "The first who can: Bob alone, from 2035-01-01 (UTC), and 65,535 blocks (409 to 501 days) after each deposit; or Alice alone, from 110,000 blocks after Mint, whichever comes first."
+        ),
         "{:?}",
         m.refuge_warnings(v)
     );
@@ -9688,4 +9743,86 @@ fn set_end_kept_card_of_other_words_is_made_again() {
         LATER_TIP,
         "the tick is for the new words, not for the old card"
     );
+}
+
+#[test]
+fn lw_create_later_path_unsaid() {
+    let mut w = world();
+    for (person, h) in [(w.alice, "5000"), (w.dan, "6000")] {
+        let p = add_path(&mut w.m, w.vault, &[person], PathKind::Multisig);
+        w.m.set_nb_on(p, true);
+        w.m.set_field(p, Field::NotBefore, h);
+        w.m.close_editor();
+    }
+    assert!(
+        w.m.refuge_warnings(w.vault)
+            .last()
+            .unwrap()
+            .contains("The first who can: Alice alone, from 5,000 blocks after Mint.")
+    );
+}
+
+#[test]
+fn lw_create_date_note() {
+    let mut w = world();
+    let a = add_path(&mut w.m, w.vault, &[w.alice], PathKind::Multisig);
+    w.m.set_path_unit(a, Unit::Days);
+    set_wait(&mut w.m, a, "30");
+    let b = add_path(&mut w.m, w.vault, &[w.bob], PathKind::SecondaryHeir);
+    w.m.set_field(b, Field::NotBefore, "300000");
+    w.m.close_editor();
+    let locked = w.m.path_date_note(b).unwrap();
+    assert_eq!(
+        locked.text[1],
+        "You can choose a nearer one: 105,120 blocks after Mint."
+    );
+    w.m.set_wait_on(a, false);
+    let normal = w.m.path_date_note(b).unwrap();
+    assert_eq!(normal.text[0], locked.text[0]);
+    assert_ne!(normal.text[1], locked.text[1]);
+}
+
+fn lw_preset() -> (CreateModel, RefugeId) {
+    let mut m = preset_model("owner-heir");
+    let r = m.refuges()[0];
+    m.set_person_name(m.people()[0], "Owner");
+    m.set_person_name(m.people()[1], "Heir");
+    m.open_editor(m.paths(r)[0]);
+    m.set_catalog_field(m.paths(r)[0], "1234").unwrap();
+    m.close_editor();
+    (m, r)
+}
+#[test]
+fn lw_create_preset_wait() {
+    let (mut m, r) = lw_preset();
+    assert_eq!(
+        m.refuge_warnings(r).last().unwrap(),
+        "Nobody can spend from this refuge at first, not even you. The first who can: Owner alone, 1,234 blocks (7 to 10 days) after each deposit; or Heir alone, from block 1,260,000 at Origin, whichever comes first. Until then the coins stay where they are, and nobody can make that sooner. To be able to spend at any time, press Edit on spending path 1 and set \"Wait after each deposit (blocks)\" to 0."
+    );
+    assert_eq!(gate_n(&m), [17]);
+    m.open_editor(m.paths(r)[0]);
+    m.set_catalog_field(m.paths(r)[0], "0").unwrap();
+    assert!(m.refuge_warnings(r).is_empty());
+    assert!(m.step_open(4));
+}
+#[test]
+fn lw_create_preset_step_two() {
+    let (mut m, r) = lw_preset();
+    let node = connected(324700).0;
+    m.set_locked_tick(r, true);
+    assert!(m.open_step(2));
+    m.set_person_name(m.people()[1], "Fay");
+    let bar = m.action_bar(&node);
+    assert!(!bar.primary.unwrap().enabled);
+    assert_eq!(
+        bar.reason,
+        Some(format!(
+            "Tick on {}'s card that at first nobody can spend from it.",
+            m.refuge_name(r)
+        ))
+    );
+    m.set_locked_tick(r, true);
+    let bar = m.action_bar(&node);
+    assert!(bar.primary.unwrap().enabled);
+    assert_eq!(bar.reason, None);
 }

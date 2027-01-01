@@ -249,6 +249,8 @@ pub fn receive_limit(
     if want.is_empty() {
         return None;
     }
+    let mut other = None;
+    let mut checked_here = false;
     for item in body.items.iter().filter(|i| i.kind == 3) {
         let one = |kind: u16| {
             let mut all = item.records.iter().filter(|r| r.kind == kind);
@@ -279,16 +281,18 @@ pub fn receive_limit(
                     WalkRecord::from_bytes(&r.data)?,
                 ))
             });
-        match walk {
-            Some(w) => {
-                if let Some(note) = w.limit_note(refuge, epoch) {
-                    return Some(note);
-                }
+        let Some(w) = walk else {
+            return Some(ReceiveNote::closed());
+        };
+        match w.limit_note(refuge, epoch) {
+            None => checked_here = true,
+            Some(n) if n.condition == crate::create::walk::RcvCondition::OtherWallet => {
+                other.get_or_insert(n);
             }
-            None => return Some(ReceiveNote::closed()),
+            Some(n) => return Some(n),
         }
     }
-    None
+    if checked_here { None } else { other }
 }
 
 /// What started a Receive read (SP-7: row R14 names the starting button).
@@ -316,6 +320,8 @@ pub struct ReceiveCall {
     pub(crate) refuge: String,
     /// Refuge k's held d(k) when the read began (SP-7); `None` without one.
     pub(crate) held: Option<FirstEpoch>,
+    pub(crate) held_o: Option<FirstEpoch>,
+    pub(crate) ack: Option<crate::epoch::Kind>,
     /// The walk's limit holds for this refuge (spec 3.3.8): the read hands out index 0 only.
     pub(crate) pinned: bool,
 }
@@ -344,6 +350,8 @@ impl ReceiveCall {
 pub(crate) enum Outcome {
     /// PMD-7b: no R; no call was made.
     NoMember,
+    /// Every path is beyond the representable horizon.
+    NeverOpens,
     /// Item 2: every index 0 to 999 has received a payment.
     NoUnused,
     /// Item 4: mr's value equals Core's address.
@@ -356,10 +364,13 @@ pub(crate) enum Outcome {
     Disagree { index: u32, shown: Shown },
     /// Item 4: a refusal (1 to 63), usage (64) or internal (101 or any other code).
     Refused { shown: Shown },
-    /// `api::first_receivable_epoch` for refuge k at `min_lead` 180, asked at this read's tip
-    /// before `api::address`, answered `d`, not the wallet's epoch: no hand-out was asked for
-    /// (FOLLOWUP `receive-refusal-printed-command-fails`). `refuge` is `<R>`.
-    NotDepositEpoch { refuge: String, d: FirstEpoch },
+    /// No classification possible at this tip.
+    DepositRefused { refuge: String, line: String },
+    /// No address requested. Consent must match the new classification.
+    NeedsTick {
+        name: String,
+        kind: crate::epoch::Kind,
+    },
     /// A reply ended it: the reply is in the job's end.
     Ended,
     /// A result the read cannot use (as [`super::read`]'s).
@@ -382,7 +393,7 @@ pub struct ReceiveDone {
 
 /// Item 3's request (SP-9): the card, keys and seat checks of §12.1, `epoch` e, `slot` 0, `shape`
 /// k (`None` for 0), `index` `i`, `change` false, this read's tip, `guards.min_lead` 180 and
-/// `guards.accept_deadline` false; every other field at its default.
+/// `guards.accept_deadline` only for an acknowledged deadline; every other field at its default.
 pub(crate) fn request(
     inputs: &Inputs,
     (k, e): (usize, u64),
@@ -481,38 +492,48 @@ fn calls(
     let tip = job.tip().ok_or(Stop::Outcome(Outcome::Unreadable(
         Method::GetBlockchainInfo,
     )))?;
-    // The tip may have moved past e's deadline since the Balance read that gave d(k): ask mr's
-    // first receivable epoch at this tip first, so that `api::address` is never asked for an
-    // epoch below it (its deadline refusal prints an `mr current … --lead L` line that fails as
-    // printed; FOLLOWUP `receive-refusal-printed-command-fails`).
+    // Re-evaluate the chosen wallet at one tip before asking Core for an address.
     let (k, e) = call.target;
     let network = mr_network(call.ticket.network());
     let d = super::read::first_epoch(&call.inputs.card, k, LEAD_DAYS, network, tip, api);
-    // A d(k) other than the held one (Brian 2026-11-28, superseding `screens-plan-r2-n2` for
-    // Receive): o(k) is asked at this same tip and the three are held together, as a Continue's
-    // (SP-7), so that the actions card, this panel and T-WS-17 agree; a refusal of either is held
-    // as refused beside the other, never beside the Recheck balance read's values.
-    if call.held.as_ref() != Some(&d) {
+    let changed = call.held.as_ref() != Some(&d);
+    let o = if changed || !matches!(d,FirstEpoch::Epoch(x) if x<=e) {
         let o = super::read::first_epoch(&call.inputs.card, k, 0, network, tip, api);
-        *values = Some((d.clone(), o, tip));
-    }
-    match d {
-        FirstEpoch::Epoch(d) if d == e => {}
-        d => {
-            return Ok(Outcome::NotDepositEpoch {
-                refuge: call.refuge.clone(),
-                d,
-            });
+        if changed || call.held_o.as_ref() != Some(&o) || matches!(d, FirstEpoch::Refused(_)) {
+            *values = Some((d.clone(), o.clone(), tip));
         }
+        o
+    } else {
+        // The suggestion and later epochs are independent of the zero-lead answer.
+        FirstEpoch::None
+    };
+    if let FirstEpoch::Refused(line) = d {
+        return Ok(Outcome::DepositRefused {
+            refuge: call.refuge.clone(),
+            line,
+        });
+    }
+    if crate::wallet::locked::never_opens(r, tip.blocks, tip.mediantime) {
+        return Ok(Outcome::NeverOpens);
+    }
+    let kind = super::choice::receive_kind(e, &d, &o).ok_or(Stop::Outcome(Outcome::Unreadable(
+        Method::GetBlockchainInfo,
+    )))?;
+    let accept_deadline = super::choice::needs_tick(kind);
+    if accept_deadline && call.ack != Some(kind) {
+        return Ok(Outcome::NeedsTick {
+            name: call.name.clone(),
+            kind,
+        });
     }
     let (index, core_address) = if call.pinned {
         first(r, job)?
     } else {
         unused(&call.wallet, r, job)?
     };
-    let req = request(&call.inputs, call.target, index, tip, false).ok_or(Stop::Outcome(
-        Outcome::Unreadable(Method::GetBlockchainInfo),
-    ))?;
+    let req = request(&call.inputs, call.target, index, tip, accept_deadline).ok_or(
+        Stop::Outcome(Outcome::Unreadable(Method::GetBlockchainInfo)),
+    )?;
     let mut io = ScriptedIo::new("");
     let o = api.address(req, network, &mut io);
     let shown = Shown::of(&o, &io);

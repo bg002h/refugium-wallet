@@ -4,7 +4,8 @@
 import { GridBridge, WalletMapStrip } from "dashboard/grid.slint";
 import { Theme } from "theme.slint";
 import { SectionSurface, FocusRing, HoverTip, IceButton, Icon } from "widgets.slint";
-import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
+import { TickBox } from "round/create.slint";
+import { Route, KitsBridge, ShellBridge, VariantNoticeView } from "bridge.slint";
 import { CalendarIcon, MoveSoonMark, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
 import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
@@ -155,8 +156,8 @@ component StatePill inherits Rectangle {
     height: 24px;
     width: pill.preferred-width + 20px + (root.kind == 3 ? 22px : 0px);
     border-radius: Theme.r-pill;
-    background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
-    border-width: root.kind == 2 || root.kind == 5 ? 0px : 1px;
+    background: root.kind == 2 ? Theme.amber : (root.kind == 5 || root.kind == 6) ? Theme.ice-light : transparent;
+    border-width: root.kind == 2 || (root.kind == 5 || root.kind == 6) ? 0px : 1px;
     border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
     if root.kind == 3: MoveSoonMark { x: Theme.sp-6; y: (parent.height - self.height) / 2; }
     pill := Text {
@@ -168,7 +169,7 @@ component StatePill inherits Rectangle {
         font-family: Theme.body;
         font-size: Theme.tag-min;
         font-weight: 600;
-        color: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
+        color: root.kind == 2 ? Theme.on-amber : (root.kind == 5 || root.kind == 6) ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
         accessible-role: none;
     }
 }
@@ -875,6 +876,16 @@ component ReceiveCard inherits Card {
                 font-weight: 600;
                 color: Theme.text;
             }
+            if BalanceBridge.recv-choice-text != "" && (BalanceBridge.recv-tick-shown || BalanceBridge.address != ""): SelectableNotice {
+                text: BalanceBridge.recv-choice-text;
+            }
+            if BalanceBridge.recv-tick-shown: TickBox {
+                label: BalanceBridge.recv-tick-label;
+                checked: BalanceBridge.recv-ticked;
+                toggled => { BalanceBridge.recv-tick-toggled(); }
+                property <int> request: root.focus-tick;
+                changed request => { if (self.request > 0) { self.focus(); } }
+            }
             if ShellBridge.wallet-controls.length > 0 && !root.receive-on: Text {
                 text: ShellBridge.wallet-controls[0].line;
                 font-family: Theme.body;
@@ -951,6 +962,15 @@ component ReceiveCard inherits Card {
                         clicked => { BalanceBridge.copy(); }
                     }
                 }
+                if BalanceBridge.recv-compared-shown: SelectableNotice { text: BalanceBridge.recv-other-note; }
+                if BalanceBridge.recv-compared-shown: TickBox {
+                    label: BalanceBridge.recv-compared-label;
+                    checked: BalanceBridge.recv-compared;
+                    toggled => { BalanceBridge.recv-compared-toggled(); }
+                }
+                if KitsBridge.show-button && BalanceBridge.recv-tick-shown && BalanceBridge.address != "": SelectableNotice {
+                    text: BalanceBridge.recv-remake;
+                }
                 for l in BalanceBridge.amber-block: receive-amber := SelectableNotice { text: l; font-size: Theme.body-size; }
                 if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
                 for l in BalanceBridge.recv-lead: receive-lead := SelectableNotice { text: l; }
@@ -977,21 +997,26 @@ export component WalletScreen inherits RoundPage {
     property <int> focus-tick: 0;
     property <length> receive-top;
     property <bool> receive-on: ShellBridge.wallet-controls.length > 0 && ShellBridge.wallet-controls[0].enabled;
-    public function go-receive() {
+    function scroll-receive() {
         let top = root.receive-top - self.absolute-position.y;
         let lowest = min(0px, self.height - self.content-height);
         self.content-y = max(lowest, min(0px, self.content-y - top + 8px));
         root.focus-tick += 1;
+    }
+    public function go-receive() {
+        root.scroll-receive();
         if (root.receive-on && BalanceBridge.address == "" && BalanceBridge.recv-refresh-enabled) {
             BalanceBridge.show-address();
         }
     }
     // A wallet opened with Receive pressed scrolls to the section and focuses its button; the
     // press itself is Rust's (balance_round, once the read that draws the card exists).
-    init => {
-        if (ShellBridge.receive-pressed) {
-            root.focus-tick += 1;
-        }
+    property <bool> pending-receive: false;
+    init => { root.pending-receive = ShellBridge.receive-pressed; }
+    Timer {
+        running: root.pending-receive;
+        interval: 1ms;
+        triggered => { root.pending-receive = false; root.scroll-receive(); }
     }
     content-height: body.preferred-height;
     body := VerticalLayout {

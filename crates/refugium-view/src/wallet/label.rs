@@ -587,6 +587,29 @@ impl Reading {
             .is_some_and(|(wait, own)| wait < own)
     }
 
+    /// Whether the deposit sentence can use a single opening height or the
+    /// shortest waits without giving one path another path's floor.
+    pub(crate) fn one_deposit_sentence(&self, blocks: u64) -> bool {
+        if self.ordered && wallet_open_height(self, blocks, None).is_some() {
+            return true;
+        }
+        let mut common = None;
+        for part in &self.parts {
+            let floor = match part.locks.as_slice() {
+                [Lock::AnyTime] | [Lock::FromDate(_) | Lock::FromHeight(_)] => continue,
+                [Lock::Wait { .. }] => None,
+                [Lock::Wait { .. }, Lock::FromDate(d)] | [Lock::FromDate(d), Lock::Wait { .. }] => {
+                    Some(d)
+                }
+                _ => return false,
+            };
+            if *common.get_or_insert(floor) != floor {
+                return false;
+            }
+        }
+        true
+    }
+
     /// Preserve conjunctions and separate paths when there is no single opening height.
     pub(crate) fn spending_conditions(&self) -> String {
         let paths = self

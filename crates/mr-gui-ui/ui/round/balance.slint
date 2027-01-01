@@ -18,6 +18,9 @@ import { DashboardPresentation } from "../dashboard/presentations.slint";
 
 // One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
 export struct PickerItem {
+    tag: string,
+    toggle: bool,
+    expanded: bool,
     // The sentence under the refuge's name (a greyed row: its whole text).
     text: string,
     // The accessible label: the whole sentence with the refuge's name.
@@ -52,7 +55,21 @@ export global BalanceBridge {
     in property <string> picker-lead;
     in property <string> picker-cancel;
     in property <[PickerItem]> picker-rows;
+    in property <int> picker-first: -1;
+    in-out property <int> picker-focus: -2;
     callback picker-choose(int);
+    callback wallet-left();
+    in property <bool> recv-tick-shown;
+    in property <string> recv-tick-label;
+    in property <bool> recv-ticked;
+    callback recv-tick-toggled();
+    in property <string> recv-choice-text;
+    in property <string> recv-other-note;
+    in property <bool> recv-compared-shown;
+    in property <string> recv-compared-label;
+    in property <bool> recv-compared;
+    callback recv-compared-toggled();
+    in property <string> recv-remake;
     // The texts (refugium-view's `balance::texts`).
     in property <string> balance-title;
     in property <string> receive-label;

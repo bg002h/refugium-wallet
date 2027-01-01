@@ -8,7 +8,7 @@ import { CalendarIcon, Callout, FocusRing, IceButton, Icon, MoveSoonMark, Origin
 import { PanelFocus, SelectableText } from "../round/parts.slint";
 import { DefCard, DefHeading, HelpBridge } from "../help.slint";
 
-// A cell (GR-5): tag-kind 0 none, 1 Empty, 2 Open to heir, 3 Move soon, 4 Refresh soon, 5 Funded.
+// A cell (GR-5): tag-kind 0 none, 1 Empty, 2 Open to heir, 3 Move soon, 4 Refresh soon, 5 Funded, 6 Open now.
 export struct GridCellItem {
     k: int,
     e: int,
@@ -166,7 +166,7 @@ export global GridBridge {
     // The footer row's height: 56 px (GR-13.1: 54 px under its 2 px rule), taller by two lines of 12 px text when
     // an epoch's open-to-heir line (T-GR-74) shows, which wraps in the 115 px a cell leaves it (S-6).
     in property <length> footer-h: 56px;
-    // The key's texts in order: T-GR-75 to T-GR-78 (0 to 3), T-GR-79, T-GR-80, the wait line, T-GR-81,
+    // The key's texts in order: T-GR-75 to T-GR-77, T-LW-58, T-GR-78, T-GR-79, T-GR-80, the wait line, T-GR-81,
     // T-GR-82, T-GR-83, T-GR-84, T-GR-85, T-GR-86, T-GR-87, T-GR-94 (4 to 14), and the five tag words.
     in property <[string]> key;
     in property <[string]> key-tags;
@@ -486,7 +486,7 @@ global GridIcons {
         kind == 2 ? "M12 3 L22 20 H2 Z M12 10 V14 M12 17 V18"
         : kind == 3 ? "M5 12 H19 M13 6 L19 12 L13 18"
         : kind == 4 ? "M12 7 V12 L15 14 M12 3 A9 9 0 1 0 12.01 3"
-        : kind == 5 ? "M5 12 L10 17 L19 7"
+        : (kind == 5 || kind == 6) ? "M5 12 L10 17 L19 7"
         : ""
     }
 }
@@ -496,7 +496,7 @@ component TagPill inherits Rectangle {
     in property <int> kind;
     height: 24px;
     border-radius: Theme.r-pill;
-    background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
+    background: root.kind == 2 ? Theme.amber : (root.kind == 5 || root.kind == 6) ? Theme.ice-light : transparent;
     border-width: root.kind == 1 || root.kind == 3 || root.kind == 4 ? 1px : 0px;
     border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
     init => { GridBridge.tag-w = max(GridBridge.tag-w, pill-row.preferred-width); }
@@ -512,7 +512,7 @@ component TagPill inherits Rectangle {
             height: 11px;
             y: (parent.height - self.height) / 2;
             stroke-width: 2.4px;
-            stroke: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : Theme.amber;
+            stroke: root.kind == 2 ? Theme.on-amber : (root.kind == 5 || root.kind == 6) ? Theme.on-frost : Theme.amber;
         }
         Text {
             text: root.text;
@@ -521,7 +521,7 @@ component TagPill inherits Rectangle {
             font-size: Theme.tag-min;
             font-weight: 600;
             letter-spacing: 0.72px;
-            color: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
+            color: root.kind == 2 ? Theme.on-amber : (root.kind == 5 || root.kind == 6) ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
             accessible-role: none;
         }
     }
@@ -1758,8 +1758,13 @@ export component GridKey inherits VerticalLayout {
     }
     HorizontalLayout {
         spacing: Theme.sp-12;
-        TagPill { text: GridBridge.key-tags[4]; kind: 1; width: 120px; }
+        TagPill { text: GridBridge.key-tags[4]; kind: 6; width: 120px; }
         KeyText { text: GridBridge.key[3]; horizontal-stretch: 1; }
+    }
+    HorizontalLayout {
+        spacing: Theme.sp-12;
+        TagPill { text: GridBridge.key-tags[5]; kind: 1; width: 120px; }
+        KeyText { text: GridBridge.key[4]; horizontal-stretch: 1; }
     }
     Rectangle { height: 1px; background: Theme.line; accessible-role: none; }
     // 2: the calendar glyph, the stopwatch glyphs.
@@ -1785,17 +1790,17 @@ export component GridKey inherits VerticalLayout {
             }
             Text { text: "I"; y: 6px; width: parent.width; height: parent.height - 6px; horizontal-alignment: center; vertical-alignment: center; font-family: Theme.display; font-weight: 700; font-size: 10px; color: Theme.text; accessible-role: none; }
         }
-        KeyText { text: GridBridge.key[4]; horizontal-stretch: 1; }
+        KeyText { text: GridBridge.key[5]; horizontal-stretch: 1; }
     }
     HorizontalLayout {
         spacing: Theme.sp-12;
         StopwatchIcon { width: 16px; height: 16px; y: 3px; accessible-role: none; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.ice; accessible-role: none; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.amber; accessible-role: none; }
-        KeyText { text: GridBridge.key[5]; horizontal-stretch: 1; }
+        KeyText { text: GridBridge.key[6]; horizontal-stretch: 1; }
     }
     // 3: the parent's key line for wait wallets, when any wait refuge is on the grid.
-    if GridBridge.key[6] != "": KeyText { text: GridBridge.key[6]; }
+    if GridBridge.key[7] != "": KeyText { text: GridBridge.key[7]; }
     Rectangle { height: 1px; background: Theme.line; accessible-role: none; }
     // 4: the X, the dot and the dashed dot.
     HorizontalLayout {
@@ -1803,7 +1808,7 @@ export component GridKey inherits VerticalLayout {
         Path { width: 10px; height: 10px; y: 6px; viewbox-width: 10; viewbox-height: 10; commands: "M0 0 L10 10 M10 0 L0 10"; fill: transparent; stroke-width: 2px; stroke: Theme.amber; accessible-role: none; }
         Rectangle { width: 10px; height: 10px; y: 6px; border-radius: 5px; background: Theme.ice; accessible-role: none; }
         DashedRing { y: 6px; }
-        KeyText { text: GridBridge.key[7]; horizontal-stretch: 1; }
+        KeyText { text: GridBridge.key[8]; horizontal-stretch: 1; }
     }
     // 5: bars, and the footer's sums.
     HorizontalLayout {
@@ -1815,8 +1820,8 @@ export component GridKey inherits VerticalLayout {
         }
         VerticalLayout {
             horizontal-stretch: 1;
-            KeyText { text: GridBridge.key[8]; }
             KeyText { text: GridBridge.key[9]; }
+            KeyText { text: GridBridge.key[10]; }
         }
     }
     // 6, 7: the grip and the sort icon (not with one refuge).
@@ -1830,27 +1835,27 @@ export component GridKey inherits VerticalLayout {
                 accessible-role: none;
             }
         }
-        KeyText { text: GridBridge.key[10]; horizontal-stretch: 1; }
+        KeyText { text: GridBridge.key[11]; horizontal-stretch: 1; }
     }
     if !GridBridge.single: HorizontalLayout {
         spacing: Theme.sp-12;
         Path { width: 18px; height: 18px; y: 2px; viewbox-width: 18; viewbox-height: 18; commands: "M3 5 H15 M3 9 H11 M3 13 H7"; fill: transparent; stroke-width: 1.8px; stroke: Theme.ice-light; accessible-role: none; }
-        KeyText { text: GridBridge.key[11]; horizontal-stretch: 1; }
+        KeyText { text: GridBridge.key[12]; horizontal-stretch: 1; }
     }
     // 8: the stack mark, only when a drawn cell carries it (GR-17.4).
     // Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled
     if GridBridge.key-stack: HorizontalLayout {
         spacing: Theme.sp-12;
         VariantChip { text: "2"; }
-        KeyText { text: GridBridge.key[12]; horizontal-stretch: 1; }
+        KeyText { text: GridBridge.key[13]; horizontal-stretch: 1; }
     }
     // 9: the scroll hint, only while the track is wider than the panel.
-    if GridBridge.scroll-width > GridBridge.track-w: KeyText { text: GridBridge.key[13]; }
+    if GridBridge.scroll-width > GridBridge.track-w: KeyText { text: GridBridge.key[14]; }
     // 10: the tick mark.
     HorizontalLayout {
         spacing: Theme.sp-12;
         Rectangle { width: 1px; height: 14px; y: 4px; background: Theme.caption; accessible-role: none; }
-        KeyText { text: GridBridge.key[14]; horizontal-stretch: 1; }
+        KeyText { text: GridBridge.key[15]; horizontal-stretch: 1; }
     }
 }
 
@@ -2120,7 +2125,7 @@ export component GridPanel inherits Rectangle {
                     width: 20px;
                     height: 20px;
                     border-radius: Theme.r-10;
-                    background: c.tag-kind == 2 ? Theme.amber : c.tag-kind == 5 ? Theme.ice-light : Theme.empty-bar;
+                    background: c.tag-kind == 2 ? Theme.amber : (c.tag-kind == 5 || c.tag-kind == 6) ? Theme.ice-light : Theme.empty-bar;
                     accessible-role: none;
                 }
             }

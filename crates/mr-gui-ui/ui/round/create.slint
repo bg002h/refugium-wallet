@@ -544,6 +544,9 @@ export struct CrRefuge {
     // The tick under the warning of people who are always needed; empty: no such warning.
     needs-label: string,
     needs-ticked: bool,
+    locked-warning: string,
+    locked-label: string,
+    locked-ticked: bool,
     add-path-label: string,
     remove-spoken: string,
     picker: CrPicker,
@@ -879,6 +882,7 @@ export global CreateBridge {
     callback answer-path-date(int, bool);
     // The refuge, and whether its needs-label tick is set.
     callback set-needs-tick(int, bool);
+    callback set-locked-tick(int, bool);
     // The path, 0 at first or 1 after the wait, the keys needed.
     callback set-path-keys(int, int, int);
     callback set-path-unit(int, int);
@@ -2341,6 +2345,14 @@ component MenuRefuge inherits Rectangle {
             enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
             reason: root.refuge.lock != "" ? root.refuge.lock : CreateBridge.inputs-reason;
             toggled => { CreateBridge.set-needs-tick(root.refuge.id, !root.refuge.needs-ticked); }
+        }
+        if root.refuge.locked-warning != "": SelectableNotice { text: root.refuge.locked-warning; }
+        if root.refuge.locked-label != "": TickBox {
+            label: root.refuge.locked-label;
+            checked: root.refuge.locked-ticked;
+            enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
+            reason: root.refuge.lock != "" ? root.refuge.lock : CreateBridge.inputs-reason;
+            toggled => { CreateBridge.set-locked-tick(root.refuge.id, !root.refuge.locked-ticked); }
         }
         if !root.refuge.catalog-policy && !root.refuge.picker.open: HorizontalLayout {
             alignment: start;

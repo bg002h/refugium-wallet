@@ -1030,3 +1030,29 @@ fn rv_dropped_pages_absent() {
         }
     }
 }
+
+#[test]
+fn lw_test_payment() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], true)]);
+    let mut input = winput(abc(), vec![r]);
+    input.connected = true;
+    let mut w = Walk::new(input.clone());
+    wcount(&mut w, 'A', 0);
+    let t = w.test_screen();
+    assert_eq!(
+        t.text,
+        "Send a small amount to Savings's first address from another wallet and look whether it arrives. Spending cannot be tested yet: at first nobody can spend from Savings, and the small amount stays locked too. On signet, get test coins from a faucet."
+    );
+    assert_eq!(t.buttons, ["Open Receive", "Done", "Skip"]);
+    input
+        .refuges
+        .push(wrefuge("Everyday", "B", vec![wpath(&[&[0]], false)]));
+    let mut w = Walk::new(input);
+    wcount(&mut w, 'A', 0);
+    wcount(&mut w, 'B', 1);
+    assert!(
+        w.test_screen()
+            .text
+            .starts_with("Send a small amount to Everyday's first address")
+    );
+}

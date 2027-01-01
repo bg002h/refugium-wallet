@@ -1457,3 +1457,186 @@ fn kits_every_page_says() {
         }
     }
 }
+
+#[test]
+fn lw_kits_kinds() {
+    use refugium_view::kits::paths::{Kind::*, kinds};
+    let records = variant!("v9");
+    let model = model_of(&records);
+    let rows = |name: &str| {
+        let own = model.people()[who(&model, name)].seats();
+        model
+            .wallets()
+            .iter()
+            .flat_map(|w| kinds(&w.paths, &own).into_iter().map(|(_, kind)| kind))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rows("Alice"),
+        [Date, Date, Rest, Rest, DateTogether, Date, Rest]
+    );
+    assert_eq!(rows("Fay"), [Date, Rest, Date, Date]);
+    assert_eq!(rows("Bob"), [DateTogether]);
+}
+#[test]
+fn lw_kits_covers() {
+    let records = variant!("v9");
+    let model = model_of(&records);
+    for name in ["Alice", "Fay", "Bob"] {
+        let body = text(&page(&records, &model, name, 331300));
+        let path = format!("tests/goldens/kits/cover_v9_{}.txt", name.to_lowercase());
+        assert!(body.contains(
+            "Never send only a part: others whose time has come can take what you leave behind."
+        ));
+        assert!(!body.contains("what you leave behind can be locked again"));
+        assert_eq!(body, std::fs::read_to_string(path).unwrap());
+    }
+}
+
+#[path = "support/locked.rs"]
+mod locked_fixture;
+
+fn lw_held(model: &KitsModel, coins: &[(usize, u64, u64)]) -> refugium_view::kits::gone::Held {
+    use refugium_view::dashboard::grid::{GridCoin, GridRead, GridWallet};
+    let ds = locked_fixture::watch();
+    let wallets = coins
+        .iter()
+        .map(|&(k, e, n)| {
+            let d = refugium_view::wallet::wallet_descriptor(&ds, k, e).unwrap();
+            GridWallet {
+                k,
+                e,
+                s: 0,
+                label: d.label.clone(),
+                descriptor: d.descriptor.clone(),
+                coins: vec![GridCoin {
+                    before: None,
+                    sats: 100000,
+                    confirmations: n,
+                    txid: String::new(),
+                    vout: 0,
+                    time: None,
+                }],
+            }
+        })
+        .collect();
+    refugium_view::kits::gone::held_of(
+        model,
+        &GridRead {
+            wallets,
+            set_id: model.record().set.clone(),
+            complete: true,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+}
+fn lw_lost(node: &NodeView, coins: &[(usize, u64, u64)]) -> String {
+    let records = variant!("v9");
+    let model = model_of(&records);
+    let held = lw_held(&model, coins);
+    refugium_view::kits::gone::danger_lines(&records, &model, who(&model, "Fay"), node, Some(&held))
+        .unwrap()
+        .join(" ")
+}
+#[test]
+fn lw_gone() {
+    let s = lw_lost(&synced(331300), &[(0, 0, 301), (2, 0, 26280)]);
+    assert!(
+        s.contains("Nobody, you included, can move this money before block 400,000"),
+        "{s}"
+    );
+    assert!(!s.contains("Refresh the wait"));
+    assert!(s.contains("Only those whose way to spend is open now can sign. Open Rest lock"));
+}
+#[test]
+fn lw_gone_more() {
+    let s = lw_lost(&synced(331300), &[(2, 0, 301)]);
+    assert!(s.contains("More becomes at risk as it rests longer. Nobody, you included, can move this money before block 357,280"),"{s}");
+}
+#[test]
+fn lw_gone_two_epochs() {
+    let c = [(0, 1, 500), (0, 0, 301)];
+    let s = lw_lost(&synced(331300), &c);
+    assert!(s.contains("before block 400,000, estimated between"), "{s}");
+    let s = lw_lost(&synced(400000), &c);
+    assert!(
+        s.contains("Only those whose way to spend is open now can sign. Open Block lock"),
+        "{s}"
+    );
+}
+#[test]
+fn lw_gone_unconfirmed() {
+    let s = lw_lost(&synced(331300), &[(0, 0, 0)]);
+    assert!(
+        s.contains("Then open Block lock with a node connected"),
+        "{s}"
+    );
+    assert!(!s.contains("No synced node"));
+}
+#[test]
+fn lw_gone_thief_first() {
+    let mut node = synced(331300);
+    node.tip.as_mut().unwrap().mediantime = 2000073601;
+    let s = lw_lost(&node, &[(5, 0, 301)]);
+    assert!(
+        s.contains("Only those whose way to spend is open now can sign. Open Both kinds"),
+        "{s}"
+    );
+}
+#[test]
+fn lw_gone_no_node() {
+    let mut n = synced(331300);
+    n.tip = None;
+    for state in ["Not connected", "Syncing"] {
+        n.state = state.into();
+        let s = lw_lost(&n, &[]);
+        assert!(s.contains("At risk now: not known, because no synced node is available. Treat it as everything in Rest lock. Make new wallets without this seed now."),"{s}");
+        assert!(
+            s.contains(
+                "before block 500,000. Make new wallets without this seed now. Then open Block lock"
+            ),
+            "{s}"
+        );
+        assert!(s.contains(
+            "No synced node is available, so this program cannot see whether that block has come."
+        ));
+    }
+}
+#[test]
+fn lw_gone_other_has_it() {
+    let records = variant!("v9");
+    let model = model_of(&records);
+    let held = lw_held(&model, &[(0, 0, 301)]);
+    let mut node = synced(331300);
+    for synced in [true, false] {
+        if !synced {
+            node.tip = None;
+        }
+        let text = refugium_view::kits::gone::somebody_else_at(
+            &records,
+            &model,
+            who(&model, "Fay"),
+            who(&model, "Bob"),
+            &node,
+            Some(&held),
+        )
+        .unwrap();
+        assert_eq!(
+            text[0].contains(
+                "Nobody, you included, can move the money in Block lock before block 400,000"
+            ),
+            synced,
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn lw_neutral_kit_title() {
+    let output = include_str!("goldens/kits/v9.create.txt")
+        .replace("refuge 0 \"Block lock\" (shape", "refuge 0 (shape");
+    let records = minted(&output);
+    let p = page(&records, &model_of(&records), "Alice", 331300);
+    assert!(text(&p).contains("Locked at first, two ways to spend"));
+}

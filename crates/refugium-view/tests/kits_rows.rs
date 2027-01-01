@@ -180,6 +180,19 @@ fn kits_paths_more_kinds() {
         groups: None,
         known: vec![],
     };
+    assert_eq!(
+        kinds(
+            &[path(&[1], vec![(LockKind::Height, 490000000)])],
+            &BTreeSet::from([1])
+        ),
+        [(0, Unwritten)]
+    );
+    let a = path(&[1], vec![(LockKind::Blocks, 6), (LockKind::Height, 101)]);
+    let b = path(
+        &[2],
+        vec![(LockKind::Blocks, 6), (LockKind::Time, 1900000000)],
+    );
+    assert_eq!(kinds(&[a, b], &BTreeSet::from([1])), [(0, Unwritten)]);
     let own = BTreeSet::from([1, 2]);
     let w = (LockKind::Blocks, 52560);
     let h = (LockKind::Height, 1260000);
@@ -264,7 +277,7 @@ fn kits_rest_needs_open_path_and_one_key() {
     assert_eq!(kinds(&wallet, &own), [(1, Kind::Rest)]);
     // No path spends at any time.
     let dated = spend(&[0], &[height], &[&[0]]);
-    assert_eq!(kinds(&[dated, hers.clone()], &own), unwritten);
+    assert_eq!(kinds(&[dated, hers.clone()], &own), [(1, Kind::Rest)]);
     // Both of the person's keys are needed.
     let both = spend(&[1, 2], &[rest(9)], &[&[1, 2]]);
     assert_eq!(kinds(&[open.clone(), both], &own), unwritten);

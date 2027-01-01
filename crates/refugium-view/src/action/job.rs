@@ -254,6 +254,7 @@ fn calls_move_in(
         .coins
         .iter()
         .map(|(sats, at)| Coin {
+            before: None,
             sats: *sats,
             confirmations: (tip.blocks + 1).saturating_sub(*at),
             block_time: None,

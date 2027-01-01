@@ -90,6 +90,9 @@ pub fn arrived(read: &GridRead) -> Vec<Arrived> {
     };
     let mut out = vec![];
     for w in &read.wallets {
+        if crate::wallet::locked::Locked::read(&w.descriptor, &w.label).is_some() {
+            continue;
+        }
         if matches!(read.epochs.o.get(w.k), Some(FirstEpoch::Refused(_)))
             || read.epochs.kind(w.k, w.e) != Some(Kind::Open)
         {

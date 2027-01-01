@@ -1579,3 +1579,5 @@ fn pw_hidden_wait_warns_without_a_chooser() {
         format!("{CANNOT_SIGN} If there is no such line, this version cannot build your payment.")
     );
 }
+#[path = "support/heir_locked.rs"]
+mod locked;

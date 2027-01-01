@@ -58,7 +58,7 @@ fn waits_of(desc: &str) -> Option<Vec<u32>> {
     }
     let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
     let policy = d.lift().ok()?;
-    if !opens(&policy, &|_| true, 0) {
+    if desc.starts_with("tr(") && !opens(&policy, &|_| true, 0) {
         return None;
     }
     let ages = waits(&policy);
@@ -502,11 +502,6 @@ mod tests {
         let s = schedule("or_i(and_v(v:pkh(@2),older(4254210)),and_v(v:pkh(@3),older(4254211)))");
         assert!(s.answers.is_empty() && s.hidden);
         assert!(
-            super::super::schedule::of(&[d("wsh(and_v(v:pk(@0),older(9)))")])
-                .answers
-                .is_empty()
-        );
-        assert!(
             super::super::schedule::of(&[d("tr(@0,and_v(v:pk(@1),older(4254304)))")])
                 .answers
                 .is_empty()
@@ -564,14 +559,13 @@ mod tests {
         assert!(waits(&solo("and_v(v:multi(2,@1,@2),older(9))")).is_empty());
         // More than the 16 bits a sequence counts blocks in: Bitcoin Core reads another number.
         assert!(waits(&solo("and_v(v:pkh(@1),older(65536))")).is_empty());
-        // No path spends at any time.
-        assert!(waits(&d("wsh(and_v(v:pk(@0),older(9)))")).is_empty());
-        assert!(
-            waits(&d(
-                "wsh(or_i(and_v(v:pk(@0),after(100)),and_v(v:pkh(@1),older(9))))"
-            ))
-            .is_empty()
-        );
+        // A locked WSH wallet can spend when its wait has run.
+        for template in [
+            "wsh(and_v(v:pk(@0),older(9)))",
+            "wsh(or_i(and_v(v:pk(@0),after(100)),and_v(v:pkh(@1),older(9))))",
+        ] {
+            assert_eq!(waits(&d(template)), [9]);
+        }
         // Taproot.
         let x = |i: usize| K[i][2..].to_owned();
         let tr = format!("tr({},and_v(v:pk({}),older(9)))", x(0), x(1));
