@@ -8262,7 +8262,9 @@ mod kit_paper {
     use super::support::kits::*;
     use super::{TempDir, Tip, skp_accepted_kit};
     use mr_codec::sitting::kit_files as kf;
-    use refugium_view::kits::{KitsModel, NodeView, moves::Move, page, people::Names};
+    use refugium_view::kits::{
+        KitsModel, NodeView, cover::InBox, moves::Move, page, people::Names,
+    };
     use refugium_view::saveload::format::Record;
 
     // One creator, two seats of Savings. The original kit notes come from the mint.
@@ -8352,5 +8354,16 @@ mod kit_paper {
         assert!(html.contains(&format!(
             "</figure>\n<p>{FIRST}</p>\n<p>These notes are from the program mr."
         )));
+    }
+
+    #[test]
+    fn skp_box_shared_root() {
+        let (records, model, node) = creator(2);
+        let answers = [(0, InBox::Root), (1, InBox::Root)].into();
+        let p = page::box_page(&records, &model, &answers, &node).unwrap();
+        assert!(
+            p.cover[0].ends_with("The root plate or plates from which SEED B and SEED C grow.")
+        );
+        assert!(!p.html.contains("2 root plates"));
     }
 }

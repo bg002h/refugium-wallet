@@ -1282,15 +1282,14 @@ pub(super) fn seeds_said(seeds: &[(char, u8)]) -> String {
     )
 }
 
+// KP-90 tells us which seeds grow from a root, not which of them share a root.
 fn root_plates(roots: &[(char, u8)]) -> String {
     let added = if roots.len() == 1 {
         words::ROOT_PLATE
     } else {
         words::ROOT_PLATES
     };
-    added
-        .replace("<r>", &roots.len().to_string())
-        .replace("SEED <L>", &seeds_said(roots))
+    added.replace("SEED <L>", &seeds_said(roots))
 }
 
 /// The box's page, one paragraph per item, and the letters of its seeds not in `checked`, seats
@@ -1579,7 +1578,7 @@ mod seeds_said_tests {
     fn kits_root_plates_of_one_letter_show_seats() {
         assert_eq!(
             super::root_plates(&[('E', 0), ('E', 1)]),
-            "2 root plates, from which SEED E, seat @0 and SEED E, seat @1 grow."
+            "The root plate or plates from which SEED E, seat @0 and SEED E, seat @1 grow."
         );
         assert_eq!(
             super::root_plates(&[('F', 2)]),

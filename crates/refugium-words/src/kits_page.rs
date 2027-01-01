@@ -241,8 +241,8 @@ pub const BOX_PLATE: &str = "SEED <L>: DEVICE for <name>";
 pub const OTHER_CARD: &str = "1 other card";
 /// Several.
 pub const OTHER_CARDS: &str = "<m> other cards";
-/// Added for root plates.
-pub const ROOT_PLATES: &str = "<r> root plates, from which SEED <L> grow.";
+/// Several seeds may grow from a single root.
+pub const ROOT_PLATES: &str = "The root plate or plates from which SEED <L> grow.";
 /// One root plate.
 pub const ROOT_PLATE: &str = "1 root plate, from which SEED <L> grows.";
 /// What the box can do.
