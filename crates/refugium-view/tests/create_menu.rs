@@ -7,7 +7,6 @@
 #[allow(dead_code)]
 #[path = "support/family.rs"]
 mod family;
-#[allow(dead_code)]
 #[path = "support/kits.rs"]
 mod kits;
 #[allow(dead_code)]
