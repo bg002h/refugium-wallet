@@ -1890,16 +1890,22 @@ fn scp_refresh_off_date_wallet() {
 
 // ---- C1: the Receive picker ------------------------------------------------------------
 
-use refugium_view::wallet::{PickerRow, PickerRowInput, picker_row};
+use refugium_view::wallet::{ChoiceInput, PickerRow, picker_row};
 
 /// One picker row for wallet (0, d) of "Family vault" with the label `paths` at `blocks`.
 fn pick(paths: &str, d: FirstEpoch, blocks: u64) -> PickerRow {
     let label = label(paths);
-    picker_row(&PickerRowInput {
+    picker_row(&ChoiceInput {
         k: 0,
         refuge: "Family vault",
-        d: &d,
-        label: Some(&label),
+        e: match d {
+            FirstEpoch::Epoch(e) => e,
+            _ => unreachable!(),
+        },
+        kind: Kind::TakesDeposits,
+        suggested: true,
+        date_passed: false,
+        label: &label,
         roles_known: true,
         blocks,
         mediantime: u64::from(support::TIP_TIME),
@@ -1918,13 +1924,13 @@ fn when_at(blocks: u64, h: u64) -> String {
 }
 
 /// SP-9: each picker row's text by wallet kind (T-RC-03, -05 to -12), d none and refused greyed
-/// (T-SD-10, T-WS-19), T-RC-04 never. Decision (not in the spec): a refuge whose wallet (k, d)
-/// the kept export lacks reads T-RC-06; a wait wallet with an epoch date and no open height (a
+/// (T-RS-05, T-WS-19), T-RC-04 never. A refuge whose wallet (k, d)
+/// the kept export lacks reads T-RS-04; a wait wallet with an epoch date and no open height (a
 /// seconds wait) reads T-RC-05.
 #[test]
 fn scpp_picker_rows() {
     let blocks = 1_000_000;
-    let r = |s: &str| format!("Family vault: deposits go to Epoch I{s}");
+    let r = |s: &str| format!("Family vault, Epoch I, suggested: Deposits go to Epoch I{s}");
     let at = |h: u64| when_at(blocks, h);
     let row = |paths: &str| pick(paths, FirstEpoch::Epoch(1), blocks);
     let cases: Vec<(&str, &str, String)> = vec![
@@ -2007,34 +2013,40 @@ fn scpp_picker_rows() {
             "{name}: T-RC-04 is retired"
         );
     }
-    let none = pick(WAIT_ONLY, FirstEpoch::None, blocks);
-    assert_eq!(
-        (none.label.as_str(), none.enabled),
+    // With no listed descriptor the picker must not open a wallet, even for d=1.
+    for (d, expected) in [
         (
-            "Every epoch of Family vault has opened to your heirs or opens within 180 days, so mr names none of them for deposits.",
-            false
+            FirstEpoch::None,
+            "No wallet is suggested: mr names no epoch of Family vault for deposits today.",
         ),
-        "T-SD-10 greyed"
-    );
-    let refused = pick(WAIT_ONLY, FirstEpoch::Refused("mr: no".to_owned()), blocks);
-    assert_eq!(
-        (refused.label.as_str(), refused.enabled),
         (
+            FirstEpoch::Refused("mr: no".into()),
             "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.",
-            false
         ),
-        "T-WS-19 greyed"
-    );
-    let lacking = picker_row(&PickerRowInput {
-        k: 0,
-        refuge: "Family vault",
-        d: &FirstEpoch::Epoch(1),
-        label: None,
-        roles_known: true,
-        blocks,
-        mediantime: u64::from(support::TIP_TIME),
-    });
-    assert_eq!(lacking.label, r("."), "no wallet in the export: T-RC-06");
+        (
+            FirstEpoch::Epoch(1),
+            "Epoch I suits a deposit today, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium.",
+        ),
+    ] {
+        let g = disabled_picker_row(d);
+        assert!(!g.enabled);
+        assert_eq!(g.label, expected);
+    }
+}
+fn disabled_picker_row(d: FirstEpoch) -> PickerRow {
+    use refugium_view::{
+        epoch::EpochValues,
+        wallet::{ReceiveEntry, picker::entry},
+    };
+    let v = EpochValues {
+        d: vec![d],
+        ..Default::default()
+    };
+    let ReceiveEntry::Pick(p) = entry(&[(0, "Family vault")], &[], &v, true, &[]) else {
+        panic!("picker expected")
+    };
+    assert_eq!(p.rows.len(), 1);
+    p.rows[0].clone()
 }
 
 /// D1 board (canvas C3b item 4, boards win; H1): a picker row is the refuge's name as its own heading, a glyph by
@@ -2052,6 +2064,7 @@ fn canvas_c3b_d1_picker_row_heading_and_sentence() {
         }),
     );
     assert_eq!(d.refuge, "Family vault");
+    assert_eq!(d.heading, "Family vault, Epoch I");
     assert_eq!(
         d.text,
         format!("Deposits go to Epoch I, which opens to your heirs at {about}.")
@@ -2070,7 +2083,7 @@ fn canvas_c3b_d1_picker_row_heading_and_sentence() {
     assert_eq!(
         d.label,
         format!(
-            "Family vault: deposits go to Epoch I, which opens to your heirs at {}.",
+            "Family vault, Epoch I, suggested: Deposits go to Epoch I, which opens to your heirs at {}.",
             when_at(blocks, 1_260_000)
         )
     );
@@ -2084,7 +2097,7 @@ fn canvas_c3b_d1_picker_row_heading_and_sentence() {
     );
     assert_eq!(w.hover, "", "no date, no hover");
     assert_eq!(w.wait, Some(true), "a wait refuge: the stopwatch");
-    let g = pick(WAIT_ONLY, FirstEpoch::None, blocks);
+    let g = disabled_picker_row(FirstEpoch::None);
     assert_eq!(
         (g.text.as_str(), g.hover.as_str(), g.wait),
         (g.label.as_str(), "", None)
@@ -2101,7 +2114,7 @@ fn scp_label_parts_split_date() {
     assert_eq!(
         row.label,
         format!(
-            "Family vault: deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
+            "Family vault, Origin, suggested: Deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
         ),
         "T-RC-08"
     );
@@ -2168,7 +2181,7 @@ fn scp_coin_opening_oldest() {
     assert_eq!(
         row.label,
         format!(
-            "Family vault: deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
+            "Family vault, Origin, suggested: Deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
             w.when(1_260_000)
         ),
         "T-RC-12 at block 1,260,000 (a deposit in the next block, 1,250,001 + 52,560, is later)"

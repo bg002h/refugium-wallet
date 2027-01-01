@@ -329,7 +329,7 @@ pub fn install(
         let Some(row) = usize::try_from(i).ok().and_then(|i| p.rows.get(i)) else {
             return;
         };
-        if row.enabled {
+        if row.enabled && row.kind != refugium_view::wallet::PickerRowKind::Toggle {
             app.global::<BalanceBridge>().set_picker_open(false);
             open_with_receive(&app, row.k, row.e, &row.refuge);
         }
@@ -377,7 +377,7 @@ fn receive_entry(c: &Shared) -> ReceiveEntry {
         if let Some(KitGate::Blocked { line, .. }) = (ctl.gate)(&r.card_values()) {
             return ReceiveEntry::Off(line);
         }
-        ctl.node.with_ref(|n| ctl.model.receive_entry(r, n))
+        ctl.node.with_ref(|n| ctl.model.receive_entry(r, n, &[]))
     })
 }
 
@@ -1621,7 +1621,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 &b,
                 match gated {
                     Some(KitGate::Blocked { line, .. }) => ReceiveEntry::Off(line),
-                    _ => model.receive_entry(r, n),
+                    _ => model.receive_entry(r, n, &[]),
                 },
             );
             if let Some(s) = &v.sums {

@@ -365,8 +365,6 @@ pub fn heir_spending_conditions(p1: impl std::fmt::Display) -> String {
 }
 
 // Words of refugium-view `wallet/picker.rs` (Studio P0, B-18).
-pub const RECEIVE_INTO_WHICH_REFUGE: &str = "Receive into which refuge?";
-pub const REFUGIUM_GIVES_YOU_THE_NEXT_ADDRESS: &str = "Refugium gives you the next address of the epoch that takes deposits now, on that epoch's screen.";
 pub const CANCEL_3: &str = "Cancel";
 pub fn deposits_go_to(p1: impl std::fmt::Display) -> String {
     format!("Deposits go to {}", p1)

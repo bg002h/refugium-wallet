@@ -8,7 +8,7 @@ use refugium_view::dashboard::format::{Dating, Tip};
 use refugium_view::dashboard::grid::{Grid, GridCoin, GridRead, GridWallet, Tag, date_unix};
 use refugium_view::epoch::{EpochValues, Kind};
 use refugium_view::send::fallback::{Ack, FallbackKind, fallback_text};
-use refugium_view::wallet::picker::{PickerRowInput, picker_row};
+use refugium_view::wallet::picker::{ChoiceInput, picker_row};
 use refugium_view::wallet::{Coin, WalletInput, WalletScreen, wallet_screen};
 
 const TIP: u64 = 1_000_000;
@@ -174,16 +174,26 @@ fn a_date_without_a_wait_stands_beside_the_floor() {
         .lines()
         .any(|l| l.contains("itself opens") && l.contains("2030-02-01"));
     assert!(own, "{text}");
-    let row = picker_row(&PickerRowInput {
+    let input = ChoiceInput {
         k: 0,
         refuge: "Savings",
-        d: &FirstEpoch::Epoch(0),
-        label: Some(&c.label),
+        e: 0,
+        kind: refugium_view::epoch::Kind::TakesDeposits,
+        suggested: true,
+        date_passed: false,
+        label: &c.label,
         roles_known: true,
         blocks: TIP,
         mediantime: c.now,
-    });
+    };
+    let row = picker_row(&input);
     assert!(row.text.contains("2030-02-01"), "{}", row.text);
+    let near = picker_row(&ChoiceInput {
+        kind: Kind::InsideLead,
+        suggested: false,
+        ..input
+    });
+    assert!(near.text.contains("2030-02-01"), "{}", near.text);
     let change = fallback_text("Savings", 0, &c.label, FallbackKind::InsideLead, TIP, c.now);
     assert!(
         change.lines.iter().any(|l| l.contains("2030-02-01")),

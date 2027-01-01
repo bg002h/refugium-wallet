@@ -21,7 +21,7 @@ use refugium_node::node::SystemClock;
 use refugium_view::balance::{BalanceModel, ClockTime, RealAddressApi};
 use refugium_view::restore::Step5State;
 use refugium_view::send::fallback::{FallbackKind, fallback_text};
-use refugium_view::wallet::{PickerRowInput, WalletScreen, picker_row, wallet_descriptor};
+use refugium_view::wallet::{ChoiceInput, WalletScreen, picker_row, wallet_descriptor};
 use regtest_support::cards::{self, Delta, Minted};
 use regtest_support::*;
 use serde_json::Value;
@@ -185,11 +185,14 @@ impl Fx {
             .unwrap()
             .label
             .clone();
-        picker_row(&PickerRowInput {
+        picker_row(&ChoiceInput {
             k: 0,
             refuge: REFUGE,
-            d: &v.d[0],
-            label: Some(&label),
+            e: 0,
+            kind: refugium_view::epoch::Kind::TakesDeposits,
+            suggested: true,
+            date_passed: false,
+            label: &label,
             roles_known: true,
             blocks: v.blocks,
             mediantime: v.mediantime,
