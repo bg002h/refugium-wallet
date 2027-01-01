@@ -11,6 +11,8 @@ use crate::epoch::Kind;
 /// What the actions card is drawn from.
 #[derive(Clone, Debug)]
 pub struct ActionsInput<'a> {
+    /// No deposit can ever become spendable according to this wallet's paths.
+    pub never_opens: bool,
     /// `<R>`.
     pub refuge: &'a str,
     /// Epoch e of the wallet.
@@ -119,6 +121,8 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off("Receive", t.clone())
     } else if refused {
         off("Receive", unknown.clone())
+    } else if input.never_opens {
+        off("Receive", texts::LW_11.into())
     } else if !input.receive_listed {
         off("Receive", refugium_words::wallet::too_far_ahead(&e))
     } else if input.receive_kind.is_none() {

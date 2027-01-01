@@ -175,6 +175,7 @@ fn a_date_without_a_wait_stands_beside_the_floor() {
         .any(|l| l.contains("itself opens") && l.contains("2030-02-01"));
     assert!(own, "{text}");
     let input = ChoiceInput {
+        descriptor: "",
         k: 0,
         refuge: "Savings",
         e: 0,

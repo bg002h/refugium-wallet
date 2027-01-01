@@ -559,3 +559,149 @@ fn rc_distinct_fallback_titles() {
         );
     }
 }
+
+#[path = "../../refugium-view/tests/support/locked.rs"]
+mod locked;
+fn locked_dashboard(near: bool) -> (AppWindow, ScriptedCore, Vec<mr_codec::api::WatchDescriptor>) {
+    use mr_codec::api::{self, ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+    let (card, plates, checks) = locked::records();
+    let req = ExportRequest {
+        card: card.clone(),
+        keys: KeyRequest {
+            keys: plates.clone(),
+            ..Default::default()
+        },
+        seat_checks: SeatCheckRequest {
+            seat_check: checks
+                .iter()
+                .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                .collect(),
+        },
+        height: Some(324700),
+        time: Some(TIP_TIME as u32),
+        ..Default::default()
+    };
+    let descriptors = api::export(req, Network::Signet, &mut ScriptedIo::new(""))
+        .result
+        .unwrap()
+        .1;
+    let name = "watch-936730bb";
+    let mut info = t_usable();
+    info["walletname"] = json!(name);
+    let sc = script();
+    sc.reply(Method::ListWallets, json!([name]));
+    sc.reply(Method::GetWalletInfo, info.clone());
+    sc.reply(Method::GetWalletInfo, info.clone());
+    let listed: Vec<_> = descriptors
+        .iter()
+        .map(|w| json!({"desc":w.descriptor}))
+        .collect();
+    sc.reply(
+        Method::ListDescriptors,
+        json!({"wallet_name":name,"descriptors":listed}),
+    );
+    mr_gui::balance_round::set_test_api(Some(Arc::new(ShapeFake {
+        d: vec![Epoch(u64::from(near)); 7],
+    })));
+    let app = watch_pair(
+        &sc,
+        &card.join("\n"),
+        std::array::from_fn::<_, 3, _>(|i| plates[i].as_str()),
+        std::array::from_fn(|i| checks[i].as_str()),
+    );
+    if near {
+        READ_BLOCKS.store(380000, std::sync::atomic::Ordering::SeqCst);
+    }
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetWalletInfo, info);
+    sc.reply_text(Method::ListUnspent, "[]");
+    sc.reply(
+        Method::GetBalances,
+        json!({"mine":{"trusted":0,"untrusted_pending":0,"immature":0}}),
+    );
+    press(&app, "Open your Refugium");
+    pump_until(&app, "read", |a| idle(a) && has_label(a, "Confirmed"));
+    resize(&app, 1440.);
+    app.window()
+        .dispatch_event(WindowEvent::WindowActiveChanged(true));
+
+    (app, sc, descriptors)
+}
+
+#[test]
+fn lw_receive_loaded_card() {
+    use mr_codec::api::Network;
+    let (app, sc, descriptors) = locked_dashboard(false);
+    open_picker(&app);
+    let rows = picker_rows(&app);
+    assert!(
+        rows[0]
+            .0
+            .starts_with("Locked at first, two ways to spend, Origin,")
+    );
+    assert!(
+        rows[0].0.contains("Nobody can spend a deposit at first."),
+        "{:?}",
+        rows[0]
+    );
+    press(&app, &rows[1].0);
+    settle(&app);
+    let rows = picker_rows(&app);
+    let row = rows
+        .iter()
+        .find(|r| r.0.contains(", Epoch II:") && r.0.contains("505,120"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    let d = refugium_view::wallet::wallet_descriptor(&descriptors, 0, 2).unwrap();
+    let expected = mr_codec::export::addresses(&d.descriptor, [0, 0], Network::Signet)
+        .unwrap()
+        .remove(0);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::DeriveAddresses, json!([expected]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    press(&app, &row.0);
+    wait_address(&app);
+    let b = app.global::<BalanceBridge>();
+    assert!(!b.get_recv_tick_shown());
+    assert_eq!(b.get_address().as_str(), expected);
+    assert!(b.get_recv_choice_text().starts_with("Nobody can spend what you send here at first, not even you. The earliest that anybody can is block 505,120"));
+}
+
+#[test]
+fn lw_receive_chosen_inside_lead() {
+    let (app, sc, descriptors) = locked_dashboard(true);
+    open_picker(&app);
+    let rows = picker_rows(&app);
+    press(&app, &rows[1].0);
+    settle(&app);
+    let rows = picker_rows(&app);
+    let row = rows
+        .iter()
+        .find(|r| r.0.contains(", Origin:") && r.0.contains("400,000"))
+        .unwrap();
+    press(&app, &row.0);
+    pump_until(&app, "tick", |a| {
+        idle(a) && a.global::<BalanceBridge>().get_recv_tick_shown()
+    });
+    let b = app.global::<BalanceBridge>();
+    assert!(b.get_address().is_empty() && !enabled(&app, "Receive"));
+    assert!(
+        b.get_recv_choice_text()
+            .contains("Nobody can spend what you send here at first")
+    );
+    assert!(b.get_recv_choice_text().contains("400,000"));
+    by_role(&app, AccessibleRole::Checkbox, ACK)
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    let d = refugium_view::wallet::wallet_descriptor(&descriptors, 0, 0).unwrap();
+    let expected =
+        mr_codec::export::addresses(&d.descriptor, [0, 0], mr_codec::api::Network::Signet)
+            .unwrap()
+            .remove(0);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::DeriveAddresses, json!([expected]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    press(&app, "Receive");
+    wait_address(&app);
+    assert_eq!(b.get_address().as_str(), expected);
+}

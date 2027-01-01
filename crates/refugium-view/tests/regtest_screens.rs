@@ -186,6 +186,7 @@ impl Fx {
             .label
             .clone();
         picker_row(&ChoiceInput {
+            descriptor: "",
             k: 0,
             refuge: REFUGE,
             e: 0,

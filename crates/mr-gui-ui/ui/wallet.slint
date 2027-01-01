@@ -876,7 +876,7 @@ component ReceiveCard inherits Card {
                 font-weight: 600;
                 color: Theme.text;
             }
-            if BalanceBridge.recv-tick-shown && BalanceBridge.recv-choice-text != "": SelectableNotice {
+            if BalanceBridge.recv-choice-text != "" && (BalanceBridge.recv-tick-shown || BalanceBridge.address != ""): SelectableNotice {
                 text: BalanceBridge.recv-choice-text;
             }
             if BalanceBridge.recv-tick-shown: TickBox {

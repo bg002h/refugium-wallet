@@ -1681,6 +1681,7 @@ impl<'a> Act<'a> {
         let label = label(self.paths);
         let r = read_label(&label);
         actions(&ActionsInput {
+            never_opens: false,
             refuge: "Family vault",
             e: self.e,
             no_read: (!self.read).then_some(NO_READ),
@@ -1906,6 +1907,7 @@ use refugium_view::wallet::{ChoiceInput, PickerRow, picker_row};
 fn pick(paths: &str, d: FirstEpoch, blocks: u64) -> PickerRow {
     let label = label(paths);
     picker_row(&ChoiceInput {
+        descriptor: "",
         k: 0,
         refuge: "Family vault",
         e: match d {

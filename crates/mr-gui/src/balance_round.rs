@@ -1605,18 +1605,27 @@ fn deadline_choice(
 ) -> Option<(Kind, String)> {
     let v = model.epoch_values(r, n)?;
     let kind = receive_kind(e, v.d.get(k)?, v.o.get(k)?)?;
-    if !needs_tick(kind) {
-        return None;
-    }
+
     let kept = r.kept(n)?;
     if !choosable(&kept.descriptors, v, k).contains(&e) {
         return None;
     }
-    let label = &wallet_descriptor(&kept.descriptors, k, e)?.label;
+    let desc = wallet_descriptor(&kept.descriptors, k, e)?;
+    let label = &desc.label;
+    let locked = refugium_view::wallet::locked::Locked::read(&desc.descriptor, label);
+    if !needs_tick(kind) && locked.is_none() {
+        return None;
+    }
     let tip = Tip {
         height: i64::try_from(v.blocks).ok()?,
         time: i64::try_from(v.mediantime).ok()?,
     };
+    if locked.is_some_and(|l| {
+        l.opens(refugium_view::wallet::locked::CoinAt::New, tip)
+            == refugium_view::wallet::locked::Opens::Never
+    }) {
+        return None;
+    }
     let text = choice_text(
         &ChoiceInput {
             k,
@@ -1625,6 +1634,7 @@ fn deadline_choice(
             refuge,
             suggested: false,
             label,
+            descriptor: &desc.descriptor,
             roles_known: kept.roles_known,
             blocks: v.blocks,
             mediantime: v.mediantime,
@@ -1738,6 +1748,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 gate_wallet_receive(app, line);
             }
             let mut allowed = false;
+            b.set_recv_choice_text(Default::default());
             if let Some((k, e)) = shown
                 && e18.is_none()
             {
@@ -1747,14 +1758,16 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 if let Some((kind, text)) =
                     deadline_choice(model, r, n, k, e, sb.get_wallet_title().as_str())
                 {
-                    let at = (k, e, kind);
-                    tick_for = Some(at);
-                    b.set_recv_tick_label(
-                        refugium_view::wallet::texts::receive_anyway(epoch_title(e)).into(),
-                    );
-                    b.set_recv_ticked(model.receive_ack() == Some(at));
                     b.set_recv_choice_text(text.into());
-                    skip_auto = sb.get_receive_pressed() && !allowed;
+                    if needs_tick(kind) {
+                        let at = (k, e, kind);
+                        tick_for = Some(at);
+                        b.set_recv_tick_label(
+                            refugium_view::wallet::texts::receive_anyway(epoch_title(e)).into(),
+                        );
+                        b.set_recv_ticked(model.receive_ack() == Some(at));
+                        skip_auto = sb.get_receive_pressed() && !allowed;
+                    }
                 }
                 press = sb.get_receive_pressed()
                     && ctl_auto_done != Some((k, e))
@@ -1764,7 +1777,6 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_recv_tick_shown(tick_for.is_some());
             if tick_for.is_none() {
                 b.set_recv_ticked(false);
-                b.set_recv_choice_text(Default::default());
             }
             let gated = (gate)(&card);
             let (reminder, needs, offers) = match &gated {

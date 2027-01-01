@@ -72,12 +72,12 @@ fn shape_words_table() {
         (
             "wsh(and_v(v:pk(@0),older(65535)))",
             "Owner, wait 65,535 blocks (409 to 501 days)",
-            "Owner, wait 65,535 blocks (409 to 501 days)",
+            "Locked at first, one way to spend",
         ),
         (
             "wsh(and_v(v:pk(@0),older(4194404)))",
             "Owner, wait 14 hours",
-            "Owner, wait 14 hours",
+            "Locked at first, one way to spend",
         ),
         ("wsh(pk(@0))", "Owner", "Owner"),
         ("wsh(multi(2,@0,@1,@2))", "2-of-3", "2-of-3"),
@@ -94,7 +94,7 @@ fn shape_words_table() {
         (
             "wsh(and_v(v:multi(2,@0,@1),older(4320)))",
             "2-of-2, wait 4,320 blocks (27 to 33 days)",
-            "2-of-2, wait 4,320 blocks (27 to 33 days)",
+            "Locked at first, one way to spend",
         ),
         (
             "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older(1)),or_i(and_v(v:pkh(@2),older(2)),and_v(v:pkh(@3),older(3))))))",
@@ -104,7 +104,7 @@ fn shape_words_table() {
         (
             "wsh(or_i(and_v(v:pk(@0),older(65535)),and_v(v:pkh(@1),older(26280))))",
             "Owner, wait 65,535 blocks (409 to 501 days) and heir",
-            "Owner, wait 65,535 blocks (409 to 501 days) and heir or emergency key",
+            "Locked at first, two ways to spend",
         ),
         (
             "wsh(or_d(multi(2,@0,@1,@2),and_v(v:pkh(@3),older(26280))))",
@@ -346,4 +346,33 @@ fn title_lines() {
     let d = descriptors();
     assert_eq!(member_of(&d[4].label), Some((0, 2)));
     assert_eq!(member_of("chain 0"), None);
+}
+
+#[test]
+fn lw_neutral_titles() {
+    let one = "Locked at first, one way to spend";
+    let two = "Locked at first, two ways to spend";
+    let single = "wsh(and_v(v:pk(@0),after(400000)))";
+    let pair = "wsh(or_i(and_v(v:pk(@0),after(400000)),and_v(v:pk(@1),after(500000))))";
+    assert_eq!(words(single, false), one);
+    assert_eq!(words(pair, false), two);
+    assert_eq!(words(pair, true), "Owner and heir");
+    assert_eq!(
+        words(
+            "tr(UNSPENDABLE(liana),and_v(v:pk(@0),after(400000)))",
+            false
+        ),
+        "Owner"
+    );
+    assert_eq!(
+        words("wsh(or_i(pk(@0),and_v(v:pk(@1),after(500000))))", false),
+        "Owner and heir or emergency key"
+    );
+    assert_eq!(
+        refuge_titles(
+            &[None, None, Some("Savings".into())],
+            &[words(pair, false), words(pair, false), words(single, false)]
+        ),
+        [two, "Locked at first, two ways to spend 2", "Savings"]
+    );
 }

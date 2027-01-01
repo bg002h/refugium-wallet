@@ -350,6 +350,8 @@ impl ReceiveCall {
 pub(crate) enum Outcome {
     /// PMD-7b: no R; no call was made.
     NoMember,
+    /// Every path is beyond the representable horizon.
+    NeverOpens,
     /// Item 2: every index 0 to 999 has received a payment.
     NoUnused,
     /// Item 4: mr's value equals Core's address.
@@ -510,6 +512,9 @@ fn calls(
             refuge: call.refuge.clone(),
             line,
         });
+    }
+    if crate::wallet::locked::never_opens(r, tip.blocks, tip.mediantime) {
+        return Ok(Outcome::NeverOpens);
     }
     let kind = super::choice::receive_kind(e, &d, &o).ok_or(Stop::Outcome(Outcome::Unreadable(
         Method::GetBlockchainInfo,

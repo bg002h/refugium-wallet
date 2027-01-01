@@ -68,6 +68,15 @@ pub fn shape_words(ev: &Evaluator, roles_known: bool) -> String {
     let Ok(paths) = ev.member_key_sets(0, 0) else {
         return String::new();
     };
+    // No role can be inferred from path order when every path starts
+    // closed. Base this on the original shape, independent of today's tip.
+    if !roles_known
+        && !paths.is_empty()
+        && paths.iter().all(|(p, _)| !p.locks.is_empty())
+        && ev.member(0, 0).is_ok_and(|m| m.script.starts_with("wsh("))
+    {
+        return refugium_words::wallet::locked_title(&count(paths.len()));
+    }
     let mut lead = String::new();
     let mut one_key = 0usize;
     let mut multi: Vec<String> = Vec::new();

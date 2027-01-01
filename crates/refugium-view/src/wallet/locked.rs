@@ -188,6 +188,47 @@ impl Locked {
             .collect::<Option<_>>()?;
         Some(Self { paths })
     }
+    /// Absolute locks already reached on paths that take a new deposit
+    /// without a wait, in height order and then calendar order.
+    pub fn open_locks(&self, tip: Tip) -> String {
+        let mut locks = std::collections::BTreeSet::new();
+        for p in &self.paths {
+            if p.never(tip) || p.missing(CoinAt::New, tip) != Some(Needs::default()) {
+                continue;
+            }
+            if let Some(h) = p.block {
+                locks.insert((false, h));
+            }
+            if let Some(t) = p.time {
+                locks.insert((true, t as i64));
+            }
+        }
+        let words = locks
+            .into_iter()
+            .map(|(date, n)| {
+                if date {
+                    timing::calendar(n as u64)
+                } else {
+                    crate::dashboard::format::block(n)
+                }
+            })
+            .collect::<Vec<_>>();
+        super::who::join(&words.iter().map(String::as_str).collect::<Vec<_>>())
+    }
+
+    /// The picker names the wallet in its heading. Above an address use the
+    /// longer warning, whether or not this choice also needs acknowledgment.
+    pub fn deposit(&self, tip: Tip, picker: bool) -> String {
+        use refugium_words::wallet as w;
+        match self.opens(CoinAt::New, tip) {
+            Opens::Later(when) => {
+                (if picker { w::LW_12 } else { w::LW_10 }).replace("{when}", &when)
+            }
+            Opens::Now => w::LW_16.replace("{locks}", &self.open_locks(tip)),
+            Opens::Never => w::LW_11.into(),
+            Opens::Unread => String::new(),
+        }
+    }
     /// Compute opening from this tip alone. The block after the tip is the
     /// candidate inclusion height for a relative block wait.
     pub fn opens(&self, coin: CoinAt, tip: Tip) -> Opens {
@@ -230,5 +271,17 @@ impl Locked {
         Opens::Later(text)
     }
 }
+pub(crate) fn never_opens(desc: &mr_codec::api::WatchDescriptor, blocks: u64, median: u64) -> bool {
+    Locked::read(&desc.descriptor, &desc.label).is_some_and(|w| {
+        w.opens(
+            CoinAt::New,
+            Tip {
+                height: blocks as i64,
+                time: median as i64,
+            },
+        ) == Opens::Never
+    })
+}
+
 #[cfg(test)]
 mod tests;

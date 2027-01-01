@@ -843,6 +843,7 @@ impl BalanceModel {
         let Some(c) = self.latest_counted(restore, node) else {
             let panel = self.shown(restore, node, Duration::ZERO).lines.join("\n");
             return crate::wallet::actions(&crate::wallet::ActionsInput {
+                never_opens: false,
                 refuge,
                 e,
                 no_read: Some(&panel),
@@ -886,6 +887,7 @@ impl BalanceModel {
         let listed = choice::choosable(&kept.descriptors, v, k);
         let receive_kind = v.o.get(k).and_then(|o| choice::receive_kind(e, d, o));
         crate::wallet::actions(&crate::wallet::ActionsInput {
+            never_opens: crate::wallet::locked::never_opens(desc, v.blocks, v.mediantime),
             suggested: choice::suggested(&listed, d),
             receive_listed: listed.contains(&e),
             receive_kind,
@@ -1274,6 +1276,10 @@ impl BalanceModel {
                 v.lines = vec![t.clone()];
             }
             Recv::Outcome(o) => match o {
+                receive::Outcome::NeverOpens => {
+                    v.state = ReceiveState::DepositRefused;
+                    v.lines = vec![crate::wallet::texts::LW_11.into()];
+                }
                 receive::Outcome::NoMember => {
                     v.state = ReceiveState::NoMember00;
                     v.lines = vec![no_member_for(&at.name)];

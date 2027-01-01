@@ -207,6 +207,7 @@ fn rc_picker_d_refused() {
 fn sentence(e: u64, kind: Kind, paths: &str) -> String {
     choice_text(
         &ChoiceInput {
+            descriptor: "",
             k: 0,
             refuge: "Savings",
             e,
@@ -305,6 +306,7 @@ fn card(e: u64, d: FirstEpoch, o: u64, limit: u64, ack: Option<Kind>) -> Actions
     let kind = receive_kind(e, &d, &FirstEpoch::Epoch(o));
     let listed: Vec<_> = (0..=limit).collect();
     actions(&ActionsInput {
+        never_opens: false,
         refuge: "Savings",
         e,
         no_read: None,

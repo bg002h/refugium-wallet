@@ -2046,7 +2046,12 @@ impl refugium_view::balance::AddressApi for ShapeFake {
     }
 }
 
-fn watch_pair(sc: &ScriptedCore, card: &str, plates: [&str; 4], checks: [&str; 4]) -> AppWindow {
+fn watch_pair<const N: usize>(
+    sc: &ScriptedCore,
+    card: &str,
+    plates: [&str; N],
+    checks: [&str; N],
+) -> AppWindow {
     let app = app_with(sc, None);
     mr_gui::balance_round::set_test_api(None);
     shell::start_up_connect(&app);

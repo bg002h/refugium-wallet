@@ -17,6 +17,8 @@ use refugium_words::wallet as words;
 /// One watched wallet and the tip used to explain its deadlines.
 #[derive(Clone, Debug)]
 pub struct ChoiceInput<'a> {
+    /// Receive descriptor belonging to this epoch and label.
+    pub descriptor: &'a str,
     /// Refuge index.
     pub k: usize,
     /// Display name without an epoch.
@@ -152,6 +154,7 @@ pub fn entry(
             let desc = wallet_descriptor(descs, k, e)?;
             let kind = receive_kind(e, d, v.o.get(k)?)?;
             Some(picker_row(&ChoiceInput {
+                descriptor: &desc.descriptor,
                 k,
                 refuge,
                 e,
@@ -165,7 +168,7 @@ pub fn entry(
             }))
         };
         if let Some(row) = best.and_then(wallet) {
-            if names.len() == 1 && listed.len() == 1 {
+            if row.enabled && names.len() == 1 && listed.len() == 1 {
                 return ReceiveEntry::Open {
                     k,
                     e: row.e,
@@ -217,12 +220,23 @@ pub fn picker_row(i: &ChoiceInput<'_>) -> PickerRow {
         height: i64::try_from(i.blocks).unwrap_or(i64::MAX),
         time: i64::try_from(i.mediantime).unwrap_or(i64::MAX),
     };
-    let text = choice_text(i, &|h| format::when_about(h, Dating::Live(tip)));
-    let full = choice_text(i, &|h| format::when(h, Dating::Live(tip)));
+    let (text, full, enabled) =
+        if let Some(locked) = super::locked::Locked::read(i.descriptor, i.label) {
+            let t = locked.deposit(tip, true);
+            let on = locked.opens(super::locked::CoinAt::New, tip) != super::locked::Opens::Never;
+            (t.clone(), t, on)
+        } else {
+            (
+                choice_text(i, &|h| format::when_about(h, Dating::Live(tip))),
+                choice_text(i, &|h| format::when(h, Dating::Live(tip))),
+                true,
+            )
+        };
+    let suggested = i.suggested && enabled;
     let heading = crate::balance::wallet_name(i.refuge, i.e);
-    let tag = if i.suggested { words::SUGGESTED } else { "" };
+    let tag = if suggested { words::SUGGESTED } else { "" };
     let mut label = heading.clone();
-    if i.suggested {
+    if suggested {
         label.push_str(", ");
         label.push_str(&tag.to_lowercase());
     }
@@ -234,7 +248,7 @@ pub fn picker_row(i: &ChoiceInput<'_>) -> PickerRow {
         k: i.k,
         refuge: i.refuge.to_owned(),
         e: i.e,
-        kind: if i.suggested {
+        kind: if suggested {
             PickerRowKind::Suggested
         } else {
             PickerRowKind::Other
@@ -245,13 +259,22 @@ pub fn picker_row(i: &ChoiceInput<'_>) -> PickerRow {
         hover: if full != text { full } else { String::new() },
         text,
         wait: read_label(i.label).map(|r| r.is_wait),
-        enabled: true,
+        enabled,
     }
 }
 
 /// Use the wallet's own deadline note, including its distinction between a passed
 /// anchor and a calendar date that has yet to come.
 pub fn choice_text(i: &ChoiceInput<'_>, when: &dyn Fn(i64) -> String) -> String {
+    if let Some(locked) = super::locked::Locked::read(i.descriptor, i.label) {
+        return locked.deposit(
+            Tip {
+                height: i.blocks as i64,
+                time: i.mediantime as i64,
+            },
+            false,
+        );
+    }
     let e = epoch_title(i.e);
     let head = words::deposits_go_to(&e);
     let plain = || {
