@@ -17,10 +17,28 @@ mkdir -p "$t/repo/scripts" "$t/repo/packaging" "$t/bin" "$t/good" "$t/run"
 cp scripts/release-publish.sh "$t/repo/scripts/"
 cp packaging/RELEASE-NOTES.txt "$t/repo/packaging/"
 printf '[workspace.package]\nversion = "%s"\n' "$version" > "$t/repo/Cargo.toml"
+row() { # name, expected exit, expected words, command ...
+  local name=$1 code=$2 say=$3 got=0
+  shift 3
+  rows=$((rows + 1))
+  local tools="$t/bin:$PATH"
+  if [[ ! -e "$t/repo/packaging/refugium-release.pub" ]]; then tools="$t/empty"; fi
+  (cd "$t/repo" && GH_TEST=$t PATH="$tools" "$BASH" scripts/release-publish.sh "$@") > "$t/out" 2>&1 || got=$?
+  if [ "$got" != "$code" ] || ! grep -qF -- "$say" "$t/out"; then
+    fails=$((fails + 1))
+    echo "FAIL $name: exit $got, not $code with '$say':"
+    cat "$t/out"
+  fi
+}
+# No key yet. Even the draft and public paths must stop before reading
+# Cargo.toml, creating a temporary directory or asking Git or GitHub.
+no_key="Cannot publish without the release key in packaging/refugium-release.pub."
+row "no release key" 1 "$no_key" "$tag" "$t/dir" 7
+row "public, no release key" 1 "$no_key" --public "$tag"
 minisign -G -W -p "$t/repo/packaging/refugium-release.pub" -s "$t/key" > /dev/null
 k=$(sed -n 2p "$t/repo/packaging/refugium-release.pub")
 mkdir -p "$t/repo/crates/refugium-view/src/kits"
-printf 'pub const RELEASE_KEY: &str = "%s";\n' "$k" > "$t/repo/crates/refugium-view/src/kits/mod.rs"
+printf 'pub const RELEASE_KEY: Option<&str> = Some("%s");\n' "$k" > "$t/repo/crates/refugium-view/src/kits/mod.rs"
 printf '   minisign -Vm SHA256SUMS -P %s\n' "$k" > "$t/repo/README.md"
 git=(git -C "$t/repo" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c tag.gpgsign=false)
 "${git[@]}" init -q
@@ -48,17 +66,6 @@ for f in a.deb a.AppImage a.tar.gz a.zip; do echo "$f" > "$t/good/$f"; done
 (cd "$t/good" && LC_ALL=C sha256sum -- * > "$t/sums" && mv "$t/sums" SHA256SUMS)
 minisign -S -s "$t/key" -m "$t/good/SHA256SUMS" -t "refugium-wallet $version" > /dev/null
 
-row() { # name, expected exit, expected words, command ...
-  local name=$1 code=$2 say=$3 got=0
-  shift 3
-  rows=$((rows + 1))
-  (cd "$t/repo" && GH_TEST=$t PATH="$t/bin:$PATH" bash scripts/release-publish.sh "$@") > "$t/out" 2>&1 || got=$?
-  if [ "$got" != "$code" ] || ! grep -qF -- "$say" "$t/out"; then
-    fails=$((fails + 1))
-    echo "FAIL $name: exit $got, not $code with '$say':"
-    cat "$t/out"
-  fi
-}
 fresh() {
   rm -rf "$t/dir" "$t/draft" "$t/asked"
   cp -r "$t/good" "$t/dir"
@@ -92,13 +99,13 @@ fresh; echo x > "$t/draft/extra"; row "public, a file more in the draft" 1 "must
 fresh; sed -i '2s/^RW/U0/' "$t/repo/packaging/refugium-release.pub"; row "another kind of key" 1 "does not begin with RW" "$tag" "$t/dir" 7
 "${git[@]}" checkout -q -- packaging
 for f in README.md crates/refugium-view/src/kits/mod.rs; do
-  # A tag whose texts still hold the placeholder.
-  sed -i "s|$k|@RELEASE_KEY@|" "$t/repo/$f"
-  "${git[@]}" commit -qam "placeholder in $f"; "${git[@]}" tag -fa "$tag" -m "$tag" > /dev/null; "${git[@]}" push -qf origin "$tag"
+  # The signed files agree with the key, but the instructions do not.
+  sed -i "s|$k|wrong-key|" "$t/repo/$f"
+  "${git[@]}" commit -qam "wrong key in $f"; "${git[@]}" tag -fa "$tag" -m "$tag" > /dev/null; "${git[@]}" push -qf origin "$tag"
   was=$head head=$("${git[@]}" rev-parse HEAD)
-  fresh; row "placeholder in $f" 1 "is not the key in" "$tag" "$t/dir" 7
-  fresh; row "public, placeholder in $f" 1 "is not the key in" --public "$tag"
-  [ ! -e "$t/asked" ] || { fails=$((fails + 1)); echo "FAIL placeholder in $f: gh was asked"; }
+  fresh; row "wrong key in $f" 1 "is not the key in" "$tag" "$t/dir" 7
+  fresh; row "public, wrong key in $f" 1 "is not the key in" --public "$tag"
+  [ ! -e "$t/asked" ] || { fails=$((fails + 1)); echo "FAIL wrong key in $f: gh was asked"; }
   head=$was; "${git[@]}" reset -q --hard "$head"
   "${git[@]}" tag -fa "$tag" -m "$tag" > /dev/null; "${git[@]}" push -qf origin "$tag"
 done

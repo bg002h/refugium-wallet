@@ -118,8 +118,15 @@ pub const TO_GET_TYPED: [&str; 6] = [
     "[type SHA256SUMS]",
     "[sudo apt install ./NAME]",
 ];
-/// Looking.
-pub const TO_LOOK: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Get and check Refugium Wallet as above, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+/// Looking before a release key is available.
+pub const TO_LOOK: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Get Refugium Wallet only from <address>, and ask a second person you trust to check the address. Never take it from a search, an advertisement or a link somebody sends you. Install it, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+/// Looking with the instructions above.
+pub const TO_LOOK_CHECKED: &str = "TO LOOK. You need an unpruned Bitcoin Core node. Get and check Refugium Wallet as above, choose \"<open>\", and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
+/// Step two of the date and rest instructions follows the same choice as TO LOOK.
+pub const GET: &str = "Get Refugium Wallet as TO LOOK says above. If that address is gone, use the copy on the USB stick that came with this page.";
+/// Step two when a key is printed.
+pub const GET_CHECKED: &str =
+    "Get and check Refugium Wallet as this page says under TO GET REFUGIUM WALLET.";
 /// The first sentence of TO SPEND with one seed.
 pub const PUT_SEED: &str = "Put plate 1's seed into a signing device.";
 /// The first sentence of TO SPEND with several.
@@ -182,7 +189,7 @@ pub const DATE_HEAD: &str = "WHEN THE DATE HAS COME.";
 pub const DATE_HEAD_IN: &str = "WHEN THE DATE HAS COME, in <w>.";
 /// The date block after its first words, up to step 5. `<open>` is the label of Start's button,
 /// `<everything>` Send's tick box.
-pub const DATE_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. Get and check Refugium Wallet as this page says under TO GET REFUGIUM WALLET. 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
+pub const DATE_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. <get> 3. Choose \"<open>\" and scan the squares on this page. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. 5. In Refugium Wallet open the wallet, choose Send, tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind can be locked again, often for about a year. ";
 /// Steps 6 and 7 of both blocks: the policy, the signature and the sending. `<card>` is the heading
 /// of the policy card, `<fee>`, `<build>` and `<save>` are Send's field and buttons. The names on a Coldcard and in Bitcoin Core's window are theirs.
 pub const SIGN_AND_SEND: &str = "6. Under \"<fee>\" type how many satoshis you pay for each vB: websites about Bitcoin show the number for today. Press \"<build>\" and read what it shows, then press \"<save>\". Refugium Wallet saves the payment as a file. It does not sign it or send it. On the page of the same wallet, under \"<card>\", save the policy as a file and import it on your signing device. If that device is a Coldcard, it needs EDGE firmware. Then sign the payment there: on a Coldcard, choose Settings, Multisig/Miniscript, the name of that policy, Sign PSBT. 7. Send the signed payment with the program Bitcoin Core: in its File menu choose \"Load PSBT from file…\", then press \"Broadcast Tx\". ";
@@ -198,7 +205,7 @@ pub const REST_HEAD: &str = "WHEN THE MONEY HAS RESTED LONG ENOUGH.";
 /// Its first words when the cover also has other parts.
 pub const REST_HEAD_IN: &str = "FOR MONEY THAT MUST REST, in <w>.";
 /// Steps 1 to 4 of the rest block.
-pub const REST_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. Get and check Refugium Wallet as this page says under TO GET REFUGIUM WALLET. 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
+pub const REST_STEPS: &str = " 1. Get a signing device and make a new wallet that is only yours, with new words, not those of <plate>. Make it yourself, alone: nobody else may choose, see or hear its words. Write the words on paper and keep that paper where only you can reach it: without them the money is gone when the device breaks. <device>2. <get> 3. Choose \"<open>\" and scan the squares on this page, to see the money. 4. Test your own new wallet first with a little money from somewhere else: receive it, then spend it. ";
 /// Step 5 of the rest block. `<who>` is the question in Send, `<choice>` the answers of
 /// [`crate::send::an_heir_whose_money_must_rest`] in quotes, `<everything>` the tick box.
 pub const REST_STEP_FIVE: &str = "5. In Refugium Wallet open the wallet and choose Send. Under \"<who>\" choose <choice>. Tick \"<everything>\", and pay an address of your own new wallet. Never send only a part: what you leave behind starts to rest again. ";

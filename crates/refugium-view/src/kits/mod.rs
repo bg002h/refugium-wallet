@@ -47,10 +47,10 @@ pub const KITS_PAGE: bool = true;
 /// The address a heir downloads this program from. It is printed on paper that must hold for
 /// decades: the repository is never renamed, moved or made private.
 pub const DOWNLOAD_ADDRESS: Option<&str> = Some("https://github.com/bg002h/refugium-wallet");
-/// The key that signs every release (`packaging/refugium-release.pub`, second line). It is printed
-/// beside [`DOWNLOAD_ADDRESS`] and changes only when the key is lost or stolen: every page is then
-/// printed again.
-pub const RELEASE_KEY: &str = "@RELEASE_KEY@";
+/// Second line of `packaging/refugium-release.pub`. Until there is a key, print only the
+/// address. If the key changes, print every page again. The publisher checks this line verbatim.
+#[rustfmt::skip]
+pub const RELEASE_KEY: Option<&str> = None;
 /// The command of KP-20.
 pub const KIT_SEED_COMMAND: &str = "mr-sitting kit-seed --request refugium-kit-request-<set8>.txt --check refugium-kit-check-<L><seat>-<req4>.txt";
 /// The command of KP-22.

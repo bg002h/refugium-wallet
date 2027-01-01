@@ -13,11 +13,16 @@ set -euo pipefail
 
 usage() { sed -n '7,11p' "$0" >&2; exit 2; }
 die() { echo "release-publish: $*" >&2; exit 1; }
-cd "$(git rev-parse --show-toplevel)"
+# Resolve the checkout from this script before running any external command.
+script=${BASH_SOURCE[0]}
+[[ $script == */* ]] || script=./$script
+CDPATH= cd -- "${script%/*}/.."
+key=packaging/refugium-release.pub
+[[ -f $key && -s $key ]] || die "Cannot publish without the release key in $key."
+
 repo=bg002h/refugium-wallet
 version=$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
 
-key=packaging/refugium-release.pub
 theirs=$(mktemp -d)
 trap 'rm -rf "$theirs"' EXIT
 
@@ -40,7 +45,7 @@ keys_agree() {
   git ls-files --error-unmatch "$key" > /dev/null 2>&1 || die "$key is not committed"
   git diff --quiet HEAD -- || die "a file differs from the commit that is checked out"
   k=$(sed -n 2p "$key")
-  grep -qF "pub const RELEASE_KEY: &str = \"$k\";" crates/refugium-view/src/kits/mod.rs \
+  grep -qxF "pub const RELEASE_KEY: Option<&str> = Some(\"$k\");" crates/refugium-view/src/kits/mod.rs \
     || die "RELEASE_KEY, which the program prints on paper, is not the key in $key"
   grep -qxF "   minisign -Vm SHA256SUMS -P $k" README.md || die "the key in README.md is not the key in $key"
 }

@@ -16,7 +16,7 @@ $line = (& $exe --version | Out-String).Trim()
 $want = "mr-gui $version ($($Commit.Substring(0, 8)))"
 if ($line -ne $want) { throw "--version says '$line', not '$want'" }
 
-$launcher = Start-Process $exe -ArgumentList '--software-render' -PassThru
+$launcher = Start-Process $exe -ArgumentList '--network', 'signet', '--software-render' -PassThru
 $window = $null
 foreach ($i in 1..60) {
   $window = Get-Process mr-gui -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0

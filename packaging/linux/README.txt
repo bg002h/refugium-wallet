@@ -19,11 +19,11 @@ If it does not start, run it in a terminal with --check-libs. It names every
 library that is missing and the package that holds it. If even that does not
 run, install fontconfig (on Debian and Ubuntu: libfontconfig1).
 
-It looks for updates nowhere and tells you of none. The download page, with
-the steps that check a download, is
+The wallet does not check for updates. Its release address is
 https://github.com/bg002h/refugium-wallet/releases
-If you have a printed page with the part TO GET REFUGIUM WALLET, use the steps
-on it and not those.
+If you downloaded a file, follow the checks under TO GET REFUGIUM WALLET
+on your printed page or, if that part is absent, on the release page.
+If there are no checks or a check fails, do not open the download.
 
 The seeds are made by mr-sitting, a program for the terminal. The .tar.gz and
 the .deb hold it beside mr-gui; the .AppImage does not. This alpha is for

@@ -12,15 +12,14 @@ mr-gui.exe. Nothing is installed: to take it off, delete the folder. Your own
 files stay.
 
 Windows may say that it protected your PC, because this program carries no
-certificate that Windows knows. First check the download: by the steps on your
-printed page, if you have one, else by the steps on the download page. Only
-when they pass, choose "More info", then "Run anyway".
+certificate that Windows knows. Only choose "More info", then "Run anyway"
+after the download passes the checks below.
 
-It looks for updates nowhere and tells you of none. The download page, with
-the steps that check a download, is
+The wallet does not check for updates. Its release address is
 https://github.com/bg002h/refugium-wallet/releases
-If you have a printed page with the part TO GET REFUGIUM WALLET, use the steps
-on it and not those.
+If you downloaded a file, follow the checks under TO GET REFUGIUM WALLET
+on your printed page or, if that part is absent, on the release page.
+If there are no checks or a check fails, do not open the download.
 
 The seeds are made by another program, mr-sitting, on a computer with no
 network. It runs on Linux only and is in the Linux .tar.gz on the download page.

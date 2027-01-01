@@ -199,8 +199,25 @@ fn kits_no_address_no_page() {
 /// The key on the page is the one that signs the releases.
 #[test]
 fn kits_release_key_is_the_signing_key() {
-    let file = include_str!("../../../packaging/refugium-release.pub");
-    assert_eq!(file.lines().nth(1), Some(RELEASE_KEY));
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packaging/refugium-release.pub");
+    let file = match std::fs::read_to_string(&path) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => panic!("{}: {e}", path.display()),
+    };
+    let key = file.as_deref().map(|text| {
+        let line = text
+            .lines()
+            .nth(1)
+            .expect("missing second line of the release key");
+        assert!(
+            line.starts_with("RW") && line.len() == 56,
+            "expected a minisign public key"
+        );
+        line
+    });
+    assert_eq!(key, RELEASE_KEY);
 }
 
 /// The page of `name` as a release build of this program makes it.
@@ -235,12 +252,12 @@ fn kits_program_address_on_heir_pages() {
         let page = released(records, name).unwrap_or_else(|e| panic!("{name}: {e:?}"));
         let said = page.cover.join("\n");
         assert!(said.contains(head), "{name}: {said}");
-        assert!(
-            said.contains(&format!(
-                "Get it only from {ADDRESS}, under Releases, and ask"
-            )),
-            "{name}: {said}"
-        );
+        let address = if RELEASE_KEY.is_some() {
+            format!("Get it only from {ADDRESS}, under Releases, and ask")
+        } else {
+            format!("Get Refugium Wallet only from {ADDRESS}, and ask")
+        };
+        assert!(said.contains(&address), "{name}: {said}");
         // Printed as text to type, on one line of the paper.
         let typed = format!("<span style=\"white-space:nowrap\">{ADDRESS}</span>");
         assert!(page.html.contains(&typed), "{name}: {}", page.html);
@@ -254,15 +271,32 @@ fn kits_program_address_on_heir_pages() {
         let model = model_of(records);
         for name in names(&model) {
             let page = released(records, &name).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            assert!(!page.html.contains("<address>"), "{name}");
+            assert!(!page.html.contains("&lt;address&gt;"), "{name}");
+            assert!(!page.html.contains("&lt;key&gt;"), "{name}");
+            let Some(key) = RELEASE_KEY else {
+                assert!(
+                    page.cover
+                        .iter()
+                        .any(|line| line.starts_with("TO LOOK.") && line.contains(ADDRESS))
+                );
+                for absent in [
+                    "TO GET REFUGIUM WALLET",
+                    "SHA256SUMS",
+                    "minisign",
+                    "Get and check",
+                    "&lt;get&gt;",
+                ] {
+                    assert!(!page.html.contains(absent), "{name}: {absent}");
+                }
+                continue;
+            };
             assert!(
                 page.cover
                     .iter()
                     .any(|line| line.starts_with("TO GET REFUGIUM WALLET.")
                         && line.contains(ADDRESS))
             );
-            assert!(!page.html.contains("<address>"), "{name}");
-            assert!(!page.html.contains("&lt;address&gt;"), "{name}");
-            assert!(!page.html.contains("&lt;key&gt;"), "{name}");
             // The steps, once, before anything that needs the program; the key whole on one line.
             let said = page.cover.join("\n");
             let get = said.find("TO GET REFUGIUM WALLET. ").expect("the steps");
@@ -270,7 +304,7 @@ fn kits_program_address_on_heir_pages() {
             let typed = TO_GET_TYPED.map(|t| (t, ""));
             for (whole, face) in typed
                 .into_iter()
-                .chain([(RELEASE_KEY, ";font-family:monospace,monospace")])
+                .chain([(key, ";font-family:monospace,monospace")])
             {
                 // The Linux fallback and Windows each give the same address.
                 let copies = if whole == "https://jedisct1.github.io/minisign/" {

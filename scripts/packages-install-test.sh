@@ -39,7 +39,7 @@ if [ "$1" = --inside ]; then
     got=$(missing "$@")
     [ -z "$got" ] || fail "$name: --check-libs says $got"
     # A process group of its own: the program is a launcher and a child.
-    setsid "$@" --software-render > /tmp/program.log 2>&1 &
+    setsid "$@" --network signet --software-render > /tmp/program.log 2>&1 &
     pid=$!
     for _ in $(seq 60); do
       id=$(xdotool search --onlyvisible --class '^mr-gui$' 2> /dev/null | head -n1) || true
