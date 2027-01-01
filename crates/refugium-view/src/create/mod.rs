@@ -81,6 +81,7 @@ pub const DRAFT_SCHEMA: u64 = draft::SCHEMA;
 pub use replay::{MintReplay, ReplayCall, ReplayDone, run_replay};
 pub use run::{
     CreateApi, MintCall, MintDone, NETWORK, PathCall, PathDone, RealApi, run_mint, run_path_call,
+    set_memory_files,
 };
 pub use texts::*;
 

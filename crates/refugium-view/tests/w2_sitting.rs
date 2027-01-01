@@ -1859,6 +1859,7 @@ fn w2p_mint_temp_write_failure() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
     put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    refugium_view::create::set_memory_files(false);
     // SAFETY: nextest runs each test in its own process, and nothing else runs here.
     unsafe {
         std::env::set_var("TMPDIR", "/nonexistent/w2-unwritable-tmp");
