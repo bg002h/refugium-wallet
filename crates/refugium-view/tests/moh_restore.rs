@@ -2859,3 +2859,163 @@ fn walk_a_code_1_is_never_held_beside_another_card() {
     assert!(seen.with_a_code > 100, "{}", seen.with_a_code);
     assert!(brought_back > 20, "{brought_back}");
 }
+
+/// Press Watch again, with what stands in step 4, on a wallet whose descriptors Core took at block
+/// `since`; `asked` is the block whose median time the run reads. Gives step 6's lines.
+fn watch_held(
+    m: &mut RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    since: u64,
+    asked: u64,
+) -> Vec<String> {
+    sc.clear();
+    ws::listed(sc);
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, held_since(mt(since)));
+    script_block(sc, asked);
+    observe(sc, TIP, Some(&[]), Some(TIP - 144));
+    ws::watch(m, node, sc);
+    m.step6(node, Duration::ZERO).lines
+}
+
+/// The offer and the offer note after an import at block `since` that began later than the typed
+/// month's start, `from`.
+fn looked_only_from(since: u64, from: &str) -> (String, String) {
+    let month = date_of(since)[..7].to_owned();
+    (
+        format!(
+            "Bitcoin Core may have looked only from {month} on. If money seems to be missing, scan again from {from}. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one."
+        ),
+        format!(
+            "Bitcoin Core may have looked only from {month} on. These amounts and addresses can miss payments. Restore, step 6, offers a rescan."
+        ),
+    )
+}
+
+/// Spec row E34: after a scan from the floor, an earlier month typed into the same sitting (no
+/// Close) is not covered by that scan: Watch offers the rescan, and the rescan is of the whole
+/// chain. The same after Close, which forgets the held scan.
+#[test]
+fn moh_earlier_month_after_a_floor_scan_is_offered() {
+    let (offer, note) = looked_only_from(300_000, "2026-08");
+    for close in [false, true] {
+        let (mut node, sc, mut m) =
+            first_scan(None, |sc| observe(sc, TIP, Some(&[]), Some(TIP - 144)));
+        assert_eq!(state(&m)["scan_from"], json!(300_000));
+        assert_eq!(m.offer_note(&node), None);
+        let birth = state(&m)["birth"].clone();
+        if close {
+            m.clear();
+            m.open(&node);
+            for s in [
+                CARD,
+                parts(PLATE0)[0],
+                parts(PLATE0)[1],
+                parts(PLATE1)[0],
+                parts(PLATE1)[1],
+                SC0,
+                SC1,
+            ] {
+                m.scan_public_records(&node, s).unwrap();
+            }
+            ws::check(&mut m, &mut node, &sc);
+        }
+        m.set_month(9, "2026");
+        let lines = watch_held(&mut m, &mut node, &sc, 300_000, 300_000);
+        assert_eq!(lines, std::slice::from_ref(&offer), "close = {close}");
+        assert_eq!(
+            m.offer_note(&node).as_deref(),
+            Some(&*note),
+            "close = {close}"
+        );
+        if !close {
+            assert_eq!(state(&m)["birth"], birth, "the birth does not roll");
+            sc.clear();
+            ws::listed(&sc);
+            ws::items_4_5(&sc, &ws::desc_texts(&ws::descriptors()));
+            sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+            sc.reply(Method::RescanBlockchain, ws::rescan_ok());
+            sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+            observe(&sc, TIP, Some(&[]), Some(TIP - 144));
+            let mut core = sc.clone();
+            m.rescan(&mut node, &mut core, &ws::CLOCK, Duration::ZERO)
+                .unwrap();
+            let passes: Vec<Vec<Value>> = sc
+                .events()
+                .into_iter()
+                .filter_map(|e| match e {
+                    Event::Call {
+                        method: Method::RescanBlockchain,
+                        params,
+                        ..
+                    } => Some(params),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(passes.last(), Some(&Vec::new()), "from the first block");
+        }
+    }
+}
+
+/// "Scan again from block 300,000" is a scan from the floor too: a month before the floor, typed
+/// after it, is offered the rescan.
+#[test]
+fn moh_earlier_month_after_scan_again_from_the_floor_is_offered() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
+    sc.clear();
+    m.set_month(LATE_MONTH.0, LATE_MONTH.1);
+    let mut s = 0;
+    run_first(&mut m, &mut node, &sc, || {
+        s = script_h(&sc, TIP, utc(2027, 4, 1)) - 144;
+        script_block(&sc, s);
+    });
+    scan_again_run(&mut m, &mut node, &sc, false, || {
+        observe(&sc, TIP, Some(&[]), Some(TIP - 144))
+    });
+    assert_eq!(state(&m)["missing"], json!("rescanned"));
+    m.set_month(9, "2026");
+    let (offer, note) = looked_only_from(s, "2026-08");
+    let lines = watch_held(&mut m, &mut node, &sc, s, 300_000);
+    assert_eq!(lines, [offer]);
+    assert_eq!(m.offer_note(&node).as_deref(), Some(&*note));
+}
+
+/// A month that the held scan covers draws no offer: after a floor scan, nothing typed (the floor
+/// again) or a month after the floor; after a scan from a month, the same month or a later one.
+#[test]
+fn moh_a_month_the_held_scan_covers_is_not_offered() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
+    sc.clear();
+    run_first_obs(
+        &mut m,
+        &mut node,
+        &sc,
+        || script_block(&sc, 300_000),
+        || observe(&sc, TIP, Some(&[]), Some(TIP - 144)),
+    );
+    watch_held(&mut m, &mut node, &sc, 300_000, 300_000);
+    assert_eq!(m.offer_note(&node), None, "the floor again");
+    m.set_month(3, "2027");
+    watch_held(&mut m, &mut node, &sc, 300_000, 300_000);
+    assert_eq!(m.offer_note(&node), None, "a month after the floor");
+
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check_in_may(None, &mut node, &sc);
+    sc.clear();
+    m.set_month(3, "2027");
+    let mut s = 0;
+    run_first(&mut m, &mut node, &sc, || {
+        s = script_h(&sc, TIP, utc(2027, 2, 1)) - 144;
+        script_block(&sc, s);
+    });
+    for month in [3, LATE_MONTH.0] {
+        m.set_month(month, "2027");
+        watch_held(&mut m, &mut node, &sc, s, s);
+        assert_eq!(m.offer_note(&node), None, "month {month}");
+        assert!(m.missing_line(&node).is_some(), "month {month}");
+    }
+}

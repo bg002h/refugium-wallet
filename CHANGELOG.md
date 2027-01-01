@@ -6,6 +6,10 @@ Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`
 the crates still take version 0.1.0-alpha.1.
 
 - Restore and the kits read key plates whose path is in the short form.
+- Restore, signet and testnet4: after a scan from the floor (the first scan, or
+  "Scan again from block"), a month from before it, typed in the same sitting
+  without Close, now gets the offer to rescan the chain. Before, Watch scanned
+  nothing older and said nothing.
 - Cards that hold keys, made by an earlier build, do not read any more (`md1 field
   0x02 is not one this release reads`), and earlier builds do not read the new ones.
   Make such a card again with `mr upgrade` from the new `md1`. A later card of such a

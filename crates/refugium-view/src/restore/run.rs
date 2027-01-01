@@ -142,6 +142,11 @@ pub(crate) struct ObservePlan {
     /// the missing-payments line speaks for a late start then. `None`: item 5 compares Core's own
     /// import time with the plan's start.
     pub start: Option<u64>,
+    /// The block a scan from the floor reached back to, as the state says: `start` when it is at
+    /// or below the floor, else the floor after "Scan again from block <floor>". `None`: no scan
+    /// from the floor. No missing-payments line stands then, so a month typed from before that
+    /// block is answered by the rescan offer (row E34).
+    pub floor_scan: Option<u64>,
     /// The session tip's height (0 without one): a start above it is no block of this node yet.
     pub tip: u64,
 }
@@ -779,20 +784,22 @@ impl Steps<'_, '_> {
 
     /// When the scan Core made when it took the descriptors started, if that is later than this
     /// restore's own start (code 1's date, the month's first day, the floor): payments before it
-    /// were never looked for. `None` when the wallet's state knows its start, or Core gives no
-    /// time.
+    /// were never looked for. Where the wallet's state knows its start, only a typed month from
+    /// before a scan from the floor counts. `None` otherwise, or when Core gives no time.
     fn started_late(&mut self) -> Step<Option<u64>> {
-        let Some(since) = self
-            .held_since
-            .filter(|_| self.call.observe.start.is_none())
-        else {
+        let Some(since) = self.held_since else {
             return Ok(None);
         };
-        let late = match self.call.plan {
-            StartPlan::Whole => false,
-            StartPlan::Birth { date, .. } => since > date,
-            StartPlan::Month { first } => since > first,
-            StartPlan::Floor(floor) => since > self.block_median(floor)?,
+        let observe = self.call.observe;
+        let late = match (observe.start, self.call.plan) {
+            (Some(_), StartPlan::Month { first }) => match observe.floor_scan {
+                Some(from) => since > first && self.block_median(from)? > first,
+                None => false,
+            },
+            (Some(_), _) | (None, StartPlan::Whole) => false,
+            (None, StartPlan::Birth { date, .. }) => since > date,
+            (None, StartPlan::Month { first }) => since > first,
+            (None, StartPlan::Floor(floor)) => since > self.block_median(floor)?,
         };
         Ok(late.then_some(since))
     }

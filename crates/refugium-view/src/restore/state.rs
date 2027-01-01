@@ -407,11 +407,19 @@ impl RestoreModel {
             });
         let catch_up = catch_up && !self.catch_up_done && held.is_some();
         self.catch_up_done = true;
+        let floor = node.session_tip().map_or(0, |t| {
+            floor_for(refugium_node::node::Network::session().chain(), t.blocks)
+        });
+        let floor_scan = self.wallet_state.as_ref().and_then(|w| {
+            if w.missing.as_deref() == Some("rescanned") {
+                Some(floor)
+            } else {
+                w.scan_from.filter(|s| *s <= floor)
+            }
+        });
         super::run::ObservePlan {
             held,
-            floor: node.session_tip().map_or(0, |t| {
-                floor_for(refugium_node::node::Network::session().chain(), t.blocks)
-            }),
+            floor,
             catch_up,
             rescan_from: None,
             only: false,
@@ -419,6 +427,7 @@ impl RestoreModel {
                 .wallet_state
                 .as_ref()
                 .and_then(|w| w.scan_from.or(w.birth.as_ref().map(|b| b.height))),
+            floor_scan,
             tip: node.session_tip().map_or(0, |t| t.blocks),
         }
     }
