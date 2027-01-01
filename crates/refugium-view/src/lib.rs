@@ -23,6 +23,8 @@ pub mod epoch;
 pub mod field_guard;
 pub mod fixtures;
 pub mod kits;
+#[allow(dead_code)]
+pub mod local;
 pub mod mr_panel;
 pub mod network;
 pub mod node;
