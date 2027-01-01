@@ -700,16 +700,12 @@ fn by_role_button(root: &impl i_slint_backend_testing::ElementRoot, label: &str)
         .unwrap_or_else(|| panic!("no button {label:?}"))
 }
 
-/// The set id the restore fixtures' card prints (`watch-52f7710e`).
-pub const FIXTURE_SET_ID: &str = "52f7710efc8c50c5";
-
 thread_local! {
     static SETTINGS_GIVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// C9-16 preamble: this test's own settings folder (fresh), with the restore fixture's Refugium
-/// recorded as explained, so its dashboard opens with no explainer over it. A test that already
-/// gave the folder (`quiet_settings_at`) keeps it.
+/// C9-16 preamble: this test's own settings folder (fresh). A test that already gave the
+/// folder (`quiet_settings_at`) keeps it.
 pub fn quiet_settings() {
     if SETTINGS_GIVEN.with(std::cell::Cell::get) {
         return;
@@ -728,7 +724,6 @@ pub fn quiet_settings() {
 pub fn quiet_settings_at(dir: std::path::PathBuf) {
     SETTINGS_GIVEN.with(|g| g.set(true));
     mr_gui::grid_round::set_settings_dir(Some(dir));
-    mr_gui::app_settings::mark_explained(FIXTURE_SET_ID);
 }
 
 /// The Create handle `keep_create` kept.

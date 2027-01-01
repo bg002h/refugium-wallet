@@ -145,45 +145,33 @@ fn settings_folder(name: &str) -> std::path::PathBuf {
     d
 }
 
-const SET_ID: &str = "2137a84b584e5429a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718";
-
 #[test]
 fn c69_app_settings_file() {
     use mr_gui::app_settings as s;
     let dir = settings_folder("c69_app_settings_file");
-    assert!(s::definitions(), "the default is On");
-    assert!(!s::is_explained(SET_ID));
-    s::set_definitions(false);
-    s::mark_explained(SET_ID);
-    assert!(s::is_explained(SET_ID));
-    let text = std::fs::read_to_string(dir.join("app-settings")).expect("the file is written");
-    let v: serde_json::Value = serde_json::from_str(&text).expect("UTF-8 JSON");
-    let key = {
-        use sha2::{Digest, Sha256};
-        let mut h = Sha256::new();
-        h.update(b"refugium-explained\n");
-        h.update(SET_ID.as_bytes());
-        h.finalize()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>()
+    let file = dir.join("app-settings");
+    let held = || -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).expect("UTF-8 JSON")
     };
+    assert!(s::definitions(), "the default is On");
+    s::set_definitions(false);
+    assert_eq!(held(), json!({"v": 1, "definitions": false}));
+    // NT 4.8: the list an earlier version kept still reads, and the next write drops it.
+    let old =
+        json!({"v": 1, "definitions": false, "explained": ["00".repeat(32)], "intro_seen": true});
+    std::fs::write(&file, old.to_string()).unwrap();
+    mr_gui::grid_round::set_settings_dir(Some(dir.clone()));
+    assert!(!s::definitions() && s::intro_seen(), "the file reads");
+    s::set_definitions(true);
     assert_eq!(
-        v,
-        json!({"v": 1, "definitions": false, "explained": [key]}),
-        "the file's content"
+        held(),
+        json!({"v": 1, "definitions": true, "intro_seen": true})
     );
-    assert_eq!(key.len(), 64);
-    assert!(
-        !text.contains(SET_ID),
-        "the set id does not occur in the file"
-    );
-    assert!(!text.contains(&SET_ID[..8]), "nor a part of it");
     // An unparsable file reads as the defaults.
-    std::fs::write(dir.join("app-settings"), "{ not json").unwrap();
+    std::fs::write(&file, "{ not json").unwrap();
     mr_gui::grid_round::set_settings_dir(Some(dir));
     assert!(s::definitions(), "defaults: On");
-    assert!(!s::is_explained(SET_ID), "defaults: nothing explained");
+    assert!(!s::intro_seen(), "defaults: the intro not seen");
 }
 
 #[test]
@@ -195,7 +183,7 @@ fn settings_keep_edits_from_another_open_window() {
     std::thread::spawn(move || {
         mr_gui::grid_round::set_settings_dir(Some(dir));
         s::set_dashboard_view("Register");
-        s::mark_explained(SET_ID);
+        s::mark_intro_seen();
     })
     .join()
     .unwrap();
@@ -203,31 +191,35 @@ fn settings_keep_edits_from_another_open_window() {
     s::set_definitions(false);
     s::reset();
     assert_eq!(s::appearance(), ("Register".into(), true));
-    assert!(s::is_explained(SET_ID));
+    assert!(s::intro_seen());
     assert!(!s::definitions());
 }
 
 #[test]
-fn simultaneous_windows_keep_each_explained_set() {
+fn simultaneous_windows_keep_each_setting() {
     use mr_gui::app_settings as s;
     let dir = settings_folder("simultaneous_windows");
-    let start = std::sync::Barrier::new(4);
+    let edits: [fn(); 4] = [
+        || s::set_definitions(false),
+        || s::set_dashboard_view("Register"),
+        || s::set_paper(true),
+        s::mark_intro_seen,
+    ];
+    let start = std::sync::Barrier::new(edits.len());
     std::thread::scope(|threads| {
-        for i in 0..4 {
+        for edit in edits {
             let (dir, start) = (dir.clone(), &start);
             threads.spawn(move || {
                 mr_gui::grid_round::set_settings_dir(Some(dir));
-                let id = format!("set-{i}");
-                assert!(!s::is_explained(&id));
+                assert!(s::definitions() && !s::intro_seen(), "read before any edit");
                 start.wait();
-                s::mark_explained(&id);
+                edit();
             });
         }
     });
     s::reset();
-    for i in 0..4 {
-        assert!(s::is_explained(&format!("set-{i}")));
-    }
+    assert!(!s::definitions() && s::intro_seen());
+    assert_eq!(s::appearance(), ("Register".into(), true));
 }
 
 #[test]
@@ -256,9 +248,7 @@ fn c69p_e_settings_file_io() {
     // With no folder nothing is written and the state lives in memory.
     mr_gui::grid_round::set_settings_dir(None);
     s::set_definitions(false);
-    s::mark_explained(SET_ID);
     assert!(!s::definitions());
-    assert!(s::is_explained(SET_ID));
     assert!(!dir.join("app-settings.none").exists());
     // An unwritable folder shows no error (a file stands where the folder should be).
     let blocker = temp_dir("c69p_e_settings_file_io_blocker").join("a-file");
