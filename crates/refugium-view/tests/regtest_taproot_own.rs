@@ -68,6 +68,41 @@ struct Policy {
     member: (&'static str, usize),
 }
 impl Policy {
+    /// Draws 13 and 14 can put the same seat in a quorum and on a short
+    /// path by itself. Compare the entire named refusal, without granting it.
+    fn hot_cold_refusal(&self, reason: &str) -> bool {
+        self.ways.iter().any(|single| {
+            let [seat] = single.keys.as_slice() else {
+                return false;
+            };
+            if !self
+                .ways
+                .iter()
+                .any(|w| w.keys.len() > 1 && w.keys.contains(seat))
+            {
+                return false;
+            }
+            let blocks = if single.date {
+                HEIGHT_AHEAD
+            } else {
+                single.wait
+            };
+            if blocks == 0 {
+                return false;
+            }
+            let seat = u8::try_from(*seat).unwrap();
+            let named = mr_codec::Error::HotColdSeed {
+                single: seat,
+                quorum: seat,
+                when: format!(
+                    "after {}",
+                    mr_codec::hot::blocks_wait_text(i128::from(blocks))
+                ),
+            };
+            named.to_string() == reason
+        })
+    }
+
     fn is(&self, label: &str) -> bool {
         label.starts_with(self.member.0)
             && label.contains(&format!("; shape {} (id", self.member.1))
@@ -393,6 +428,24 @@ fn sat(v: &Value) -> u64 {
     (v.as_f64().unwrap() * 1e8).round() as u64
 }
 
+#[test]
+fn draw_hot_cold_refusal_must_fit_the_policy() {
+    let mut p = draw(&mut Rng(0x5eed_0316 ^ (1 << 40)));
+    let reason = |seat, blocks| {
+        mr_codec::Error::HotColdSeed {
+            single: seat,
+            quorum: seat,
+            when: format!("after {}", mr_codec::hot::blocks_wait_text(blocks)),
+        }
+        .to_string()
+    };
+    assert!(p.hot_cold_refusal(&reason(3, 7)));
+    assert!(!p.hot_cold_refusal(&reason(99, 7)));
+    assert!(!p.hot_cold_refusal(&reason(3, 8)));
+    p.ways.retain(|w| w.keys.len() == 1);
+    assert!(!p.hot_cold_refusal(&reason(3, 7)));
+}
+
 fn wallet(r: &mut Rng, tag: &str, t: &mut Tally) {
     let p = draw(r);
     let has_date = p.ways.iter().any(|w| w.date);
@@ -401,13 +454,19 @@ fn wallet(r: &mut Rng, tag: &str, t: &mut Tally) {
     } else {
         Delta::None
     };
-    let made = std::panic::catch_unwind(|| Fx::new(tag, &p.template, p.seats, delta));
-    let mut f = match made {
+    let mut f = match Fx::try_with_row(tag, &p.template, p.seats, delta, None) {
         Ok(Some(f)) => f,
         Ok(None) => panic!("no Core"),
-        Err(_) => {
+        Err(refusal) => {
+            let reason = match refusal {
+                cards::DrawRefusal::Shape(reason) => reason,
+                cards::DrawRefusal::HotCold(reason) => {
+                    assert!(p.hot_cold_refusal(&reason), "{}: {reason}", p.template);
+                    reason
+                }
+            };
             t.refused_by_mr += 1;
-            eprintln!("REFUSED {tag}: {}", p.template);
+            eprintln!("REFUSED {tag}: {} ({reason})", p.template);
             return;
         }
     };
@@ -899,12 +958,16 @@ fn shard(n: u64) {
     let want: usize = std::env::var("RW_TR_WALLETS").map_or(2, |s| s.parse().unwrap());
     let mut r = Rng(seed ^ (n << 40));
     let mut t = Tally::default();
-    let mut i = 0;
-    while t.wallets < want {
+    // Allow replacement draws, but a run of refusals must end in failure.
+    for i in 0..want.saturating_mul(16) {
+        if t.wallets == want {
+            break;
+        }
         wallet(&mut r, &format!("own{n}-{i}"), &mut t);
-        i += 1;
     }
     eprintln!("TALLY shard {n} seed {seed}: {t:?}");
+    assert_eq!(t.wallets, want, "shard {n} exhausted its replacement draws");
+    assert!(t.accepted > 0, "shard {n} judged no payments");
 }
 
 macro_rules! shards { ($($name:ident $n:expr;)*) => { $(
@@ -1477,6 +1540,7 @@ fn regtest_tr_own_shapes() {
         }
     }
     eprintln!("TALLY shapes {t:?}");
+    assert!(t.accepted > 0, "shapes judged no payments");
 }
 
 std::thread_local! {
@@ -1560,6 +1624,7 @@ fn regtest_tr_own_slot() {
         }
     }
     eprintln!("TALLY slot {t:?}");
+    assert!(t.accepted > 0, "slot judged no payments");
 }
 
 /// Refresh, Move forward and the move-in, before the date and after it: every coin goes in, the

@@ -362,6 +362,7 @@ fn case(seed: u64, odd: bool) {
 fn shard(k: u64) {
     let base: u64 = std::env::var("RW_LOCKED_SEED").map_or(5_550_000, |s| s.parse().unwrap());
     let per: u64 = std::env::var("RW_LOCKED_WALLETS").map_or(1, |s| s.parse().unwrap());
+    assert!(per > 0, "shard {k} needs at least one wallet");
     for i in 0..per {
         case(base + k * 100 + i, k.is_multiple_of(2));
     }

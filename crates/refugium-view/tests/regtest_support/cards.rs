@@ -18,7 +18,7 @@ pub fn stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
         .spawn(f)
         .unwrap()
         .join()
-        .unwrap()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
 /// Test seed `n`: 24 words of entropy whose first byte is `n` shifted, the rest `0x40 + n`.
@@ -96,6 +96,15 @@ impl Minted {
 /// template's `after()` needs (`None` for a card with only `older()` locks).
 pub fn mint(template: &str, seats: usize, height: u32, time: u32, delta: Delta) -> Minted {
     mint_with_row(template, seats, height, time, delta, None)
+        .unwrap_or_else(|reason| panic!("{template}: {reason:?}"))
+}
+
+/// Only the random draws may allow these. A hot/cold refusal also has
+/// to match the drawn Taproot policy's seat, quorum and wait.
+#[derive(Debug)]
+pub enum DrawRefusal {
+    Shape(String),
+    HotCold(String),
 }
 
 /// As mint, with one optional variant rows file.
@@ -106,14 +115,14 @@ pub fn mint_with_row(
     time: u32,
     delta: Delta,
     row: Option<&'static str>,
-) -> Minted {
+) -> Result<Minted, DrawRefusal> {
     let template = template.to_owned();
     stack(move || {
         let letters: Vec<String> = (0..seats)
             .map(|i| char::from(b'B' + u8::try_from(i).unwrap()).to_string())
             .collect();
         let mut a = CreateRequest::default();
-        a.template = Some(template);
+        a.template = Some(template.clone());
         if let Some(path) = row {
             a.slots = Some(path.into());
         } else {
@@ -147,6 +156,25 @@ pub fn mint_with_row(
         let err = o.stderr().as_str().to_owned();
         let card = match o.result {
             Ok((0, Some(c))) => c,
+            // create flattens typed errors. Require a template diagnostic and
+            // confirm the same shape is refused by the typed parser.
+            Err(f)
+                if f.code == 2
+                    && f.message.starts_with("template: ")
+                    && matches!(
+                        mr_codec::template::parse_template(
+                            &template,
+                            mr_codec::template::Keys::Synthetic,
+                            Network::Signet,
+                        ),
+                        Err(mr_codec::Error::TemplateShape(_))
+                    ) =>
+            {
+                return Err(DrawRefusal::Shape(f.message));
+            }
+            Err(f) if f.code == 8 && f.message.ends_with("pass `--hot-cold-seed` to accept") => {
+                return Err(DrawRefusal::HotCold(f.message));
+            }
             other => panic!("create: {:?}\n{err}", other.map(|(c, m)| (c, m.is_some()))),
         };
         // `wallet tie: 7cb27ebf (the --tie 7cb27ebf of every mk encode line)`.
@@ -171,10 +199,10 @@ pub fn mint_with_row(
                 format!("@{i}={}", mk_codec::encode(&kc).unwrap().join(" "))
             })
             .collect();
-        Minted {
+        Ok(Minted {
             card: card.strings.join(" "),
             plates,
             set_id: card.set_id,
-        }
+        })
     })
 }

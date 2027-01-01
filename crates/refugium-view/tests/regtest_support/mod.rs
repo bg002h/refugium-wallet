@@ -35,21 +35,17 @@ pub fn free_port() -> u16 {
     l.local_addr().unwrap().port()
 }
 
-/// `RW_BITCOIN_BIN`, or `None` to skip; with `RW_REQUIRE_BITCOIND=1` a
-/// missing Core fails the row instead.
-pub fn core_bin() -> Option<PathBuf> {
-    let required = std::env::var("RW_REQUIRE_BITCOIND").is_ok_and(|v| v == "1");
-    match std::env::var_os("RW_BITCOIN_BIN") {
-        Some(d) if Path::new(&d).join("bitcoind").exists() => Some(PathBuf::from(d)),
-        _ => {
-            assert!(
-                !required,
-                "RW_REQUIRE_BITCOIND=1 and no bitcoind in RW_BITCOIN_BIN"
-            );
-            eprintln!("skipped: no RW_BITCOIN_BIN");
-            None
-        }
-    }
+/// These rows are already ignored by default. An explicitly selected row
+/// must fail if it cannot start Core, even outside scripts/regtest.sh.
+fn core_bin() -> PathBuf {
+    let dir = PathBuf::from(
+        std::env::var_os("RW_BITCOIN_BIN").expect("set RW_BITCOIN_BIN to Core's bin folder"),
+    );
+    assert!(
+        dir.join("bitcoind").is_file(),
+        "no bitcoind in RW_BITCOIN_BIN"
+    );
+    dir
 }
 
 pub fn dir(name: &str) -> PathBuf {
@@ -69,7 +65,7 @@ impl Regtest {
     /// Launch a separate instance for each attempt. A drill supplies a private
     /// scratch folder so even exceptional exits can be cleaned up by its runner.
     pub fn start_using(fresh_datadir: impl Fn() -> PathBuf) -> Option<Arc<Regtest>> {
-        let bin = core_bin()?;
+        let bin = core_bin();
         // `free_port` frees its port before bitcoind binds it, so a parallel row
         // can take the same one: then this bitcoind exits at start, and the
         // next try takes fresh ports.
@@ -420,7 +416,10 @@ impl Session {
 }
 
 pub fn expected_version() -> u64 {
-    std::env::var("RW_CORE_VERSION").unwrap().parse().unwrap()
+    std::env::var("RW_CORE_VERSION")
+        .expect("set RW_CORE_VERSION as in scripts/regtest.sh")
+        .parse()
+        .expect("RW_CORE_VERSION must be a number")
 }
 
 /// A first session that creates N and reaches Watching by an import.
