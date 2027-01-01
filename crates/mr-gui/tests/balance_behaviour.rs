@@ -348,13 +348,13 @@ fn rw2_receive_unreadable_walk_fails_closed() {
 
 /// The address API of a wallet whose deposit epoch is 1: mr answers epoch 1 as the first
 /// receivable one and hands out a fixed address at index 0 and another at index 1.
-struct EpochOne;
+pub(crate) struct EpochOne;
 
 /// A chain height at which the restore set exports its epoch 1 wallets.
-const HEIGHT: u32 = 1_260_001;
+pub(crate) const HEIGHT: u32 = 1_260_001;
 
-const EPOCH_ONE_ADDRESS_0: &str = "tb1qrw2epochonefixtureaddress0000000000000";
-const EPOCH_ONE_ADDRESS_1: &str = "tb1qrw2epochonefixtureaddress1111111111111";
+pub(crate) const EPOCH_ONE_ADDRESS_0: &str = "tb1qrw2epochonefixtureaddress0000000000000";
+pub(crate) const EPOCH_ONE_ADDRESS_1: &str = "tb1qrw2epochonefixtureaddress1111111111111";
 
 impl refugium_view::balance::AddressApi for EpochOne {
     fn address(
@@ -417,6 +417,14 @@ fn rw2_receive_asks_the_limit_at_the_wallet_epoch() {
         idle(a) && has_label(a, "Confirmed")
     });
     press(&app, "Receive");
+    pump_until(&app, "picker", |a| {
+        a.global::<mr_gui::ui::BalanceBridge>().get_picker_open()
+    });
+    let row = ElementHandle::find_by_element_type_name(&app, "PickerRowButton")
+        .filter(|r| r.accessible_enabled() == Some(true))
+        .min_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y))
+        .unwrap();
+    row.invoke_accessible_default_action();
     pump_until(&app, "Receive's read", |a| {
         idle(a) && (has_label(a, EPOCH_ONE_ADDRESS_0) || has_label(a, EPOCH_ONE_ADDRESS_1))
     });

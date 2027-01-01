@@ -1,6 +1,5 @@
-// The Receive picker (screens plan SP-9, C1): "Receive into which refuge?", one row per refuge
-// naming the epoch that takes deposits, then Cancel. A modal over the dashboard: Esc and Cancel
-// close it and nothing else; a row opens wallet (k, d(k)) with Receive pressed (Rust decides).
+// Receive choices are grouped by refuge. Only the rows scroll.
+import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { CalendarIcon, FocusRing, Icon, StopwatchIcon } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
@@ -14,13 +13,19 @@ export component PickerRowButton inherits Rectangle {
     // The board's row (C3b): the refuge's name as a heading, its glyph (1 stopwatch, 2 calendar), the sentence
     // below it and a chevron at the right; a greyed row shows its text alone.
     in property <string> heading;
+    in property <string> tag;
+    in property <length> view-bottom;
+    in property <bool> toggle;
+    in property <bool> expanded;
+    accessible-expandable: root.toggle;
+    accessible-expanded: root.expanded;
     in property <int> kind;
     in property <string> sentence;
     // The sentence with mr's full date form, shown on hover and set as the row's accessible description (H1).
     in property <string> hover;
     in property <bool> enabled: true;
     callback clicked;
-    min-height: Theme.min-target;
+    min-height: max(Theme.min-target, content.preferred-height);
     border-radius: Theme.r-10;
     border-width: 1px;
     border-color: Theme.control-edge;
@@ -33,6 +38,7 @@ export component PickerRowButton inherits Rectangle {
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     forward-focus: focus;
     focus := FocusScope {
+        enabled: root.enabled;
         x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
@@ -46,7 +52,7 @@ export component PickerRowButton inherits Rectangle {
         clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
-    HorizontalLayout {
+    content := HorizontalLayout {
         padding: Theme.sp-14;
         spacing: Theme.sp-12;
         VerticalLayout {
@@ -57,6 +63,8 @@ export component PickerRowButton inherits Rectangle {
                 if root.kind == 1: StopwatchIcon { name: ""; width: 20px; height: 20px; y: 0px; }
                 if root.kind == 2: CalendarIcon { name: ""; width: 20px; height: 20px; y: 0px; }
                 Text {
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
                     text: root.heading;
                     vertical-alignment: center;
                     font-family: Theme.body;
@@ -65,8 +73,16 @@ export component PickerRowButton inherits Rectangle {
                     color: Theme.text;
                     accessible-role: none;
                 }
+                if root.tag != "": Text {
+                    text: root.tag;
+                    color: Theme.text-muted;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
             }
-            Text {
+            if root.sentence != "": Text {
                 text: root.sentence;
                 wrap: word-wrap;
                 vertical-alignment: center;
@@ -94,7 +110,8 @@ export component PickerRowButton inherits Rectangle {
     // H1: the row's full date form, under the row while the pointer is on it.
     if root.hover != "" && touch.has-hover: Rectangle {
         x: 0px;
-        y: root.height + 4px;
+        y: root.absolute-position.y + root.height + 4px + self.height > root.view-bottom
+                ? -self.height - 4px : root.height + 4px;
         z: 100;
         width: root.width;
         height: hover-text.preferred-height + 20px;
@@ -124,8 +141,7 @@ export component PickerRowButton inherits Rectangle {
 
 export component ReceivePicker inherits Modal {
     // Tab past the last control hands the focus to the first row.
-    property <int> tick: 0;
-    focus-first => { root.tick += 1; }
+    focus-first => { BalanceBridge.picker-focus = BalanceBridge.picker-first; }
     focus-last => { picker-cancel.focus(); }
     cancel => { BalanceBridge.picker-open = false; }
     VerticalLayout {
@@ -151,21 +167,37 @@ export component ReceivePicker inherits Modal {
             color: Theme.text-muted;
             wrap: word-wrap;
         }
-        for row[i] in BalanceBridge.picker-rows: PickerRowButton {
-            property <int> t: root.tick;
-            label: row.label;
-            heading: row.refuge;
-            kind: row.kind;
-            sentence: row.text;
-            hover: row.hover;
-            enabled: row.enabled;
-            changed t => { if (i == 0) { self.focus(); } }
-            init => { if (i == 0) { self.focus(); } }
-            clicked => { BalanceBridge.picker-choose(i); }
+        viewport := ScrollView {
+            height: min(list.preferred-height, root.height * 0.6);
+            viewport-height: list.preferred-height;
+            horizontal-scrollbar-policy: always-off;
+            list := VerticalLayout {
+                padding: 4px;
+                spacing: Theme.sp-10;
+                for row[i] in BalanceBridge.picker-rows: PickerRowButton {
+                    property <int> want: BalanceBridge.picker-focus;
+                    view-bottom: viewport.absolute-position.y + viewport.height;
+                    label: row.label;
+                    heading: row.refuge;
+                    tag: row.tag;
+                    toggle: row.toggle;
+                    expanded: row.expanded;
+                    kind: row.kind;
+                    sentence: row.text;
+                    hover: row.hover;
+                    enabled: row.enabled;
+                    changed want => { if (self.want == i) { self.focus(); BalanceBridge.picker-focus = -2; } }
+                    init => { if (self.want == i) { self.focus(); BalanceBridge.picker-focus = -2; } }
+                    clicked => { BalanceBridge.picker-choose(i); }
+                }
+            }
         }
         HorizontalLayout {
             alignment: start;
             picker-cancel := WizButton {
+                property <int> want: BalanceBridge.picker-focus;
+                changed want => { if (self.want == -1) { self.focus(); BalanceBridge.picker-focus = -2; } }
+                init => { if (self.want == -1) { self.focus(); BalanceBridge.picker-focus = -2; } }
                 label: BalanceBridge.picker-cancel;
                 clicked => { BalanceBridge.picker-open = false; }
             }

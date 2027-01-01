@@ -50,14 +50,14 @@ fn now() -> u64 {
     SystemClock.now()
 }
 
-fn tip_at(blocks: u64) -> serde_json::Value {
+pub(crate) fn tip_at(blocks: u64) -> serde_json::Value {
     json!({
         "chain": "signet", "blocks": blocks, "headers": blocks, "time": now(),
         "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
     })
 }
 
-fn usable(txcount: u64) -> serde_json::Value {
+pub(crate) fn usable(txcount: u64) -> serde_json::Value {
     json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
             "scanning": false, "txcount": txcount })
 }
