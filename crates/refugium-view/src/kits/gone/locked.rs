@@ -73,9 +73,11 @@ pub(super) fn message(
     if more {
         line.truncate(line.len() - words::KP_81_MORE.len() - 1);
     }
-    let marker = "Open <w> and choose Refresh the wait. Then make";
-    line = line.replace(marker, "Make");
-    let Some((start, end)) = line.split_once("Make new wallets without this seed") else {
+    // not words: exact delimiter used both to split the advice and to restore it.
+    const MAKE_NEW_WALLETS: &str = "Make new wallets without this seed";
+    let marker = refugium_words::kits_care::OPEN_AND_REFRESH_BEFORE_MAKING;
+    line = line.replace(marker, refugium_words::kits_care::MAKE_WALLETS_VERB);
+    let Some((start, end)) = line.split_once(MAKE_NEW_WALLETS) else {
         return line;
     };
     let mut out = start.to_owned();
@@ -85,14 +87,14 @@ pub(super) fn message(
     }
     match state {
         Some(Opens::Now) => {
-            out += "Make new wallets without this seed";
+            out += MAKE_NEW_WALLETS;
             out += end;
             out += words::LW_65;
         }
         Some(Opens::Later(when)) => out += &words::LW_61.replace("{when}", &when),
-        Some(Opens::Never) => out += "Nobody, you included, can ever move this money.",
+        Some(Opens::Never) => out += refugium_words::kits_care::NO_ONE_CAN_MOVE_THIS_MONEY,
         _ if empty => {
-            out += "Make new wallets without this seed";
+            out += MAKE_NEW_WALLETS;
             out += end;
         }
         _ => {

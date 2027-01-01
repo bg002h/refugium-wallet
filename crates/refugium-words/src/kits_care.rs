@@ -201,3 +201,12 @@ pub const LW_63: &str = "Make new wallets without this seed now. Then open <w> w
 
 /// T-LW-65.
 pub const LW_65: &str = " Only those whose way to spend is open now can sign. Open <w> with a node connected: its list says when each way opens. The \"Spend from\" lines on each person's page in Kits say whose way it is. Use the signing devices of those people.";
+
+/// From `kits/gone/locked.rs`.
+pub const MAKE_WALLETS_VERB: &str = "Make";
+
+/// From `kits/gone/locked.rs`.
+pub const NO_ONE_CAN_MOVE_THIS_MONEY: &str = "Nobody, you included, can ever move this money.";
+
+/// From `kits/gone/locked.rs`.
+pub const OPEN_AND_REFRESH_BEFORE_MAKING: &str = "Open <w> and choose Refresh the wait. Then make";

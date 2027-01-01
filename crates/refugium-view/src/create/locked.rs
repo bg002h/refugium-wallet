@@ -50,11 +50,10 @@ impl CreateModel {
             }
             let title = |id| self.people.title(id);
             let line = if p.kind() == PathKind::Decaying {
-                format!(
-                    "{} of {}, {}",
+                refugium_words::create::decaying_path_title(
                     p.keys(),
                     p.holders_phrase(&title),
-                    p.first_when(self.now)
+                    p.first_when(self.now),
                 )
             } else {
                 let summary = p.summary(&title, self.now);
@@ -66,7 +65,7 @@ impl CreateModel {
         }
         let mut names = first.join("; or ");
         if first.len() > 1 {
-            names.push_str(", whichever comes first");
+            names.push_str(refugium_words::create::FIRST_PATH_SUFFIX);
         }
         let mut text = words::LW_20.to_owned();
         if r.catalog.is_some()

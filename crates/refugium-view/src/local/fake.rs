@@ -34,12 +34,15 @@ fn known() -> MutexGuard<'static, HashMap<String, Transaction>> {
 pub fn paid(n: u32, amount: &str, text: &str, index: u32, height: Option<u64>) -> FakeEvent {
     use miniscript::bitcoin::hashes::Hash;
     let Some(script) = super::script_of_index(text, index) else {
+        // not words: Simulated RPC reply from the test node.
         panic!("test payment has no script at index {index}");
     };
     let Ok(script_pubkey) = ScriptBuf::from_hex(&script) else {
+        // not words: Simulated RPC reply from the test node.
         panic!("test payment script is not hex");
     };
     let Some(value) = sats(amount) else {
+        // not words: Simulated RPC reply from the test node.
         panic!("invalid test payment amount");
     };
     let mut id = [0; 32];
@@ -82,6 +85,7 @@ pub fn spent(by: u64, payment: &FakeEvent, height: Option<u64>) -> FakeEvent {
         txid, vout, script, ..
     } = payment
     else {
+        // not words: Simulated RPC reply from the test node.
         panic!("not a payment");
     };
     FakeEvent::Spend {
@@ -98,6 +102,7 @@ pub type PsbtParts = (Vec<(String, u64)>, Vec<(String, u32, u32)>);
 /// What is in the PSBT `bytes`.
 pub fn psbt_parts(bytes: &[u8]) -> PsbtParts {
     let Ok(psbt) = Psbt::deserialize(bytes) else {
+        // not words: Simulated RPC reply from the test node.
         panic!("Build did not return a readable PSBT");
     };
     let tx = psbt.unsigned_tx;
@@ -114,12 +119,14 @@ pub fn psbt_parts(bytes: &[u8]) -> PsbtParts {
 
 fn signet(script: &ScriptBuf) -> String {
     let Ok(address) = Address::from_script(script, Network::Signet) else {
+        // not words: Simulated RPC reply from the test node.
         panic!("test output has no signet address");
     };
     address.to_string()
 }
 
 fn psbt_of(params: &[Value]) -> Result<Psbt, Failure> {
+    // not words: Simulated RPC reply from the test node.
     let invalid = || refused(-22, "Invalid test PSBT");
     let text = params.first().and_then(Value::as_str).ok_or_else(invalid)?;
     let bytes = STANDARD.decode(text).map_err(|_| invalid())?;
@@ -155,6 +162,7 @@ fn decode(psbt: Psbt) -> String {
     let amounts: Vec<u64> = (psbt.inputs.iter())
         .map(|i| match &i.witness_utxo {
             Some(out) => out.value.to_sat(),
+            // not words: Simulated RPC reply from the test node.
             None => panic!("test PSBT input lacks its witness UTXO"),
         })
         .collect();
@@ -189,6 +197,7 @@ impl Core for FakeNode {
                     .first()
                     .and_then(Value::as_str)
                     .and_then(|id| known.get(id));
+                // not words: Simulated RPC reply from the test node.
                 let tx = tx.ok_or_else(|| refused(-5, "No such transaction found in the block"))?;
                 answer(json!(serialize_hex(tx)).to_string())
             }

@@ -24,6 +24,7 @@ fn unique_locations<'de, D: serde::Deserializer<'de>>(d: D) -> Result<(), D::Err
         type Value = ();
 
         fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            // not words: Serde diagnostic for the seat-location map in a kit record.
             f.write_str("one location per seat")
         }
 
@@ -31,6 +32,7 @@ fn unique_locations<'de, D: serde::Deserializer<'de>>(d: D) -> Result<(), D::Err
             let mut seen = std::collections::BTreeSet::new();
             while let Some(key) = map.next_key::<String>()? {
                 if !seen.insert(key) {
+                    // not words: Serde diagnostic for the seat-location map in a kit record.
                     return Err(serde::de::Error::custom("duplicate seat location"));
                 }
                 map.next_value::<serde::de::IgnoredAny>()?;

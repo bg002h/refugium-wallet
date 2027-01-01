@@ -364,3 +364,6 @@ pub const LW_64: &str =
 
 /// T-LW-66.
 pub const LW_66: &str = "Money that came in later can have a later date. Refugium Wallet shows it.";
+
+/// From `kits/cover.rs`.
+pub const BLOCKS_OR_DAYS: &str = "blocks or days";

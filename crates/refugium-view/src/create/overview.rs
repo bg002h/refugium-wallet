@@ -314,9 +314,7 @@ impl CreateModel {
             }
             StartFrom::Preset(p) => {
                 if !self.presets_to_add().contains(&p) {
-                    return Err(
-                        "This preset is not available to add. Choose another preset.".into(),
-                    );
+                    return Err(refugium_words::create::PRESET_NOT_AVAILABLE_TO_ADD.into());
                 }
                 // A later path can fail after earlier paths and their people were added.
                 let before = self.clone();

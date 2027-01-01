@@ -670,7 +670,7 @@ impl Instructions {
             let days = waits.iter().any(|c| c.sequence & TIME_FLAG != 0);
             let blocks = waits.iter().any(|c| c.sequence & TIME_FLAG == 0);
             let units = match (days, blocks) {
-                (true, true) => "blocks or days",
+                (true, true) => refugium_words::kits_page::BLOCKS_OR_DAYS,
                 (true, false) => "days",
                 _ => "blocks",
             };

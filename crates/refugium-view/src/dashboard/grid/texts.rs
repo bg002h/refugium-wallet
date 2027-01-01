@@ -300,7 +300,7 @@ pub fn tag_word(tag: Tag) -> &'static str {
         Tag::MoveSoon => "T-GR-23",
         Tag::RefreshSoon => "T-GR-24",
         Tag::Funded => "T-GR-25",
-        Tag::OpenNow => return "Open now",
+        Tag::OpenNow => return refugium_words::grid::GRID_OPEN_NOW,
     })
 }
 
