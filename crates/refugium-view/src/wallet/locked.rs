@@ -1,0 +1,234 @@
+//! The same opening calculation for a prospective deposit and a coin already here.
+//! A waiting path and an absolute lock can have different clocks. Keep both until
+//! they are comparable, and never turn a missing block time into permission to spend.
+use super::{Lock, Part, read_label};
+use crate::dashboard::format::{Dating, Tip, height_when, when};
+use crate::send::timing;
+use miniscript::{Descriptor, DescriptorPublicKey, policy::Liftable};
+
+/// What is known of the deposit when reading its paths.
+#[derive(Debug, Clone, Copy)]
+pub enum CoinAt {
+    /// Not sent yet.
+    New,
+    /// Seen, but the wait has not started.
+    Unconfirmed,
+    /// Included in a block.
+    Confirmed {
+        /// Block of inclusion.
+        height: u64,
+        /// Median time of the preceding block, if read.
+        before: Option<u64>,
+    },
+}
+/// Earliest opening of any path for this coin at the supplied tip.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Opens {
+    /// A path needs nothing more.
+    Now,
+    /// The remaining alternatives in label order.
+    Later(String),
+    /// No path opens before the year 10000.
+    Never,
+    /// Missing information, with no path known to be open.
+    Unread,
+}
+/// A readable WSH wallet with no path open at creation.
+#[derive(Clone, Debug)]
+pub struct Locked {
+    paths: Vec<Path>,
+}
+
+#[derive(Debug, Clone)]
+struct Path {
+    block: Option<i64>,
+    time: Option<u64>,
+    wait: Option<u32>,
+    never: bool,
+}
+
+impl Path {
+    fn read(part: &Part, dates: &[u32]) -> Option<Self> {
+        let mut p = Self {
+            block: None,
+            time: None,
+            wait: None,
+            never: part.text.contains("estimated after the year 9999"),
+        };
+        for lock in &part.locks {
+            match lock {
+                Lock::AnyTime => return None,
+                Lock::FromNever => p.never = true,
+                Lock::FromHeight(h) => p.block = p.block.max(Some(*h)),
+                Lock::FromDate(day) => {
+                    // mr prints the UTC day only. Use the latest timestamp on that
+                    // day, so a second path at midnight cannot open this one early.
+                    let latest = dates
+                        .iter()
+                        .copied()
+                        .filter(|&t| {
+                            t >= timing::TIME_THRESHOLD
+                                && chrono::DateTime::from_timestamp(i64::from(t), 0)
+                                    .is_some_and(|dt| dt.date_naive().to_string() == *day)
+                        })
+                        .max()?;
+                    p.time = p.time.max(Some(timing::midnight(u64::from(latest))));
+                }
+                Lock::Wait { n, seconds } => {
+                    let units = if *seconds { n.div_ceil(512) } else { *n };
+                    if !(1..=65535).contains(&units) {
+                        return None;
+                    }
+                    let seq =
+                        u32::try_from(units).ok()? | if *seconds { timing::TIME_FLAG } else { 0 };
+                    if p.wait
+                        .is_some_and(|old| (old ^ seq) & timing::TIME_FLAG != 0)
+                    {
+                        return None;
+                    }
+                    p.wait = p.wait.max(Some(seq));
+                }
+            }
+        }
+        Some(p)
+    }
+    fn never(&self, tip: Tip) -> bool {
+        self.never
+            || self
+                .block
+                .is_some_and(|h| height_when(h, tip, false) == "estimated after the year 9999")
+    }
+    fn missing(&self, coin: CoinAt, tip: Tip) -> Option<Needs> {
+        let mut m = Needs::default();
+        if let Some(h) = self.block.filter(|&h| h > tip.height) {
+            m.block = h.try_into().ok()?;
+        }
+        let median = u64::try_from(tip.time).ok()?;
+        if let Some(t) = self.time.filter(|&t| t >= median) {
+            m.day = t;
+        }
+        if let Some(seq) = self.wait {
+            let timed = seq & timing::TIME_FLAG != 0;
+            let n = u64::from(seq & 0xffff);
+            if let CoinAt::Confirmed { height, before } = coin {
+                if timed {
+                    let end = before?.checked_add(n * 512)?;
+                    if end > median {
+                        m.day = m.day.max(timing::midnight(end));
+                    }
+                } else {
+                    let at = height.checked_add(n)?;
+                    if at > u64::try_from(tip.height).ok()?.checked_add(1)? {
+                        m.block = m.block.max(at);
+                    }
+                }
+            } else if timed {
+                m.units = seq;
+            } else {
+                m.blocks = seq;
+            }
+        }
+        Some(m)
+    }
+}
+
+#[derive(Default, PartialEq, Eq)]
+struct Needs {
+    block: u64,
+    day: u64,
+    blocks: u32,
+    units: u32,
+}
+impl Needs {
+    fn no_later(&self, b: &Self) -> bool {
+        self.block <= b.block
+            && self.day <= b.day
+            && self.blocks <= b.blocks
+            && self.units <= b.units
+    }
+    fn text(&self, tip: Tip, plural: bool) -> String {
+        let mut text = String::new();
+        if self.block > 0 {
+            text = when(self.block as i64, Dating::Live(tip));
+        }
+        if self.day > 0 {
+            if !text.is_empty() {
+                text.push_str(", and not before ");
+            }
+            text += &timing::calendar(self.day);
+        }
+        let wait = self.blocks.max(self.units);
+        if wait > 0 {
+            if !text.is_empty() {
+                text.push_str(", and at least ");
+            }
+            text += &timing::wait_text(wait);
+            text += if plural {
+                " after they confirm"
+            } else {
+                " after it confirms"
+            };
+        }
+        text
+    }
+}
+impl Locked {
+    /// Read the descriptor and its corresponding mr receive label together.
+    pub fn read(descriptor: &str, label: &str) -> Option<Self> {
+        if !descriptor.starts_with("wsh(") {
+            return None;
+        }
+        let reading = read_label(label)?;
+        let d = descriptor.parse::<Descriptor<DescriptorPublicKey>>().ok()?;
+        let dates = d.lift().ok()?.absolute_timelocks();
+        let paths = reading
+            .parts
+            .iter()
+            .map(|p| Path::read(p, &dates))
+            .collect::<Option<_>>()?;
+        Some(Self { paths })
+    }
+    /// Compute opening from this tip alone. The block after the tip is the
+    /// candidate inclusion height for a relative block wait.
+    pub fn opens(&self, coin: CoinAt, tip: Tip) -> Opens {
+        let mut needs = Vec::<Needs>::new();
+        let mut unread = false;
+        for p in &self.paths {
+            if p.never(tip) {
+                continue;
+            }
+            let Some(m) = p.missing(coin, tip) else {
+                unread = true;
+                continue;
+            };
+            if m == Needs::default() {
+                return Opens::Now;
+            }
+            if needs.iter().any(|old| old.no_later(&m)) {
+                continue;
+            }
+            needs.retain(|old| !m.no_later(old));
+            needs.push(m);
+        }
+        if unread {
+            return Opens::Unread;
+        }
+        if needs.is_empty() {
+            return Opens::Never;
+        }
+        let mut lines = Vec::new();
+        for n in needs {
+            let line = n.text(tip, matches!(coin, CoinAt::Unconfirmed));
+            if !lines.contains(&line) {
+                lines.push(line);
+            }
+        }
+        let mut text = lines.join(", or ");
+        if lines.len() > 1 {
+            text += ", whichever comes first";
+        }
+        Opens::Later(text)
+    }
+}
+#[cfg(test)]
+mod tests;

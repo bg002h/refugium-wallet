@@ -21,3 +21,4 @@ pub use screen::{
     ActivityRow, Coin, LANE_SPAN, Lane, Note, Visual, WalletInput, WalletScreen, wallet_screen,
 };
 pub use who::{Others, others};
+pub mod locked;
