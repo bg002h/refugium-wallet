@@ -19,6 +19,7 @@ use crate::balance::amount::sats;
 mod answers;
 mod funding;
 mod reading;
+mod records;
 
 /// An RPC error of Bitcoin Core.
 pub(crate) fn refused(code: i64, message: &str) -> Failure {

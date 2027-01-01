@@ -76,6 +76,10 @@ pub const KIND_MINT_REPLAY: u16 = 0x000A;
 /// Record kind: the Mint replay of a card minted under `accept_set_end`, the same 25 bytes
 /// with the sixth consent in bit 5. A setup holds one record of one of the two kinds.
 pub const KIND_MINT_REPLAY_SET_END: u16 = 0x0014;
+/// What was read from the chain (SPEC_no_trace 4.7), written by its own save.
+pub const KIND_CHAIN_READ: u16 = 0x0015;
+/// The grid's order and dismissed notices (SPEC_no_trace 4.7), written by its own save.
+pub const KIND_GRID_SETTINGS: u16 = 0x0016;
 /// Record kind: a Create-made setup's step record, what steps 6 to 9 keep (home tier 2, UTF-8
 /// JSON), C9-20 item 6. 0x000B is the saved-PSBT note's and 0x000C is held for the Restore
 /// roles record.

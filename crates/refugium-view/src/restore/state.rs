@@ -354,6 +354,17 @@ impl RestoreModel {
 }
 
 impl RestoreModel {
+    /// The name a new save file is offered: code 1's, else "refugium"; never one with a set id in
+    /// it, since the name of a file is not encrypted (SPEC_no_trace 4.7).
+    pub fn file_name(&self) -> String {
+        use super::birth::BirthCode;
+        let chain = refugium_node::node::Network::session().chain();
+        let code = (self.birth_line.as_deref()).and_then(|l| BirthCode::parse(l, chain).ok());
+        (code.map(|code| code.name))
+            .filter(|name| !name.starts_with("watch-"))
+            .unwrap_or_else(|| "refugium".to_owned())
+    }
+
     /// MOH A5 on Restore: the name A5's file takes: code 1's, else the Core wallet's name
     /// `watch-<set id first 8>`; `None` before a check gave the set id.
     pub fn save_name(&self, node: &refugium_node::node::Node) -> Option<String> {
@@ -579,6 +590,20 @@ mod tests {
     impl Clock for At {
         fn now(&self) -> u64 {
             NOW
+        }
+    }
+
+    /// A new save file's name never holds a set id: the file's name is not encrypted.
+    #[test]
+    fn nt_save_name_neutral() {
+        let mut m = RestoreModel::new();
+        assert_eq!(m.file_name(), "refugium");
+        for (name, offered) in [
+            ("watch-52f7710e", "refugium"),
+            ("Owner and Heir", "Owner and Heir"),
+        ] {
+            m.birth_line = Some(format!("wallet birth: signet 301234 2026-12-14 {name}"));
+            assert_eq!(m.file_name(), offered);
         }
     }
 

@@ -898,7 +898,7 @@ impl OpenFile {
         }
         let mut id = [0u8; 16];
         svc.random.fill(&mut id);
-        let body = Body {
+        let mut body = Body {
             items: vec![Item {
                 id,
                 kind,
@@ -909,7 +909,7 @@ impl OpenFile {
         if super::clean::body_holds_private_key(&body) {
             return Err(CreateError::HoldsKey);
         }
-        let plain = SecretBytes::new(body.encode().map_err(|_| CreateError::Full)?);
+        let plain = encode_without_chain(&mut body, true).ok_or(CreateError::Full)?;
 
         // The whole file from the CSPRNG; the salt is kept; slot 0 is sealed
         // over its part of it.
@@ -1120,10 +1120,12 @@ impl OpenFile {
         self.commit(|body, svc| edit_rewrite(body, svc, item, kind, records))
     }
 
-    /// Replace `item`'s kits record (kind 0x0013) by `record`, in its place, or append it when
-    /// the item has none; every other record stays byte for byte. With `save`'s checks and write.
+    /// Replace `item`'s record of `record`'s kind, one of [`OWN_KINDS`], by `record`, in its
+    /// place, or append it when the item has none; every other record stays byte for byte. With
+    /// `save`'s checks and write.
     pub fn set_kits(&mut self, item: [u8; 16], record: Record) -> Result<(), SaveError> {
-        self.commit(|body, svc| edit_kits(body, svc, item, record))
+        let spare = record.kind != super::format::KIND_CHAIN_READ;
+        self.commit_with(spare, |body, svc| edit_kits(body, svc, item, record))
     }
 
     /// Replace `item`'s Restore plates and seat checks (kinds 0x0006 and 0x0007) by `records`,
@@ -1187,6 +1189,16 @@ impl OpenFile {
         &mut self,
         edit: impl FnOnce(&mut Body, &SaveServices) -> Option<R>,
     ) -> Result<R, SaveError> {
+        self.commit_with(true, edit)
+    }
+
+    /// As [`OpenFile::commit`]; `spare`: in a body that is too large, what was read from the chain
+    /// makes room.
+    fn commit_with<R>(
+        &mut self,
+        spare: bool,
+        edit: impl FnOnce(&mut Body, &SaveServices) -> Option<R>,
+    ) -> Result<R, SaveError> {
         if !self.is_open() {
             return Err(SaveError::Changed);
         }
@@ -1209,7 +1221,7 @@ impl OpenFile {
         if super::clean::body_holds_private_key(&body) {
             return Err(SaveError::HoldsKey);
         }
-        let plain = SecretBytes::new(body.encode().map_err(|_| SaveError::Full)?);
+        let plain = encode_without_chain(&mut body, spare).ok_or(SaveError::Full)?;
         let Some(k1) = self.k1.as_ref().and_then(SecretBytes::as_key) else {
             return Err(SaveError::Changed);
         };
@@ -1287,10 +1299,11 @@ fn edit_rewrite(
     }
     let mut fresh = records.iter();
     let mut merged: Vec<Record> = Vec::new();
-    // A kits record stays unless the new records hold one: no other save carries it.
-    let kits = records.iter().any(|r| r.kind == super::format::KIND_KITS);
+    // A record with its own save stays unless the new records hold one of its kind.
+    let stays =
+        |kind: u16| OWN_KINDS.contains(&kind) && !records.iter().any(|new| new.kind == kind);
     for old in &target.records {
-        if KNOWN_KINDS.contains(&old.kind) && (kits || old.kind != super::format::KIND_KITS) {
+        if KNOWN_KINDS.contains(&old.kind) && !stays(old.kind) {
             merged.extend(fresh.next().cloned());
         } else {
             merged.push(old.clone());
@@ -1304,12 +1317,11 @@ fn edit_rewrite(
 /// The body change `set_kits` makes.
 fn edit_kits(body: &mut Body, svc: &SaveServices, item: [u8; 16], record: Record) -> Option<()> {
     let target = body.items.iter_mut().find(|i| i.id == item)?;
-    target.saved_at = svc.clock.now_secs();
-    match target
-        .records
-        .iter_mut()
-        .find(|r| r.kind == super::format::KIND_KITS)
-    {
+    // The others are no work of the holder's: "Last saved" does not count them.
+    if record.kind == super::format::KIND_KITS {
+        target.saved_at = svc.clock.now_secs();
+    }
+    match (target.records.iter_mut()).find(|r| r.kind == record.kind) {
         Some(old) => *old = record,
         None => target.records.push(record),
     }
@@ -1372,7 +1384,33 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_BACKUP_STATUS,
     super::format::KIND_WALLET_STATE,
     super::format::KIND_KITS,
+    super::format::KIND_CHAIN_READ,
+    super::format::KIND_GRID_SETTINGS,
 ];
+
+/// The kinds of [`KNOWN_KINDS`] that are written by their own save ([`OpenFile::set_kits`]): no
+/// other save carries them.
+pub const OWN_KINDS: &[u16] = &[
+    super::format::KIND_KITS,
+    super::format::KIND_CHAIN_READ,
+    super::format::KIND_GRID_SETTINGS,
+];
+
+/// `body` in its stored form. When it is too large and `spare` is true, what was read from the
+/// chain goes first: the next opening can read it again. `None`: still too large.
+fn encode_without_chain(body: &mut Body, spare: bool) -> Option<SecretBytes> {
+    let first = body.encode();
+    if let Ok(bytes) = first {
+        return Some(SecretBytes::new(bytes));
+    }
+    if !spare {
+        return None;
+    }
+    for item in &mut body.items {
+        (item.records).retain(|r| r.kind != super::format::KIND_CHAIN_READ);
+    }
+    body.encode().ok().map(SecretBytes::new)
+}
 
 /// A device registration file: the wallet it is for, and what it holds.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,6 +1,7 @@
 //! A Refugium's payments, read from Bitcoin Core's chain and kept in memory (SPEC_no_trace):
 //! no wallet is made in Bitcoin Core. [`read`] reads the chain, [`core`] answers the calls that
-//! would go to a Core wallet, [`fund`] builds the transaction.
+//! would go to a Core wallet, [`fund`] builds the transaction, [`record`] is what the save file
+//! keeps.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
@@ -19,6 +20,7 @@ use sha2::{Digest, Sha256};
 pub mod core;
 pub(crate) mod fund;
 pub(crate) mod read;
+pub(crate) mod record;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -497,9 +499,7 @@ impl LocalWallet {
                 _ => return Err(ReadStop::Unreadable(Method::DeriveAddresses)),
             }
         }
-        // The save file keeps no record yet: nothing is held.
-        let _ = held;
-        let (held, read) = (None::<&[u8]>, None::<Kept>);
+        let read = held.and_then(|bytes| record::read(bytes, wallet));
         let mut stored = self.lock();
         if cancel.load(Ordering::SeqCst) {
             return Err(ReadStop::Cancelled);
