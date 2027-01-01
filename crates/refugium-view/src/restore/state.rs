@@ -128,6 +128,26 @@ pub fn floor_for(chain: &str, tip: u64) -> u64 {
     if floor > tip { 0 } else { floor }
 }
 
+/// Whether code 1 `a` was born before code 1 `b`, by its date or by its block. `false` where either
+/// has no birth.
+pub(crate) fn born_before(a: &str, b: &str) -> bool {
+    use super::birth::{Birth, BirthCode};
+    let chain = refugium_node::node::Network::session().chain();
+    let born = |line: &str| match BirthCode::parse(line, chain).ok()?.birth {
+        Birth::Known {
+            height,
+            year,
+            month,
+            day,
+        } => Some((height, (year, month, day))),
+        Birth::Unknown => None,
+    };
+    match (born(a), born(b)) {
+        (Some(a), Some(b)) => a.0 < b.0 || a.1 < b.1,
+        _ => false,
+    }
+}
+
 /// The year and month of the month before `(year, month)`.
 pub fn month_before(year: u16, month: u8) -> (u16, u8) {
     if month <= 1 {
@@ -264,8 +284,9 @@ impl RestoreModel {
         };
         let chain = refugium_node::node::Network::session().chain();
         let known = self
-            .birth_line
+            .earlier_birth_line
             .as_deref()
+            .or(self.birth_line.as_deref())
             .and_then(|l| BirthCode::parse(l, chain).ok());
         if let Some(BirthCode {
             birth:
@@ -407,11 +428,19 @@ impl RestoreModel {
             });
         let catch_up = catch_up && !self.catch_up_done && held.is_some();
         self.catch_up_done = true;
+        let floor = node.session_tip().map_or(0, |t| {
+            floor_for(refugium_node::node::Network::session().chain(), t.blocks)
+        });
+        let scanned_from = self.wallet_state.as_ref().and_then(|w| {
+            if w.missing.as_deref() == Some("rescanned") {
+                Some(floor)
+            } else {
+                w.scan_from
+            }
+        });
         super::run::ObservePlan {
             held,
-            floor: node.session_tip().map_or(0, |t| {
-                floor_for(refugium_node::node::Network::session().chain(), t.blocks)
-            }),
+            floor,
             catch_up,
             rescan_from: None,
             only: false,
@@ -419,6 +448,9 @@ impl RestoreModel {
                 .wallet_state
                 .as_ref()
                 .and_then(|w| w.scan_from.or(w.birth.as_ref().map(|b| b.height))),
+            scanned_from,
+            birth_read: self.earlier_birth_line.is_some()
+                || self.birth_line != self.state_birth_line,
             tip: node.session_tip().map_or(0, |t| t.blocks),
         }
     }

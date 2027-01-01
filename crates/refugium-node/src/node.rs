@@ -287,6 +287,8 @@ pub struct Ticket {
     start_up: bool,
     /// The starting button's name when it is not the job kind's own (SP-7).
     button: Option<&'static str>,
+    /// The latest Connect's `getnetworkinfo` `version`; none for a Connect itself.
+    version: Option<u64>,
 }
 
 impl Ticket {
@@ -309,6 +311,12 @@ impl Ticket {
     /// The network its checks hold the node to.
     pub fn network(&self) -> Network {
         self.network
+    }
+
+    /// The Core version its requests are made for: the latest Connect's. A node restarted since
+    /// writes a new cookie, which ends the job before any request is sent.
+    pub fn version(&self) -> Option<u64> {
+        self.version
     }
 }
 
@@ -637,6 +645,7 @@ impl Node {
             network: self.network,
             start_up,
             button: None,
+            version: None,
         })
     }
 
@@ -706,6 +715,7 @@ impl Node {
             cookie_file: latest.cookie_file.clone(),
             connect_cookie: latest.cookie.clone(),
         };
+        let version = latest.version;
         let token = self.lock.take(kind)?;
         Ok(Ticket {
             token,
@@ -713,6 +723,7 @@ impl Node {
             network: self.network,
             start_up: false,
             button: None,
+            version,
         })
     }
 

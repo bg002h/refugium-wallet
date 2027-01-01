@@ -246,6 +246,24 @@ pub fn amounts_send() -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedC
     (SendModel::new(), b, m, node, sc)
 }
 
+/// [`send_ready`] on a Core of this `getnetworkinfo` version.
+pub fn send_ready_on(version: u64) -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore) {
+    let (mut node, sc) = connected_on(version);
+    let mut m = restore_set();
+    check_fast(&mut m, &mut node, &sc);
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    let mut b = BalanceModel::new();
+    script_read_send(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let mut s = SendModel::new();
+    fill(&mut s, &b, &m, &node, PAY);
+    assert!(s.build_gate(&b, &m, &node).enabled);
+    (s, b, m, node, sc)
+}
+
 /// [`amounts_send`], with From member (0, 0), Pay to [`PAY`], Amount
 /// "0.0015" and Fee rate "1.5": Build enabled.
 pub fn send_ready() -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore) {

@@ -219,6 +219,11 @@ impl<'a> JobRun<'a> {
         self.ticket.network()
     }
 
+    /// The Core version the job's requests are made for ([`Ticket::version`]).
+    pub fn version(&self) -> Option<u64> {
+        self.ticket.version()
+    }
+
     /// One call. `Ok` is row R11's result; `Err` is any other row's reply
     /// (R6's `GoOnAtItem4` does not end the job). After the job has ended,
     /// every call returns the reply that ended it and sends nothing.

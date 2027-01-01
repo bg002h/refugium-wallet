@@ -126,6 +126,8 @@ impl RestoreModel {
         self.interrupted = None;
         self.wallet_state = None;
         self.birth_line = None;
+        self.state_birth_line = None;
+        self.earlier_birth_line = None;
         self.month = (0, String::new());
         // The signing-device panel and the address on it are the wallet's before.
         self.device = None;
@@ -188,6 +190,7 @@ impl RestoreModel {
         // MOH: a reopened restored wallet keeps its state; code 1 is the state's birth.
         self.wallet_state = wallet_state;
         self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.state_birth_line = self.birth_line.clone();
         self.keep_code_1_with_its_card();
         self.catch_up_done = false;
         true
@@ -229,6 +232,7 @@ impl RestoreModel {
         // MOH: a finished setup carries the wallet state (rw#327 C1), as `from_draft` reads it.
         self.wallet_state = wallet_state;
         self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.state_birth_line = self.birth_line.clone();
         self.keep_code_1_with_its_card();
         self.catch_up_done = false;
         true

@@ -3805,3 +3805,35 @@ fn send_payto_wrong_chain_stops_even_if_the_node_accepts_it() {
         Some(PAY_TO_REFUSED)
     );
 }
+
+// ---- the PSBT version Build asks for --------------------------------------------------
+
+/// One Build on a Core of this version: the funding request's parameters, the Review shown.
+fn funded_params_on(version: u64) -> serde_json::Map<String, Value> {
+    let (mut s, b, m, mut node, sc) = send_ready_on(version);
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    assert!(view(&s, &b, &m, &node).review.is_some(), "{version}");
+    funded_call(&sc).1
+}
+
+/// Core 32 makes a version 2 PSBT unless asked; the wallet reads version 0.
+#[test]
+fn send_build_asks_core_32_for_psbt_version_0() {
+    for version in [320_000, 320_100, 330_000] {
+        let params = funded_params_on(version);
+        assert_eq!(params.get("psbt_version"), Some(&json!(0)), "{version}");
+        // The parameter is the call's own, not one of its options.
+        assert!(params["options"].get("psbt_version").is_none(), "{version}");
+    }
+}
+
+/// Before version 320000 Core has no such parameter and refuses the call that names it.
+#[test]
+fn send_build_asks_core_31_for_no_psbt_version() {
+    for version in [310_100, 319_999] {
+        let params = funded_params_on(version);
+        assert!(params.get("psbt_version").is_none(), "{version}");
+        assert!(params["options"].get("psbt_version").is_none(), "{version}");
+    }
+}

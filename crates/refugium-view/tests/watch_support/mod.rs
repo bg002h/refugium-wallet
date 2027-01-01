@@ -126,11 +126,20 @@ pub fn resolve() -> PathBuf {
 
 /// A node a Connect gave Synced (session tip 100), and its scripted Core.
 pub fn connected() -> (Node, ScriptedCore) {
-    let sc =
-        ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, tip_reply(100, TIP_TIME));
+    connected_on(310_100)
+}
+
+/// [`connected`], on a Core of this `getnetworkinfo` version.
+pub fn connected_on(version: u64) -> (Node, ScriptedCore) {
+    let sc = ScriptedCore::new();
+    sc.cookie("__cookie__:aaaa")
+        .reply(Method::GetNetworkInfo, json!({ "version": version }))
+        .reply(Method::GetBlockchainInfo, tip_reply(100, TIP_TIME))
+        .reply(Method::ListWallets, json!([]));
     let mut node = Node::new(Network::signet(), resolve());
     node.connect_with(&sc.factory(), &CLOCK, &resolve).unwrap();
     assert_eq!(node.state(), &NodeState::Synced);
+    assert_eq!(node.version(), Some(version));
     (node, sc)
 }
 

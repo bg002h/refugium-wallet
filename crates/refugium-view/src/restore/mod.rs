@@ -336,6 +336,12 @@ pub struct RestoreModel {
     r2: r2::R2State,
     /// MOH code 1 as read at R3, whole.
     birth_line: Option<String>,
+    /// The code 1 that the opened wallet's state brought: the same line in `birth_line` is
+    /// nothing the holder gave in this sitting.
+    state_birth_line: Option<String>,
+    /// A code 1 read before this card came back with its state, when it was born earlier than
+    /// the code 1 that state kept: it still says where payments can begin.
+    earlier_birth_line: Option<String>,
     /// The card `birth_line` goes with: its whole strings, as [`plain`] writes them. `None`
     /// while no whole card has been beside that code 1.
     birth_card: Option<Vec<String>>,
@@ -361,6 +367,8 @@ struct Left {
     card: Vec<String>,
     wallet_state: state::WalletState,
     birth_line: Option<String>,
+    state_birth_line: Option<String>,
+    earlier_birth_line: Option<String>,
     catch_up_done: bool,
     /// The name of its birth, empty when the state named none.
     name: String,
@@ -411,6 +419,8 @@ struct Parked {
     plates: Vec<Entry>,
     seat_checks: Vec<Entry>,
     birth_line: Option<String>,
+    state_birth_line: Option<String>,
+    earlier_birth_line: Option<String>,
     birth_card: Option<Vec<String>>,
     month: (u8, String),
     wallet_state: Option<state::WalletState>,
@@ -799,6 +809,8 @@ impl RestoreModel {
                 plates: std::mem::take(&mut self.plates),
                 seat_checks: std::mem::take(&mut self.seat_checks),
                 birth_line: self.birth_line.take(),
+                state_birth_line: self.state_birth_line.take(),
+                earlier_birth_line: self.earlier_birth_line.take(),
                 birth_card: self.birth_card.take(),
                 month: std::mem::take(&mut self.month),
                 wallet_state: self.wallet_state.take(),
@@ -844,6 +856,8 @@ impl RestoreModel {
             self.plates = p.plates;
             self.seat_checks = p.seat_checks;
             self.birth_line = p.birth_line;
+            self.state_birth_line = p.state_birth_line;
+            self.earlier_birth_line = p.earlier_birth_line;
             self.birth_card = p.birth_card;
             self.month = p.month;
             self.wallet_state = p.wallet_state;
@@ -908,6 +922,8 @@ impl RestoreModel {
                 // The state (birth, name, scan start, devices) is the card's before the edit.
                 // Code 1 read before a first card is kept: no state is held then.
                 let birth_line = self.birth_line.take();
+                let state_birth_line = self.state_birth_line.take();
+                let earlier_birth_line = self.earlier_birth_line.take();
                 self.birth_card = None;
                 let catch_up_done = std::mem::take(&mut self.catch_up_done);
                 self.device = None;
@@ -922,6 +938,8 @@ impl RestoreModel {
                         .unwrap_or_default(),
                     wallet_state: state,
                     birth_line,
+                    state_birth_line,
+                    earlier_birth_line,
                     catch_up_done,
                 });
             }
@@ -940,6 +958,7 @@ impl RestoreModel {
                 || !whole.is_empty() && !whole.iter().any(|s| card.contains(s)))
         {
             self.birth_line = None;
+            self.earlier_birth_line = None;
             self.birth_card = None;
         }
         if self.birth_line.is_some()
@@ -964,7 +983,16 @@ impl RestoreModel {
             return false;
         };
         self.wallet_state = Some(left.wallet_state);
+        self.earlier_birth_line = birth
+            .clone()
+            .filter(|b| {
+                left.birth_line
+                    .as_ref()
+                    .is_some_and(|own| state::born_before(b, own))
+            })
+            .or(left.earlier_birth_line);
         self.birth_line = left.birth_line.or(birth);
+        self.state_birth_line = left.state_birth_line;
         // The code 1 is now this card's, whichever of the two it is.
         self.birth_card = None;
         self.catch_up_done = left.catch_up_done;

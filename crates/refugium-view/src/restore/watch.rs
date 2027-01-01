@@ -688,7 +688,7 @@ impl RestoreModel {
         let (started, run_tip) = (done.started, done.call.tip);
         let observed = done.observed.clone();
         let late = done.held_late.map(|since| late_text(since, done.call.plan));
-        if late.is_some() {
+        if late.is_some() || done.elsewhere {
             // An end this session saw was another start's: the offer stands.
             self.watch.scanned = None;
         }
@@ -759,7 +759,7 @@ impl RestoreModel {
                 },
                 _,
             ) => {
-                if completed || recent {
+                if (completed || recent) && late.is_none() {
                     // Row E13, or an earlier session's recent end (erratum
                     // D24-E6): with the run's port and cookie file.
                     self.watch.scanned = Some(place);
