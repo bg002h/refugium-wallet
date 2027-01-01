@@ -252,3 +252,34 @@ fn kits_program_address_on_heir_pages() {
         }
     }
 }
+
+/// KP-54 concerns the actual pages, including the step for the locked path.
+/// Exercise the release path with the program address, not only the cover text.
+#[test]
+fn kits_release_steps_for_new_paths() {
+    let v4 = mint::minted(include_str!("goldens/kits/v4.create.txt"));
+    let v6 = mint::minted(include_str!("goldens/kits/v6.create.txt"));
+    let date = "WHEN THE DATE HAS COME";
+    let rest = "WHEN THE MONEY HAS RESTED LONG ENOUGH";
+    for (records, name, condition, steps) in [
+        (
+            &v6,
+            "Hal",
+            "65,535 blocks (409 to 501 days), but not before block 1,260,000",
+            rest,
+        ),
+        (&v4, "Hal", "about 356 days", rest),
+        (&v4, "Eve", "from 19 May 2033", date),
+        (&v4, "Gus", "together with Dan from block 1,260,000", date),
+        (&v6, "Gus", "Group rest, together with Dan", rest),
+    ] {
+        let page = released(records, name).unwrap_or_else(|e| panic!("{condition}: {e:?}"));
+        let text = page.cover.join("\n");
+        assert!(text.contains(condition), "{name}: {condition}");
+        assert!(text.contains(steps), "{name}: {steps}");
+        if name == "Gus" {
+            assert!(text.contains("TO SPEND TOGETHER"));
+        }
+        assert!(page.html.contains(DOWNLOAD_ADDRESS.unwrap()));
+    }
+}
