@@ -4,8 +4,8 @@ Refugium Wallet @VERSION@ for Linux
 @CAUTION@
 
 It runs on a 64-bit PC (x86_64) with a desktop. It is tried on Ubuntu 20.04 and
-24.04, Debian 12 and 13, Fedora 43 and Arch Linux; a Linux from before 2019 is
-too old for it. There is a Linux and a Windows version, and no other.
+24.04, not yet on Debian, Fedora or Arch Linux; a Linux from before 2019 is too
+old for it. There is a Linux and a Windows version, and no other.
 
 From the .tar.gz file: unpack it, open the folder and start mr-gui.
 From the .AppImage file: make it executable, then start it. If it says that

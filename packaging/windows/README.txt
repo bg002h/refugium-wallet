@@ -3,9 +3,8 @@ Refugium Wallet @VERSION@ for Windows
 
 @CAUTION@
 
-It is made for 64-bit Windows 10 and 11. It is tried on Windows Server 2025,
-not yet on Windows 10 or 11. There is a Linux and a Windows version, and no
-other.
+It is made for 64-bit Windows 10 and 11. It is not yet tried on any Windows.
+There is a Linux and a Windows version, and no other.
 
 Unpack the .zip file (right-click it, Extract All), open the folder and start
 mr-gui.exe. Nothing is installed: to take it off, delete the folder. Your own
