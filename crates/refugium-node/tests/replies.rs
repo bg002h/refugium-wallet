@@ -612,9 +612,9 @@ fn reply_r14_tip_check() {
         let failing = [
             (
                 TipCheck::Network,
-                bci_with(json!({"chain": "main"})),
+                bci_with(json!({"chain": "regtest"})),
                 format!(
-                    "This node is on main, not signet. Start it with -signet, then press {button}."
+                    "This node is on regtest, not signet. Start it with -signet, then press {button}."
                 ),
             ),
             (

@@ -214,6 +214,8 @@ pub(crate) enum Outcome {
     PayToInvalid,
     /// An address Core accepts whose type this version does not know.
     PayToUnknownType,
+    /// Pay to is an address of another network than this window's.
+    PayToOtherNetwork,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
     SumShort(u64),
     /// Under a rest choice, none of From's outputs in Build's `listunspent` has rested (T-RP-06),
@@ -729,13 +731,17 @@ fn calls(
         .and_then(|o| val(o, "isvalid"))
         .and_then(|v| v.as_bool())
         .ok_or(unreadable(Method::ValidateAddress))?;
-    let network = mr_network(call.ticket.network()).to_bitcoin();
-    if !valid
-        || Address::from_str(&call.pay_to)
-            .and_then(|address| address.require_network(network))
-            .is_err()
-    {
+    if !valid {
         return Ok(Outcome::PayToInvalid);
+    }
+    let Ok(address) = Address::from_str(&call.pay_to) else {
+        return Ok(Outcome::PayToInvalid);
+    };
+    if address
+        .require_network(mr_network(call.ticket.network()).to_bitcoin())
+        .is_err()
+    {
+        return Ok(Outcome::PayToOtherNetwork);
     }
     if unknown_type(&call.pay_to) {
         return Ok(Outcome::PayToUnknownType);

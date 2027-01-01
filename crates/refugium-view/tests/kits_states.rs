@@ -22,7 +22,7 @@ use refugium_view::kits::states::{KitShape, State, state};
 use refugium_view::saveload::file::Clock;
 use refugium_view::saveload::format::Record;
 use support::kits::{
-    CARD_DIGEST, CARD_TEXT, KIT_NOTES, KITS, PLATE, SEAT_CHECK, do_move, family_model,
+    CARD_DIGEST, CARD_TEXT, KIT_NOTES, KITS, NETWORK, PLATE, SEAT_CHECK, do_move, family_model,
     family_setup, long_ago, notes, plates, record, seams,
 };
 
@@ -582,6 +582,7 @@ fn waits_records() -> Vec<Record> {
     let mut out = vec![
         record(CARD_TEXT, card.join("\n")),
         record(CARD_DIGEST, decoded.digest().to_hex()),
+        record(NETWORK, "signet"),
     ];
     out.extend(kept.into_iter().map(|p| record(PLATE, p)));
     out.extend((0..3).map(|i| {

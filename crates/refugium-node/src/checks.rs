@@ -7,7 +7,7 @@ use serde_json::value::RawValue;
 
 use crate::cookie::Cookie;
 use crate::core::{Core, Failure};
-use crate::node::{Clock, Network, NodeState, NodeValues, Tip};
+use crate::node::{Clock, Kind, Network, NodeState, NodeValues, Tip, chain_text};
 use crate::reply::{Reason, TipCheck, error_detail};
 
 /// Check 7's limit: the tip's `time` at most 2 hours before this clock.
@@ -73,23 +73,39 @@ pub(crate) enum TipFail {
 }
 
 pub(crate) fn wrong_network_text(chain: &str, network: Network, button: &str) -> String {
-    let expected = network.chain();
-    if (chain == "testnet4" && network == Network::signet())
-        || (chain == "signet" && network == Network::testnet4())
+    wrong_network(chain, network, button, crate::node::MAINNET)
+}
+
+/// Check 5's text, for a program that offers Bitcoin's main network or not.
+pub fn wrong_network(chain: &str, network: Network, button: &str, mainnet: bool) -> String {
+    let (on, expected) = (chain_text(chain), network.text_name());
+    if let Some(other) = Network::offered(mainnet)
+        .into_iter()
+        .find(|n| n.chain() == chain)
     {
         return format!(
-            "This node is on {chain}. This window uses {expected}. Choose a {expected} node, or open the other network from Start."
+            "This node is on {on}. This window uses {expected}. Choose a {expected} node, or open a {} window from Start.",
+            other.label()
         );
     }
-    format!(
-        "This node is on {chain}, not {expected}. Start it with -{expected}, then press {button}."
-    )
+    if network.kind() == Kind::Main {
+        return format!(
+            "This node is on {on}, not mainnet. Start it without a test network option such as -signet or -regtest (or a line such as signet=1 in its bitcoin.conf), then press {button}."
+        );
+    }
+    format!("This node is on {on}, not {expected}. Start it with -{expected}, then press {button}.")
 }
 
 pub(crate) fn syncing_text(blocks: u64, headers: u64, button: &str) -> String {
     if blocks == headers {
+        let practice = match Network::session().kind() {
+            Kind::Main => "",
+            Kind::Signet | Kind::Testnet4 | Kind::Regtest => {
+                " On a private practice chain, mine a fresh block."
+            }
+        };
         format!(
-            "Core has all {blocks} known blocks and is still in initial block download. Check the newest block time and peer connections. On a private practice chain, mine a fresh block. Then press {button}."
+            "Core has all {blocks} known blocks and is still in initial block download. Check the newest block time and peer connections.{practice} Then press {button}."
         )
     } else {
         format!(
@@ -262,7 +278,7 @@ pub fn connect(
     let Some(info) = info else {
         return done(out, other_failure(Failure::Http { status: 200 }, port));
     };
-    if info.chain != "testnet4" && info.chain == network.chain() {
+    if info.chain == network.chain() && matches!(network.kind(), Kind::Signet | Kind::Regtest) {
         // The challenge line, from this reply, once check 5 passed.
         out.challenge = info
             .signet_challenge

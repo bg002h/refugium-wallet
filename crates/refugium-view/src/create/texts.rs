@@ -17,6 +17,28 @@ pub const GLANCE_HEADERS: [&str; 4] = ["Seat", "Spends", "Seed", "Held by"];
 /// §8.3 "The path for each seat" [D24-E24]: the key-record text (P-12).
 pub const KEY_RECORD_TEXT: &str = "A key record looks like `[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` marks each hardened step), then the extended public key (tpub on signet). Export it from the hardware wallet that holds the seat's seed, at the seat's path. Refugium Wallet cannot talk to a hardware wallet in this version.";
 
+/// [`KEY_RECORD_TEXT`] for this window's network: its example key, coin number and name.
+pub fn key_record_text(network: refugium_node::node::Network) -> String {
+    use refugium_node::node::Kind;
+    match network.kind() {
+        Kind::Main => KEY_RECORD_TEXT
+            .replace("270028h/1h/0h]tpubDCCa6we…", "270028h/0h/0h]xpub6CUGRUo…")
+            .replace("tpub on signet", "xpub on mainnet"),
+        Kind::Signet | Kind::Testnet4 | Kind::Regtest => {
+            KEY_RECORD_TEXT.replace("signet", network.text_name())
+        }
+    }
+}
+
+/// T-CE-23 for this window's network.
+pub fn register_refused(network: refugium_node::node::Network) -> &'static str {
+    use refugium_node::node::Kind;
+    match network.kind() {
+        Kind::Main => REGISTER_REFUSED_MAIN,
+        Kind::Signet | Kind::Testnet4 | Kind::Regtest => REGISTER_REFUSED,
+    }
+}
+
 /// The path line mr prints for keys left empty (`crates/mr-cli/src/create.rs:1330`).
 pub const PATH_LINE_PREFIX: &str = "mr: create needs a key for every seat:";
 

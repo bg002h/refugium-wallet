@@ -38,3 +38,15 @@ pub fn total_line(confirmed: u64, unconfirmed: u64) -> String {
         refugium_words::balance::total_in_this_refugium(&total)
     }
 }
+
+/// The line under the shown address of index `i`: no signer has shown it, for this window's
+/// network.
+pub fn no_signer_text(network: refugium_node::node::Network, i: u32) -> String {
+    use refugium_node::node::Kind;
+    match network.kind() {
+        Kind::Main => refugium_words::balance::no_signer_main_text(i),
+        Kind::Signet | Kind::Testnet4 | Kind::Regtest => {
+            NO_SIGNER_TEXT.replace("signet", network.text_name())
+        }
+    }
+}

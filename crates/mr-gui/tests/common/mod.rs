@@ -41,6 +41,29 @@ pub struct Node {
     pub enabled: bool,
 }
 
+/// The buttons of the start screen of a window with no network of its own (signet), in order.
+#[allow(dead_code)]
+pub fn start_buttons() -> Vec<String> {
+    use refugium_node::node::{MAINNET, Network};
+    let mut v = [
+        "Create a Refugium",
+        "Open a Refugium from its plates",
+        "Open saved work",
+        "Connect to your node",
+        "How Refugium works",
+        "Settings",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let others = Network::offered(MAINNET).into_iter();
+    v.extend(
+        others
+            .filter(|n| *n != Network::session())
+            .map(|n| format!("Open {} window", n.label())),
+    );
+    v
+}
+
 /// Every visible element with an accessible role other than `none`.
 pub fn dump(root: &impl i_slint_backend_testing::ElementRoot) -> Vec<Node> {
     let root = root.root_element();

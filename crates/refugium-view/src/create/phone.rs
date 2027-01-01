@@ -240,6 +240,15 @@ pub struct PhoneSection {
     pub hint: String,
 }
 
+/// The phone wallet's account paths in the plan: BIP 86, 84, 49 and 44, account 0, at the
+/// network's coin type.
+pub fn phone_paths(network: mr_codec::api::Network) -> Vec<String> {
+    let coin = network.coin_type();
+    [86, 84, 49, 44]
+        .map(|purpose| format!("m/{purpose}h/{coin}h/0h"))
+        .to_vec()
+}
+
 impl CreateModel {
     /// The seeds a phone wallet can be made from (§W2-12 "Whose", "From which seed"): a
     /// sitting seed of the Creator, the emergency key or a Co-signer, never an Heir's.
@@ -945,9 +954,7 @@ impl CreateModel {
             seat: None,
             taken,
             plate: self.sitting.hot.plate,
-            paths: ["m/86h/1h/0h", "m/84h/1h/0h", "m/49h/1h/0h", "m/44h/1h/0h"]
-                .map(str::to_owned)
-                .to_vec(),
+            paths: phone_paths(crate::restore::session_network()),
         })
     }
 

@@ -318,6 +318,11 @@ pub fn receive_with_status(
                 data: Vec::new(),
             },
             Record {
+                kind: refugium_view::saveload::format::KIND_NETWORK,
+                tier: 2,
+                data: b"signet".to_vec(),
+            },
+            Record {
                 kind: KIND_PLATE,
                 tier: 1,
                 data: format!("@0={PLATE0}").into_bytes(),

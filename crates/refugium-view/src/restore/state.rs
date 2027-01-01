@@ -116,11 +116,11 @@ pub(crate) fn code1_name(name: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
-/// The scan floor of `chain` (spec 5.1 R4: main 1,000,000, signet 300,000, testnet4 120,000,
+/// The scan floor of `chain` (spec 5.1 R4: main 980,000, signet 300,000, testnet4 120,000,
 /// regtest 0), 0 when it is above `tip`.
 pub fn floor_for(chain: &str, tip: u64) -> u64 {
     let floor = match chain {
-        "main" => 1_000_000,
+        "main" => 980_000,
         "signet" => 300_000,
         "testnet4" => 120_000,
         _ => 0,

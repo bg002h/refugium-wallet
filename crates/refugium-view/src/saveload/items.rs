@@ -318,26 +318,30 @@ fn setup_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
     ))
 }
 
-/// The other supported chain, if the decrypted file contains identifiable work for it.
+/// The first network this program offers, other than this window's, that an item of the file is
+/// for: the items in file order.
 pub(super) fn foreign_network(body: &Body) -> Option<&'static str> {
+    foreign_among(body, refugium_node::node::MAINNET)
+}
+
+/// [`foreign_network`] for a program that offers Bitcoin's main network or not.
+pub fn foreign_among(body: &Body, mainnet: bool) -> Option<&'static str> {
     use refugium_node::node::Network;
-    let other = if Network::session() == Network::testnet4() {
-        Network::signet()
-    } else {
-        Network::testnet4()
-    };
-    body.items
-        .iter()
-        .any(|item| match item.kind {
+    body.items.iter().find_map(|item| {
+        let chain = match item.kind {
             ITEM_KIND_CREATE => only_record(item, KIND_CREATE_DRAFT)
                 .and_then(|r| serde_json::from_slice::<serde_json::Value>(&r.data).ok())
-                .is_some_and(|v| v.get("network").and_then(|s| s.as_str()) == Some(other.chain())),
+                .and_then(|v| v.get("network")?.as_str().map(str::to_owned)),
             ITEM_KIND_RESTORE | ITEM_KIND_SETUP => {
-                super::format::record_chain(&item.records) == Some(other.chain())
+                super::format::record_chain(&item.records).map(str::to_owned)
             }
-            _ => false,
-        })
-        .then_some(other.label())
+            _ => None,
+        }?;
+        Network::offered(mainnet)
+            .into_iter()
+            .find(|n| *n != Network::session() && n.chain() == chain)
+            .map(Network::label)
+    })
 }
 
 /// Whether `body` holds a Create draft saved by an earlier version (SH-0): the

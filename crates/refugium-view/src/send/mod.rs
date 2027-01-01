@@ -289,6 +289,8 @@ pub struct SendModel {
     pay_to_invalid: bool,
     /// Pay to's address type is not one this version knows, until Pay to changes.
     pay_to_unknown: bool,
+    /// Pay to is an address of another network.
+    pay_to_other_network: bool,
     /// `getaddressinfo` called Pay to `ismine`, until Pay to changes.
     ismine: bool,
     /// Build's `listunspent` sum, below Amount (Amount's text with it).
@@ -882,12 +884,15 @@ impl SendModel {
         };
         let pay_refusal = match self.pay_to.refusal() {
             Some(r) => Some(r.to_owned()),
+            None if self.pay_to_other_network => Some(refugium_words::send::not_an_address_of(
+                refugium_node::node::Network::session().text_name(),
+            )),
             None if self.pay_to_unknown => {
                 Some(refugium_words::send::PAY_TO_UNKNOWN_TYPE.to_owned())
             }
             None => self.pay_to_invalid.then(|| {
                 refugium_words::send::bitcoin_core_does_not_accept_this(
-                    refugium_node::node::Network::session().chain(),
+                    refugium_node::node::Network::session().text_name(),
                 )
             }),
         };
@@ -1065,6 +1070,7 @@ impl SendModel {
         self.rest.set(None);
         self.pay_to_invalid = false;
         self.pay_to_unknown = false;
+        self.pay_to_other_network = false;
         self.ismine = false;
         self.sum_short = None;
         self.fallback = None;
@@ -1235,6 +1241,7 @@ impl SendModel {
         if self.pay_to.text() != before {
             self.pay_to_invalid = false;
             self.pay_to_unknown = false;
+            self.pay_to_other_network = false;
             self.ismine = false;
             self.changed();
         }
@@ -1456,6 +1463,11 @@ impl SendModel {
             },
             (build::Outcome::PayToInvalid, None) => {
                 self.pay_to_invalid = true;
+                self.result = None;
+                return;
+            }
+            (build::Outcome::PayToOtherNetwork, None) => {
+                self.pay_to_other_network = true;
                 self.result = None;
                 return;
             }

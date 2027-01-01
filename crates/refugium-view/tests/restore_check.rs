@@ -2492,18 +2492,15 @@ fn restore_device_key_same_key() {
     assert!(record_values(&m).is_empty(), "{:?}", m.plate_values());
 }
 
-/// Every chain a session can have is a test network: a key of the main network
-/// is refused on that ground. A main network session turns this red.
+/// Each network a window can have is its own codec network.
 #[test]
-fn restore_session_networks_are_test() {
-    let source = include_str!("../../refugium-node/src/node.rs");
-    let chains: Vec<&str> = source
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix("chain: \"")?.strip_suffix("\","))
-        .collect();
-    assert_eq!(chains, ["testnet4", "signet", "regtest"]);
-    for network in [Network::signet(), Network::testnet4()] {
-        assert_ne!(restore::mr_network(network), MrNetwork::Main);
+fn restore_session_networks_map_one_to_one() {
+    for (network, codec) in [
+        (Network::mainnet(), MrNetwork::Main),
+        (Network::signet(), MrNetwork::Signet),
+        (Network::testnet4(), MrNetwork::Testnet),
+    ] {
+        assert_eq!(restore::mr_network(network), codec);
     }
 }
 

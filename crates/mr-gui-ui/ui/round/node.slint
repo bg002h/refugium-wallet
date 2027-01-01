@@ -57,9 +57,11 @@ export global NodeBridge {
     in-out property <int> continue-focused: 0;
     // The chain bound to this wallet window.
     in property <string> band: "Signet";
-    in property <string> other-network;
+    // The network's name, on every network.
+    in property <string> network-name: "Signet";
+    in property <[string]> other-networks;
     in property <string> launch-error;
-    callback open-other-network();
+    callback open-other-network(int);
     callback connect();
     callback continue-pressed();
     callback edit-port(string);
@@ -282,7 +284,7 @@ export component NodeForm inherits Rectangle {
         }
         // PROVISIONAL P-4; a note's look (D24-E32 (19)).
         node-network := SelectableText {
-            text: "Network: " + NodeBridge.band;
+            text: "Network: " + NodeBridge.network-name;
             font-family: Theme.body;
             font-size: Theme.body-min;
             color: Theme.text-muted;

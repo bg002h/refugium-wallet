@@ -264,6 +264,8 @@ fn core32_random_sends_match_core31() {
 
     let new = Regtest::start_bare(bin32, "core32");
     copy_blocks(&old, &new);
+    // Both labels estimate the date of block `{H}` from the tip: watch again at the common tip.
+    a = Side::new(&old, &card, &plates, &checks);
     let mut b = Side::new(&new, &card, &plates, &checks);
     assert!(a.s.node.version().unwrap() < 320_000, "RW_BITCOIN_BIN");
     assert!(b.s.node.version().unwrap() >= 320_000, "RW_BITCOIN32_BIN");

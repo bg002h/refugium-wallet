@@ -36,6 +36,7 @@ path = "tests/zero_free_residue.rs"
 [features]
 # Only for the private, debug-build visible-wallet drill.
 test-regtest = ["refugium-view/test-regtest", "refugium-node/test-regtest"]
+mainnet = ["refugium-view/mainnet", "refugium-node/mainnet"]
 
 [dependencies]
 slint = { workspace = true }

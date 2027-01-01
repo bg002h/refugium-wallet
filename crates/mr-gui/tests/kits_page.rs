@@ -2859,6 +2859,7 @@ fn minted(output: &str) -> Vec<Record> {
     let mut records = vec![
         support::record(support::CARD_TEXT, card.join("\n")),
         support::record(support::CARD_DIGEST, digest.to_owned()),
+        support::record(support::NETWORK, "signet"),
     ];
     records.extend(
         plates
@@ -3422,7 +3423,10 @@ fn shared_letter_pouch() -> Vec<Record> {
             _ => {}
         }
     }
-    let mut records = vec![support::record(support::CARD_TEXT, card.join("\n"))];
+    let mut records = vec![
+        support::record(support::CARD_TEXT, card.join("\n")),
+        support::record(support::NETWORK, "signet"),
+    ];
     records.extend(rest);
     let names = refugium_view::kits::people::Names {
         by_seat: (0..)
@@ -4151,6 +4155,7 @@ fn waits_given() -> Vec<Record> {
             _ => kinds.push((kind, vec![rest])),
         }
     }
+    kinds.push((support::NETWORK, vec!["signet"]));
     let records = kinds
         .into_iter()
         .map(|(k, l)| support::record(k, l.join("\n")))

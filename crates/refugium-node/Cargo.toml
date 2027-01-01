@@ -42,6 +42,7 @@ windows-sys = { version = "0.60.2", features = [
 # PMD-1: the Regtest network value, for the regtest rows only. No Cargo.toml
 # enables it; only scripts/regtest.sh does, on its command line.
 test-regtest = []
+mainnet = []
 
 [[test]]
 name = "regtest_node"

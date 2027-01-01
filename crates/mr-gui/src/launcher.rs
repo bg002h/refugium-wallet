@@ -699,7 +699,7 @@ mod tests {
 
     #[test]
     fn new_network_window_carries_its_network_and_renderer() {
-        for network in [Network::testnet4(), Network::signet()] {
+        for network in [Network::testnet4(), Network::signet(), Network::mainnet()] {
             for renderer in [Renderer::Femtovg, Renderer::Software] {
                 let cmd = network_window_command(network, renderer).unwrap();
                 let args = cmd
@@ -707,7 +707,7 @@ mod tests {
                     .map(|arg| arg.to_str().unwrap().to_owned())
                     .collect::<Vec<_>>();
                 assert_eq!(
-                    crate::args::parse(&args, false),
+                    crate::args::parse_for(&args, false, true),
                     crate::args::Mode::Launch(LaunchOptions {
                         network,
                         software_only: renderer == Renderer::Software,

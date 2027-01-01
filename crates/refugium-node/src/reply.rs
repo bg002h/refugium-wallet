@@ -9,7 +9,7 @@ use crate::checks;
 use crate::cookie::{CookieReadError, ReadKind};
 use crate::core::{CallResult, Failure, Method};
 use crate::job::JobKind;
-use crate::node::{Clock, Network, Tip};
+use crate::node::{Clock, Kind, Network, Tip};
 
 /// Why Bitcoin Core cannot be reached (UI §4.2.1 table "Node not reachable").
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +63,10 @@ pub const U1A_HEAD: &str =
 pub const U1A_FOLDER: &str = "This is a folder: Cookie file needs the file .cookie in the \
 signet folder inside the folder Bitcoin Core was started with (its -datadir). Put that file in \
 Cookie file, then press Connect.";
+/// Reason U1's whole state text on Bitcoin's main network, with `<path>`.
+pub const U1_MAIN_TEXT: &str = "Refugium Wallet cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running, start it with -server and without a test network option such as -signet (or a line such as signet=1 in its bitcoin.conf), then press Retry. If it is running but was started without -server (the Bitcoin Core app needs -server, server=1 in its bitcoin.conf, or its option \"Enable RPC server\"), restart it with that, then press Retry. If it is running with -server on a test network, restart it without the test network option, then press Retry. If it is running with -server and keeps its files in another folder: on the Node screen, put in Cookie file the file .cookie inside Bitcoin Core's data folder (its -datadir, or the folder chosen when the Bitcoin Core app was first started: the app shows it as Datadir, under Window > Information), or the file its -rpccookiefile names, then press Connect. A Bitcoin Core started with -rpcpassword writes no cookie file, and Refugium Wallet signs in with the cookie file only in this version.";
+/// U1a's ending when the path is a folder, on Bitcoin's main network.
+pub const U1A_FOLDER_MAIN: &str = "This is a folder: Cookie file needs the file .cookie inside Bitcoin Core's data folder (its -datadir, or the folder chosen when the Bitcoin Core app was first started: the app shows it as Datadir, under Window > Information), not in a folder below it. Put that file in Cookie file, then press Connect.";
 /// U1a's ending for a permission refusal (PROVISIONAL P-1).
 pub const U1A_PERMISSION: &str =
     "Run Refugium Wallet as the user that runs Bitcoin Core, then press Retry.";
@@ -84,7 +88,9 @@ impl Reason {
     /// "Refugium cannot reach Bitcoin Core: <reason>. Press Retry when
     /// Bitcoin Core is running."
     pub fn text(&self) -> String {
-        let chain = Network::session().chain();
+        let network = Network::session();
+        let main = network.kind() == Kind::Main;
+        let chain = network.chain();
         let wrap = |reason: String| {
             format!(
                 "Refugium Wallet cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
@@ -92,23 +98,30 @@ impl Reason {
         };
         match self {
             Reason::U1 { path } => {
-                let (a, b) = fill(
-                    &U1_TEXT.replace("signet", chain),
-                    "<path>",
-                    &path.display().to_string(),
-                );
+                let text = if main {
+                    U1_MAIN_TEXT.to_owned()
+                } else {
+                    U1_TEXT.replace("signet", chain)
+                };
+                let (a, b) = fill(&text, "<path>", &path.display().to_string());
                 format!("{a}{b}")
             }
             Reason::U1a { path, error } => {
                 let (a, rest) = fill(U1A_HEAD, "<path>", &path.display().to_string());
                 let (b, c) = fill(&rest, "<error>", &error.text);
                 let ending = match error.kind {
+                    ReadKind::Folder if main => U1A_FOLDER_MAIN,
                     ReadKind::Folder => U1A_FOLDER,
                     ReadKind::PermissionDenied => U1A_PERMISSION,
                     ReadKind::Other => U1A_OTHER,
                 };
                 format!("{a}{b}{c} {}", ending.replace("signet", chain))
             }
+            Reason::U2 { port } if main => wrap(format!(
+                "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with -server and \
+                 without a test network option such as -signet (or a line such as signet=1 in \
+                 its bitcoin.conf), or correct the port"
+            )),
             Reason::U2 { port } => wrap(format!(
                 "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with -{chain} and \
                  -server, or correct the port"

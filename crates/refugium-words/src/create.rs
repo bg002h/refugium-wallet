@@ -362,11 +362,11 @@ pub fn path_waits(state: &str) -> String {
     format!("The path for each seat's key shows once your node is synced (Node: {state}).")
 }
 
-/// §8.3 "A key in another wallet's form".
-pub fn slip132_refusal(four: &str) -> String {
+/// §8.3 "A key in another wallet's form": `key` is `xpub` on Bitcoin's main network, else `tpub`.
+pub fn slip132_refusal(four: &str, key: &str) -> String {
     format!(
         "This key is in a wallet-specific form ({four}…). Export it from your signer as a plain \
-         tpub key record, `[fingerprint/path]tpub…`, at this seat's path."
+         {key} key record, `[fingerprint/path]{key}…`, at this seat's path."
     )
 }
 
@@ -758,6 +758,10 @@ pub const W2_HB_06: &str = "The plan changed after it was exported, so the hand-
 
 /// W2-HB-W1 (warning).
 pub const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
+/// W2-HB-W1 on Bitcoin's main network.
+pub const W2_HB_W1_MAIN: &str = "The sitting ran on a computer with a network (the hand-back says so). This wallet is for real money, and a seed made on such a computer can be stolen without a sign. Run a new sitting on the mr-sitting-stick or an offline computer, unless you accept that risk.";
+/// W2-HB-08: a practice run's hand-back on Bitcoin's main network.
+pub const W2_HB_08: &str = "The hand-back comes from a practice run of mr-sitting, and a practice run makes no backups to keep. Refugium Wallet does not make a mainnet wallet from it. Run the sitting itself.";
 
 /// W2-K-01 (hint).
 pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
@@ -881,6 +885,8 @@ pub const REGISTER_REFUSED_RADIO: &str = "Refused";
 
 /// T-CE-23: under a refused seat.
 pub const REGISTER_REFUSED: &str = "The signer refused it. If it says \"missing in descriptor\" or \"wrong pubkey\", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase on a new or empty signer, and not on this one unless its own seed is backed up, check the fingerprint on the Coldcard's main screen, then register again. If it says \"wrong chain\", turn on Danger Zone > Testnet Mode (Testnet4 on signet), then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered.";
+/// T-CE-23 on Bitcoin's main network.
+pub const REGISTER_REFUSED_MAIN: &str = "The signer refused it. If it says \"missing in descriptor\" or \"wrong pubkey\", this signer's seed or passphrase is not the one this seat was made with: load the right seed with its passphrase on a new or empty signer, and not on this one unless its own seed is backed up, check the fingerprint on the Coldcard's main screen, then register again. If it says \"wrong chain\", set Danger Zone > Testnet Mode to Bitcoin, then register again. If it says a wallet with this name already exists, delete that wallet on the signer, then import this file again. Make no deposit until every seat is registered.";
 
 /// T-CE-24: under the rows while a seat is not Registered.
 pub const REGISTER_SEATS_LINE: &str =

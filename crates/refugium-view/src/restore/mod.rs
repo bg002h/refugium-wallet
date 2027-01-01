@@ -557,12 +557,18 @@ pub(crate) fn device_shape(body: &str) -> bool {
 /// it reads. The first of these that holds is the reason.
 pub(crate) fn device_reason(body: &str) -> Option<String> {
     use refugium_words::restore as words;
+    let main = session_network() == mr_codec::api::Network::Main;
     // Another wallet's form, with or without brackets in front.
     let key = body
         .split_once(']')
         .map_or(body, |(_, key)| key.trim_start());
     if let Some(prefix) = crate::create::SLIP132.iter().find(|p| key.starts_with(**p)) {
-        return Some(words::device_key_wallet_form(prefix));
+        return Some(match (main, prefix.to_ascii_lowercase().as_str()) {
+            // A test network's key in a wallet's own form.
+            (true, "upub" | "vpub") => words::DEVICE_KEY_TEST_NETWORK.to_owned(),
+            (true, _) => words::device_key_wallet_form_main(prefix),
+            (false, _) => words::device_key_wallet_form(prefix),
+        });
     }
     if !body.starts_with('[') {
         return Some(words::DEVICE_KEY_BARE.to_owned());
@@ -570,16 +576,17 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
     if body.ends_with(']') && key.is_empty() {
         return Some(words::DEVICE_KEY_MISSING.to_owned());
     }
-    // Every network of a session is a test network (`mr_network`):
-    // `restore_session_networks_are_test`.
-    if key.starts_with("xpub") {
+    if key.starts_with("xpub") && !main {
         return Some(words::DEVICE_KEY_MAIN_NETWORK.to_owned());
+    }
+    if key.starts_with("tpub") && main {
+        return Some(words::DEVICE_KEY_TEST_NETWORK.to_owned());
     }
     // The seat number only goes into the two beginnings cut off here.
     let refused = mr_codec::plates::parse_record(1, body).err()?.to_string();
     // Explain only refused records. Never join fragments or guess a key.
     if let Some((first, rest)) = key.split_once(char::is_whitespace)
-        && first.starts_with("tpub")
+        && first.starts_with(if main { "xpub" } else { "tpub" })
     {
         let rest = rest.trim_start();
         if device_shape(after_seat_label(rest).unwrap_or(rest)) {

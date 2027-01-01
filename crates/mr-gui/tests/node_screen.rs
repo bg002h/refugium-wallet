@@ -329,8 +329,8 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "check 5",
             "Wrong network",
-            "This node is on main, not signet. Start it with -signet, then press Retry.".into(),
-            ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, bci(json!({"chain": "main"}))),
+            "This node is on regtest, not signet. Start it with -signet, then press Retry.".into(),
+            ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, bci(json!({"chain": "regtest"}))),
         ),
         (
             "check 6",

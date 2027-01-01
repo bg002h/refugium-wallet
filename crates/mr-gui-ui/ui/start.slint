@@ -115,7 +115,7 @@ export component StartScreen inherits Rectangle {
                                 color: Theme.text;
                             }
                             Text {
-                                text: "This window uses Bitcoin " + NodeBridge.band + ".";
+                                text: "This window uses Bitcoin " + NodeBridge.network-name + ".";
                                 wrap: word-wrap;
                                 max-width: Theme.start-col-w;
                                 font-family: Theme.body;
@@ -208,13 +208,13 @@ export component StartScreen inherits Rectangle {
                                         clicked => { root.settings(); }
                                     }
                                 }
-                                if NodeBridge.other-network != "": HorizontalLayout {
+                                for name[i] in NodeBridge.other-networks: HorizontalLayout {
                                     alignment: center;
                                     IceButton {
                                         preferred-width: Theme.start-col-w;
-                                        label: "Open " + NodeBridge.other-network + " window";
+                                        label: "Open " + name + " window";
                                         enabled: !root.covered;
-                                        clicked => { NodeBridge.open-other-network(); }
+                                        clicked => { NodeBridge.open-other-network(i); }
                                     }
                                 }
                                 if NodeBridge.launch-error != "": Text {

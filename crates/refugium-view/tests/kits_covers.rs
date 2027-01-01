@@ -72,6 +72,7 @@ fn minted(output: &str) -> Vec<Record> {
     let mut v = vec![
         record(CARD_TEXT, card.join("\n")),
         record(CARD_DIGEST, digest),
+        record(NETWORK, "signet"),
     ];
     v.extend(plates.into_iter().map(|p| record(PLATE, p)));
     v.extend(checks.into_iter().map(|c| record(SEAT_CHECK, c)));

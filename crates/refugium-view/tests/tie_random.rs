@@ -900,10 +900,13 @@ fn compare_kits(x: &Refugium, own: &[Wallet], c: &Counts) {
             each(seat, &p.join(" "), "a kit from the saved notes");
         }
     }
-    use support::kits::{CARD_DIGEST, CARD_TEXT, KIT_NOTES, PLATE, SEAT_CHECK, record, seams};
+    use support::kits::{
+        CARD_DIGEST, CARD_TEXT, KIT_NOTES, NETWORK, PLATE, SEAT_CHECK, record, seams,
+    };
     let mut r = vec![
         record(CARD_TEXT, x.card.join("\n")),
         record(CARD_DIGEST, x.digest.clone()),
+        record(NETWORK, "signet"),
         record(KIT_NOTES, x.print.clone()),
     ];
     r.extend(x.checks.iter().map(|s| record(SEAT_CHECK, s.clone())));

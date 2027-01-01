@@ -199,8 +199,14 @@ impl CookieEnv {
     }
 }
 
-fn chain_cookie(dir: &Path, chain: &str) -> PathBuf {
-    dir.join("Bitcoin").join(chain).join(".cookie")
+/// The cookie of `chain` in the data folder `datadir`: Core keeps the main network's files in the
+/// data folder itself, and every other chain's in a folder of the chain's name.
+fn chain_cookie(datadir: &Path, chain: &str) -> PathBuf {
+    if chain == "main" {
+        datadir.join(".cookie")
+    } else {
+        datadir.join(chain).join(".cookie")
+    }
 }
 
 /// The Cookie file field's default: the first that exists of this OS's paths
@@ -222,12 +228,21 @@ fn default_for_chain(
 ) -> PathBuf {
     let home = env.home.clone().unwrap_or_default();
     match os {
-        Os::Linux => home.join(".bitcoin").join(chain).join(".cookie"),
-        Os::MacOs => chain_cookie(&home.join("Library").join("Application Support"), chain),
+        Os::Linux => chain_cookie(&home.join(".bitcoin"), chain),
+        Os::MacOs => chain_cookie(
+            &home
+                .join("Library")
+                .join("Application Support")
+                .join("Bitcoin"),
+            chain,
+        ),
         Os::Windows => {
             let appdata = env.appdata.clone().unwrap_or_default();
             let local = env.local_appdata.clone().unwrap_or_default();
-            let (a, l) = (chain_cookie(&appdata, chain), chain_cookie(&local, chain));
+            let (a, l) = (
+                chain_cookie(&appdata.join("Bitcoin"), chain),
+                chain_cookie(&local.join("Bitcoin"), chain),
+            );
             if exists(&a) {
                 a
             } else if exists(&l) {
@@ -245,14 +260,26 @@ fn default_for_chain(
 pub(crate) fn system_paths(os: Os, env: &CookieEnv, chain: &str) -> Vec<PathBuf> {
     let home = env.home.clone().unwrap_or_default();
     match os {
-        Os::Linux => vec![home.join(".bitcoin").join(chain).join(".cookie")],
+        Os::Linux => vec![chain_cookie(&home.join(".bitcoin"), chain)],
         Os::MacOs => vec![chain_cookie(
-            &home.join("Library").join("Application Support"),
+            &home
+                .join("Library")
+                .join("Application Support")
+                .join("Bitcoin"),
             chain,
         )],
         Os::Windows => vec![
-            chain_cookie(&env.appdata.clone().unwrap_or_default(), chain),
-            chain_cookie(&env.local_appdata.clone().unwrap_or_default(), chain),
+            chain_cookie(
+                &env.appdata.clone().unwrap_or_default().join("Bitcoin"),
+                chain,
+            ),
+            chain_cookie(
+                &env.local_appdata
+                    .clone()
+                    .unwrap_or_default()
+                    .join("Bitcoin"),
+                chain,
+            ),
         ],
     }
 }

@@ -49,6 +49,22 @@ fn sitting_anchor() -> Option<Tip> {
     })
 }
 
+/// W2-HB-W1 for this window's network.
+pub fn networked_text(network: refugium_node::node::Network) -> String {
+    use refugium_node::node::Kind;
+    match network.kind() {
+        Kind::Main => refugium_words::create::W2_HB_W1_MAIN.to_owned(),
+        Kind::Signet | Kind::Testnet4 | Kind::Regtest => {
+            W2_HB_W1.replace("signet", network.text_name())
+        }
+    }
+}
+
+/// Whether a hand-back must be refused as a practice run's: on Bitcoin's main network only.
+pub fn practice_refused(practice: bool, network: refugium_node::node::Network) -> bool {
+    practice && network.kind() == refugium_node::node::Kind::Main
+}
+
 /// The folder button's label (§W2-6).
 pub const CHOOSE_FOLDER: &str = refugium_words::create::CHOOSE_THE_SITTING_FOLDER;
 /// The Export button's label (§W2-6).
@@ -814,9 +830,7 @@ impl CreateModel {
             }
             let mut notice = vec![W2_HB_05.to_owned()];
             if h.networked {
-                notice.push(
-                    W2_HB_W1.replace("signet", refugium_node::node::Network::session().chain()),
-                );
+                notice.push(networked_text(refugium_node::node::Network::session()));
             }
             let letters = p
                 .keys
@@ -1313,8 +1327,7 @@ impl CreateModel {
     fn keep_handback(&mut self, plan: &plan::Plan, hb: &handback::HandBack, bytes: Vec<u8>) {
         let mut notice = vec![W2_HB_05.to_owned()];
         if hb.networked {
-            notice
-                .push(W2_HB_W1.replace("signet", refugium_node::node::Network::session().chain()));
+            notice.push(networked_text(refugium_node::node::Network::session()));
         }
         let mut read = Vec::new();
         let mut moved = Vec::new();

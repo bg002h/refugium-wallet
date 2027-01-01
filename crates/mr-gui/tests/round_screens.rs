@@ -1203,6 +1203,28 @@ fn node_screen_openers(build: &dyn Fn() -> AppWindow) -> Vec<String> {
 }
 
 #[test]
+fn mainnet_window_has_no_band_and_offers_the_test_networks() {
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    let bridge = app.global::<NodeBridge>();
+    bridge.set_network_name("Mainnet".into());
+    bridge.set_band("".into());
+    bridge.set_other_networks(slint::ModelRc::from(["Signet".into(), "Testnet4".into()]));
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = opened.clone();
+    bridge.on_open_other_network(move |i| seen.borrow_mut().push(i));
+    pump_for(Duration::from_millis(20));
+    assert!(has_label(&app, "This window uses Bitcoin Mainnet."));
+    for button in ["Open Signet window", "Open Testnet4 window"] {
+        by_label(&app, button).invoke_accessible_default_action();
+    }
+    assert_eq!(*opened.borrow(), [0, 1]);
+    by_label(&app, "Connect to your node").invoke_accessible_default_action();
+    pump_for(Duration::from_millis(20));
+    assert!(has_label(&app, "Network: Mainnet"));
+}
+
+#[test]
 fn round_entry_points() {
     // The start screen (PMD-6): the Signet band and four buttons, nothing
     // else to press.
@@ -1216,15 +1238,7 @@ fn round_entry_points() {
     let labels: Vec<String> = interactive(&app).into_iter().map(|n| n.label).collect();
     assert_eq!(
         labels,
-        [
-            "Create a Refugium",
-            "Open a Refugium from its plates",
-            "Open saved work",
-            "Connect to your node",
-            "How Refugium works",
-            "Settings",
-            "Open Testnet4 window"
-        ],
+        common::start_buttons(),
         "the start screen's controls"
     );
     for (button, want) in [

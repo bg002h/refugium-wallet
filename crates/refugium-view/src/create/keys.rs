@@ -116,7 +116,15 @@ fn normalise(seat: usize, raw: &str) -> Checked {
         None => body,
     };
     if let Some(p) = SLIP132.iter().find(|p| key.starts_with(*p)) {
-        return Checked::Refused(texts::slip132_refusal(p));
+        return Checked::Refused(texts::slip132_refusal(
+            p,
+            match refugium_node::node::Network::session().kind() {
+                refugium_node::node::Kind::Main => "xpub",
+                refugium_node::node::Kind::Signet
+                | refugium_node::node::Kind::Testnet4
+                | refugium_node::node::Kind::Regtest => "tpub",
+            },
+        ));
     }
     Checked::Record(format!("@{seat}={body}"))
 }

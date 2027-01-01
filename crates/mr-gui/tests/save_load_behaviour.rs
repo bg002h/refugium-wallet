@@ -356,18 +356,7 @@ fn sl1_open_button() {
         .filter(|n| n.role == AccessibleRole::Button)
         .map(|n| n.label)
         .collect();
-    assert_eq!(
-        buttons,
-        [
-            "Create a Refugium",
-            "Open a Refugium from its plates",
-            "Open saved work",
-            "Connect to your node",
-            "How Refugium works",
-            "Settings",
-            "Open Testnet4 window"
-        ]
-    );
+    assert_eq!(buttons, common::start_buttons());
 }
 
 #[test]
@@ -4911,6 +4900,7 @@ fn s2_red_saved_kits_show_the_all_seats_fallback_only_without_mint_notes() {
     let records = vec![
         record(KIND_CARD_TEXT, OLDER_CARD),
         record(KIND_CARD_DIGEST, OLDER_DIGEST),
+        record(refugium_view::saveload::format::KIND_NETWORK, "signet"),
         record(KIND_NAME, "Older wallet"),
         plate(&format!("@0={OLDER_PLATE0}")),
         plate(&format!("@1={OLDER_PLATE1}")),

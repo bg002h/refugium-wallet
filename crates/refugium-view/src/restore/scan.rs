@@ -185,7 +185,8 @@ impl Kit {
             Ok(_) => {}
             Err(BirthError::OtherChain(other)) => {
                 return Err(refugium_words::restore::that_code_is_for_a_wallet(
-                    self.chain, &other,
+                    refugium_node::node::chain_text(self.chain),
+                    refugium_node::node::chain_text(&other),
                 ));
             }
             Err(BirthError::Unreadable) => {

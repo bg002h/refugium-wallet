@@ -1597,6 +1597,72 @@ fn w2_brought_letter_read() {
     );
 }
 
+/// On mainnet the warning of a networked sitting stands in front of the import banner, which the
+/// pages after the import show.
+#[test]
+fn mainnet_networked_banner() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, bytes, _) = exported(&mut ex);
+    let of = |networked, network: Network| {
+        CreateModel::networked_banner(
+            "Banner.".into(),
+            &handback_for(&bytes, &[], networked),
+            network,
+        )
+    };
+    let main = Network::mainnet();
+    assert_eq!(
+        of(true, main),
+        format!("{} Banner.", refugium_words::create::W2_HB_W1_MAIN)
+    );
+    assert_eq!(of(false, main), "Banner.");
+    assert_eq!(of(true, Network::signet()), "Banner.");
+}
+
+/// A networked sitting's result, read into a mainnet window: the warning is in the banner of the
+/// pages after the import and in the notice of step 5.
+#[test]
+fn mainnet_networked_result_warns_where_it_is_read() {
+    use miniscript::bitcoin::{NetworkKind, bip32::Xpub};
+    assert!(Network::mainnet().bind_session());
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    let node = Node::new(Network::mainnet(), PathBuf::from("/nonexistent/.cookie"));
+    let api = refugium_view::create::RealApi;
+    let out = ex.m.export_plan(&node, &api);
+    assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
+    let tip = Tip {
+        blocks: 968_900,
+        mediantime: 1_790_985_704,
+    };
+    ex.m.approve_offline_sitting(tip).unwrap();
+    let approval = ex.m.retained_offline_approval().unwrap().clone();
+    // The signet fixture's public keys, written as mainnet keys.
+    let text = handback_for(ex.m.exported_plan().unwrap(), &[], true);
+    let mut h = handback::parse(text.as_bytes()).unwrap();
+    h.network = "main".to_owned();
+    for r in h.keys.iter_mut().flat_map(|k| k.records.iter_mut()) {
+        let mut key: Xpub = r.xpub.parse().unwrap();
+        key.network = NetworkKind::Main;
+        r.xpub = key.to_string();
+    }
+    let text = String::from_utf8(handback::write(&h)).unwrap();
+    let result = v2_result(&approval, &text);
+    ex.m.import_offline_result(&result).unwrap_err();
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&result).unwrap();
+    let warning = refugium_words::create::W2_HB_W1_MAIN;
+    let banner = ex.m.import_banner().unwrap();
+    assert!(banner.starts_with(&format!("{warning} ")), "{banner}");
+    assert_eq!(
+        ex.m.handback_notice().last().map(String::as_str),
+        Some(warning)
+    );
+}
+
 #[test]
 fn w2_networked_warns() {
     for networked in [false, true] {
@@ -8133,6 +8199,7 @@ mod kit_paper {
         let mut records = vec![
             record(CARD_TEXT, held.card.join("\n")),
             record(CARD_DIGEST, held.digest),
+            record(NETWORK, "signet"),
             record(KIT_NOTES, ex.m.save_text().unwrap()),
         ];
         records.extend(held.plates.into_iter().map(|s| record(PLATE, s)));

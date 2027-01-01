@@ -299,7 +299,10 @@ impl Sandbox {
     fn launch(&self, x: &Xvfb, hooks: &str, args: &[&str], close_after_ms: u64) -> Child {
         let w = &self.watched;
         let mut cmd = Command::new(EXE);
-        cmd.args(args)
+        // Without it a program that offers mainnet opens on mainnet, and would look for the node
+        // of this computer.
+        cmd.args(["--network", "signet"])
+            .args(args)
             .current_dir(w.join("cwd"))
             .env_clear()
             .env("PATH", &self.bin)

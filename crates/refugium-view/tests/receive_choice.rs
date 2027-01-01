@@ -439,7 +439,8 @@ struct Session {
 impl Session {
     fn new(d: u64, o: u64) -> Self {
         use refugium_view::saveload::format::{
-            KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_PLATE, KIND_SEAT_CHECK, Record,
+            KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_NETWORK, KIND_PLATE,
+            KIND_SEAT_CHECK, Record,
         };
         let rec = |kind, tier, text: &str| Record {
             kind,
@@ -450,6 +451,7 @@ impl Session {
         assert!(m.from_setup(&[
             rec(KIND_CARD_TEXT, 2, CARD),
             rec(KIND_CARD_DIGEST, 2, ""),
+            rec(KIND_NETWORK, 2, "signet"),
             rec(KIND_PLATE, 1, &format!("@0={PLATE0}")),
             rec(KIND_PLATE, 1, &format!("@1={PLATE1}")),
             rec(KIND_SEAT_CHECK, 1, SC0),
