@@ -8199,6 +8199,7 @@ mod kit_paper {
         let mut records = vec![
             record(CARD_TEXT, held.card.join("\n")),
             record(CARD_DIGEST, held.digest),
+            record(NETWORK, "signet"),
             record(KIT_NOTES, ex.m.save_text().unwrap()),
         ];
         records.extend(held.plates.into_iter().map(|s| record(PLATE, s)));

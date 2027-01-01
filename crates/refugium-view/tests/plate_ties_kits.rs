@@ -23,6 +23,7 @@ fn open(m: &Made, keys: &[String]) -> Result<KitsModel, OpenKits> {
     let mut r = vec![
         record(CARD_TEXT, m.card.join("\n")),
         record(CARD_DIGEST, m.digest.clone()),
+        record(NETWORK, "signet"),
     ];
     r.extend(keys.iter().map(|k| record(PLATE, k.clone())));
     r.extend(m.checks.iter().map(|c| record(SEAT_CHECK, c.clone())));
