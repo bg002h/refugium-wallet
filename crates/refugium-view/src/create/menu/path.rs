@@ -712,16 +712,7 @@ impl Path {
     /// A field that is empty or refused counts as absent.
     pub fn summary(&self, title: &dyn Fn(RowId) -> String, now: u64) -> String {
         let names: Vec<String> = self.people.iter().map(|p| title(*p)).collect();
-        let wait = self
-            .wait_value(Field::Wait, now)
-            .map(|v| refugium_words::create::after_each_deposit_4(self.wait_phrase(v)));
-        let nb = self.nb_phrase(now).map(|nb| format!("from {nb}"));
-        let when = match (nb, wait) {
-            (None, None) => "any time".to_owned(),
-            (None, Some(w)) => w,
-            (Some(n), None) => n,
-            (Some(n), Some(w)) => refugium_words::create::and_2(&n, &w),
-        };
+        let when = self.first_when(now);
         let label = self.kind.label();
         if self.kind == PathKind::Decaying {
             let w0 = self.wait_value(Field::Wait, now);
@@ -763,4 +754,19 @@ pub struct Picker {
     pub(crate) chosen: Option<PathKind>,
     /// The offer that opened it (M2 or M3): Cancel removes its refuge.
     pub(crate) offer: Option<super::Offer>,
+}
+
+impl Path {
+    pub(in crate::create) fn first_when(&self, now: u64) -> String {
+        let wait = self
+            .wait_value(Field::Wait, now)
+            .map(|v| refugium_words::create::after_each_deposit_4(self.wait_phrase(v)));
+        let nb = self.nb_phrase(now).map(|nb| format!("from {nb}"));
+        match (nb, wait) {
+            (None, None) => "any time".to_owned(),
+            (None, Some(w)) => w,
+            (Some(n), None) => n,
+            (Some(n), Some(w)) => refugium_words::create::and_2(&n, &w),
+        }
+    }
 }

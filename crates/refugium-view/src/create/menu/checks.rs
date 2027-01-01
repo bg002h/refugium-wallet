@@ -125,7 +125,7 @@ fn tested_wait(p: &Path, now: u64) -> Option<u32> {
     w
 }
 
-/// Warnings A, B, D, E and F of a refuge, in that order, each in path order.
+/// Warnings A, B, D and F of a refuge, in that order, each in path order.
 pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
     let mut v = Vec::new();
     for (j, i) in dominated(r, now) {
@@ -168,9 +168,6 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
     {
         let t = people.title(c);
         v.push(refugium_words::create::is_on_no_spending_path_of(&t));
-    }
-    if let Some(first) = nobody_can_move(r, now) {
-        v.push(refugium_words::create::nobody_can_move_its_coins(first));
     }
     v.extend(needed_always_text(r, people));
     v

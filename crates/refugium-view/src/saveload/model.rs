@@ -2520,6 +2520,10 @@ fn load_item(
             if let Some(cont) = items::continuation(item) {
                 let mut scratch = CreateModel::new();
                 let held = scratch.from_draft(&cont.draft);
+                if held {
+                    scratch.tick_every_need();
+                    scratch.tick_every_lock();
+                }
                 return Some(Loaded::Ask(Box::new(Reopen {
                     id,
                     name: items::setup_display_name(item),

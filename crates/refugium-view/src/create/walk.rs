@@ -1398,7 +1398,9 @@ impl Walk {
     /// The Test receive and spend screen.
     pub fn test_screen(&self) -> TestScreen {
         let title = refugium_words::create::TEST_RECEIVE_AND_SPEND.to_owned();
-        let lifted = (0..self.input.refuges.len()).find(|k| self.limit_lifted(*k));
+        let lifted = (0..self.input.refuges.len())
+            .filter(|k| self.limit_lifted(*k))
+            .min_by_key(|&k| self.input.refuges[k].paths.iter().all(|p| p.locked));
         let Some(k) = lifted else {
             return TestScreen {
                 title,
@@ -1413,8 +1415,13 @@ impl Walk {
                 buttons: strings(&["Connect your node", "Skip"]),
             };
         }
-        let mut text =
-            refugium_words::create::send_a_small_amount_to_s(&self.input.refuges[k].name);
+        let refuge = &self.input.refuges[k];
+        let locked = refuge.paths.iter().all(|p| p.locked);
+        let mut text = if locked {
+            refugium_words::create::LW_24.replace("{refuge}", &refuge.name)
+        } else {
+            refugium_words::create::send_a_small_amount_to_s(&refuge.name)
+        };
         if self.input.network != "main" {
             text.push_str(&refugium_words::create::on_get_test_coins_from_a(
                 &self.input.network,
@@ -1423,7 +1430,11 @@ impl Walk {
         TestScreen {
             title,
             text,
-            buttons: strings(&["Open Receive", "Open Send", "Done", "Skip"]),
+            buttons: if locked {
+                strings(&["Open Receive", "Done", "Skip"])
+            } else {
+                strings(&["Open Receive", "Open Send", "Done", "Skip"])
+            },
         }
     }
 

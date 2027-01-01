@@ -7938,3 +7938,55 @@ fn offline_hot_cold_box_comes_before_the_approval() {
     ex.m.import_offline_result(&packet).unwrap();
     assert_eq!(ex.m.consent_offers(&idle_node())[0].label, two);
 }
+
+#[test]
+fn lw_create_offline_sitting() {
+    use refugium_view::create::{RealApi, menu::path::Field};
+    let mut ex = example();
+    let r = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, r, &[ex.a, ex.b], PathKind::Multisig);
+    let p = ex.m.paths(r)[0];
+    ex.m.set_nb_on(p, true);
+    ex.m.set_field(p, Field::NotBefore, "5000");
+    ex.m.close_editor();
+    ex.m.set_needs_tick(r, true);
+    ex.m.set_locked_tick(r, true);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    ex.m.set_locked_tick(r, false);
+    assert_eq!(
+        ex.m.approve_offline_sitting(tip).unwrap_err(),
+        format!(
+            "Tick on {}'s card that at first nobody can spend from it.",
+            ex.m.refuge_name(r)
+        )
+    );
+    ex.m.set_locked_tick(r, true);
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = v2_result(&a, &h);
+    let mut reopened = CreateModel::new();
+    reopened.set_now(NOW);
+    assert!(reopened.from_draft(&ex.m.to_draft()));
+    assert!(!reopened.locked_ticked(r));
+    assert!(reopened.step_open(4) && reopened.step_open(5));
+    assert_eq!(
+        reopened.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    reopened.confirm_offline_result_check();
+    reopened.import_offline_result(&packet).unwrap();
+    assert!(reopened.minted().is_some());
+}

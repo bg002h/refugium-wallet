@@ -2519,11 +2519,8 @@ pub fn path_date_nearer(phrase: impl std::fmt::Display) -> String {
         "You can choose a nearer one: {phrase}. Then open the wallet once a year and choose Move forward: it moves the coins and sets this date about a year later, with the same keys and backups. Each move costs a network fee. If you stop, the path opens for each coin at that coin's own date. Coins received later can have an earlier date than coins you moved: Receive shows it."
     )
 }
-pub fn nobody_can_move_its_coins(phrase: impl std::fmt::Display) -> String {
-    format!(
-        "Nobody can move the coins of this refuge for years: every spending path has a Not before, and the first opens {phrase}. That holds even if Bitcoin by then needs a new kind of address. To avoid it, add a spending path without Not before, or choose a nearer one."
-    )
-}
+/// Long-date reminder after Warning G.
+pub const LOCKED_FAR: &str = " That holds even if Bitcoin by then needs a new kind of address.";
 /// Warning F: the refuge's two people are both needed, always.
 pub fn every_way_to_spend_needs_both(
     a: impl std::fmt::Display,

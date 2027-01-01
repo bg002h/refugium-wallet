@@ -933,6 +933,9 @@ fn pqp_variants() -> Vec<(&'static str, CreateModel)> {
 #[test]
 fn pqp_w7_the_approval_and_the_answers() {
     for (v, mut m) in pqp_variants() {
+        if v == "wait" {
+            m.set_locked_tick(m.refuges()[0], true);
+        }
         let dir = Dir::new("pqp-w7");
         m.choose_sitting_folder(dir.path().to_path_buf());
         assert!(matches!(
@@ -1018,6 +1021,9 @@ fn pqp_w9_a_second_refuge_leaves_the_owner_heir_route() {
 fn pqp_w10_an_older_mr_sitting_is_refused_before_any_seed() {
     use std::io::Write as _;
     for (v, mut m) in pqp_variants() {
+        if v == "wait" {
+            m.set_locked_tick(m.refuges()[0], true);
+        }
         let dir = Dir::new("pqp-w10");
         m.choose_sitting_folder(dir.path().to_path_buf());
         assert!(matches!(

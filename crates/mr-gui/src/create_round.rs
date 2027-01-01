@@ -1798,6 +1798,12 @@ fn bands(
                         })
                         .collect();
                     let needs = model.needs_tick(r);
+                    let mut warnings = model.refuge_warnings(r);
+                    let locked = model.locked_warning(r);
+                    if locked.is_some() {
+                        warnings.pop();
+                    }
+
                     CrRefuge {
                         catalog_policy: model.refuge_is_preset(r),
                         id: id_i32(r.0),
@@ -1808,7 +1814,14 @@ fn bands(
                         name: model.refuge_name(r).into(),
                         name_refusal: model.refuge_name_refusal(r).unwrap_or_default().into(),
                         paths: ModelRc::new(VecModel::from(paths)),
-                        warnings: strings_of(model.refuge_warnings(r)),
+                        warnings: strings_of(warnings),
+                        locked_label: if locked.is_some() {
+                            refugium_view::create::texts::LW_21.into()
+                        } else {
+                            Default::default()
+                        },
+                        locked_warning: locked.unwrap_or_default().into(),
+                        locked_ticked: model.locked_ticked(r),
                         needs_ticked: needs.as_ref().is_some_and(|t| t.ticked),
                         needs_label: needs.map(|t| t.label).unwrap_or_default().into(),
                         add_path_label: model.add_path_label(r).into(),
@@ -2002,6 +2015,10 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_needs_tick(move |r, on| {
         act(&w, &c, |m| m.set_needs_tick(refuge_id(r), on));
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_locked_tick(move |r, on| {
+        act(&w, &c, |m| m.set_locked_tick(refuge_id(r), on));
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_refuge(move |r| {
