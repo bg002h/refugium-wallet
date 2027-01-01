@@ -1632,7 +1632,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 b.set_read_line(s.read_line.as_str().into());
             }
 
-            let r = model.receive(r, n, now);
+            let receive = model.receive(r, n, now);
+            let device = receive
+                .wallet
+                .and_then(|at| refugium_view::restore::policy::script_notice(r, n, at));
+            let r = receive;
             b.set_recv_refresh_enabled(r.refresh.enabled);
             let refresh_reason = r.refresh.reason;
             b.set_recv_refresh_reason_shown(refresh_reason.as_deref() != Some(&r.lines.join("\n")));
@@ -1652,7 +1656,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
                             .chain(n.unchecked_note.clone())
                     })
                     .collect();
-                v.extend(warns(&card));
+                v.extend(refugium_view::restore::policy::receive_notes(
+                    r.address.is_some(),
+                    warns(&card),
+                    device,
+                ));
                 v
             } else {
                 Vec::new()

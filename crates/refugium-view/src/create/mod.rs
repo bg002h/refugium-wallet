@@ -828,9 +828,7 @@ pub fn letter_table() -> Vec<String> {
         .collect()
 }
 
-/// Whether Create lets a taproot (`-tr`) preset be chosen. Off while Send cannot pay from a
-/// taproot wallet (Brian 2026-12-24, "Grey out taproot presets for now"): the cards are shown,
-/// greyed, with the reason. Turn it on with `rw-gui-taproot-send`, which gives Send that.
+/// Keep taproot presets visible but disabled until section 7 of SPEC_taproot_send is met.
 pub const TAPROOT_PRESETS_OFFERED: bool = false;
 
 /// Why preset `name` cannot be chosen; `None` when it can.

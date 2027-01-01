@@ -24,7 +24,10 @@ pub(crate) mod build;
 pub mod fallback;
 pub(crate) mod rate;
 pub(crate) mod rest;
+pub(crate) mod schedule;
+pub(crate) mod taproot;
 pub mod texts;
+pub(crate) mod timing;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -94,7 +97,7 @@ pub struct FromCard {
 pub struct Signers {
     /// T-RP-01.
     pub heading: &'static str,
-    /// Today's payment, then one choice for each waiting time, smallest first.
+    /// Today's payment, then waiting choices in duration, group and date order.
     pub choices: Vec<SignerChoice>,
 }
 
@@ -277,9 +280,9 @@ pub struct SendModel {
     pay_to: GuardedText,
     amount: GuardedText,
     everything: bool,
-    /// The answer to "Who will sign?": the heir whose money must rest this many blocks, or today's
+    /// The answer to "Who will sign?": the selected wait, group and date choice, or today's
     /// payment. Only the holder changes it, and another From wallet takes it back (heir spec 3.3).
-    rest: Option<u32>,
+    rest: Option<schedule::Choice>,
     fee: GuardedText,
     /// `validateaddress` called Pay to invalid, until Pay to changes.
     pay_to_invalid: bool,
@@ -352,7 +355,7 @@ fn is_wallet_member(label: &str, k: usize, e: u64) -> bool {
 }
 
 /// The descriptors (receive and change chains) of the member labelled `label`.
-fn from_descriptors(all: &[mr_codec::api::WatchDescriptor], label: &str) -> Vec<String> {
+pub(crate) fn from_descriptors(all: &[mr_codec::api::WatchDescriptor], label: &str) -> Vec<String> {
     let (labels, of) = members(all);
     let Some(at) = labels.iter().position(|l| l == label) else {
         return Vec::new();
@@ -386,8 +389,18 @@ fn review_of(built: &build::Built, any_time: &[String], everything: &str) -> Rev
         .filter(|o| !o.change)
         .fold(0u64, |s, o| s.saturating_add(o.sats));
     let fee_warning = (u128::from(built.fee) * 10 > u128::from(paid)).then_some(FEE_WARNING_TEXT);
-    let not_signed = if let Some(w) = built.rest {
+    let not_signed = if let Some(c) = built.choice.filter(|_| built.custom) {
+        built.plan.signing_line(c, built.lock_height, any_time)
+    } else if let Some(w) = built.rest {
         rest::not_signed(&built.waits, &built.groups, w, any_time)
+    } else if built.lock_height > 0 && built.custom {
+        let active = &built.plan.today[..built
+            .plan
+            .today
+            .partition_point(|&n| n <= built.lock_height)];
+        PW_10
+            .replace("{parts}", &any_time.join(" or "))
+            .replace("{locks}", &schedule::list(active))
     } else if built.lock_height > 0 {
         not_signed_at(any_time, built.lock_height)
     } else {
@@ -407,12 +420,15 @@ fn review_of(built: &build::Built, any_time: &[String], everything: &str) -> Rev
     }
     if let Some(block) = &built.relock {
         let change = built.outputs.iter().filter(|o| o.change).map(|o| o.sats);
-        lines.push(heir_change_line(
-            built.lock_height,
-            change.sum(),
-            block,
-            everything,
-        ));
+        let sum = change.sum();
+        lines.push(if built.custom {
+            PW_12
+                .replace("{change}", &crate::balance::sbtc(sum))
+                .replace("{lock}", block)
+                .replace("{everything}", everything)
+        } else {
+            heir_change_line(built.lock_height, sum, block, everything)
+        });
     }
     match built.rest {
         Some(w) => {
@@ -423,10 +439,40 @@ fn review_of(built: &build::Built, any_time: &[String], everything: &str) -> Rev
                 .map(|o| o.sats)
                 .collect();
             if !change.is_empty() {
-                lines.push(rest::change_line(&built.waits, w, change.iter().sum()));
+                let sum = change.iter().sum();
+                if built.choice.is_some_and(|a| a.together) {
+                    lines.push(
+                        PW_11
+                            .replace("{wait}", &timing::wait_text(w))
+                            .replace("{change}", &crate::balance::sbtc(sum)),
+                    );
+                } else if built.custom {
+                    let mut waits: Vec<_> = built
+                        .plan
+                        .answers
+                        .iter()
+                        .filter(|(a, ds)| {
+                            !a.together
+                                && a.sequence <= w
+                                && (a.sequence ^ w) & timing::TIME_FLAG == 0
+                                && (!a.dated || ds.iter().any(|&n| n <= built.lock_height))
+                        })
+                        .map(|(a, _)| a.sequence)
+                        .collect();
+                    waits.dedup();
+                    lines.push(rest::change_line(&waits, w, sum));
+                } else {
+                    lines.push(rest::change_line(&built.waits, w, sum));
+                }
             }
         }
-        None if !built.waits.is_empty() => lines.push(RESTING_HEIR_CANNOT_SIGN.to_owned()),
+        None if !built.plan.answers.is_empty() || built.plan.hidden || !built.groups.is_empty() => {
+            let mut message = RESTING_HEIR_CANNOT_SIGN.to_owned();
+            if built.plan.hidden {
+                message.push_str(NO_SUCH_LINE);
+            }
+            lines.push(message);
+        }
         None => {}
     }
     lines.push(not_signed.clone());
@@ -461,9 +507,7 @@ impl SendModel {
 
     /// From's members, from Balance's latest read: each member with at
     /// least one output of 1 or more confirmations, selectable when its
-    /// receive descriptor begins `wsh(` and its label has a part that ends
-    /// ` any time`; otherwise greyed with the taproot text (a `tr(`
-    /// descriptor, PMD-7g: first) or the any-time text.
+    /// receive descriptor begins `wsh(` or `tr(` and the label has an any-time path.
     fn listed(&self, balance: &BalanceModel, restore: &RestoreModel, node: &Node) -> Vec<FromItem> {
         let (Some(counted), Some(kept)) =
             (balance.latest_counted(restore, node), restore.kept(node))
@@ -482,21 +526,22 @@ impl SendModel {
                 .find(|w| of.get(&w.descriptor) == Some(&i))
                 .map_or("", |w| w.descriptor.as_str());
             let any_time = !any_time_parts(&row.label).is_empty();
-            let (selectable, reason) = if receive.starts_with("tr(") {
-                (false, Some(TAPROOT_TEXT))
-            } else if !any_time {
+            let (selectable, reason) = if !any_time {
                 (false, Some(NO_ANYTIME_TEXT))
             } else {
                 // A descriptor that begins neither `wsh(` nor `tr(` fails
                 // From's first test with no text of its own (mr makes none).
-                (receive.starts_with("wsh("), None)
+                (
+                    receive.starts_with("wsh(") || receive.starts_with("tr("),
+                    None,
+                )
             };
             let (title, spoken) = title_of(&counted.refuges, &row.label).unwrap_or_default();
             out.push(FromItem {
                 label: row.label.clone(),
                 title,
                 spoken,
-                plain: crate::balance::plain::plain_conditions(&row.label, counted.roles_known),
+                plain: crate::balance::plain::conditions(&row.label, counted.roles_known, true),
                 confirmed: row.confirmed,
                 selectable,
                 reason,
@@ -514,7 +559,7 @@ impl SendModel {
             .find(|(_, f)| f.label == label && f.selectable)
     }
 
-    /// The waiting times of the chosen From member for one key alone, and what each has at
+    /// The waiting times of the chosen From member for solo and joint paths, and what each has at
     /// Balance's latest read; today's payment is the first answer. `None` with no such time.
     fn signers(
         &self,
@@ -522,11 +567,11 @@ impl SendModel {
         balance: &BalanceModel,
         restore: &RestoreModel,
         node: &Node,
-    ) -> Option<(Signers, Vec<(u32, rest::Rested)>)> {
+    ) -> Option<(Signers, Vec<(schedule::Choice, rest::Rested)>)> {
         let (counted, kept) = (balance.latest_counted(restore, node)?, restore.kept(node)?);
         let from = from_descriptors(&kept.descriptors, &item.label);
-        let waits = rest::rest_waits(&from);
-        if waits.is_empty() {
+        let plan = schedule::of(&from);
+        if plan.answers.is_empty() {
             return None;
         }
         let at = counted.members.iter().position(|m| m.label == item.label)?;
@@ -538,7 +583,13 @@ impl SendModel {
             .map(|c| (c.sats, c.confirmations))
             .collect();
         let parts = any_time_words(&item.label, counted.roles_known).join(" or ");
-        let first = match build::reached_height(&from, counted.blocks) {
+        let height = counted.blocks;
+        let median = counted.epochs.mediantime;
+        let locks = schedule::reached(&plan.today, height, median);
+        let first = match locks.last().copied().unwrap_or(0) {
+            h if h > 0 && build::reached_height(&from, height) != h => PW_01
+                .replace("{parts}", &parts)
+                .replace("{locks}", &schedule::list(locks)),
             0 => those_who_can_spend_at_any_time(parts),
             h => those_who_can_spend_or_the_heir(
                 parts,
@@ -552,10 +603,28 @@ impl SendModel {
             lines: Vec::new(),
         }];
         let mut rests = Vec::new();
-        for w in waits {
-            let r = rest::Rested::of(&coins, w, counted.blocks, counted.epochs.mediantime);
+        for (w, dates) in plan.answers {
+            let mut r = if let Some(line) = schedule::date_off(&dates, w.sequence, height, median) {
+                rest::Rested::off(line)
+            } else if w.sequence & timing::TIME_FLAG != 0 {
+                rest::Rested::by_time(&coins, w.sequence, height, median, &counted.parent_times)
+            } else {
+                rest::Rested::of(&coins, w.sequence, height, median)
+            };
+            let active = schedule::reached(&dates, height, median);
+            if !active.is_empty()
+                && active.len() < dates.len()
+                && r.none.as_deref() != Some(MISSING_TIMES)
+            {
+                r.lines.insert(
+                    0,
+                    PW_06
+                        .replacen("{locks}", &schedule::list(active), 1)
+                        .replace("{locks}", &schedule::list(&dates[active.len()..])),
+                );
+            }
             choices.push(SignerChoice {
-                label: an_heir_whose_money_must_rest(crate::dashboard::format::wait_text(w)),
+                label: w.label(),
                 chosen: self.rest == Some(w),
                 off: r.none.clone(),
                 lines: r.lines.clone(),
@@ -584,7 +653,7 @@ impl SendModel {
     }
 
     /// T-RP-14: a Balance read that ended after its Build counts fewer confirmations than the rest
-    /// choice for a coin the PSBT spends, or a tip below the reached height the PSBT is signed at.
+    /// choice for a coin the PSBT spends, or a tip before its absolute lock.
     /// `read` is the count the Build started at.
     fn undone(
         &self,
@@ -598,29 +667,49 @@ impl SendModel {
             return None;
         }
         let counted = balance.latest_counted(restore, node)?;
-        let height = u64::from(built.lock_height);
-        if height > counted.blocks {
-            return Some(refugium_words::send::bitcoin_core_undid_the_reached_block(
-                crate::dashboard::format::block(i64::from(built.lock_height)),
-                rest::when_at(height, counted.blocks, counted.epochs.mediantime),
-            ));
+        let tip = counted.blocks;
+        let median = counted.epochs.mediantime;
+        if let Some(wait) = built.rest {
+            let mut last = None;
+            for (at, c) in counted
+                .coin_outpoints
+                .iter()
+                .flatten()
+                .zip(counted.coins.iter().flatten())
+            {
+                if !at.as_ref().is_some_and(|at| built.spent.contains(at)) {
+                    continue;
+                }
+                if wait & timing::TIME_FLAG != 0 {
+                    let Some(open) =
+                        timing::opens_at(&counted.parent_times, tip, c.confirmations, wait)
+                    else {
+                        return Some(MISSING_TIMES.to_owned());
+                    };
+                    if open > median {
+                        last = last.max(Some(open));
+                    }
+                } else if !rest::rested(c.confirmations, wait) {
+                    last = last.max(Some(rest::opening(tip, c.confirmations, wait)));
+                }
+            }
+            if let Some(open) = last {
+                return Some(bitcoin_core_undid_blocks(
+                    if wait & timing::TIME_FLAG != 0 {
+                        timing::calendar(open)
+                    } else {
+                        rest::when_at(open, tip, median)
+                    },
+                ));
+            }
         }
-        let wait = built.rest?;
-        let coins = counted.coins.iter().flatten();
-        let last = counted
-            .coin_outpoints
-            .iter()
-            .flatten()
-            .zip(coins)
-            .filter(|(at, _)| at.as_ref().is_some_and(|at| built.spent.contains(at)))
-            .filter(|(_, c)| !rest::rested(c.confirmations, wait))
-            .map(|(_, c)| rest::opening(counted.blocks, c.confirmations, wait))
-            .max()?;
-        Some(bitcoin_core_undid_blocks(rest::when_at(
-            last,
-            counted.blocks,
-            counted.epochs.mediantime,
-        )))
+        let lock = built.lock_height;
+        (!timing::reached(lock, tip, median)).then(|| {
+            bitcoin_core_undid_the_reached_block(
+                timing::lock_label(lock),
+                timing::when(lock, tip, median),
+            )
+        })
     }
 
     fn amount_value(&self, sum: Option<u64>) -> Option<u64> {
@@ -885,7 +974,9 @@ impl SendModel {
                         above: self.undone(built, *read, balance, restore, node),
                         ..review_of(built, &r.any_time, v.everything_label)
                     });
-                    v.save_label = Some(SAVE_LABEL);
+                    if v.review.as_ref().and_then(|r| r.above.as_deref()) != Some(MISSING_TIMES) {
+                        v.save_label = Some(SAVE_LABEL);
+                    }
                     if let Some(p) = saved {
                         v.saved = vec![
                             saved_to(&p.display().to_string()),
@@ -1012,7 +1103,7 @@ impl SendModel {
             .collect();
         Some(FromCard {
             line: from_line(&crate::balance::wallet_name(refuge, e), row.confirmed),
-            plain: crate::balance::plain::plain_conditions(&row.label, counted.roles_known),
+            plain: crate::balance::plain::conditions(&row.label, counted.roles_known, true),
             label: row.label.clone(),
             note: FROM_NOTE,
             stays,
@@ -1170,6 +1261,18 @@ impl SendModel {
         if from.is_empty() {
             return Err(gate);
         }
+        let plan = schedule::of(&from);
+        let parent_times = if self
+            .rest
+            .is_some_and(|w| w.sequence & timing::TIME_FLAG != 0)
+        {
+            balance
+                .latest_counted(restore, node)
+                .map(|c| c.parent_times.clone())
+                .unwrap_or_default()
+        } else {
+            timing::Times::new()
+        };
         let (waits, groups) = (rest::rest_waits(&from), rest::group_waits(&from));
         // Change goes to wallet (k, c) of the From member's own refuge k (SP-10): its shape is the
         // label's last part, `shape k (id ...)`, its epoch e the label's `member (e, s)`.
@@ -1211,7 +1314,10 @@ impl SendModel {
             pay_to,
             amount,
             fee,
-            rest: self.rest,
+            choice: self.rest,
+            plan,
+            parent_times,
+            rest: self.rest.map(|w| w.sequence),
             waits,
             groups,
             stamp,
@@ -1332,6 +1438,7 @@ impl SendModel {
                 }
                 Shows::Text(lines)
             }
+            (build::Outcome::NoWeight(msg), None) => Shows::Text(vec![texts::no_weight(&msg)]),
             (build::Outcome::Mismatch, None) => {
                 Shows::Text(vec![crate::variants::PSBT_CHECK_FAILED.to_owned()])
             }
@@ -1395,7 +1502,9 @@ impl SendModel {
         }
         match &self.shown_result(restore, node)?.shows {
             Shows::Built { built, read, .. }
-                if !self.coins_gone(built, *read, balance, restore, node) =>
+                if !self.coins_gone(built, *read, balance, restore, node)
+                    && self.undone(built, *read, balance, restore, node).as_deref()
+                        != Some(MISSING_TIMES) =>
             {
                 Some(&built.psbt)
             }
@@ -1410,7 +1519,16 @@ impl SendModel {
             Some(Shows::Built { built, .. }) => built.rest,
             _ => None,
         };
-        home.join(rest.map_or_else(|| SAVE_DEFAULT_NAME.to_owned(), unsigned_rested_blocks_psbt))
+        home.join(rest.map_or_else(
+            || SAVE_DEFAULT_NAME.to_owned(),
+            |w| {
+                if w & timing::TIME_FLAG == 0 {
+                    unsigned_rested_blocks_psbt(w)
+                } else {
+                    format!("unsigned-rested-{}-days.psbt", timing::days(w & 0xffff))
+                }
+            },
+        ))
     }
 
     /// "Save" in the save dialog (and, with `replace`, the replace

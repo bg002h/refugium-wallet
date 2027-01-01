@@ -7,6 +7,7 @@
 use std::str::FromStr;
 
 use miniscript::plan::Assets;
+use miniscript::policy::Liftable;
 use miniscript::{DefiniteDescriptorKey, Descriptor, DescriptorPublicKey};
 
 use super::texts::FeeRateShown;
@@ -21,7 +22,7 @@ fn varint(n: usize) -> u64 {
 }
 
 /// The witness weight one input adds, signed by its cheapest path that can sign at `lock_height`
-/// and at age `rest` in blocks (0 and `None`: an any-time path): the plan's stack
+/// and at BIP68 age `rest` (blocks or 512-second units) (0 and `None`: an any-time path): the plan's stack
 /// (72-byte signatures, the stack's item count included) plus the witness script's length prefix
 /// and bytes. This counts only native WSH. Other forms can have a scriptSig
 /// or a different witness layout. Return `None` for a non-WSH descriptor.
@@ -45,11 +46,12 @@ fn input_weight_of(
         .collect();
     let mut assets = Assets::new().add(keys);
     if lock_height > 0 {
-        assets =
-            assets.after(miniscript::bitcoin::absolute::LockTime::from_height(lock_height).ok()?);
+        assets = assets.after(miniscript::bitcoin::absolute::LockTime::from_consensus(
+            lock_height,
+        ));
     }
     if let Some(w) = rest {
-        let age = miniscript::bitcoin::relative::LockTime::from_height(u16::try_from(w).ok()?);
+        let age = miniscript::bitcoin::relative::LockTime::from_consensus(w).ok()?;
         assets = assets.older(age);
     }
     let plan = d.into_plan(&assets).ok()?;
@@ -107,12 +109,43 @@ pub(crate) fn shown(
     })
 }
 
+/// Sweep previews assume today's paths. The key path uses a single
+/// 65-byte signature, its length and the stack count. A script path also
+/// includes the tapscript and the entire control block, each length-prefixed.
+/// A key-only estimate is a floor, never permission to spend by that key.
+fn taproot_estimate(tr: &miniscript::descriptor::Tr<DefiniteDescriptorKey>) -> Option<u64> {
+    let mut largest = 231;
+    for leaf in tr.leaves() {
+        let script = leaf.miniscript();
+        if !super::taproot::open(&script.lift().ok()?, 0, 0) {
+            continue;
+        }
+        let bytes = script.script_size();
+        let proof = 33 + 32 * usize::from(leaf.depth());
+        let items = script
+            .max_satisfaction_witness_elements()
+            .ok()?
+            .checked_add(1)?;
+        let satisfaction = u64::try_from(script.max_satisfaction_size().ok()?).ok()?;
+        let weight = 164
+            + varint(items)
+            + satisfaction
+            + varint(bytes)
+            + u64::try_from(bytes).ok()?
+            + varint(proof)
+            + u64::try_from(proof).ok()?;
+        largest = largest.max(weight);
+    }
+    Some(largest)
+}
+
 /// The estimated virtual size of a sweep of `inputs` outputs of the wallet `desc` (ranged or not,
 /// derived at index 0) into one output of the same script kind, each input sized at its
 /// largest satisfaction, as Core funds it (it must also have a path that spends at any time):
 /// version, locktime, the two counts, the output, the marker and flag, and per input 41
 /// non-witness bytes plus its witness, the witness's item count included. Step 1's fee estimate; `None` when `desc` does not parse
-/// or no path spends at any time.
+/// or a WSH wallet has no immediate path. For Taproot, an empty set of open leaves
+/// uses the key-path floor. Actual funding still requires an open path from mr.
 pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
     let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
     let d = if d.has_wildcard() {
@@ -122,12 +155,15 @@ pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
     };
     let spk = u64::try_from(d.script_pubkey().len()).ok()?;
     let n = u64::try_from(inputs).ok().filter(|n| *n > 0)?;
-    input_weight_of(d.clone(), 0, None)?;
-    let per = d
-        .max_weight_to_satisfy()
-        .ok()?
-        .to_wu()
-        .checked_add(41 * 4 + 1)?;
+    let per = if let Descriptor::Tr(tr) = &d {
+        taproot_estimate(tr)?
+    } else {
+        input_weight_of(d.clone(), 0, None)?;
+        d.max_weight_to_satisfy()
+            .ok()?
+            .to_wu()
+            .checked_add(41 * 4 + 1)?
+    };
     let fixed = (4 + 4 + varint(inputs) + 1 + 8 + varint(usize::try_from(spk).ok()?) + spk)
         .checked_mul(4)?
         .checked_add(2)?;
@@ -299,6 +335,88 @@ mod tests {
             let real = tx.vsize() as u64;
             let est = estimate_vsize(n, &c).unwrap();
             assert!(est >= real, "n={n}: estimate {est} < serialized {real}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod taproot_tests {
+    use super::*;
+
+    // Core listunspent descriptors, regtest, public test vectors from SPEC_taproot_send §5.
+    // File order: p1, p2, p3, ik, ma, so, od, tw, ko. Fixed sweep overhead is 214 WU
+    // (version, counts, one 43-byte output, locktime, marker and flag).
+    const COINS: &str = include_str!("../../tests/support/taproot-coins.txt");
+
+    #[test]
+    fn ts_estimate_not_below_mrs() {
+        let rows: Vec<_> = COINS.lines().collect();
+        let expected = [
+            (332, 332),
+            (538, 473),
+            (677, 612),
+            (231, 231),
+            (469, 469),
+            (437, 437),
+            (342, 341),
+            (364, 364),
+            (231, 231),
+        ];
+        assert_eq!(rows.len(), expected.len());
+        for (desc, (wu, mr)) in rows.iter().zip(expected) {
+            // Four inputs make an error of even one WU per input observable.
+            for n in [1, 4] {
+                let want = (214_u64 + n as u64 * wu).div_ceil(4);
+                let got = estimate_vsize(n, desc);
+                assert_eq!(got, Some(want), "{desc}");
+                assert!(want >= (214_u64 + n as u64 * mr).div_ceil(4));
+            }
+        }
+    }
+    #[test]
+    fn ts_open_leaves() {
+        let count = |s: &str, h, w| {
+            let Descriptor::Tr(tr) = Descriptor::<DefiniteDescriptorKey>::from_str(s).unwrap()
+            else {
+                panic!("expected tr")
+            };
+            tr.leaves()
+                .filter(|leaf| {
+                    super::super::taproot::open(&leaf.miniscript().lift().unwrap(), h, w)
+                })
+                .count()
+        };
+        let cases = [
+            [1, 2, 1],
+            [1, 2, 1],
+            [1, 2, 2],
+            [0, 1, 0],
+            [1, 2, 1],
+            [1, 1, 1],
+            [1, 1, 1],
+            [2, 3, 2],
+            [0, 0, 0],
+        ];
+        for (s, [today, date, rest]) in COINS.lines().zip(cases) {
+            for (h, w, n) in [
+                (0, 0, today),
+                (299, 0, today),
+                (300, 0, date),
+                (0, 19, today),
+                (0, 20, rest),
+            ] {
+                assert_eq!(count(s, h, w), n, "{s}, height {h}, wait {w}");
+            }
+        }
+        let first = COINS.lines().next().unwrap().split('#').next().unwrap();
+        for condition in [
+            "after(1700000000)".to_owned(),
+            "older(4194305)".to_owned(),
+            format!("sha256({})", "01".repeat(32)),
+        ] {
+            let s = first.replace("after(300)", &condition);
+            assert_ne!(s, first);
+            assert_eq!(count(&s, u32::MAX, u32::MAX), 1);
         }
     }
 }

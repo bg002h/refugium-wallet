@@ -8,9 +8,9 @@ use std::str::FromStr;
 use miniscript::policy::{Liftable, Semantic};
 use miniscript::{Descriptor, DescriptorPublicKey, ForEachKey, RelLockTime};
 
-use super::texts;
+use super::{texts, timing};
 use crate::balance::sbtc;
-use crate::dashboard::format::{Dating, Tip, wait_text, when};
+use crate::dashboard::format::{Dating, Tip, when};
 
 type Policy = Semantic<DescriptorPublicKey>;
 
@@ -53,7 +53,7 @@ fn waits(p: &Policy) -> Vec<u32> {
 
 /// The rest paths of one descriptor (spec 3.1, conditions 1 to 4).
 fn waits_of(desc: &str) -> Option<Vec<u32>> {
-    if !desc.starts_with("wsh(") {
+    if !desc.starts_with("wsh(") && !desc.starts_with("tr(") {
         return None;
     }
     let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
@@ -227,7 +227,7 @@ impl Rested {
         } else {
             None
         };
-        let mut lines = vec![
+        let lines = vec![
             none.clone()
                 .unwrap_or_else(|| texts::rested_long_enough(old.len(), coins.len(), sbtc(sum))),
         ];
@@ -238,6 +238,59 @@ impl Rested {
             *at = (at.0 + 1, add(at.1, c));
         }
         let when = |h: u64| when_at(h, tip, mediantime);
+        Self::summarize(ahead, when, lines, sum, none)
+    }
+    pub(crate) fn off(line: String) -> Self {
+        Self {
+            sum: 0,
+            none: Some(line.clone()),
+            lines: vec![line],
+        }
+    }
+    pub(crate) fn by_time(
+        coins: &[Coin],
+        wait: u32,
+        tip: u64,
+        median: u64,
+        times: &timing::Times,
+    ) -> Self {
+        let mut ahead = BTreeMap::<u64, (usize, u64)>::new();
+        let mut sum = 0u64;
+        let mut count = 0;
+        for &(sats, conf) in coins {
+            let Some(time) = timing::opens_at(times, tip, conf, wait) else {
+                return Self::off(texts::MISSING_TIMES.to_owned());
+            };
+            if time <= median {
+                sum = sum.saturating_add(sats);
+                count += 1;
+            } else {
+                let entry = ahead.entry(timing::midnight(time)).or_default();
+                entry.0 += 1;
+                entry.1 = entry.1.saturating_add(sats);
+            }
+        }
+        let none = if count == 0 {
+            ahead
+                .keys()
+                .next()
+                .map(|t| texts::no_sum_has_rested(timing::calendar(*t)))
+        } else {
+            None
+        };
+        let lines = vec![
+            none.clone()
+                .unwrap_or_else(|| texts::rested_long_enough(count, coins.len(), sbtc(sum))),
+        ];
+        Self::summarize(ahead, timing::calendar, lines, sum, none)
+    }
+    fn summarize(
+        ahead: BTreeMap<u64, (usize, u64)>,
+        when: impl Fn(u64) -> String,
+        mut lines: Vec<String>,
+        sum: u64,
+        none: Option<String>,
+    ) -> Self {
         let named = if ahead.len() == NAMED + 1 {
             NAMED + 1
         } else {
@@ -271,7 +324,7 @@ fn signing(waits: &[u32], wait: u32) -> impl Iterator<Item = String> + '_ {
         .iter()
         .copied()
         .filter(move |w| *w <= wait)
-        .map(wait_text)
+        .map(timing::wait_text)
 }
 
 /// T-RP-10 of the heirs' `waits` and the `groups` of [`group_waits`], `parts` as in
@@ -334,6 +387,163 @@ mod tests {
         ))
     }
 
+    fn schedule(body: &str) -> super::super::schedule::Schedule {
+        let desc = d(&format!("wsh(or_d(thresh(2,pk(@0),s:pk(@1)),{body}))"));
+        desc.parse::<miniscript::Descriptor<miniscript::DescriptorPublicKey>>()
+            .unwrap();
+        super::super::schedule::of(&[desc])
+    }
+    fn labels(body: &str) -> Vec<String> {
+        schedule(body)
+            .answers
+            .iter()
+            .map(|(c, _)| c.label())
+            .collect()
+    }
+    #[test]
+    fn pw_answers_alone() {
+        assert_eq!(
+            labels("and_v(v:pkh(@2),older(4254304))"),
+            ["An heir whose money must rest about 356 days, alone"]
+        );
+    }
+    #[test]
+    fn pw_answers_alone_and_date() {
+        let a = "and_v(v:pkh(@2),and_v(v:older(52560),after(1260000)))";
+        assert_eq!(
+            labels(a),
+            [
+                "An heir whose money must rest 52,560 blocks (328 to 402 days) and whose date must have come, alone"
+            ]
+        );
+        assert_eq!(schedule(a).answers[0].1, [1260000]);
+        assert!(schedule(a).today.is_empty());
+    }
+    #[test]
+    fn pw_answers_together() {
+        assert_eq!(
+            labels("and_v(v:and_v(v:pkh(@2),pkh(@3)),older(52560))"),
+            ["Several together, once the money has rested 52,560 blocks (328 to 402 days)"]
+        );
+    }
+    #[test]
+    fn pw_answers_together_and_date() {
+        assert_eq!(
+            labels("and_v(v:and_v(v:pkh(@2),pkh(@3)),and_v(v:older(52560),after(1260000)))"),
+            [
+                "Several together, once the money has rested 52,560 blocks (328 to 402 days) and their date has come"
+            ]
+        );
+    }
+    #[test]
+    fn pw_answers_fewer_keys() {
+        let a = d("wsh(thresh(3,pk(@0),s:pk(@1),s:pk(@2),sln:older(52560)))");
+        let s = super::super::schedule::of(&[a]);
+        assert_eq!(s.answers.len(), 1);
+        assert!(s.answers[0].0.together);
+    }
+    #[test]
+    fn pw_answers_in_order() {
+        assert_eq!(
+            labels(
+                "or_i(and_v(v:pkh(@2),older(52560)),or_i(and_v(v:pkh(@3),older(4254304)),and_v(v:and_v(v:pkh(@4),pkh(@5)),older(52560))))"
+            ),
+            [
+                "An heir whose money must rest about 356 days, alone",
+                "An heir whose money must rest 52,560 blocks (328 to 402 days), alone",
+                "Several together, once the money has rested 52,560 blocks (328 to 402 days)"
+            ]
+        );
+    }
+    /// Every waiting path without an answer of its own is said (T-RP-12's last sentence), also
+    /// where another path of the same wait has one, and in a taproot wallet.
+    #[test]
+    fn pw_a_wait_without_an_answer_is_said() {
+        let of = |t: &str| super::super::schedule::of(&[d(t)]);
+        let dated = "or_i(and_v(v:pkh(@2),and_v(v:older(9),after(150))),and_v(v:pkh(@3),after(2000000000)))";
+        for (t, answers, hidden) in [
+            (
+                format!("wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older(9)),{dated})))"),
+                1,
+                true,
+            ),
+            (format!("wsh(or_d(pk(@0),{dated}))"), 0, true),
+            (
+                "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older(9)),or_i(and_v(v:pkh(@2),after(150)),and_v(v:pkh(@3),after(2000000000))))))".to_owned(),
+                1,
+                false,
+            ),
+            (
+                "wsh(or_d(pk(@0),and_v(v:pkh(@1),older(9))))".to_owned(),
+                1,
+                false,
+            ),
+            // Blocks and days are two clocks: @1's 9 blocks do not stand for the pair's days.
+            (
+                "wsh(or_d(pk(@0),and_v(v:pkh(@1),or_i(older(9),and_v(v:pkh(@2),older(4254304))))))".to_owned(),
+                2,
+                false,
+            ),
+            ("tr(@0,and_v(v:pk(@1),older(9)))".to_owned(), 1, false),
+            (
+                "tr(@0,and_v(v:multi_a(2,@1,@2),older(9)))".to_owned(),
+                0,
+                true,
+            ),
+            ("tr(@0,and_v(v:pk(@1),older(4254304)))".to_owned(), 0, true),
+            ("tr(@0,and_v(v:pk(@1),after(150)))".to_owned(), 0, false),
+        ] {
+            let s = of(&t);
+            assert_eq!((s.answers.len(), s.hidden), (answers, hidden), "{t}");
+        }
+    }
+    #[test]
+    fn pw_no_answer() {
+        let s = schedule("or_i(and_v(v:pkh(@2),older(4254210)),and_v(v:pkh(@3),older(4254211)))");
+        assert!(s.answers.is_empty() && s.hidden);
+        assert!(
+            super::super::schedule::of(&[d("wsh(and_v(v:pk(@0),older(9)))")])
+                .answers
+                .is_empty()
+        );
+        assert!(
+            super::super::schedule::of(&[d("tr(@0,and_v(v:pk(@1),older(4254304)))")])
+                .answers
+                .is_empty()
+        );
+    }
+    #[test]
+    fn pw_today_two_dates() {
+        let s = schedule("or_i(and_v(v:pkh(@2),after(1260000)),and_v(v:pkh(@3),after(1300000)))");
+        assert_eq!(s.today, [1260000, 1300000]);
+    }
+    #[test]
+    fn pw_wait_beside_two_kinds_of_date() {
+        for w in [52560, 4254304] {
+            let s = schedule(&format!(
+                "or_i(and_v(v:pkh(@2),older({w})),or_i(and_v(v:pkh(@3),after(1260000)),and_v(v:pkh(@4),after(2000000000))))"
+            ));
+            assert_eq!(s.answers.len(), 1);
+            assert_eq!(s.answers[0].0.sequence, w);
+            assert!(s.today.is_empty());
+        }
+    }
+
+    #[test]
+    fn ts_rest_answers() {
+        let p3 = include_str!("../../tests/support/taproot-coins.txt")
+            .lines()
+            .nth(2)
+            .unwrap();
+        let tr = waits(p3);
+        let wsh = waits(&estate(20, 300));
+        assert_eq!(tr, [20]);
+        assert_eq!(tr, wsh);
+        assert_eq!(
+            super::not_signed(&tr, &[], 20, &["3-of-5".into()]),
+            super::not_signed(&wsh, &[], 20, &["3-of-5".into()])
+        );
+    }
     #[test]
     fn rp_rest_paths() {
         // The tests' Estate in two epochs (the date moves, the wait does not), and the real one.
@@ -365,7 +575,7 @@ mod tests {
         // Taproot.
         let x = |i: usize| K[i][2..].to_owned();
         let tr = format!("tr({},and_v(v:pk({}),older(9)))", x(0), x(1));
-        assert!(waits(&tr).is_empty());
+        assert_eq!(waits(&tr), vec![9]);
         // Two heirs with two waits; one heir with both: the first is hers.
         let two = |second: &str| {
             solo(&format!(
@@ -412,8 +622,8 @@ mod tests {
             super::not_signed(&[20], &[9, 21], 20, &owner),
             format!(
                 "Not signed. This PSBT can be signed by an heir whose money must rest {}, alone, or by several together, after the money has rested {}, or by a path that spends at any time: Owner. Refugium Wallet cannot sign or broadcast in this version.",
-                super::wait_text(20),
-                super::wait_text(9)
+                super::timing::wait_text(20),
+                super::timing::wait_text(9)
             )
         );
         // The set must be the same in every descriptor of the wallet, and each must be readable.
@@ -422,5 +632,38 @@ mod tests {
         assert!(rest_waits(&[w(9), w(20)]).is_empty());
         assert!(rest_waits(&[w(9), "unreadable".to_owned()]).is_empty());
         assert!(rest_waits(&[]).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod day_tests {
+    use super::*;
+    fn at(when: u64, coins: &[Coin]) -> Rested {
+        let times = [
+            (8, Some(("a".into(), 1800000000))),
+            (9, Some(("b".into(), 1800000600))),
+        ]
+        .into();
+        Rested::by_time(coins, 4254304, 10, when, &times)
+    }
+    #[test]
+    fn pw_day_wait_has_rested() {
+        let before = at(1830719999, &[(100, 2)]);
+        assert_eq!(
+            before.none.as_deref(),
+            Some(
+                "No sum has rested long enough yet. The first one can be paid from 6 January 2028."
+            )
+        );
+        let now = at(1830720000, &[(100, 2)]);
+        assert_eq!(now.sum, 100);
+        assert!(now.lines[0].starts_with("Rested long enough: 1 of 1 sums,"));
+    }
+    #[test]
+    fn pw_one_line_a_day() {
+        let r = at(1800100000, &[(100, 2), (200, 1)]);
+        assert_eq!(r.lines.len(), 2);
+        assert!(r.lines.iter().all(|l| l.contains("6 January 2028")));
+        assert!(r.lines[1].contains(&sbtc(300)));
     }
 }

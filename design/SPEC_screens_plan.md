@@ -136,7 +136,7 @@ Action lines and states (every off control is shown at 0.5 with its reason besid
 | control | on when | its line when on | off reason |
 |---|---|---|---|
 | Receive | a read with amounts, and e = d(k) | none | no read with amounts: the panel's text (SP-6); e is not d(k): T-WS-16, with the button T-WS-17 (opens wallet (k, d(k))) and T-WS-18; d(k) none: T-SD-10; d(k) refused: T-WS-19 and mr's panel (SP-2) |
-| Send | a read with amounts, wallet (k, e) has confirmed counted outputs, its receive descriptor begins `wsh(`, and its label has a part ending ` any time` | none | no read with amounts: the panel's text; no confirmed outputs: T-WS-20; `tr(`: the built taproot text (Q-12); no any-time part: the built no-any-time text (Q-13) |
+| Send | a read with amounts, wallet (k, e) has confirmed counted outputs, its receive descriptor begins `wsh(` or `tr(`, and its label has a part ending ` any time` | none | no read with amounts: the panel's text; no confirmed outputs: T-WS-20; no any-time part: the built no-any-time text (Q-13) |
 | Refresh the wait | as Send, and the wallet is a wait wallet | T-AC-03, and for an open epoch also T-AC-04 | as Send's; a date wallet with an epoch date or a calendar date: T-AC-05, without its last sentence while Move forward is off (W-A2); any other date wallet (no lock to wait for): T-AC-34; d(k) refused: T-WS-19 (SP-2) |
 | Move forward | as Send, and Move forward has a target (SP-8 item 2) | T-AC-06 (target d(k)) or T-AC-07 (target e + 1) | the panel's text; d(k) refused: T-WS-19 (SP-2); d(k) none: T-SD-10; Send's; no target: T-AC-44 when mr hands t out but the kept export does not list it (W-A2-3), else T-AC-43 when wallet (k, e)'s receive label has a `from ` lock (an epoch axis whose target lies beyond the kept export, mr's default scan), else T-AC-08 (a card with no epoch axis, recon case C). A target wallet missing from the export at Continue (new values, SP-11) stops Continue with T-RH-06 |
 
@@ -378,7 +378,6 @@ Further placeholders: `<TOTAL>` the confirmed plus unconfirmed sum of every coun
 | Q-09 | crates/refugium-view/src/balance/texts.rs@9eb7c616:L70-72 | Shown until a payment to it arrives. Before you give it to a second payer, press Refresh: once Bitcoin Core sees the first payment, Refresh gives a new address. |
 | Q-10 | crates/refugium-node/src/job.rs@9eb7c616:L108 | JobKind::BalanceRead \| JobKind::ReceiveRead => Some("Refresh"), |
 | Q-11 | crates/refugium-node/src/checks.rs@9eb7c616:L96 | Your node is still syncing (block {blocks} of {headers}). Press {button} when it has caught up. |
-| Q-12 | crates/refugium-view/src/send/texts.rs@9eb7c616:L32-33 | This version cannot build a PSBT for a taproot refuge: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it. |
 | Q-13 | crates/refugium-view/src/send/texts.rs@9eb7c616:L35 | No spending path of these coins spends at any time; this version builds PSBTs for that path only. |
 | Q-14 | crates/refugium-view/src/balance/texts.rs@9eb7c616:L64-65 | before the first deposit to this refuge, check this address on a signer's screen |
 | Q-15 | crates/refugium-view/src/balance/texts.rs@9eb7c616:L67-68 | This version cannot show it on a signer. On signet you may use it without that check. |
@@ -519,7 +518,7 @@ Each listed test is rewritten in the RED commit of the phase that changes its be
 | scp_move_forward_off_target_beyond_export | SP-8 (architect W-A1) | a date wallet with the kept export holding epoch 0 only, d = o = 0: Move forward off with T-AC-43, and Refresh's T-AC-05 without its last sentence |
 | scp_move_forward_target_must_be_listed | SP-8 (architect W-A1) | from (0, 1) with d = 0 and the export listing epochs 0 and 1: target 2 is unlisted, Move forward off with T-AC-43; from (0, 0) the target 1 is listed, Move forward on with T-AC-07 and T-AC-05 whole |
 | scp_due_note_target_must_be_listed | SP-8 item 2 (architect W-A1) | a wait wallet with due coins at (0, 1), d = 0, export listing epochs 0 and 1: the target is unlisted, so the note is T-WS-27, not T-WS-26 |
-| scp_move_forward_send_reason_before_target | SP-8 (architect W-A1) | a `tr(` wallet with an unlisted target: Move forward off with the taproot text (Send's reasons come before the target check), not T-AC-43 |
+| scp_move_forward_send_reason_before_target | SP-8 (architect W-A1) | a wallet without an any-time path and with an unlisted target: Move forward off with Q-13 (Send's reasons come before the target check), not T-AC-43 |
 | scp_move_forward_off_target_every_from_kind | SP-8 (architect W-A1) | W-A1: an unlisted target shows T-AC-43 for every `from ` lock kind (height, date, never) |
 | scp_refresh_off_date_wallet | SP-8 | a date wallet: Refresh the wait off with T-AC-05 |
 | scp_recheck_texts | SP-7 | the read button is "Recheck balance"; the read line ends "Press Recheck balance to read again."; a Syncing reply on a Balance read gives T-RB-05 |

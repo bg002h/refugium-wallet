@@ -620,7 +620,10 @@ impl KitsModel {
             ),
             Role::CoSigner => {
                 let locked = self.kinds(i).iter().flatten().any(|(_, kind)| {
-                    matches!(kind, super::paths::Kind::Date | super::paths::Kind::Rest)
+                    matches!(
+                        kind.base(),
+                        super::paths::Kind::Date | super::paths::Kind::Rest
+                    )
                 });
                 let pouch = if locked {
                     words::KP_62_STICK
@@ -918,7 +921,7 @@ fn come(spend: &Spend, tip: Option<Tip>) -> bool {
         let value = u64::try_from(value).unwrap_or(0);
         match kind {
             LockKind::Height => tip.is_some_and(|t| t.blocks >= value),
-            LockKind::Time => tip.is_some_and(|t| t.mediantime >= value),
+            LockKind::Time => tip.is_some_and(|t| t.mediantime > value),
             LockKind::Blocks | LockKind::Seconds => true,
         }
     })

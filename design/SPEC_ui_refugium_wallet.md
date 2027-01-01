@@ -4476,7 +4476,7 @@ card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3
 
 | Step | What the holder gives | Request fields it sets |
 |---|---|---|
-| 1 Setup | A preset card (Guided: `owner-heir`, `2of3-heir`, `3of5-2heirs`; Advanced adds the `-tr` forms); Advanced picks the slot table `none` or `classic`. Manual is not offered this round (MD23-18): the header switch shows it disabled, with the reason "Manual (your own template) is not part of this version." | `template_preset` = the preset's mr name; `preset` = `"none"` (Guided) or the Advanced choice. Edited rows (`slots`, a file) are not offered this round |
+| 1 Setup | A preset card (Guided: `owner-heir`, `2of3-heir`, `3of5-2heirs`; Advanced shows the disabled `-tr` forms); Advanced picks the slot table `none` or `classic`. Manual is not offered this round (MD23-18): the header switch shows it disabled, with the reason "Manual (your own template) is not part of this version." | `template_preset` = the preset's mr name; `preset` = `"none"` (Guided) or the Advanced choice. Edited rows (`slots`, a file) are not offered this round |
 | 2 People and roles | One row per participant: role, name, the letters of the seeds their kit holds; per seat, the seed (letter) that fills it, chosen among the kits' letters; each heir's card mode [D24-E23] | `role` = one value per participant: `<token>=creator:<L,…>`, `<token>=cosigner:<L,…>`, `<token>=heir:<L,…>` or `<token>=helper` (mr's grammar, `crates/mr-codec/src/kits.rs:225`); `seat_map` = the seats' letters in seat order, comma-separated (for every preset mr's stored seat order is the typed order: each preset's stored template prints identical to its typed one, r1 create I-1, so the letters bind to the seats the keys of step 3 fill); `heir_card` = `<token>=sealed`, `<token>=executor:<helper token>` or `<token>=open` |
 | 3 Seeds and keys | Per seat, the seat's key record `[fingerprint/path]xpub`, typed or pasted from its holder's export at the seat's path, which step 3 shows ("The path for each seat", below); the answer about other cards ("Other Refugium cards", below) [D24-E24] | `keys.keys` = one value per seat, `@<j>=<record>` (`j` the seat in the template's typed numbering); `no_other_cards_on_these_paths` = true in every call: step 3's path line call always sends it, and a Mint runs only while the holder has ticked "No other mr1 or md1 card of mine is on these paths" [D24-E24]; no sibling list is offered this round, so `sibling`, `sibling_keys`, `card_order` and `key_owner` stay at their defaults (a list needs field texts and an md1 keyless case this spec does not give: PMD-2) |
 | 4 Check and mint | Nothing new: Mint is a job (§4.2.1) that reads the tip from the node, then makes the call | `height`, `time`; consents (below); then the call |
@@ -4551,13 +4551,13 @@ opacity, with its reason (§8.3 "Step by step") under the group in the hint role
 card per offered preset, in mr's order (Guided: `owner-heir`, `2of3-heir`,
 `3of5-2heirs`; Advanced: each followed by its `-tr` form). **Taproot presets are not yet
 offered** (Brian 2026-12-24, "Grey out taproot presets for now"): the three `-tr` cards show
-in their places, greyed, each with "Not in this version: Send cannot make a payment from a
+in their places, greyed, each with "Not in this version: no signing device has been tried with a
 taproot wallet yet.", and none can be chosen, by card, "Add another preset", the add
 dialog, a copy of a refuge or a model call; a saved draft or setup that names one opens,
 says the same reason and cannot go on to a mint (the refuge can be removed and another
 preset chosen; a setup already minted still continues). "Build my own" and existing taproot
-wallets are unchanged. One constant, `TAPROOT_PRESETS_OFFERED`, turns them on again with
-`rw-gui-taproot-send`. Cards per row: the width they
+wallets are unchanged. One constant, `TAPROOT_PRESETS_OFFERED`, must stay false until
+section 7 of `SPEC_taproot_send` is met. Cards per row: the width they
 are given, plus 16 px, divided by 276 px and rounded down, at least 1 and at most 3; the
 cards of a row share that width equally with 16 px between them and are as tall as the
 tallest of that row; rows are 16 px apart. A card is a radio button (one of the offered
@@ -6324,7 +6324,7 @@ MD24-10).
 
 | Field | Accepts | Refusal text |
 |---|---|---|
-| From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its title line (D24-E38), under it, as its own selectable block (§5.5), "Confirmed: <sum> sBTC" [W4a] (the tick box's label is the title line alone), then the plain line (§12.2 "Plain words" [W3e]) and "Show details" holding its label, or the label itself when the rule reads none; members of one refuge and epoch are listed apart, their labels telling them apart | (none listed) "No refuge has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot refuge: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No spending path of these coins spends at any time; this version builds PSBTs for that path only." |
+| From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` or `tr(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its title line (D24-E38), under it, as its own selectable block (§5.5), "Confirmed: <sum> sBTC" [W4a] (the tick box's label is the title line alone), then the plain line (§12.2 "Plain words" [W3e]) and "Show details" holding its label, or the label itself when the rule reads none; members of one refuge and epoch are listed apart, their labels telling them apart | (none listed) "No refuge has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with the following reason for a label with no ` any time` part, "No spending path of these coins spends at any time; this version builds PSBTs for that path only." |
 | Who will sign? | shown when the wallet has a rest path (`SPEC_heir_send_restore.md` 3.1); the choices and lines of 3.2 there | (none) |
 | Pay to | an address `validateaddress` calls valid (checked by Build, below) | "Bitcoin Core does not accept this as a signet address." |
 | Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum, or under a rest choice its rested sum; or "Send everything from this epoch" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
@@ -6403,8 +6403,8 @@ gives them), on wallet N:
 - `inputs`: every output of the From member with 1 or more confirmations
   (`listunspent` with `minconf` 1, matched by `parent_descs`), each as `{"txid",
   "vout"}` (*pending* MD23-11); under a rest choice W only those with W or more confirmations, each with
-  `"sequence": W`; with no `weight`: From lists only `wsh(` members
-  (MD23-17), whose input size Core takes from the descriptor's maximum satisfaction;
+  `"sequence": W`; for `tr(` include the maximum eligible whole-input `weight`
+  (MD23-17). For `wsh(` omit it and use Core's descriptor estimate.
 - `outputs`: `[{<Pay to>: <Amount>}]`; with "Send everything", Amount is the inputs'
   sum;
 - `locktime`: the height <h> of the heir's path, when every From member's descriptor has an heir's path with the same
@@ -6432,7 +6432,7 @@ rest choice W, else 0xfffffffd (`replaceable` true); under a rest choice the tra
 input carries a `witness_utxo` whose amount is `decodepsbt`'s and `listunspent`'s for that output and whose script is
 `listunspent`'s `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the transaction it
 spends, whose output at the input's `vout` is exactly the `witness_utxo`; an input's sighash type, when given, is
-SIGHASH_ALL (1), or SIGHASH_DEFAULT (0) only when its `witness_utxo` script is taproot (P2TR); and the outputs are
+SIGHASH_ALL (1) or, on taproot only, SIGHASH_DEFAULT (0). For taproot the retained scripts and control blocks must match the open leaves of the input descriptor exactly. The outputs are
 `decodepsbt`'s, in order, by script and exact satoshis. When any of these fails, Build stops, no PSBT is kept, and
 the screen shows T-VM-35 (`SPEC_variants_move_in.md` VM-11). A `listunspent` entry with no `scriptPubKey`, or whose
 `scriptPubKey` is not hex, makes `listunspent`'s result unreadable (the Balance read's text: "Bitcoin Core answered
@@ -6441,13 +6441,14 @@ listunspent with an error: HTTP 200."). (Codex audit 2026-12-05 rwb-2.)
 **Review.** From the result and `decodepsbt`: each output's address and amount, the
 change output (at `changepos`; none when it is -1) marked "Change, back to this
 setup", the fee (the result's `fee`) and the fee rate it pays: the fee divided by the virtual size of the transaction signed
-by its smallest path that can sign at the `locktime`: one that spends at any time or, when the `locktime` is a lock height, the heir's path (each input's `listunspent` `desc`, planned by the miniscript library
-with every key and, when the `locktime` is a lock height, that height, under a rest choice the age W, no other timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
+by its smallest path that can sign at the `locktime`: one that spends at any time or, when the `locktime` is a lock height, the heir's path. For taproot, use the smallest eligible whole-input weight less 164 WU per input (MD23-17).
+For WSH, use each input's `listunspent` `desc`, planned by the miniscript library
+with every key and, when the `locktime` is a lock height, that height, under a rest choice the age W, no other timelock, 72-byte signatures, the witness script counted. For both, virtual size = weight ÷ 4 rounded
 up, the weight being the unsigned transaction's weight read from the result's `psbt` bytes (not `decodepsbt`'s
-`tx.weight`) + 2 + each input's witness), in thousandths of a sat/vB rounded
+`tx.weight`) + 2 + each input's witness, in thousandths of a sat/vB rounded
 down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`,
 or the `locktime` is a lock height, or a rest choice is made, and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
-When an input has no `desc`, an input's `desc` is not a native `wsh(` descriptor or does not produce that input's
+For WSH, when an input has no `desc`, an input's `desc` is not a native `wsh(` descriptor or does not produce that input's
 script, the From member's label has no part that ends ` any time`, or no such path can be planned: "Fee: <fee> sBTC".
 (Brian 2026-11-20, "show actual fee
 rate too"; architect-send-actual-fee-rate.) The Review also shows the inputs' count and sum. When the fee is
@@ -6483,7 +6484,7 @@ another PSBT may spend the same coins; only one of them can confirm."
 |---|---|---|---|
 | Pay to | pastes a mainnet address, or mistypes one | refusal | at "Build PSBT", `validateaddress` on the signet node calls it invalid (run: `bc1q…` gives `isvalid` false on a Core 31.1 signet node); Pay to shows its refusal text and no `getaddressinfo` call is made ("Build") |
 | Pay to | pastes a testnet address | not our concern | signet and testnet share address prefixes (bech32 `tb`, base58 111 and 196, `src/kernel/chainparams.cpp` at v31.1 L274-280, L387-393, L536-542), so it is a valid signet address and the payment goes to that script on signet (run: `tb1q…`, `n…` and `2…` addresses give `isvalid` true on a Core 31.1 signet node) |
-| From | has funds only on a taproot (`-tr` preset) member | refusal | greyed with the taproot text (MD23-17) |
+| From | has funds only on a taproot (`-tr` preset) member | allowed | selectable with an any-time path (MD23-17) |
 | From | has funds only on a member whose every path is locked (a `classic` lockup slot) | refusal | greyed with the "No spending path of these coins spends at any time" text |
 | Pay to | pays to this setup's own address | warning | "This address belongs to this setup." |
 | Amount | asks for more than the member holds | refusal | the Amount text (against Balance's latest read when typed, and against Build's `listunspent` at Build); Core's refusal if fees push it over |
@@ -6695,35 +6696,12 @@ since `mr` reads its secret lines from stdin.**
 
 **Ruled 2026-10-19 (Brian), on the two decisions review r1 raised:**
 
-- **MD23-17 Fee sizing for `-tr` members** (r1 send I-1). **Decided:** Send passes each
-  input's real weight to `walletcreatefundedpsbt` (an `inputs` element's `weight`,
-  "The maximum weight for this input, including the weight of the outpoint and
-  sequence number", `src/wallet/rpc/spend.cpp` at v31.1 L1673-1677) where the mr API
-  (`SPEC_mr_codec_api.md`, master 94757414) already gives that weight or the data to
-  compute it exactly; where it does not, Send refuses `-tr` members this round with a
-  named refusal. **Which case holds: the API does not give it, so Send refuses `-tr`
-  members** [§12.3 From]. Citations: the API's four values are the minted card, nothing,
-  `Vec<WatchDescriptor>` and the address (API spec §3.1); `WatchDescriptor` is
-  `{ label, descriptor, change, discovery }` (API spec §3.4), with no weight; the
-  per-path input weights (`mr_codec::cost::tree_costs`, `crates/mr-codec/src/cost.rs:83`)
-  reach printed text only as `create`'s and `member`'s spending-cost lines
-  (`crates/mr-cli/src/create/policy.rs:404-410`, `crates/mr-cli/src/member.rs:303-315`);
-  `member` is not an API call, and `create` is not run by Restore; `address` prints
-  only "minimum sensible deposit ≈ N sat" (`crates/mr-cli/src/address.rs:255-257`),
-  N being 250 times the **largest** path's weight (`crates/mr-codec/src/cost.rs:541-543`),
-  not the weight of the any-time path the PSBT spends (MD23-14), and `export` prints
-  no weight (run at f8f8b786 on the API spec §8.3 restore set: `address` stdout's only
-  weight-derived line is "minimum sensible deposit ≈ 85,500 sat"; `export`'s stdout
-  and stderr have no ` vB` or weight text). Why it matters: Core sizes a
-  preselected input with no weight from the descriptor (`src/wallet/spend.cpp` at
-  v31.1 L130-137), and a `tr()` descriptor's maximum satisfaction assumes a key-path
-  spend, "FIXME: We assume keypath spend, which can lead to very large
-  underestimations" (`src/script/descriptor.cpp` at v31.1 L1522-1525), while every
-  `-tr` preset has an unspendable internal key (`crates/mr-cli/src/create.rs:458-489`),
-  so its PSBT would pay less than the typed rate. `wsh()` members are sized by Core
-  from miniscript's maximum satisfaction and get no `weight`. A later API value for
-  the any-time path's input weight lifts the refusal (a cross-repo ask for
-  mnemonic-refugium, filed when the GUI plan is updated).
+- **MD23-17 Fee sizing for taproot members.** Send and sweeps ask `mr` for input weights
+  at the source label's shape, epoch and slot before asking for an address. Without a usable
+  answer they stop. Each input gets the largest weight eligible at the payment's height
+  and block wait. The smallest eligible weight determines the upper end of the displayed rate.
+  Keep one PSBT for all eligible signers. Strip only proven closed leaves before decoding it
+  and check the remaining proofs against each coin. See `SPEC_taproot_send` R1–R7.
 - **MD23-18 Manual mode** (r1 create I-1). **Decided: dropped this round.** Create
   offers Guided and Advanced only; the header switch shows Manual disabled with the
   reason "Manual (your own template) is not part of this version." (*default*: shown

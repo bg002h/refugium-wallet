@@ -2824,7 +2824,11 @@ fn minted(output: &str) -> Vec<Record> {
     let mut checks: Vec<String> = Vec::new();
     for part in output.split("--seat-check ").skip(1) {
         let value: String = part.chars().take_while(|c| !"` )".contains(*c)).collect();
-        if value.contains(":@") && value.contains("=sc:") && !checks.contains(&value) {
+        if value.contains(":@")
+            && !value.ends_with(":@I=sc:X")
+            && value.contains("=sc:")
+            && !checks.contains(&value)
+        {
             checks.push(value);
         }
     }
@@ -2894,35 +2898,46 @@ fn kits_make_page_needs_node() {
     assert!(fay.page.is_some(), "the move follows the written file");
     drop(w);
 
-    // An unwritten path: KP-54 from the first opening, and the button off.
-    let records = minted(include_str!(
-        "../../refugium-view/tests/goldens/kits/v4.create.txt"
-    ));
-    let w = kits_page_on("make-unwritten", records, &script());
-    let names: Vec<String> = support::model_of(&minted(include_str!(
-        "../../refugium-view/tests/goldens/kits/v4.create.txt"
-    )))
-    .people()
-    .iter()
-    .map(|p| p.name.clone())
-    .collect();
-    let name = names.iter().find(|n| *n == "Fay").unwrap();
-    open_person(&w, name);
-    assert!(warns(&w, "The page cannot be made yet."), "{}", page(&w));
-    while let Some(id) = w
-        .app
-        .global::<KitsBridge>()
-        .get_rows()
-        .iter()
-        .find(|r| r.id.starts_with("box:") && !r.marked)
-        .map(|r| r.id.to_string())
-    {
-        press_row(&w, &id);
+    for (name, output, enabled) in [
+        (
+            "make-written",
+            include_str!("../../refugium-view/tests/goldens/kits/v4.create.txt"),
+            true,
+        ),
+        (
+            "make-unwritten",
+            include_str!("../../refugium-view/tests/goldens/kits/v7.create.txt"),
+            false,
+        ),
+    ] {
+        let sc = ScriptedCore::new();
+        let w = kits_page_on(name, minted(output), &sc);
+        open_person(&w, "Fay");
+        let _ = sc.clone().synced(now());
+        w.app.global::<NodeBridge>().invoke_connect();
+        settle(&w.app);
+        assert!(!warns(&w, "waits for a synced node"), "{}", page(&w));
+        assert_eq!(
+            warns(&w, "The page cannot be made yet."),
+            !enabled,
+            "{}",
+            page(&w)
+        );
+        while let Some(id) = w
+            .app
+            .global::<KitsBridge>()
+            .get_rows()
+            .iter()
+            .find(|r| r.id.starts_with("box:") && !r.marked)
+            .map(|r| r.id.to_string())
+        {
+            press_row(&w, &id);
+        }
+        if has_row(&w, "unsealed") {
+            press_row(&w, "unsealed");
+        }
+        assert_eq!(row(&w, "page").enabled, enabled, "{}", page(&w));
     }
-    if has_row(&w, "unsealed") {
-        press_row(&w, "unsealed");
-    }
-    assert!(!row(&w, "page").enabled, "{}", page(&w));
 }
 
 /// The family with Bob holding two seeds (seats 2 and 6, SEED F and SEED B).
@@ -4279,6 +4294,9 @@ fn kits_pack_double_click_answers_one_question() {
 
 /// What `mr export` gives of the family's card at `blocks`, as Core lists it.
 fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
+    descriptors_for(&support::setup(), blocks, mediantime)
+}
+fn descriptors_for(records: &[Record], blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
     use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
     let text = |r: &Record| String::from_utf8(r.data.clone()).unwrap();
     let of = move |records: &[Record], kind: u16| -> Vec<String> {
@@ -4288,18 +4306,28 @@ fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
             .map(text)
             .collect()
     };
-    let records = support::setup();
-    let keys: Vec<String> = of(&records, support::PLATE)
+    let card = of(records, support::CARD_TEXT)
+        .join("\n")
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let keys: Vec<String> = of(records, support::PLATE)
         .iter()
         .enumerate()
-        .map(|(seat, p)| format!("@{seat}={p}"))
+        .map(|(seat, p)| {
+            if p.starts_with('@') {
+                p.clone()
+            } else {
+                format!("@{seat}={p}")
+            }
+        })
         .collect();
-    let checks = of(&records, support::SEAT_CHECK);
+    let checks = of(records, support::SEAT_CHECK);
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
         .spawn(move || {
             let req = ExportRequest {
-                card: support::card(),
+                card,
                 keys: KeyRequest {
                     keys,
                     ..Default::default()

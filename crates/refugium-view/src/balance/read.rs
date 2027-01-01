@@ -87,6 +87,8 @@ impl MemberRow {
 /// What a read that ended with no error counted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Counted {
+    /// Parent block height to hash and median time for day waits only.
+    pub(crate) parent_times: crate::send::timing::Times,
     /// The tip read's `blocks`.
     pub(crate) blocks: u64,
     /// Every member, in the export's order.
@@ -405,12 +407,33 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
     let (members, confirmed_outputs, confirmed_outpoints, mut coins, coin_outpoints) =
         count(&call.descriptors, &outs);
     block_times(job, n, &mut coins, &coin_outpoints);
+    let mut parent_times = crate::send::timing::Times::new();
+    for (member, cs) in members.iter().zip(&coins) {
+        if !cs.iter().any(|c| c.confirmations > 0) {
+            continue;
+        }
+        let ds = crate::send::from_descriptors(&call.descriptors, &member.label);
+        if !ds.iter().any(|s| s.contains("older("))
+            || !crate::send::schedule::of(&ds)
+                .answers
+                .iter()
+                .any(|(c, _)| c.sequence & crate::send::timing::TIME_FLAG != 0)
+        {
+            continue;
+        }
+        for coin in cs.iter().filter(|c| c.confirmations > 0) {
+            if let Some(h) = blocks.checked_sub(coin.confirmations) {
+                parent_times.entry(h).or_insert_with(|| job.parent_time(h));
+            }
+        }
+    }
     let total: u128 = members
         .iter()
         .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))
         .sum();
     let difference = i128::from(core) - i128::try_from(total).unwrap_or(i128::MAX);
     Ok(Outcome::Counted(Box::new(Counted {
+        parent_times,
         blocks,
         members,
         refuges: call.refuges.clone(),

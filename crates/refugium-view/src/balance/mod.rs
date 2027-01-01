@@ -844,7 +844,6 @@ impl BalanceModel {
                 kind: None,
                 target_listed: false,
                 target_pending: false,
-                taproot_text: crate::send::texts::TAPROOT_TEXT,
                 no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
             });
         };
@@ -883,7 +882,6 @@ impl BalanceModel {
             kind: v.kind(k, e),
             target_listed,
             target_pending,
-            taproot_text: crate::send::texts::TAPROOT_TEXT,
             no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
         })
     }

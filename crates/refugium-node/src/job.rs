@@ -233,7 +233,7 @@ impl<'a> JobRun<'a> {
         method: Method,
         params: Vec<Value>,
     ) -> Result<Box<RawValue>, Reply> {
-        self.send(wallet, method, Params::List(params))
+        self.send(wallet, method, Params::List(params), false)
     }
 
     /// One call with named parameters (`createwallet`), as [`Self::call`].
@@ -243,7 +243,7 @@ impl<'a> JobRun<'a> {
         method: Method,
         params: Map<String, Value>,
     ) -> Result<Box<RawValue>, Reply> {
-        self.send(wallet, method, Params::Named(params))
+        self.send(wallet, method, Params::Named(params), false)
     }
 
     /// Read the cookie file once more and send nothing (UI §12.1 item 7,
@@ -273,11 +273,49 @@ impl<'a> JobRun<'a> {
         }
     }
 
+    /// Optional parent-block data for a relative time lock. A missing block
+    /// disables that payment only. Transport, session and chain failures
+    /// still end the job under the ordinary reply rules.
+    pub fn parent_time(&mut self, height: u64) -> Option<(String, u64)> {
+        use serde_json::json;
+        let raw = self
+            .send(
+                None,
+                Method::GetBlockHash,
+                Params::List(vec![json!(height)]),
+                true,
+            )
+            .ok()?;
+        let hash: String = serde_json::from_str(raw.get()).ok()?;
+        if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let raw = self
+            .send(
+                None,
+                Method::GetBlockHeader,
+                Params::List(vec![json!(hash)]),
+                true,
+            )
+            .ok()?;
+        let header: Value = serde_json::from_str(raw.get()).ok()?;
+        if header.get("hash").is_some_and(|h| h != &hash)
+            || header
+                .get("height")
+                .is_some_and(|h| h.as_u64() != Some(height))
+        {
+            return None;
+        }
+        let time = header.get("mediantime")?.as_u64()?;
+        (time > 0).then_some((hash, time))
+    }
+
     fn send(
         &mut self,
         wallet: Option<&str>,
         method: Method,
         params: Params,
+        optional_time: bool,
     ) -> Result<Box<RawValue>, Reply> {
         if let Some(r) = &self.ended {
             return Err(r.clone());
@@ -320,7 +358,10 @@ impl<'a> JobRun<'a> {
                                 | Reason::U7
                         }
                     );
-                if r.ends_job() && !soft {
+                let missing_time = optional_time
+                    && matches!(method, Method::GetBlockHash | Method::GetBlockHeader)
+                    && matches!(r, Reply::JobError { .. });
+                if r.ends_job() && !soft && !missing_time {
                     self.ended = Some(r.clone());
                 }
                 Err(r)

@@ -6,351 +6,7 @@
 mod regtest_support;
 mod watch_support;
 
-use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-
-use base64::Engine;
-use mr_codec::api::Network as MrNetwork;
-use refugium_node::node::SystemClock;
-use refugium_view::balance::{BalanceModel, ClockTime, RealAddressApi};
-use refugium_view::create::SaveResult;
-use refugium_view::dashboard::format::{self, Dating};
-use refugium_view::restore::Step5State;
-use refugium_view::send::{self, SendModel, SendView};
-use regtest_support::cards::{self, Delta};
-use regtest_support::*;
-use serde_json::{Value, json};
-
-const AT: ClockTime = ClockTime {
-    hour: 14,
-    minute: 5,
-};
-const DELTA: u32 = 52_560;
-
-struct Fx {
-    r: Arc<Regtest>,
-    s: Session,
-    b: BalanceModel,
-    funder: String,
-    h0: u32,
-    /// Pay to of the latest [`Fx::send`].
-    to: String,
-}
-
-fn unix() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_secs()
-}
-
-impl Fx {
-    /// `template` with `{H}` replaced by tip+220.
-    fn new(name: &str, template: &str, seats: usize, delta: Delta) -> Option<Fx> {
-        let r = Regtest::start(name)?;
-        r.cli(&["createwallet", "funder"]);
-        let funder = r.cli(&["-rpcwallet=funder", "getnewaddress"]);
-        r.cli(&["generatetoaddress", "101", &funder]);
-        let tip = r.cli(&["getblockcount"]).parse::<u32>().unwrap();
-        let h0 = tip + 220;
-        let t = template.replace("{H}", &h0.to_string());
-        let card = cards::mint(&t, seats, tip, u32::try_from(unix()).unwrap(), delta);
-        let mut id = [0u8; 8];
-        for (i, b) in id.iter_mut().enumerate() {
-            *b = u8::from_str_radix(&card.set_id[2 * i..2 * i + 2], 16).unwrap();
-        }
-        let keys: Vec<_> = (0..seats)
-            .map(|i| {
-                let path: bitcoin::bip32::DerivationPath =
-                    format!("m/270028'/1'/{i}'").parse().unwrap();
-                Some(
-                    cards::seed(i)
-                        .xpub_at(&path, mr_codec::api::Network::Signet)
-                        .unwrap(),
-                )
-            })
-            .collect();
-        let sc = mr_codec::render::seat_checks_of(&id, &keys).unwrap();
-        let plates: Vec<&str> = card.plates.iter().map(String::as_str).collect();
-        let sc: Vec<String> = sc
-            .iter()
-            .enumerate()
-            .map(|(i, v)| format!("@{i}={}{v}", if v.starts_with("sc:") { "" } else { "sc:" }))
-            .collect();
-        let scs: Vec<&str> = sc.iter().map(String::as_str).collect();
-        let s = first_session_of(
-            Session::with_model(&r, watch_support::model(&card.card, &plates, &scs)),
-            Step5State::Checked,
-        );
-        Some(Fx {
-            r,
-            s,
-            b: BalanceModel::new(),
-            funder,
-            h0,
-            to: String::new(),
-        })
-    }
-    fn tip(&self) -> u64 {
-        self.r.cli(&["getblockcount"]).parse().unwrap()
-    }
-    fn mine_to(&self, h: u64) {
-        let tip = self.tip();
-        if tip < h {
-            self.r.mine(u32::try_from(h - tip).unwrap());
-        }
-    }
-    fn descs(&self) -> Vec<mr_codec::api::WatchDescriptor> {
-        self.s.m.kept(&self.s.node).unwrap().descriptors.clone()
-    }
-    fn addr(&self, i: usize, n: u64) -> String {
-        mr_codec::export::addresses(&self.descs()[i].descriptor, [n, n], MrNetwork::Regtest)
-            .unwrap()[0]
-            .clone()
-    }
-    fn fund(&mut self, amount: &str) {
-        let a = self.addr(0, 0);
-        self.r
-            .cli(&["-rpcwallet=funder", "sendtoaddress", &a, amount]);
-        self.r.cli(&["generatetoaddress", "1", &self.funder]);
-    }
-    fn read(&mut self) {
-        let until = Instant::now() + Duration::from_secs(60);
-        loop {
-            let call = self.b.begin_read(&self.s.m, &mut self.s.node).unwrap();
-            let mut core = self.s.core(call.values());
-            let done = refugium_view::balance::run_read(
-                call,
-                core.as_mut(),
-                &SystemClock,
-                &RealAddressApi,
-            );
-            self.b.finish_read(&mut self.s.node, done, AT);
-            let v = self.b.balance(&self.s.m, &self.s.node, Duration::ZERO);
-            if v.sums.is_some() {
-                return;
-            }
-            assert!(Instant::now() < until, "{v:?}");
-            std::thread::sleep(Duration::from_millis(200));
-        }
-    }
-    fn view(&self, send: &SendModel) -> SendView {
-        send.view(&self.b, &self.s.m, &self.s.node, Duration::ZERO)
-    }
-    fn build(&mut self, send: &mut SendModel) {
-        let call = send
-            .begin_build(&self.b, &self.s.m, &mut self.s.node)
-            .unwrap();
-        let mut core = self.s.core(call.values());
-        let done = std::thread::scope(|t| {
-            std::thread::Builder::new()
-                .stack_size(mr_codec::par::STACK_BYTES)
-                .spawn_scoped(t, || {
-                    send::run_build(call, core.as_mut(), &SystemClock, &RealAddressApi)
-                })
-                .unwrap()
-                .join()
-                .unwrap()
-        });
-        send.finish_build(&mut self.s.node, done);
-    }
-    /// Send from the From member whose label starts `from`, `amount` (None: everything).
-    fn send(&mut self, from: &str, amount: Option<&str>) -> (SendModel, SendView) {
-        self.send_as(from, 0, amount)
-    }
-    /// [`Fx::send`] with the answer at `signer` of "Who will sign?" (0: today's payment).
-    fn send_as(
-        &mut self,
-        from: &str,
-        signer: usize,
-        amount: Option<&str>,
-    ) -> (SendModel, SendView) {
-        let mut send = SendModel::new();
-        let v = self.view(&send);
-        let i = v
-            .from
-            .iter()
-            .position(|f| f.label.starts_with(from))
-            .unwrap_or_else(|| panic!("{v:#?}"));
-        assert!(send.choose_from(&self.b, &self.s.m, &self.s.node, i));
-        if signer > 0 {
-            assert!(send.choose_signer(&self.b, &self.s.m, &self.s.node, signer));
-        }
-        self.to = self.r.cli(&["-rpcwallet=funder", "getnewaddress"]);
-        send.edit_pay_to(&self.to);
-        match amount {
-            Some(a) => {
-                send.edit_amount(a);
-            }
-            None => send.set_everything(true),
-        }
-        send.edit_fee("2");
-        self.build(&mut send);
-        let v = self.view(&send);
-        (send, v)
-    }
-    fn save(&mut self, send: &mut SendModel, name: &str) -> String {
-        let d = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("th-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&d).unwrap();
-        let p = d.join("unsigned.psbt");
-        assert_eq!(
-            send.save(&self.b, &self.s.m, &self.s.node, &p, false),
-            SaveResult::Saved
-        );
-        base64::engine::general_purpose::STANDARD.encode(std::fs::read(p).unwrap())
-    }
-    /// A signer wallet that holds the private keys of `seats` only: whether it completes `psbt`,
-    /// and the transaction when it does.
-    fn sign(&self, psbt: &str, seats: &[usize], name: &str) -> Option<String> {
-        self.signer(seats, name);
-        self.signed_by(name, psbt)
-    }
-    /// A wallet `name` with the private keys of `seats`, for [`Fx::signed_by`].
-    fn signer(&self, seats: &[usize], name: &str) {
-        self.r.cli(&[
-            "-named",
-            "createwallet",
-            &format!("wallet_name={name}"),
-            "blank=true",
-        ]);
-        let list: Vec<Value> = self
-            .descs()
-            .iter()
-            .map(|d| {
-                let mut body = d.descriptor.split('#').next().unwrap().to_owned();
-                for seat in seats {
-                    let (public, private) = cards::descriptor_key(*seat);
-                    body = body.replace(&public, &private);
-                    assert!(body.contains(&private), "{}", d.descriptor);
-                }
-                let info: Value = serde_json::from_str(&self.r.cli(&["getdescriptorinfo", &body])).unwrap();
-                json!({"desc": format!("{body}#{}", info["checksum"].as_str().unwrap()), "timestamp": "now", "range": [0, 20], "active": false})
-            })
-            .collect();
-        let wallet = format!("-rpcwallet={name}");
-        let res: Value = serde_json::from_str(&self.r.cli(&[
-            &wallet,
-            "importdescriptors",
-            &Value::Array(list).to_string(),
-        ]))
-        .unwrap();
-        assert!(
-            res.as_array()
-                .unwrap()
-                .iter()
-                .all(|x| x["success"] == json!(true)),
-            "{res}"
-        );
-    }
-    /// The transaction, when the wallet `name` completes `psbt`.
-    fn signed_by(&self, name: &str, psbt: &str) -> Option<String> {
-        let wallet = format!("-rpcwallet={name}");
-        let out: Value =
-            serde_json::from_str(&self.r.cli(&[&wallet, "walletprocesspsbt", psbt])).unwrap();
-        let fin: Value =
-            serde_json::from_str(&self.r.cli(&["finalizepsbt", out["psbt"].as_str().unwrap()]))
-                .unwrap();
-        fin["complete"]
-            .as_bool()
-            .unwrap()
-            .then(|| fin["hex"].as_str().unwrap().to_owned())
-    }
-    fn decode(&self, psbt: &str) -> Value {
-        serde_json::from_str(&self.r.cli(&["decodepsbt", psbt])).unwrap()
-    }
-}
-
-const SOLO: &str = "wsh(or_d(pk(@0),and_v(v:pkh(@1),after({H}))))";
-const FAMILY: &str = "wsh(or_d(thresh(2,pk(@0),s:pk(@1),s:pk(@2)),and_v(v:pkh(@3),after({H}))))";
-const ESTATE: &str = "wsh(or_d(thresh(3,pk(@0),s:pk(@1),s:pk(@2),s:pk(@3),s:pk(@4)),or_i(and_v(v:pkh(@5),older(144)),and_v(v:pkh(@6),after({H})))))";
-const HEIR_PATH: &str = ", or by the heir's path, whose lock at block ";
-
-fn heir_line(v: &SendView) -> Option<String> {
-    let lines = &v.review.as_ref().unwrap().lines;
-    lines
-        .iter()
-        .find(|l| l.starts_with("If you are the heir whose lock at "))
-        .cloned()
-}
-
-/// The date heir `heir` of `template` past her date: Send's payment is complete with her key alone,
-/// and with `others`' keys; a part payment says how long the change is locked to her, everything
-/// says nothing; a coin is mined by her signature.
-fn date_heir_pays(name: &str, template: &str, seats: usize, heir: usize, others: &[usize]) {
-    let Some(mut f) = Fx::new(name, template, seats, Delta::Blocks(DELTA)) else {
-        return;
-    };
-    f.fund("0.00100000");
-    // One block before her date: not her payment yet, and no line for her.
-    f.mine_to(u64::from(f.h0) - 1);
-    f.read();
-    let (mut early, v) = f.send("member (0, 0)", Some("0.0004"));
-    assert!(
-        !v.review.as_ref().unwrap().not_signed.contains(HEIR_PATH),
-        "{v:#?}"
-    );
-    assert_eq!(heir_line(&v), None);
-    let psbt = f.save(&mut early, &format!("{name}-early"));
-    assert_eq!(f.decode(&psbt)["tx"]["locktime"], json!(0));
-
-    f.mine_to(u64::from(f.h0));
-    f.read();
-    let (mut part, v) = f.send("member (0, 0)", Some("0.0004"));
-    let review = v.review.clone().unwrap();
-    assert!(
-        review.not_signed.contains(HEIR_PATH),
-        "{}",
-        review.not_signed
-    );
-    // The heir's signature is the smallest here or the owner's is: the paid rate is a range.
-    assert!(
-        review.lines.iter().any(|l| l.contains("(2.000 to ")),
-        "{review:#?}"
-    );
-    let change = review.outputs.iter().find(|o| o.change).unwrap().sats;
-    let info: Value = serde_json::from_str(&f.r.cli(&["getblockchaininfo"])).unwrap();
-    let block = format::when(
-        i64::from(f.h0 + DELTA),
-        Dating::Live(format::Tip {
-            height: info["blocks"].as_i64().unwrap(),
-            time: info["mediantime"].as_i64().unwrap(),
-        }),
-    );
-    assert!(block.contains(", estimated between "), "{block}");
-    assert_eq!(
-        heir_line(&v),
-        Some(format!(
-            "If you are the heir whose lock at {} is reached: you cannot spend the change, {}, alone before {block}. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"Send everything from this wallet\" and build again.",
-            format::block(i64::from(f.h0)),
-            refugium_view::balance::sbtc(change)
-        ))
-    );
-    let psbt = f.save(&mut part, &format!("{name}-part"));
-    assert_eq!(f.decode(&psbt)["tx"]["locktime"], json!(f.h0));
-    assert!(
-        f.sign(&psbt, &[heir], "part-heir").is_some(),
-        "the heir alone"
-    );
-    assert!(f.sign(&psbt, others, "part-others").is_some(), "the others");
-
-    if seats == 2 {
-        // What is left over is too small for a change output: nothing to warn about.
-        let (_, v) = f.send("member (0, 0)", Some("0.000997"));
-        assert!(v.review.as_ref().unwrap().outputs.iter().all(|o| !o.change));
-        assert_eq!(heir_line(&v), None);
-    }
-    let (mut all, v) = f.send("member (0, 0)", None);
-    assert_eq!(heir_line(&v), None);
-    let psbt = f.save(&mut all, &format!("{name}-all"));
-    if seats == 7 {
-        // The heir with a waiting time cannot sign it: the line above names the other heir.
-        assert!(f.sign(&psbt, &[5], "all-rest").is_none());
-    }
-    let hex = f.sign(&psbt, &[heir], "all-heir").unwrap();
-    f.r.cli(&["sendrawtransaction", &hex]);
-    f.r.cli(&["generatetoaddress", "1", &f.funder]);
-}
+include!("regtest_support/heir.rs");
 
 #[test]
 #[ignore = "needs Bitcoin Core"]
@@ -389,8 +45,9 @@ fn regtest_rest_heir_is_told_the_truth() {
     );
     let lines = &v.review.as_ref().unwrap().lines;
     assert!(
-        lines[lines.len() - 2]
-            .starts_with("An heir whose money must rest cannot sign this PSBT alone. "),
+        lines[lines.len() - 2].starts_with(
+            "Whoever can spend only after the money has rested cannot sign this PSBT. "
+        ),
         "{lines:#?}"
     );
     let psbt = f.save(&mut send, "rest");
@@ -400,19 +57,8 @@ fn regtest_rest_heir_is_told_the_truth() {
 
 /// Two heirs whose money must rest, 9 and 20 blocks, and one at a date.
 const TWO_RESTS: &str = "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),older(9)),or_i(and_v(v:pkh(@2),older(20)),and_v(v:pkh(@3),after({H}))))))";
-const ALL: &str = "member (0, 0)";
 
 impl Fx {
-    fn mine(&self, n: u32) {
-        self.r
-            .cli(&["generatetoaddress", &n.to_string(), &self.funder]);
-    }
-    /// Bitcoin Core's answer to the signed `hex`: `None` when it would take it, else its reason.
-    fn refused(&self, hex: &str) -> Option<String> {
-        let list = json!([hex]).to_string();
-        let v: Value = serde_json::from_str(&self.r.cli(&["testmempoolaccept", &list])).unwrap();
-        (v[0]["allowed"] != json!(true)).then(|| v[0]["reject-reason"].as_str().unwrap().to_owned())
-    }
     /// Mine `hex` in the next block, or give the reason Core's validation of that block names.
     fn mine_it(&self, hex: &str) -> Result<(), String> {
         let list = json!([hex]).to_string();
@@ -850,6 +496,10 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
     }
     let dated = template.contains("after(");
     let mut waits: Vec<u64> = kind.heirs.iter().map(|h| wait_of(h.1)).collect();
+    // Both group fixtures also have an earlier joint choice at a.
+    if kind.group.is_some() {
+        waits.push(a);
+    }
     waits.sort_unstable();
     waits.dedup();
     let member: Vec<usize> = (0..f.descs().len())
@@ -1004,7 +654,27 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
             };
             assert!(!heirs.is_empty(), "{at}");
             for hex in &heirs {
-                assert_eq!(f.refused(hex), None, "{at}, choice {choice}");
+                let signed: bitcoin::Transaction =
+                    bitcoin::consensus::encode::deserialize_hex(hex).unwrap();
+                let results: Value = serde_json::from_str(
+                    &f.r.cli(&["testmempoolaccept", &json!([hex]).to_string()]),
+                )
+                .unwrap();
+                let result = &results[0];
+                assert_eq!(result["allowed"], true, "{at}, choice {choice}: {result}");
+                assert_eq!(result["vsize"], json!(signed.vsize()), "{at}");
+                let fee = sum - signed.output.iter().map(|o| o.value.to_sat()).sum::<u64>();
+                assert_eq!(
+                    result["fees"]["base"],
+                    json!(bitcoin::Amount::from_sat(fee).to_btc()),
+                    "{at}"
+                );
+                assert_eq!(review.fee, fee, "{at}");
+                assert!(
+                    fee >= 2 * signed.vsize() as u64,
+                    "{at}: {fee} sat for {} vB",
+                    signed.vsize()
+                );
             }
             // One block before the last of its coins had rested.
             let youngest = ages
@@ -1031,7 +701,7 @@ fn random_wallet(kind: &Kind, seed: u64, rounds: usize) -> usize {
 /// Random wallets of the kinds in [`KINDS`], random waits, coins and ages, unconfirmed coins among
 /// them: every payment of a rest choice spends exactly the rested coins, is signed alone by the heirs
 /// the Review names and by nobody else, is accepted in the block named and refused one block before.
-/// Not drawn: waits in units of 512 seconds and taproot (no choice), and waits above 25 blocks.
+/// This draw covers block waits up to 25. Day waits and taproot have separate draws.
 #[test]
 #[ignore = "needs Bitcoin Core"]
 fn regtest_rest_random_wallets() {
@@ -1046,5 +716,158 @@ fn regtest_rest_random_wallets() {
     eprintln!("judged: {judged}");
     if std::env::var_os("RW_BITCOIN_BIN").is_some() {
         assert!(judged >= 300, "{judged}");
+    }
+}
+
+/// Real signed payments on either side of a height or median-time boundary.
+/// The clock and all keys belong only to this disposable regtest.
+#[test]
+#[ignore = "needs Bitcoin Core"]
+fn regtest_pw_every_shape() {
+    let mut rng = Rng(1219);
+    let midnight = (unix() / 86400 + 2) * 86400;
+    for row in [11, 4, 5, 6, 7, 8, 9, 10] {
+        let w = 12 + rng.below(35);
+        let units = 2 + rng.below(20);
+        let raw = 4194304 + units;
+        let (template, seats, keys, seq, lock) = match row {
+            4 => (
+                format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),older({raw}))))"),
+                2,
+                vec![1],
+                raw,
+                0,
+            ),
+            5 => (
+                format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:older({w}),after(321)))))"),
+                2,
+                vec![1],
+                w,
+                321,
+            ),
+            6 => (
+                format!(
+                    "wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:older({raw}),after({midnight})))))"
+                ),
+                2,
+                vec![1],
+                raw,
+                midnight,
+            ),
+            7 => (
+                format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),after({midnight}))))"),
+                2,
+                vec![1],
+                0,
+                midnight,
+            ),
+            8 => (
+                "wsh(or_d(pk(@0),or_i(and_v(v:pkh(@1),after(321)),and_v(v:pkh(@2),after(333)))))"
+                    .into(),
+                3,
+                vec![2],
+                0,
+                333,
+            ),
+            9 => (
+                "wsh(or_i(pk(@0),and_v(v:multi(2,@1,@2),after(321))))".into(),
+                3,
+                vec![1, 2],
+                0,
+                321,
+            ),
+            10 => (
+                format!("wsh(or_i(pk(@0),and_v(v:multi(2,@1,@2),older({raw}))))"),
+                3,
+                vec![1, 2],
+                raw,
+                0,
+            ),
+            _ => (
+                format!("wsh(thresh(3,pk(@0),s:pk(@1),s:pk(@2),sln:older({w})))"),
+                3,
+                vec![0, 1],
+                w,
+                0,
+            ),
+        };
+        eprintln!("seed 1219 row {row}: {template}");
+        let delta = match lock {
+            0 => Delta::None,
+            1..500000000 => Delta::Blocks(DELTA),
+            _ => Delta::Seconds(31536000),
+        };
+        let Some(mut f) = Fx::new(&format!("pw-{row}"), &template, seats, delta) else {
+            return;
+        };
+        let median = || -> u64 {
+            let v: Value = serde_json::from_str(&f.r.cli(&["getblockchaininfo"])).unwrap();
+            v["mediantime"].as_u64().unwrap()
+        };
+        let start = median();
+        f.fund("0.00100000");
+        let time = if lock == midnight {
+            Some(midnight + 1)
+        } else if seq == raw {
+            Some(start + 512 * units)
+        } else {
+            None
+        };
+        if let Some(t) = time {
+            for s in [t - 1, t] {
+                f.r.cli(&["setmocktime", &s.to_string()]);
+                f.mine(6);
+            }
+        } else {
+            f.mine_to(if lock > 0 { lock } else { f.tip() + w - 1 });
+        }
+        f.read();
+        let (mut send, v) = f.send_as(
+            "member (0, 0)",
+            usize::from(seq > 0),
+            if rng.below(2) == 1 {
+                Some("0.00050000")
+            } else {
+                None
+            },
+        );
+        let review = v
+            .review
+            .unwrap_or_else(|| panic!("row {row} {:?}", v.result));
+        let psbt = f.save(&mut send, &format!("pw-{row}"));
+        f.signer_for(&keys, "heir", 1);
+        let hex = f.signed_by("heir", &psbt).unwrap();
+        let tx: bitcoin::Transaction = bitcoin::consensus::encode::deserialize_hex(&hex).unwrap();
+        assert_eq!(u64::from(tx.lock_time.to_consensus_u32()), lock);
+        if seq > 0 {
+            assert_eq!(u64::from(tx.input[0].sequence.0), seq);
+        }
+        let rows: Value =
+            serde_json::from_str(&f.r.cli(&["testmempoolaccept", &json!([hex]).to_string()]))
+                .unwrap();
+        let result = &rows[0];
+        assert_eq!(result["allowed"], true, "{result}");
+        let fee = 100000 - tx.output.iter().map(|o| o.value.to_sat()).sum::<u64>();
+        assert_eq!(review.fee, fee);
+        assert_eq!(
+            result["fees"]["base"],
+            json!(bitcoin::Amount::from_sat(fee).to_btc())
+        );
+        assert_eq!(result["vsize"], json!(tx.vsize()));
+        assert!(fee >= 2 * tx.vsize() as u64);
+        let tip = f.r.cli(&["getbestblockhash"]);
+        f.r.cli(&["invalidateblock", &tip]);
+        if let Some(t) = time {
+            let info: Value = serde_json::from_str(&f.r.cli(&["getblockchaininfo"])).unwrap();
+            assert_eq!(info["mediantime"], t - 1);
+        }
+        assert_eq!(
+            f.refused(&hex).as_deref(),
+            Some(if lock == 0 {
+                "non-BIP68-final"
+            } else {
+                "non-final"
+            })
+        );
     }
 }
