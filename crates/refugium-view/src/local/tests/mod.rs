@@ -17,6 +17,7 @@ use super::*;
 use crate::balance::amount::sats;
 
 mod answers;
+mod funding;
 mod reading;
 
 /// An RPC error of Bitcoin Core.

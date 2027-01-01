@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::json;
 use serde_json::value::RawValue;
 
+use super::fund::fund;
 use super::read::{ReadStop, catch_up};
 use super::{Coin, LocalWallet, State};
 use crate::restore::check::mr_network;
@@ -350,6 +351,10 @@ impl Core for LocalCore {
     ) -> CallResult {
         match (wallet, method) {
             (None, _) => self.inner.call_named(None, method, params),
+            (Some(name), Method::WalletCreateFundedPsbt) => {
+                let state = self.state(name)?;
+                fund(self.inner.as_mut(), &state, &params, &mut self.change_first)
+            }
             (Some(name), _) => self.local(name, method, &[]),
         }
     }
